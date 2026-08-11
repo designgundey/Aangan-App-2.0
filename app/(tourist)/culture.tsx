@@ -1,0 +1,127 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Body, Card, Placeholder, Screen, Slab, Touch, Txt } from '@/components';
+import { CULTURE_EVENT, CULTURE_TILES } from '@/data/content';
+import { useI18n } from '@/i18n';
+import { colors, gutter, radius } from '@/theme';
+
+/** 07 · CULTURE & HIGHLIGHTS */
+export default function CultureScreen() {
+  const router = useRouter();
+  const { t } = useI18n();
+
+  const pairs: (typeof CULTURE_TILES)[number][][] = [];
+  for (let i = 0; i < CULTURE_TILES.length; i += 2) {
+    pairs.push(CULTURE_TILES.slice(i, i + 2));
+  }
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5 }}>
+          {t('cultureTitle')}
+        </Txt>
+        <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 3 }}>
+          {t('cultureSubtitle')}
+        </Txt>
+      </View>
+
+      <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
+        <View style={styles.event}>
+          <Slab color="#FFE3C4" letterSpacing={0.84}>
+            {CULTURE_EVENT.label}
+          </Slab>
+          <Txt
+            font="displayBlack"
+            size={17.5}
+            lineHeight={21}
+            color={colors.surface}
+            style={{ marginTop: 4 }}
+          >
+            {CULTURE_EVENT.title}
+          </Txt>
+          <View style={[styles.rowBetween, { marginTop: 10 }]}>
+            <Txt size={11.5} color="#FFE3C4" style={{ flex: 1 }}>
+              {CULTURE_EVENT.meta}
+            </Txt>
+            <View style={styles.whitePill}>
+              <Txt font="bodyBold" size={12} color={colors.orange}>
+                {t('directions')}
+              </Txt>
+            </View>
+          </View>
+        </View>
+
+        {pairs.map((pair, i) => (
+          <View key={i} style={styles.tileRow}>
+            {pair.map((tile) => (
+              <Card key={tile.id} style={styles.tile}>
+                <Placeholder label={tile.photoLabel} height={74} />
+                <View style={styles.tileBody}>
+                  <Txt font="bodyBold" size={12.5}>
+                    {tile.title}
+                  </Txt>
+                  <Txt size={11} color={colors.textFaint}>
+                    {tile.meta}
+                  </Txt>
+                </View>
+              </Card>
+            ))}
+            {pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
+          </View>
+        ))}
+
+        <Touch accessibilityRole="button" onPress={() => router.push('/eat')}>
+          <Card style={styles.shopRow}>
+            <View style={styles.shopIcon}>
+              <Txt size={17}>🧶</Txt>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={13}>
+                {t('shopLocal')}
+              </Txt>
+              <Txt size={11} color={colors.textFaint}>
+                {t('shopLocalMeta')}
+              </Txt>
+            </View>
+            <Txt size={16} color={colors.green}>
+              →
+            </Txt>
+          </Card>
+        </Touch>
+      </Body>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: gutter, paddingTop: 12 },
+  event: {
+    backgroundColor: colors.orange,
+    borderRadius: radius.card,
+    paddingHorizontal: 17,
+    paddingTop: 15,
+    paddingBottom: 15,
+  },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  whitePill: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.chip,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  tileRow: { flexDirection: 'row', gap: 11 },
+  tile: { flex: 1, overflow: 'hidden' },
+  tileBody: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 11 },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, paddingVertical: 13 },
+  shopIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.greenTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

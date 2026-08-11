@@ -1,0 +1,85 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { useI18n } from '@/i18n';
+import { useStore, type Booking } from '@/state/store';
+import { colors, radius } from '@/theme';
+
+import { Txt } from './Txt';
+import { Card, SecondaryButton, Touch } from './ui';
+
+/** The "needs your action" request card shared by all provider dashboards. */
+export function RequestCard({ booking }: { booking: Booking }) {
+  const { t } = useI18n();
+  const { confirmBooking, declineBooking } = useStore();
+
+  const guestLabel = booking.title.includes('·')
+    ? booking.title
+    : `${booking.providerFirstName === 'You' ? 'Guest' : 'Aanya S.'} · ${booking.room ?? booking.title}`;
+
+  return (
+    <Card style={styles.card}>
+      <View style={styles.top}>
+        <Txt font="bodyBold" size={14} style={{ flex: 1 }} numberOfLines={1}>
+          {guestLabel}
+        </Txt>
+        <Txt size={11} color={colors.textFaint}>
+          {relative(booking.createdAt)}
+        </Txt>
+      </View>
+
+      <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+        {booking.dates ?? booking.subtitle} · {booking.guests ?? 2}{' '}
+        {t('guests').toLowerCase()} · {t('youEarn').toLowerCase()} ₹
+        {booking.amount.toLocaleString('en-IN')}
+      </Txt>
+
+      <View style={styles.actions}>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={t('confirm')}
+          haptic="success"
+          onPress={() => confirmBooking(booking.id)}
+          style={styles.confirm}
+        >
+          <Txt font="bodyBold" size={12} color={colors.cream} center>
+            {t('confirm')} ✓
+          </Txt>
+        </Touch>
+        <SecondaryButton
+          label={t('decline')}
+          size={12}
+          onPress={() => declineBooking(booking.id)}
+          style={{ width: 86, paddingVertical: 9 }}
+        />
+      </View>
+    </Card>
+  );
+}
+
+function relative(at: number): string {
+  const mins = Math.round((Date.now() - at) / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} hr ago`;
+  return `${Math.round(hrs / 24)} d ago`;
+}
+
+const styles = StyleSheet.create({
+  card: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.orange,
+  },
+  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 11 },
+  confirm: {
+    flex: 1,
+    backgroundColor: colors.green,
+    borderRadius: radius.chip,
+    paddingVertical: 9,
+    justifyContent: 'center',
+  },
+});

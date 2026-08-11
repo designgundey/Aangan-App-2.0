@@ -1,0 +1,115 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  Badge,
+  Body,
+  Card,
+  Monogram,
+  PrimaryButton,
+  Screen,
+  Slab,
+  Touch,
+  Txt,
+} from '@/components';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+import { colors, radius } from '@/theme';
+
+/** Provider account — plan, business details and the switch back to tourist mode. */
+export default function ProviderAccount() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state, setMode } = useStore();
+  const provider = state.provider;
+
+  const rows = [
+    { key: 'lang', label: t('rowLanguage'), value: '›' },
+    { key: 'payout', label: t('rowPayout'), value: `${provider?.upi ?? ''} ›` },
+    { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
+    { key: 'help', label: t('rowHelp'), value: '›' },
+  ];
+
+  return (
+    <Screen>
+      <Body bottomPad={24} contentContainerStyle={{ paddingTop: 16 }}>
+        <View style={styles.identity}>
+          <Monogram letter={state.user.monogram} size={62} corner={22} fontSize={24} />
+          <View style={{ flex: 1 }}>
+            <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
+              {state.user.name}
+            </Txt>
+            <Txt size={12} color={colors.textMuted}>
+              {state.user.phone}
+            </Txt>
+          </View>
+          <Badge label={t('verified')} />
+        </View>
+
+        <View style={styles.planCard}>
+          <View style={{ flex: 1 }}>
+            <Slab size={10} color={colors.sage} letterSpacing={1}>
+              {t('providerPlanLabel')}
+            </Slab>
+            <Txt font="displayBold" size={15} color={colors.lime} style={{ marginTop: 4 }}>
+              ₹99/year · {provider?.planActive ? 'active' : 'inactive'}
+            </Txt>
+            <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
+              {provider?.businessName}
+            </Txt>
+          </View>
+        </View>
+
+        <Card style={styles.rows}>
+          {rows.map((row, i) => (
+            <Touch
+              key={row.key}
+              accessibilityRole="button"
+              accessibilityLabel={row.label}
+              style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
+            >
+              <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
+                {row.label}
+              </Txt>
+              <Txt
+                font={row.tone ? 'bodyBold' : 'body'}
+                size={12}
+                color={row.tone ?? colors.textFaint}
+              >
+                {row.value}
+              </Txt>
+            </Touch>
+          ))}
+        </Card>
+
+        <View style={{ marginTop: 16 }}>
+          <PrimaryButton
+            label={t('switchToTourist')}
+            onPress={() => {
+              setMode('tourist');
+              router.replace('/(tourist)/home');
+            }}
+          />
+        </View>
+      </Body>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  planCard: {
+    marginTop: 14,
+    backgroundColor: colors.ink,
+    borderRadius: radius.card,
+    paddingHorizontal: 17,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  rows: { marginTop: 11, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+});

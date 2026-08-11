@@ -1,0 +1,84 @@
+import React from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+
+import { colors } from '@/theme';
+
+import { Txt } from './Txt';
+
+const STRIPE = 11;
+
+/**
+ * The diagonally-striped photo placeholder from the design (`.ph`).
+ * Swap these for <Image> once real photography lands — the `label` prop
+ * documents what shot belongs in each slot.
+ */
+export function Placeholder({
+  label,
+  height,
+  width,
+  radius = 0,
+  style,
+}: {
+  label?: string;
+  height: number;
+  width?: number | `${number}%`;
+  radius?: number;
+  style?: ViewStyle;
+}) {
+  const diagonal = Math.ceil(
+    Math.sqrt(height * height + (typeof width === 'number' ? width * width : 420 * 420))
+  );
+  const count = Math.ceil((diagonal * 2) / STRIPE);
+
+  return (
+    <View
+      style={[
+        styles.base,
+        { height, borderRadius: radius },
+        width != null ? { width } : { alignSelf: 'stretch' },
+        style,
+      ]}
+    >
+      <View style={[StyleSheet.absoluteFill, styles.stripeLayer]} pointerEvents="none">
+        <View style={[styles.rotor, { width: diagonal * 2, height: diagonal * 2 }]}>
+          {Array.from({ length: count }).map((_, i) => (
+            <View key={i} style={[styles.stripe, { width: STRIPE }]} />
+          ))}
+        </View>
+      </View>
+      {label ? (
+        <View style={styles.chip}>
+          <Txt mono size={10} color={colors.textMono}>
+            {label}
+          </Txt>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    backgroundColor: colors.phB,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  stripeLayer: { alignItems: 'center', justifyContent: 'center' },
+  rotor: {
+    flexDirection: 'row',
+    transform: [{ rotate: '45deg' }],
+  },
+  stripe: {
+    height: '100%',
+    backgroundColor: colors.phA,
+    marginRight: STRIPE,
+  },
+  chip: {
+    backgroundColor: 'rgba(255,255,255,0.78)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    maxWidth: '86%',
+  },
+});

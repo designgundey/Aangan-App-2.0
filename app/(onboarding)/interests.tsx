@@ -1,0 +1,126 @@
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { Card, PrimaryButton, Screen, Tag, Touch, Txt } from '@/components';
+import { INTERESTS } from '@/data/content';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+import { colors, radius } from '@/theme';
+
+const MIN_PICKS = 3;
+
+/** 0C · PICK YOUR VIBE (PERSONALIZATION) */
+export default function InterestsScreen() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { setInterests, setUser } = useStore();
+  const [picked, setPicked] = useState<string[]>(['nature', 'food', 'culture']);
+
+  const toggle = (id: string) =>
+    setPicked((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
+
+  const finish = () => {
+    setInterests(picked);
+    setUser({ onboarded: true });
+    router.replace('/(tourist)/home');
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Tag label={t('interestsTag')} />
+        <Txt font="displayBlack" size={28} lineHeight={31} style={styles.title}>
+          {t('interestsTitle')}
+        </Txt>
+        <Txt size={13} color={colors.textMuted} style={{ marginTop: 6 }}>
+          {t('interestsSubtitle')}
+        </Txt>
+
+        <View style={styles.grid}>
+          {INTERESTS.map((item) => {
+            const on = picked.includes(item.id);
+            return (
+              <Touch
+                key={item.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={item.title}
+                onPress={() => toggle(item.id)}
+                style={styles.cell}
+              >
+                <Card style={[styles.tile, on && styles.tileOn]}>
+                  <Txt size={22}>{item.emoji}</Txt>
+                  <Txt
+                    font="bodyBold"
+                    size={14}
+                    color={on ? colors.cream : colors.text}
+                    style={{ marginTop: 8 }}
+                  >
+                    {item.title}
+                  </Txt>
+                  <Txt
+                    size={11}
+                    color={on ? colors.textOnDarkMuted : colors.textFaint}
+                    style={{ marginTop: 2 }}
+                  >
+                    {item.meta}
+                  </Txt>
+                </Card>
+              </Touch>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Txt size={12.5} color={colors.textMuted}>
+          {picked.length} {t('interestsPicked')}
+        </Txt>
+        <PrimaryButton
+          label={`${t('interestsCta')} →`}
+          onPress={finish}
+          disabled={picked.length < MIN_PICKS}
+          style={{ flex: 1 }}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 30,
+    paddingBottom: 16,
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+  },
+  title: { marginTop: 12, letterSpacing: -0.6 },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 20,
+    marginHorizontal: -5.5,
+  },
+  cell: { width: '50%', paddingHorizontal: 5.5, paddingBottom: 11 },
+  tile: {
+    borderRadius: radius.cardSm,
+    paddingHorizontal: 15,
+    paddingVertical: 16,
+    minHeight: 118,
+  },
+  tileOn: { backgroundColor: colors.green, borderColor: colors.green },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 24,
+    paddingBottom: 30,
+    paddingTop: 8,
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+  },
+});

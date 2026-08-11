@@ -1,0 +1,114 @@
+import { StatusBar } from 'expo-status-bar';
+import React from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, contentMax, useLayout } from '@/theme';
+
+type Tone = 'light' | 'green' | 'ink';
+
+const TONE_BG: Record<Tone, string> = {
+  light: colors.bg,
+  green: colors.green,
+  ink: colors.ink,
+};
+
+/**
+ * Screen chrome: background tone, status-bar style and top safe-area padding.
+ * The design draws its own status bar inside a 390×844 frame; on device we let
+ * the real status bar show through and reserve the inset instead.
+ */
+export function Screen({
+  tone = 'light',
+  children,
+  style,
+  edges = 'top',
+}: {
+  tone?: Tone;
+  children: React.ReactNode;
+  style?: ViewStyle | ViewStyle[];
+  /** 'top' reserves the notch inset; 'none' lets content run under it (hero images). */
+  edges?: 'top' | 'none';
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { backgroundColor: TONE_BG[tone] }, style]}>
+      <StatusBar style={tone === 'light' ? 'dark' : 'light'} />
+      {edges === 'top' ? <View style={{ height: insets.top }} /> : null}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Centres a block of content and caps its width on tablet/desktop. On a phone
+ * it is a plain full-bleed View, so phone layouts are untouched.
+ */
+export function Container({
+  children,
+  max = contentMax,
+  padded = false,
+  style,
+}: {
+  children: React.ReactNode;
+  max?: number;
+  /** Apply the breakpoint's horizontal gutter. */
+  padded?: boolean;
+  style?: ViewStyle | ViewStyle[];
+}) {
+  const { gutter } = useLayout();
+  return (
+    <View
+      style={[
+        styles.container,
+        { maxWidth: max },
+        padded ? { paddingHorizontal: gutter } : null,
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Scrollable body with the design's gutter and tab-bar-safe padding. On wide
+ * viewports the content column is centred and capped rather than stretched.
+ */
+export function Body({
+  children,
+  style,
+  contentContainerStyle,
+  padded = true,
+  bottomPad = 24,
+  max = contentMax,
+  ...rest
+}: ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }) {
+  const { gutter, isWide } = useLayout();
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      {...rest}
+      style={[styles.body, style]}
+      contentContainerStyle={[
+        // Centring happens on the content container so the scrollbar stays at
+        // the window edge, the way a website behaves.
+        isWide ? styles.wideContent : null,
+        padded ? { paddingHorizontal: gutter } : null,
+        { paddingBottom: bottomPad },
+        isWide ? { maxWidth: max + (padded ? gutter * 2 : 0) } : null,
+        contentContainerStyle,
+      ]}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  body: { flex: 1 },
+  container: { width: '100%', alignSelf: 'center' },
+  wideContent: { width: '100%', alignSelf: 'center' },
+});

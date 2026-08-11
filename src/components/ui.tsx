@@ -1,0 +1,390 @@
+import * as Haptics from 'expo-haptics';
+import React from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewProps,
+  type ViewStyle,
+} from 'react-native';
+
+import { colors, radius, shadow } from '@/theme';
+
+import { Txt, type FontToken } from './Txt';
+
+/* ── Card ────────────────────────────────────────────────────────────────── */
+
+export function Card({ style, children, ...rest }: ViewProps) {
+  return (
+    <View {...rest} style={[styles.card, style]}>
+      {children}
+    </View>
+  );
+}
+
+/* ── Pressable wrapper with press feedback + haptics ─────────────────────── */
+
+export function Touch({
+  children,
+  style,
+  haptic = 'light',
+  onPress,
+  ...rest
+}: PressableProps & {
+  style?: StyleProp<ViewStyle>;
+  haptic?: 'light' | 'medium' | 'success' | 'none';
+}) {
+  return (
+    <Pressable
+      {...rest}
+      onPress={(e) => {
+        if (haptic !== 'none' && Platform.OS !== 'web') {
+          if (haptic === 'success') {
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } else {
+            void Haptics.impactAsync(
+              haptic === 'medium'
+                ? Haptics.ImpactFeedbackStyle.Medium
+                : Haptics.ImpactFeedbackStyle.Light
+            );
+          }
+        }
+        onPress?.(e);
+      }}
+      style={({ pressed }) => [style, pressed && styles.pressed]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+export function PrimaryButton({
+  label,
+  onPress,
+  background = colors.green,
+  color = colors.cream,
+  style,
+  size = 14.5,
+  disabled,
+  haptic = 'medium',
+}: {
+  label: string;
+  onPress?: () => void;
+  background?: string;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+  size?: number;
+  disabled?: boolean;
+  haptic?: 'light' | 'medium' | 'success' | 'none';
+}) {
+  return (
+    <Touch
+      onPress={disabled ? undefined : onPress}
+      haptic={disabled ? 'none' : haptic}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.btn, { backgroundColor: background }, disabled && styles.disabled, style]}
+    >
+      <Txt font="bodyBold" size={size} color={color} center>
+        {label}
+      </Txt>
+    </Touch>
+  );
+}
+
+export function SecondaryButton({
+  label,
+  onPress,
+  color = '#3C443E',
+  style,
+  size = 13,
+}: {
+  label: string;
+  onPress?: () => void;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+  size?: number;
+}) {
+  return (
+    <Touch
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.btn2, style]}
+    >
+      <Txt font="bodySemi" size={size} color={color} center>
+        {label}
+      </Txt>
+    </Touch>
+  );
+}
+
+/* ── Chips, tags, badges ─────────────────────────────────────────────────── */
+
+export function Chip({
+  label,
+  size = 11.5,
+  background = colors.greenTint,
+  color = colors.green,
+  style,
+}: {
+  label: string;
+  size?: number;
+  background?: string;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.chip, { backgroundColor: background }, style]}>
+      <Txt font="bodySemi" size={size} color={color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** The rotated lime "sticker" from the design (`.tag`). */
+export function Tag({
+  label,
+  background = colors.lime,
+  color = colors.limeInk,
+  size = 11,
+  style,
+}: {
+  label: string;
+  background?: string;
+  color?: string;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.tag, { backgroundColor: background }, style]}>
+      <Txt font="bodyBold" size={size} color={color} letterSpacing={0.66}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+export function Badge({
+  label,
+  background = colors.greenTint,
+  color = colors.green,
+  size = 10.5,
+  style,
+}: {
+  label: string;
+  background?: string;
+  color?: string;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.badge, { backgroundColor: background }, style]}>
+      <Txt font="bodyBold" size={size} color={color}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** Pill used for horizontal filter rows. */
+export function FilterPill({
+  label,
+  active,
+  onPress,
+  activeBackground = colors.ink,
+  activeColor = colors.cream,
+  onDark,
+  size = 12.5,
+}: {
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+  activeBackground?: string;
+  activeColor?: string;
+  onDark?: boolean;
+  size?: number;
+}) {
+  const bg = active ? activeBackground : onDark ? 'transparent' : colors.surface;
+  const fg = active ? activeColor : onDark ? colors.textOnDarkSoft : '#3C443E';
+  return (
+    <Touch
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
+      style={[
+        styles.pill,
+        { backgroundColor: bg },
+        !active && { borderWidth: 1, borderColor: onDark ? colors.onDarkLine : colors.border },
+      ]}
+    >
+      <Txt font={active ? 'bodyBold' : 'bodySemi'} size={size} color={fg}>
+        {label}
+      </Txt>
+    </Touch>
+  );
+}
+
+/* ── Avatar / monogram tile ──────────────────────────────────────────────── */
+
+export function Monogram({
+  letter,
+  size = 44,
+  background = colors.green,
+  color = colors.cream,
+  corner,
+  fontSize,
+  style,
+}: {
+  letter: string;
+  size?: number;
+  background?: string;
+  color?: string;
+  corner?: number;
+  fontSize?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: corner ?? Math.round(size * 0.34),
+          backgroundColor: background,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        style,
+      ]}
+    >
+      <Txt font="displayBold" size={fontSize ?? Math.round(size * 0.36)} color={color}>
+        {letter}
+      </Txt>
+    </View>
+  );
+}
+
+/* ── Small helpers ───────────────────────────────────────────────────────── */
+
+export function Row({ style, children, ...rest }: ViewProps) {
+  return (
+    <View {...rest} style={[styles.row, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function Rating({ value, size = 13, color = colors.green }: { value: number; size?: number; color?: string }) {
+  return (
+    <Txt font="bodyBold" size={size} color={color}>
+      ★ {value.toFixed(1)}
+    </Txt>
+  );
+}
+
+export function Price({
+  amount,
+  suffix,
+  size = 14,
+  color = colors.text,
+  font = 'displayBlack' as FontToken,
+}: {
+  amount: string;
+  suffix?: string;
+  size?: number;
+  color?: string;
+  font?: FontToken;
+}) {
+  return (
+    <Txt font={font} size={size} color={color}>
+      {amount}
+      {suffix ? (
+        <Txt font="bodyMedium" size={size * 0.75} color={colors.textFaint}>
+          {' '}
+          {suffix}
+        </Txt>
+      ) : null}
+    </Txt>
+  );
+}
+
+/** Progress track used in listing setup and driver seat fill. */
+export function ProgressBar({
+  value,
+  height = 5,
+  color = colors.green,
+  track = colors.border,
+}: {
+  value: number;
+  height?: number;
+  color?: string;
+  track?: string;
+}) {
+  const pct = Math.max(0, Math.min(1, value));
+  return (
+    <View style={{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height, borderRadius: height, backgroundColor: color }} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+  },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.995 }] },
+  btn: {
+    borderRadius: radius.chip,
+    paddingVertical: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btn2: {
+    borderRadius: radius.chip,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: { opacity: 0.45 },
+  chip: {
+    borderRadius: radius.chip,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    alignSelf: 'flex-start',
+  },
+  tag: {
+    borderRadius: radius.chip,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    alignSelf: 'flex-start',
+    transform: [{ rotate: '-2deg' }],
+  },
+  badge: {
+    borderRadius: radius.chip,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
+  },
+  pill: {
+    borderRadius: radius.chip,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  row: { flexDirection: 'row', alignItems: 'center' },
+});
+
+export { shadow };

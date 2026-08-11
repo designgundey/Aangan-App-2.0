@@ -1,0 +1,254 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  Badge,
+  Body,
+  Card,
+  Monogram,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+  Slab,
+  Txt,
+} from '@/components';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+import { colors, gutter, radius } from '@/theme';
+
+/** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
+export default function ProviderBookings() {
+  const { t } = useI18n();
+  const { state, pendingRequests, confirmBooking, declineBooking } = useStore();
+
+  const top = pendingRequests[0];
+  const confirmed = state.bookings.filter((b) => b.status === 'confirmed');
+
+  if (!top) {
+    return (
+      <Screen>
+        <View style={styles.header}>
+          <Slab color={colors.textMono} letterSpacing={1}>
+            {t('hostAppLabel')}
+          </Slab>
+          <Txt font="displayBlack" size={24} style={{ marginTop: 6, letterSpacing: -0.5 }}>
+            {t('navBookings')}
+          </Txt>
+        </View>
+        <Body bottomPad={24} contentContainerStyle={{ gap: 11, paddingTop: 14 }}>
+          <Card style={styles.emptyCard}>
+            <Txt size={13} color={colors.textMuted} center>
+              {t('noRequests')}
+            </Txt>
+          </Card>
+          {confirmed.map((b) => (
+            <ConfirmedRow key={b.id} title={b.title} subtitle={b.subtitle} amount={b.amount} code={b.code} />
+          ))}
+        </Body>
+      </Screen>
+    );
+  }
+
+  const guestName = 'Aanya Sharma';
+
+  return (
+    <Screen tone="green">
+      <View style={styles.greenHeader}>
+        <Slab color={colors.sage} letterSpacing={1}>
+          {t('hostAppLabel')} · {state.provider?.businessName}
+        </Slab>
+        <Txt
+          font="displayBlack"
+          size={24}
+          lineHeight={27}
+          color={colors.cream}
+          style={{ marginTop: 6 }}
+        >
+          {t('newBookingRequest')}
+        </Txt>
+      </View>
+
+      {/* Push notification preview */}
+      <View style={styles.push}>
+        <View style={styles.pushMark}>
+          <Txt font="displayBlack" size={13} color={colors.limeInk}>
+            1D
+          </Txt>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt font="bodyBold" size={12.5} color={colors.cream}>
+            {t('pushNow')}
+          </Txt>
+          <Txt size={12} color={colors.textOnDarkSoft} numberOfLines={2}>
+            {guestName.split(' ')[0]} {t('wantsToBook')} {top.room ?? top.title}, {top.dates}
+          </Txt>
+        </View>
+      </View>
+
+      {/* Sheet */}
+      <View style={styles.sheet}>
+        <Body bottomPad={16} padded={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+          <View style={styles.guestRow}>
+            <Monogram
+              letter="A"
+              size={46}
+              corner={16}
+              fontSize={16}
+              background={colors.ink}
+              color={colors.cream}
+            />
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={15}>
+                {guestName}
+              </Txt>
+              <Txt size={12} color={colors.textMuted}>
+                {t('passMember')} · 2 {t('pastStays')} · ★ 5.0 {t('guestRating')}
+              </Txt>
+            </View>
+          </View>
+
+          <Card style={styles.detailCard}>
+            <DetailRow label={t('dates')} value={`${top.dates} · 2 ${t('nights')}`} />
+            <DetailRow label={t('guests')} value={`${top.guests ?? 2} ${t('adults')}`} />
+            <DetailRow label={t('room')} value={top.room ?? '—'} />
+            <View style={styles.detailDivider} />
+            <View style={styles.detailRow}>
+              <Txt size={12.5} color={colors.textMuted}>
+                {t('youEarn')}
+              </Txt>
+              <Txt font="displayBlack" size={15} color={colors.green}>
+                ₹{top.amount.toLocaleString('en-IN')} · {t('payAtStayShort')}
+              </Txt>
+            </View>
+          </Card>
+
+          {top.message ? (
+            <Card style={styles.messageCard}>
+              <Slab size={10}>MESSAGE</Slab>
+              <Txt size={13} color={colors.textBody} style={{ marginTop: 4 }}>
+                &ldquo;{top.message}&rdquo;
+              </Txt>
+            </Card>
+          ) : null}
+
+          <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
+            {t('confirmNote')}
+          </Txt>
+        </Body>
+
+        <View style={styles.sheetFooter}>
+          <PrimaryButton
+            label={t('confirmBooking')}
+            haptic="success"
+            onPress={() => confirmBooking(top.id)}
+          />
+          <View style={styles.footerRow}>
+            <SecondaryButton label={t('suggestDates')} style={{ flex: 1 }} />
+            <SecondaryButton
+              label={t('decline')}
+              color={colors.danger}
+              style={{ flex: 1 }}
+              onPress={() => declineBooking(top.id)}
+            />
+          </View>
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.detailRow}>
+      <Txt size={12.5} color={colors.textMuted}>
+        {label}
+      </Txt>
+      <Txt font="bodyBold" size={12.5} style={{ flex: 1 }} numberOfLines={1}>
+        {'  '}
+        {value}
+      </Txt>
+    </View>
+  );
+}
+
+function ConfirmedRow({
+  title,
+  subtitle,
+  amount,
+  code,
+}: {
+  title: string;
+  subtitle: string;
+  amount: number;
+  code?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <Card style={styles.confirmedCard}>
+      <View style={styles.confirmedTop}>
+        <Badge label={t('statusConfirmed')} />
+        {code ? (
+          <Txt mono size={10.5} color={colors.textFaint}>
+            {code}
+          </Txt>
+        ) : null}
+      </View>
+      <Txt font="displayBold" size={15} style={{ marginTop: 8 }}>
+        {title}
+      </Txt>
+      <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+        {subtitle} · ₹{amount.toLocaleString('en-IN')}
+      </Txt>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: gutter, paddingTop: 12 },
+  greenHeader: { paddingHorizontal: gutter, paddingTop: 14 },
+  push: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    backgroundColor: colors.onDarkGlass,
+    borderWidth: 1,
+    borderColor: 'rgba(244,241,231,0.2)',
+    borderRadius: radius.cardSm,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pushMark: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheet: {
+    flex: 1,
+    marginHorizontal: 16,
+    marginTop: 16,
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingTop: 20,
+  },
+  guestRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  detailCard: { marginTop: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, gap: 8 },
+  detailDivider: {
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderTopColor: colors.border,
+  },
+  messageCard: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  sheetFooter: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 8, gap: 10 },
+  footerRow: { flexDirection: 'row', gap: 10 },
+  emptyCard: { paddingHorizontal: 16, paddingVertical: 24 },
+  confirmedCard: { paddingHorizontal: 16, paddingVertical: 14 },
+  confirmedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});

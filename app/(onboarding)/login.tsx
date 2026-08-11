@@ -1,0 +1,353 @@
+import { useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { isApiEnabled } from '@/api/client';
+import { sendOtp, verifyOtp } from '@/api/endpoints';
+import { Card, PrimaryButton, Screen, Slab, Txt } from '@/components';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+import { colors, formMax, radius } from '@/theme';
+
+/** Local development access code. It is never accepted by a production build. */
+const DEV_OTP = '0000';
+
+/** 0B · LOGIN — MOBILE + OTP */
+export default function LoginScreen() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { setUser, syncBookings } = useStore();
+
+  const live = isApiEnabled();
+  const devOtpEnabled = __DEV__;
+  const otpLength = devOtpEnabled ? DEV_OTP.length : live ? 6 : 4;
+
+  const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
+  const [phone, setPhone] = useState(live ? '' : '98832 41067');
+  const [name, setName] = useState('');
+  const [otp, setOtp] = useState('');
+  const [countdown, setCountdown] = useState(live ? 0 : 24);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Populated when the server runs in mock-OTP mode, so a dev never has to
+  // guess the code.
+  const [mockOtp, setMockOtp] = useState<string | null>(null);
+  const otpRef = useRef<TextInput>(null);
+
+  const digits = phone.replace(/\D/g, '');
+  const phoneValid = digits.length === 10;
+  const otpValid = otp.length === otpLength;
+  const e164 = `+91${digits}`;
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [countdown]);
+
+  const formatPhone = (raw: string) => {
+    const d = raw.replace(/\D/g, '').slice(0, 10);
+    return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
+  };
+
+  const requestCode = async () => {
+    if (!phoneValid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await sendOtp(e164);
+      setMockOtp(res.mock_otp ?? null);
+      setPhase('otp');
+      setCountdown(30);
+      setOtp('');
+      setTimeout(() => otpRef.current?.focus(), 250);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!otpValid || !phoneValid || busy) return;
+
+    if (!live) {
+      setUser({ phone: `+91 ${formatPhone(phone)}` });
+      router.push('/(onboarding)/interests');
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await verifyOtp({
+        phone: e164,
+        // The development backend's mock universal OTP remains server-side.
+        // Mapping the app's temporary 0000 code here keeps the convenience
+        // out of production builds and never exposes a bypass in the API.
+        otp: devOtpEnabled && otp === DEV_OTP ? '123456' : otp,
+        // Only consulted for a phone number the backend has never seen.
+        name: name.trim() || 'Guest',
+      });
+      setUser({ name: res.user.name, phone: res.user.phone });
+      // Anything booked on a previous device shows up straight away.
+      await syncBookings().catch(() => {});
+      router.push('/(onboarding)/interests');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const askingForPhone = phase === 'phone';
+
+  return (
+    <Screen>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.mark}>
+            <Txt font="displayBlack" size={22} color={colors.cream}>
+              1D
+            </Txt>
+          </View>
+
+          <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
+            {t('loginTitle')}
+          </Txt>
+          <Txt size={13} color={colors.textMuted} style={{ marginTop: 8 }}>
+            {askingForPhone ? t('loginSubtitle') : `${t('otpSentTo')} +91 ${formatPhone(phone)}`}
+          </Txt>
+
+          <View style={styles.phoneRow}>
+            <Card style={styles.codeBox}>
+              <Txt font="bodyBold" size={15}>
+                🇮🇳 +91
+              </Txt>
+            </Card>
+            <Card style={styles.phoneBox}>
+              <TextInput
+                value={phone}
+                onChangeText={(v) => setPhone(formatPhone(v))}
+                keyboardType="number-pad"
+                textContentType="telephoneNumber"
+                maxLength={11}
+                editable={askingForPhone || !live}
+                placeholder="00000 00000"
+                placeholderTextColor={colors.textFaint}
+                accessibilityLabel="Mobile number"
+                style={styles.phoneInput}
+              />
+            </Card>
+          </View>
+
+          {live && askingForPhone ? (
+            <Card style={styles.nameBox}>
+              <Slab size={9.5}>{t('nameForSignup')}</Slab>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder={t('nameForSignupHint')}
+                placeholderTextColor={colors.textFaint}
+                accessibilityLabel={t('nameForSignup')}
+                style={styles.nameInput}
+              />
+            </Card>
+          ) : null}
+
+          {!askingForPhone ? (
+            <>
+              <Slab style={{ marginTop: 26, letterSpacing: 1 }}>
+                {t('otpLabel', { count: otpLength })}
+              </Slab>
+
+              <Pressable style={styles.otpRow} onPress={() => otpRef.current?.focus()}>
+                {Array.from({ length: otpLength }).map((_, i) => {
+                  const filled = i < otp.length;
+                  return (
+                    <Card
+                      key={i}
+                      style={[styles.otpBox, otpLength > 4 && styles.otpBoxSmall, filled && styles.otpBoxFilled]}
+                    >
+                      <Txt font="displayBlack" size={otpLength > 4 ? 18 : 22}>
+                        {otp[i] ?? ''}
+                      </Txt>
+                    </Card>
+                  );
+                })}
+                <TextInput
+                  ref={otpRef}
+                  value={otp}
+                  onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, otpLength))}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  maxLength={otpLength}
+                  accessibilityLabel="One time code"
+                  style={styles.hiddenInput}
+                />
+              </Pressable>
+
+              <View style={styles.resendRow}>
+                <Txt size={12.5} color={colors.textMuted}>
+                  {t('otpResendPrompt')}{' '}
+                </Txt>
+                {countdown > 0 ? (
+                  <Txt font="bodyBold" size={12.5} color={colors.green}>
+                    {t('otpResendIn')} 0:{String(countdown).padStart(2, '0')}
+                  </Txt>
+                ) : (
+                  <Pressable
+                    onPress={() => (live ? void requestCode() : setCountdown(24))}
+                    accessibilityRole="button"
+                  >
+                    <Txt font="bodyBold" size={12.5} color={colors.green}>
+                      {t('otpResend')}
+                    </Txt>
+                  </Pressable>
+                )}
+              </View>
+
+              {live ? (
+                <Pressable
+                  onPress={() => {
+                    setPhase('phone');
+                    setOtp('');
+                    setError(null);
+                  }}
+                  accessibilityRole="button"
+                  style={{ marginTop: 12 }}
+                >
+                  <Txt font="bodySemi" size={12.5} color={colors.green}>
+                    ← {t('changeNumber')}
+                  </Txt>
+                </Pressable>
+              ) : null}
+
+              {devOtpEnabled ? (
+                <Pressable
+                  onPress={() => setOtp(DEV_OTP)}
+                  style={styles.hint}
+                  accessibilityRole="button"
+                >
+                  <Txt mono size={10} color={colors.textFaint}>
+                    DEVELOPMENT · TAP TO FILL {DEV_OTP}
+                  </Txt>
+                </Pressable>
+              ) : mockOtp ? (
+                <Pressable
+                  onPress={() => setOtp(mockOtp)}
+                  style={styles.hint}
+                  accessibilityRole="button"
+                >
+                  <Txt mono size={10} color={colors.textFaint}>
+                    MOCK MODE · TAP TO FILL {mockOtp}
+                  </Txt>
+                </Pressable>
+              ) : !live ? (
+                <Pressable
+                  onPress={() => setOtp(DEV_OTP)}
+                  style={styles.hint}
+                  accessibilityRole="button"
+                >
+                  <Txt mono size={10} color={colors.textFaint}>
+                    PROTOTYPE · TAP TO FILL {DEV_OTP}
+                  </Txt>
+                </Pressable>
+              ) : null}
+            </>
+          ) : null}
+
+          {error ? (
+            <Txt size={12.5} color={colors.danger} style={{ marginTop: 16 }}>
+              {error}
+            </Txt>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={
+              busy
+                ? askingForPhone
+                  ? t('sending')
+                  : t('verifying')
+                : askingForPhone
+                  ? t('sendCode')
+                  : t('verifyContinue')
+            }
+            onPress={askingForPhone ? requestCode : submit}
+            disabled={busy || (askingForPhone ? !phoneValid : !otpValid || !phoneValid)}
+          />
+          <Txt size={12} color={colors.textFaint} center style={{ marginTop: 12 }}>
+            {t('legal')}
+          </Txt>
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingHorizontal: 26,
+    paddingTop: 34,
+    paddingBottom: 16,
+    width: '100%',
+    maxWidth: formMax,
+    alignSelf: 'center',
+  },
+  mark: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.avatar,
+    backgroundColor: colors.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-4deg' }],
+  },
+  title: { marginTop: 18, letterSpacing: -0.6 },
+  phoneRow: { flexDirection: 'row', gap: 10, marginTop: 22 },
+  codeBox: { paddingHorizontal: 14, paddingVertical: 15, justifyContent: 'center' },
+  phoneBox: { flex: 1, paddingHorizontal: 16, justifyContent: 'center' },
+  phoneInput: {
+    fontFamily: 'Instrument_700Bold',
+    fontSize: 15,
+    letterSpacing: 0.6,
+    color: colors.text,
+    paddingVertical: 15,
+  },
+  nameBox: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 11 },
+  nameInput: {
+    fontFamily: 'Instrument_500Medium',
+    fontSize: 15,
+    color: colors.text,
+    paddingVertical: 6,
+  },
+  otpRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  otpBox: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
+  otpBoxSmall: { width: 46, height: 54 },
+  otpBoxFilled: { borderColor: colors.green, borderWidth: 2 },
+  hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
+  resendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  hint: { marginTop: 18, alignSelf: 'flex-start' },
+  footer: {
+    paddingHorizontal: 26,
+    paddingBottom: 30,
+    paddingTop: 8,
+    width: '100%',
+    maxWidth: formMax,
+    alignSelf: 'center',
+  },
+});
