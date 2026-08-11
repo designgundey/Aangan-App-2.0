@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 import type { ErrorDTO } from './types';
 
@@ -28,7 +30,13 @@ let tokenLoaded = false;
 export async function getToken(): Promise<string | null> {
   if (tokenLoaded) return tokenCache;
   try {
-    tokenCache = await AsyncStorage.getItem(TOKEN_KEY);
+    // Keychain (iOS) / Keystore (Android) keeps a bearer token out of the
+    // app's ordinary async-storage database. SecureStore has no web backend,
+    // so the browser uses the existing storage fallback.
+    tokenCache =
+      Platform.OS === 'web'
+        ? await AsyncStorage.getItem(TOKEN_KEY)
+        : await SecureStore.getItemAsync(TOKEN_KEY);
   } catch {
     tokenCache = null;
   }
@@ -40,8 +48,14 @@ export async function setToken(token: string | null): Promise<void> {
   tokenCache = token;
   tokenLoaded = true;
   try {
-    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
-    else await AsyncStorage.removeItem(TOKEN_KEY);
+    if (Platform.OS === 'web') {
+      if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
+      else await AsyncStorage.removeItem(TOKEN_KEY);
+    } else if (token) {
+      await SecureStore.setItemAsync(TOKEN_KEY, token);
+    } else {
+      await SecureStore.deleteItemAsync(TOKEN_KEY);
+    }
   } catch {
     /* a device that can't persist the token still works for this session */
   }
