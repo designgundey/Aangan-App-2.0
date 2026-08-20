@@ -6,8 +6,10 @@ import type {
   ListingDTO,
   OtpSendResponse,
   OtpVerifyResponse,
+  KycDocDTO,
   ProviderDTO,
   ProviderInboxDTO,
+  ProviderProfileDTO,
   ReviewDTO,
   ReviewSummaryDTO,
   RouteEstimateDTO,
@@ -223,6 +225,109 @@ export function payProviderRegistration(providerId: string) {
 /** Bookings against every listing this provider owns, with the guest's contact details. */
 export function providerBookings(signal?: AbortSignal) {
   return api.get<ProviderInboxDTO>('/api/bookings/provider', { auth: true, signal });
+}
+
+/**
+ * Accepts a booking request. Host or admin only.
+ *
+ * Accepting is not confirming — payment still confirms. What it does is take the dates off the
+ * market unconditionally, where a pending booking only holds them for the checkout window.
+ */
+export async function acceptBooking(id: string): Promise<BookingDTO> {
+  const res = await api.patch<{ booking: BookingDTO }>(`/api/bookings/${id}/confirm`, undefined, {
+    auth: true,
+  });
+  return res.booking;
+}
+
+/** The onboarding checklist and KYC state the website's provider dashboard shows. */
+export function providerProfile(signal?: AbortSignal) {
+  return api.get<ProviderProfileDTO>('/api/providers/me/profile', { auth: true, signal });
+}
+
+export async function kycDocuments(signal?: AbortSignal): Promise<KycDocDTO[]> {
+  const res = await api.get<{ documents: KycDocDTO[] }>('/api/providers/me/kyc', {
+    auth: true,
+    signal,
+  });
+  return res.documents ?? [];
+}
+
+/**
+ * Uploads or replaces one KYC document. `file` is a `data:<mime>;base64,…` URL.
+ *
+ * The server checks the declared type against the file's actual magic bytes and caps it at 5 MB,
+ * so a mismatch or an oversized scan comes back as a 400 with a usable message rather than a
+ * silent failure. A 503 means the storage backend is down — not the provider's fault, and worth
+ * saying so rather than implying their document was rejected.
+ */
+export async function uploadKycDocument(input: {
+  doc_type: string;
+  file: string;
+  filename: string;
+}): Promise<KycDocDTO> {
+  const res = await api.post<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
+    auth: true,
+  });
+  return res.document;
+}
+
+export function deleteKycDocument(docType: string) {
+  return api.delete<{ ok: boolean }>(`/api/providers/me/kyc/${docType}`, { auth: true });
+}
+
+/* ── Listing management ──────────────────────────────────────────────────── */
+
+/**
+ * Creates a listing owned by the caller's provider profile.
+ *
+ * `provider_id` is deliberately not sent: the server resolves it from the bearer token for
+ * anyone who is not an admin, so a client cannot file a listing under someone else's provider.
+ * `spot` is admin-only and will 403 — those are curated editorial content, not a business.
+ */
+export async function createListing(input: {
+  title: string;
+  type: BusinessType;
+  description: string;
+  location: string;
+  price?: number;
+  image?: string;
+  tags?: string[];
+  latitude?: number | null;
+  longitude?: number | null;
+  extras?: Record<string, unknown>;
+}): Promise<ListingDTO> {
+  const res = await api.post<{ item: ListingDTO }>('/api/listings', input, { auth: true });
+  return res.item;
+}
+
+/** `type` is absent by design — the server refuses to re-type a listing after it exists. */
+export async function updateListing(
+  id: string,
+  patch: {
+    title?: string;
+    description?: string;
+    location?: string;
+    price?: number;
+    image?: string;
+    tags?: string[];
+    extras?: Record<string, unknown>;
+  }
+): Promise<ListingDTO> {
+  const res = await api.patch<{ item: ListingDTO }>(`/api/listings/${id}`, patch, { auth: true });
+  return res.item;
+}
+
+export function deleteListing(id: string) {
+  return api.delete<{ ok: boolean }>(`/api/listings/${id}`, { auth: true });
+}
+
+/** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
+export async function uploadListingImage(file: string, filename: string): Promise<string> {
+  const res = await api.post<{ url: string }>('/api/listings/upload', { file, filename }, {
+    auth: true,
+  });
+  return res.url;
 }
 
 /* ── Favorites ───────────────────────────────────────────────────────────── */

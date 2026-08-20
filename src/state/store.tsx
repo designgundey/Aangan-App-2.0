@@ -20,7 +20,14 @@ import { refundFor, type Fare, type RefundQuote } from '@/data/search';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
-export type BookingStatus = 'pending' | 'confirmed' | 'declined' | 'ticket' | 'cancelled';
+export type BookingStatus =
+  | 'pending'
+  /** The host said yes. Still unpaid, so still not confirmed. */
+  | 'accepted'
+  | 'confirmed'
+  | 'declined'
+  | 'ticket'
+  | 'cancelled';
 export type BookingType = 'stay' | 'ride' | 'walk';
 
 export type Booking = {
@@ -238,6 +245,8 @@ function mapStatus(status: string): BookingStatus {
   switch (status) {
     case 'confirmed':
       return 'confirmed';
+    case 'accepted':
+      return 'accepted';
     case 'cancelled':
       return 'cancelled';
     case 'pending_payment':
@@ -434,8 +443,11 @@ type StoreValue = {
   bookViaApi: (input: BookingInput) => Promise<Booking>;
   /** Replaces local bookings with the signed-in user's from the backend. */
   syncBookings: () => Promise<void>;
-  /** Provider confirms — unlocks the code and notifies the tourist. */
-  confirmBooking: (id: string) => void;
+  /**
+   * The host accepts a request. Resolves once the server has it; rejects if it refused, so the
+   * screen can say why rather than showing an acceptance that never happened.
+   */
+  confirmBooking: (id: string) => Promise<void>;
   declineBooking: (id: string) => void;
   /** Cancels and returns what the guest gets back under the rate's policy. */
   cancelBooking: (id: string) => RefundQuote;
@@ -549,13 +561,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const confirmBooking = useCallback(
-    (id: string) => {
+  /**
+   * The host accepting a request.
+   *
+   * Against a backend this is PATCH /bookings/:id/confirm, which moves the row to `accepted` —
+   * the host has agreed and the dates are now held unconditionally, but the guest still has to
+   * pay before it is `confirmed`. Locally (the seed-content demo) it confirms outright, which is
+   * what the prototype always did and what makes a one-person demo possible.
+   */
+  const confirmBooking = useCallback<StoreValue['confirmBooking']>(
+    async (id) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
         delete timers.current[id];
       }
+
+      if (isApiEnabled() && stateRef.current.signedIn && !id.startsWith('b-')) {
+        const dto = await apiEndpoints.acceptBooking(id);
+        dispatch({
+          type: 'setBookingStatus',
+          payload: { id, status: mapStatus(dto.status) },
+        });
+        return;
+      }
+
       const code = bookingCode();
       dispatch({ type: 'setBookingStatus', payload: { id, status: 'confirmed', code } });
     },

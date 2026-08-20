@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -12,6 +12,7 @@ import {
   Slab,
   Txt,
 } from '@/components';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -26,6 +27,9 @@ export default function ProviderBookings() {
   useEffect(() => {
     if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
   }, [usingApi, state.signedIn, syncProviderInbox]);
+
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   const top = pendingRequests[0];
   const confirmed = state.providerLive
@@ -58,6 +62,23 @@ export default function ProviderBookings() {
   }
 
   const guestName = top.guestName ?? top.providerName;
+
+  const accept = async () => {
+    setAcceptError(null);
+    setAccepting(true);
+    try {
+      await confirmBooking(top.id);
+      if (state.providerLive) await syncProviderInbox().catch(() => {});
+    } catch (err) {
+      // A 409 here means the nights went to someone else while the request sat in the inbox —
+      // worth saying plainly, because the host's next move is to tell the guest, not retry.
+      setAcceptError(
+        err instanceof ApiError && err.isConflict ? t('bookDatesGoneBody') : (err as Error).message
+      );
+    } finally {
+      setAccepting(false);
+    }
+  };
 
   return (
     <Screen tone="green">
@@ -146,21 +167,24 @@ export default function ProviderBookings() {
 
         <View style={styles.sheetFooter}>
           {/*
-            A booking turns `confirmed` server-side only when the ₹1 commission settles against
-            it, which happens on the guest's side — there is no provider confirm endpoint. So
-            against a real backend this button would lie, and it says what is actually true
-            instead. Locally (the demo path) it still confirms, as it always did.
+            Accepting moves the booking to `accepted` server-side and takes the dates off the
+            market. It does NOT confirm it — payment still does that, on the guest's side — so
+            the copy below the button says what the host is actually agreeing to.
           */}
-          {state.providerLive ? (
-            <Txt size={12} lineHeight={18} color={colors.textMuted} center>
-              {t('awaitingGuestPayment')}
+          <PrimaryButton
+            label={accepting ? t('acceptingRequest') : t('acceptRequest')}
+            haptic="success"
+            disabled={accepting}
+            onPress={accept}
+          />
+          {acceptError ? (
+            <Txt size={11.5} lineHeight={17} color={colors.danger} center style={{ marginTop: 8 }}>
+              {acceptError}
             </Txt>
           ) : (
-            <PrimaryButton
-              label={t('confirmBooking')}
-              haptic="success"
-              onPress={() => confirmBooking(top.id)}
-            />
+            <Txt size={11.5} lineHeight={17} color={colors.textFaint} center style={{ marginTop: 8 }}>
+              {t('acceptedAwaitingPayment')}
+            </Txt>
           )}
           <View style={styles.footerRow}>
             <SecondaryButton label={t('suggestDates')} style={{ flex: 1 }} />

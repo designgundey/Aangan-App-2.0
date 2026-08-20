@@ -42,7 +42,13 @@ export type ListingDTO = {
 };
 
 /** Backend booking lifecycle. Confirmation is driven by the payments flow. */
-export type BookingStatusDTO = 'pending_payment' | 'confirmed' | 'cancelled' | string;
+export type BookingStatusDTO =
+  | 'pending_payment'
+  /** The host has agreed to take it. Not confirmed — payment is still what confirms. */
+  | 'accepted'
+  | 'confirmed'
+  | 'cancelled'
+  | string;
 
 /** POST /api/bookings → { booking: BookingDTO } */
 export type BookingDTO = {
@@ -58,6 +64,8 @@ export type BookingDTO = {
   status: BookingStatusDTO;
   created_at: string;
   confirmed_at?: string | null;
+  /** When the host accepted. Null on an instant booking, which no host ever saw. */
+  accepted_at?: string | null;
   /** Only present on GET /api/bookings/me. */
   listing?: ListingDTO | null;
 };
@@ -135,8 +143,47 @@ export type ProviderBookingDTO = BookingDTO & {
 /** GET /api/bookings/provider */
 export type ProviderInboxDTO = {
   items: ProviderBookingDTO[];
-  stats: { total: number; confirmed: number; pending: number; revenue: number };
+  /** `pending` is what still needs the host; `accepted` is waiting on the guest to pay. */
+  stats: {
+    total: number;
+    confirmed: number;
+    pending: number;
+    accepted: number;
+    revenue: number;
+  };
   listings: Partial<ListingDTO>[];
+};
+
+/** A KYC document as the provider sees their own. The file itself is never returned. */
+export type KycDocDTO = {
+  id: string;
+  doc_type: string;
+  status: string;
+  rejection_reason: string | null;
+  uploaded_at: string;
+  reviewed_at: string | null;
+};
+
+/**
+ * One row of the onboarding checklist. `kind` is what makes it actionable: a 'kyc' row's `key`
+ * IS the doc_type to upload, while a 'profile' row is fixed by editing the listing instead.
+ */
+export type ChecklistItemDTO = {
+  key: string;
+  label: string;
+  kind: 'profile' | 'kyc';
+  required: boolean;
+  state: 'missing' | 'in_review' | 'done' | 'rejected';
+};
+
+/** GET /api/providers/me/profile — the onboarding checklist the website shows. */
+export type ProviderProfileDTO = {
+  provider_id: string;
+  business_type: string;
+  completion_percent: number;
+  kyc_status: string;
+  checklist: ChecklistItemDTO[];
+  documents: KycDocDTO[];
 };
 
 /** A row from GET /api/reviews/listing/:listingId */

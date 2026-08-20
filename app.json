@@ -43,7 +43,13 @@
           "resizeMode": "contain"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "1 Darjeeling uses your photos so you can add pictures to a listing you host."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

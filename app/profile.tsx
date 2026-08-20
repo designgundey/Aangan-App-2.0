@@ -79,9 +79,15 @@ export default function ProfileScreen() {
               {state.user.phone} · {state.user.city}
             </Txt>
           </View>
-          <Txt size={16} color={colors.textFaint}>
-            ✎
-          </Txt>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('editProfile')}
+            onPress={() => router.push('/edit-profile')}
+          >
+            <Txt size={16} color={colors.textFaint}>
+              ✎
+            </Txt>
+          </Touch>
         </View>
 
         {/* Pass card */}

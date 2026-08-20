@@ -13,14 +13,14 @@ import { useStore } from '@/state/store';
  * This is the real inbox: GET /api/bookings/provider, with the guest's name and phone attached
  * and the same revenue stats the website's dashboard shows.
  *
- * One thing it deliberately does not offer is confirming. The backend has no confirm endpoint —
- * a booking becomes `confirmed` when the ₹1 commission settles against it, on the guest's side.
- * Declining is a cancellation, which the provider *is* permitted to do, and that is wired.
+ * Accepting a request goes through PATCH /bookings/:id/confirm, which moves it to `accepted` and
+ * takes the dates off the market. It does not confirm the booking — payment still does that — so
+ * an accepted row sits in its own column until the guest pays.
  */
 
 const EMPTY: ProviderInboxDTO = {
   items: [],
-  stats: { total: 0, confirmed: 0, pending: 0, revenue: 0 },
+  stats: { total: 0, confirmed: 0, pending: 0, accepted: 0, revenue: 0 },
   listings: [],
 };
 
