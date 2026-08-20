@@ -21,8 +21,10 @@ import { colors, fontFor, fonts, gutter, radius } from '@/theme';
 export default function ProfileScreen() {
   const router = useRouter();
   const { t, lang, setLang } = useI18n();
-  const { state, setMode } = useStore();
+  const { state, setMode, signOut, deleteAccount, usingApi } = useStore();
   const [langOpen, setLangOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const confirmedTrips = state.bookings.filter(
     (b) => b.status === 'confirmed' || b.status === 'ticket'
@@ -36,10 +38,32 @@ export default function ProfileScreen() {
       tone: colors.orange,
     },
     { key: 'lang', label: t('rowLanguage'), value: `${LANGUAGE_META[lang].nativeName} ›`, tone: colors.green },
-    { key: 'saved', label: t('rowSaved'), value: '12 ›' },
+    // The count is the account's, not a number typed into the mock.
+    { key: 'saved', label: t('rowSaved'), value: `${state.savedIds.length} ›` },
     { key: 'reviews', label: t('rowReviews'), value: '›' },
     { key: 'help', label: t('rowHelp'), value: '›' },
   ];
+
+  const onSignOut = async () => {
+    setBusy(true);
+    try {
+      await signOut();
+      router.replace('/(tourist)/home');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onDelete = async () => {
+    setBusy(true);
+    try {
+      await deleteAccount();
+      setConfirmDelete(false);
+      router.replace('/(tourist)/home');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Screen>
@@ -152,7 +176,67 @@ export default function ProfileScreen() {
             </Txt>
           </View>
         </Touch>
+
+        {/* Account — only meaningful against a backend, so hidden on seed content. */}
+        {usingApi && state.signedIn ? (
+          <View style={styles.account}>
+            <Touch accessibilityRole="button" onPress={onSignOut} disabled={busy}>
+              <Txt font="bodyBold" size={13} color={colors.green} center>
+                {t('signOut')}
+              </Txt>
+            </Touch>
+            <Touch
+              accessibilityRole="button"
+              onPress={() => setConfirmDelete(true)}
+              disabled={busy}
+            >
+              <Txt size={12} color={colors.textFaint} center>
+                {t('deleteAccount')}
+              </Txt>
+            </Touch>
+          </View>
+        ) : null}
       </Body>
+
+      {/* Deleting takes the account's listings, bookings and payments with it, so it asks. */}
+      <Modal
+        visible={confirmDelete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmDelete(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setConfirmDelete(false)}>
+          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+            <Txt font="displayBold" size={17}>
+              {t('deleteAccountTitle')}
+            </Txt>
+            <Txt size={13} lineHeight={20} color={colors.textBody} style={{ marginTop: 8 }}>
+              {t('deleteAccountBody')}
+            </Txt>
+            <View style={{ marginTop: 18, gap: 10 }}>
+              <Touch
+                accessibilityRole="button"
+                onPress={onDelete}
+                disabled={busy}
+                style={styles.deleteBtn}
+              >
+                <Txt font="bodyBold" size={13.5} color={colors.surface} center>
+                  {busy ? t('deletingAccount') : t('deleteAccountConfirm')}
+                </Txt>
+              </Touch>
+              <Touch
+                accessibilityRole="button"
+                onPress={() => setConfirmDelete(false)}
+                disabled={busy}
+              >
+                <Txt font="bodySemi" size={13} color={colors.textMuted} center>
+                  {t('cancel')}
+                </Txt>
+              </Touch>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Language picker */}
       <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)}>
@@ -264,4 +348,11 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   langRowActive: { borderColor: colors.green, backgroundColor: colors.greenTint },
+  account: { marginTop: 22, gap: 14, paddingBottom: 6 },
+  deleteBtn: {
+    backgroundColor: colors.danger,
+    borderRadius: radius.tile,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+  },
 });

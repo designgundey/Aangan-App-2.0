@@ -6,8 +6,18 @@
  * place the two shapes meet, so a backend field rename lands in one file.
  */
 
-/** `type` discriminator on a listing row. */
-export type ListingType = 'homestay' | 'driver' | 'shop' | 'cafe' | 'event' | 'spot';
+/**
+ * `type` discriminator on a listing row — the full set the backend accepts, matching
+ * LISTING_TYPES in `backend/src/routes/listings.ts`.
+ */
+export type ListingType =
+  | 'homestay'
+  | 'driver'
+  | 'shop'
+  | 'cafe'
+  | 'event'
+  | 'spot'
+  | 'biodiversity';
 
 /** GET /api/listings → { items: ListingDTO[] } */
 export type ListingDTO = {
@@ -52,6 +62,11 @@ export type BookingDTO = {
   listing?: ListingDTO | null;
 };
 
+/**
+ * The auth routes answer with the user row straight out of Drizzle, whose keys are the schema's
+ * property names — so this one type is camelCase while every other DTO here is snake_case. It
+ * looks inconsistent because the backend is; mirroring it is the whole point of this file.
+ */
 export type UserDTO = {
   id: string;
   phone: string;
@@ -60,7 +75,11 @@ export type UserDTO = {
   email: string | null;
   language: string | null;
   avatar: string | null;
-  provider_paid?: boolean;
+  createdAt: string;
+  /** True once the ₹99 provider registration has settled. Exempts them from the support fee. */
+  providerPaid?: boolean;
+  /** ISO expiry of the ₹12 support fee. null = never paid. Active while it is in the future. */
+  supportExpiresAt?: string | null;
 };
 
 /** POST /api/auth/otp/send */
@@ -79,6 +98,92 @@ export type OtpVerifyResponse = {
   user: UserDTO;
 };
 
+/**
+ * Business types a user may onboard as themselves. `spot`, `event` and `biodiversity` are
+ * admin-seeded and the onboarding route rejects them — this mirrors KYC_REQUIREMENTS.
+ */
+export type BusinessType = 'homestay' | 'driver' | 'shop' | 'cafe';
+
+/** A provider's lifecycle. Only `active` can be paid out or take bookings. */
+export type ProviderStatus = 'pending_payment' | 'active' | 'suspended' | string;
+
+/** POST /api/providers/onboard and GET /api/providers/me → { provider } */
+export type ProviderDTO = {
+  id: string;
+  user_id: string;
+  business_name: string;
+  business_type: string;
+  description: string;
+  location: string;
+  latitude: number | null;
+  longitude: number | null;
+  contact_phone: string;
+  price_from: number;
+  images: string[];
+  extras: Record<string, unknown>;
+  status: ProviderStatus;
+  kyc_status?: string;
+  created_at?: string;
+};
+
+/** A booking as the provider sees it — with the guest's contact attached. */
+export type ProviderBookingDTO = BookingDTO & {
+  customer: { name: string; phone: string } | null;
+  listing: Partial<ListingDTO> | null;
+};
+
+/** GET /api/bookings/provider */
+export type ProviderInboxDTO = {
+  items: ProviderBookingDTO[];
+  stats: { total: number; confirmed: number; pending: number; revenue: number };
+  listings: Partial<ListingDTO>[];
+};
+
+/** A row from GET /api/reviews/listing/:listingId */
+export type ReviewDTO = {
+  id: string;
+  listing_id: string;
+  user_id: string;
+  rating: number;
+  comment: string | null;
+  author_name: string | null;
+  created_at: string;
+  updated_at: string | null;
+};
+
+/** The aggregate that comes back alongside the rows. */
+export type ReviewSummaryDTO = { count: number; average: number };
+
+/** GET /api/weather?location= — camelCase, like the user row. */
+export type WeatherDTO = {
+  location: string;
+  name: string;
+  altitude: string;
+  temp: number;
+  condition: string;
+  humidity: number;
+  wind: string;
+  /** How likely Kanchenjunga is to be visible: 'clear' | 'partial' | 'misty'. */
+  kanchenjungaIndex: string;
+  sunriseTime: string;
+};
+
+/** GET /api/routes/estimate?from=&to= */
+export type RouteEstimateDTO = {
+  from: string;
+  to: string;
+  distanceKm: number;
+  durationHours: number;
+  minFare: number;
+  maxFare: number;
+  hatchbackFare: number;
+  suvFare: number;
+  routeNote: string;
+  terrainDifficulty: string;
+  /** How many drivers are listed on the platform right now, not on this route. */
+  driverCount: number;
+};
+
 /** PATCH /api/bookings/:id/cancel */
 export type CancelResponse = {
   booking: BookingDTO;
@@ -86,5 +191,9 @@ export type CancelResponse = {
   refunded: boolean;
 };
 
-/** Every error route returns `{ detail }`. */
-export type ErrorDTO = { detail: string };
+/**
+ * Every error route returns `{ detail }`. A few also carry a machine-readable `code` — the one
+ * that matters to this app is `support_required` on a 402, which the client keys on rather than
+ * matching the prose.
+ */
+export type ErrorDTO = { detail: string; code?: string };

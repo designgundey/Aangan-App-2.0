@@ -21,6 +21,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { ApiError } from '@/api/client';
 import { useStay } from '@/data/useStays';
 import {
   cancellationLabel,
@@ -59,6 +60,23 @@ export default function BookScreen() {
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Set when the server says these nights went to someone else — the form can't be retried. */
+  const [datesGone, setDatesGone] = useState(false);
+
+  /**
+   * This screen's own path, carried to /pass (and to login) so the guest lands back on the
+   * booking they were making rather than the home screen. Every search param is kept, not just
+   * the rate — dropping the dates would return them to an empty stay.
+   */
+  const here = useMemo(() => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (key === 'stayId' || value == null) return;
+      qs.set(key, Array.isArray(value) ? value[0] : String(value));
+    });
+    const suffix = qs.toString();
+    return `/book/${params.stayId}${suffix ? `?${suffix}` : ''}`;
+  }, [params]);
 
   if (!stay) {
     return (
@@ -98,8 +116,15 @@ export default function BookScreen() {
 
     // Browsing is free; booking is what the pass unlocks. That rule predates
     // this flow and still holds, so the CTA diverts rather than failing.
+    // `next` brings the guest straight back here once the ₹12 has settled.
     if (!state.hasPass) {
-      router.push('/pass');
+      router.push(`/pass?next=${encodeURIComponent(here)}`);
+      return;
+    }
+
+    // Booking against the server needs an account; the pass is bought against one too.
+    if (usingApi && !state.signedIn) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
       return;
     }
 
@@ -140,7 +165,20 @@ export default function BookScreen() {
             : `/request-sent/${booking.id}`
         );
       } catch (err) {
-        setSubmitError((err as Error).message);
+        // Three failures deserve more than the server's sentence in a red line.
+        if (err instanceof ApiError && err.isSupportRequired) {
+          // The guest cannot pay from here, so send them where they can — and bring them back.
+          router.push(`/pass?next=${encodeURIComponent(here)}`);
+        } else if (err instanceof ApiError && err.isConflict) {
+          // Someone else took these nights while this screen was open. Sending them back to the
+          // stay is the only useful move: the dates on this screen can no longer be booked.
+          setSubmitError(t('bookDatesGoneBody'));
+          setDatesGone(true);
+        } else if (err instanceof ApiError && err.isAuth) {
+          router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
+        } else {
+          setSubmitError((err as Error).message);
+        }
       } finally {
         setSubmitting(false);
       }
@@ -293,8 +331,12 @@ export default function BookScreen() {
   const cta = (
     <View>
       <PrimaryButton
-        label={submitting ? t('booking') : ctaLabel}
-        onPress={submit}
+        label={
+          datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
+        }
+        // Once the nights are gone, the only useful action is picking new ones — so the button
+        // stops being "book" and becomes the way back to the stay.
+        onPress={datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
         disabled={submitting}
         haptic="success"
       />

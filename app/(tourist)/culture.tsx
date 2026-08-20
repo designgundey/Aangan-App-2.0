@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Placeholder, Screen, Slab, Touch, Txt } from '@/components';
 import { CULTURE_EVENT, CULTURE_TILES } from '@/data/content';
+import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { colors, gutter, radius } from '@/theme';
 
@@ -12,9 +13,32 @@ export default function CultureScreen() {
   const router = useRouter();
   const { t } = useI18n();
 
-  const pairs: (typeof CULTURE_TILES)[number][][] = [];
-  for (let i = 0; i < CULTURE_TILES.length; i += 2) {
-    pairs.push(CULTURE_TILES.slice(i, i + 2));
+  // Curated spots and events, straight off the backend — the spots feed keeps the admin's own
+  // featured-first ordering, which is the whole point of curating it there.
+  const { items: spots, live: spotsLive } = useListings('spot', { limit: 12 });
+  const { items: events, live: eventsLive } = useListings('event', { limit: 4 });
+
+  const tiles = spotsLive
+    ? spots.slice(0, 6).map((dto) => ({
+        id: dto.id,
+        title: dto.title,
+        meta: dto.location,
+        photoLabel: dto.title,
+      }))
+    : CULTURE_TILES;
+
+  const featured = eventsLive && events[0] ? events[0] : null;
+  const event = featured
+    ? {
+        label: (featured.tags?.[0] ?? 'ON NOW').toUpperCase(),
+        title: featured.title,
+        meta: featured.location,
+      }
+    : CULTURE_EVENT;
+
+  const pairs: (typeof tiles)[number][][] = [];
+  for (let i = 0; i < tiles.length; i += 2) {
+    pairs.push(tiles.slice(i, i + 2));
   }
 
   return (
@@ -31,7 +55,7 @@ export default function CultureScreen() {
       <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
         <View style={styles.event}>
           <Slab color="#FFE3C4" letterSpacing={0.84}>
-            {CULTURE_EVENT.label}
+            {event.label}
           </Slab>
           <Txt
             font="displayBlack"
@@ -40,11 +64,11 @@ export default function CultureScreen() {
             color={colors.surface}
             style={{ marginTop: 4 }}
           >
-            {CULTURE_EVENT.title}
+            {event.title}
           </Txt>
           <View style={[styles.rowBetween, { marginTop: 10 }]}>
             <Txt size={11.5} color="#FFE3C4" style={{ flex: 1 }}>
-              {CULTURE_EVENT.meta}
+              {event.meta}
             </Txt>
             <View style={styles.whitePill}>
               <Txt font="bodyBold" size={12} color={colors.orange}>

@@ -16,6 +16,7 @@ import {
   Txt,
 } from '@/components';
 import { AMENITIES } from '@/data/content';
+import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
 import {
   formatDateLong,
@@ -27,6 +28,7 @@ import {
   toSearchParams,
   queryFromParams,
 } from '@/data/search';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
@@ -36,9 +38,11 @@ export default function StayDetail() {
   const params = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, toggleSaved, usingApi } = useStore();
   const { isDesktop } = useLayout();
-  const [saved, setSaved] = useState(false);
+  // Saving lives on the server now, so the heart reflects the account rather than this screen.
+  const saved = state.savedIds.includes(params.id);
+  const { reviews, summary } = useReviews(params.id);
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
@@ -47,6 +51,24 @@ export default function StayDetail() {
   // Null until the guest picks; the lead rate stands in meanwhile, so the
   // selection survives the listing arriving asynchronously.
   const [rateId, setRateId] = useState<string | null>(null);
+
+  /**
+   * Saving is gated behind the support fee and behind having an account, exactly like booking.
+   * Rather than let the heart fail silently, route to whichever of the two is missing.
+   */
+  const onToggleSave = () => {
+    const here = `/stay/${params.id}`;
+    if (usingApi && !state.signedIn) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
+      return;
+    }
+    void toggleSaved(params.id).catch((err) => {
+      if (err instanceof ApiError && err.isSupportRequired) {
+        router.push(`/pass?next=${encodeURIComponent(here)}`);
+      }
+      // Any other failure has already rolled the heart back — nothing more to say here.
+    });
+  };
 
   if (loading && !stay) {
     return (
@@ -141,6 +163,37 @@ export default function StayDetail() {
           </View>
         ))}
       </View>
+
+      {/* What guests actually wrote. The star average above was already live; this is the text. */}
+      {reviews.length > 0 ? (
+        <View style={styles.reviews}>
+          <Slab size={10} letterSpacing={0.8}>
+            {t('reviews')}
+          </Slab>
+          {reviews.slice(0, 3).map((r) => (
+            <Card key={r.id} style={styles.reviewCard}>
+              <View style={styles.reviewTop}>
+                <Txt font="bodyBold" size={13} style={{ flex: 1 }}>
+                  {r.author_name || t('reviewAnonymous')}
+                </Txt>
+                <Txt font="bodyBold" size={12.5} color={colors.green}>
+                  ★ {r.rating}
+                </Txt>
+              </View>
+              {r.comment ? (
+                <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 5 }}>
+                  {r.comment}
+                </Txt>
+              ) : null}
+            </Card>
+          ))}
+          {summary && summary.count > 3 ? (
+            <Txt size={11.5} color={colors.textFaint}>
+              {t('reviewsMore', { count: summary.count - 3 })}
+            </Txt>
+          ) : null}
+        </View>
+      ) : null}
 
       <Card style={styles.hostCard}>
         <Monogram
@@ -317,8 +370,9 @@ export default function StayDetail() {
           </Touch>
           <Touch
             accessibilityRole="button"
-            accessibilityLabel={saved ? 'Remove from saved' : 'Save this stay'}
-            onPress={() => setSaved((s) => !s)}
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? t('unsaveStay') : t('saveStay')}
+            onPress={onToggleSave}
             style={[styles.heroBtn, { right: 18 }]}
           >
             <Txt size={15} color={saved ? colors.orange : colors.text}>
@@ -381,6 +435,9 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   ratingBlock: { alignItems: 'flex-end' },
+  reviews: { marginTop: 18, gap: 8 },
+  reviewCard: { paddingHorizontal: 14, paddingVertical: 12 },
+  reviewTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   chipRow: { flexDirection: 'row', gap: 7, marginTop: 12, flexWrap: 'wrap' },
   amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   amenity: {

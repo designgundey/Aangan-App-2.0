@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import {
   Body,
@@ -13,7 +13,9 @@ import {
   Tag,
   Txt,
 } from '@/components';
+import { listingsToPlaces } from '@/api/adapt';
 import { PLACES, type Place } from '@/data/content';
+import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { colors, gutter, radius } from '@/theme';
 
@@ -28,7 +30,11 @@ export default function EatShopScreen() {
     { id: 'shop', label: t('tabShops') },
   ];
 
-  const list = PLACES.filter((p) => p.category === cat);
+  // Cafés and restaurants both live under the backend's `cafe` type; shops under `shop`.
+  const { items, loading, error, live } = useListings(cat === 'shop' ? 'shop' : 'cafe');
+  const source = live ? listingsToPlaces(items) : PLACES;
+
+  const list = source.filter((p) => p.category === cat);
   const hero = list.find((p) => p.featured);
   const rest = list.filter((p) => !p.featured);
 
@@ -52,6 +58,16 @@ export default function EatShopScreen() {
       </View>
 
       <Body bottomPad={30} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
+        {loading && list.length === 0 ? (
+          <ActivityIndicator color={colors.green} style={{ marginTop: 18 }} />
+        ) : null}
+
+        {!loading && list.length === 0 ? (
+          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 18 }}>
+            {error ? t('placesUnavailable') : t('placesEmpty')}
+          </Txt>
+        ) : null}
+
         {hero ? (
           <Card style={styles.hero}>
             <View>

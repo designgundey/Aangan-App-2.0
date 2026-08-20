@@ -1,11 +1,18 @@
 import { api, setToken } from './client';
 import type {
   BookingDTO,
+  BusinessType,
   CancelResponse,
   ListingDTO,
   OtpSendResponse,
   OtpVerifyResponse,
+  ProviderDTO,
+  ProviderInboxDTO,
+  ReviewDTO,
+  ReviewSummaryDTO,
+  RouteEstimateDTO,
   UserDTO,
+  WeatherDTO,
 } from './types';
 
 /* ── Auth ────────────────────────────────────────────────────────────────── */
@@ -31,6 +38,27 @@ export function me() {
 
 export async function signOut() {
   await setToken(null);
+}
+
+/* ── Account ─────────────────────────────────────────────────────────────── */
+
+/** Only `name`, `email`, `language` and `avatar` are writable — the server ignores the rest. */
+export async function updateProfile(patch: {
+  name?: string;
+  email?: string;
+  language?: string;
+  avatar?: string;
+}): Promise<UserDTO> {
+  const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
+  return res.user;
+}
+
+/**
+ * Irreversible. The server also deletes the account's listings, bookings and payments, so the
+ * caller should confirm first and sign out straight after.
+ */
+export function deleteAccount() {
+  return api.delete<{ deleted: boolean }>('/api/users/me', { auth: true });
 }
 
 /* ── Listings ────────────────────────────────────────────────────────────── */
@@ -137,6 +165,121 @@ export async function payFixedFlow(flow: PaymentFlow, referenceId: string): Prom
     );
   }
   await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });
+}
+
+/**
+ * Buys the ₹12 annual platform support fee — the "tourist pass".
+ *
+ * Until this settles the server refuses bookings, favourites and reviews with a 402 carrying
+ * `support_required`, so this is not an upsell: it is the gate on the whole tourist funnel. The
+ * reference for this flow is the payer's own user id, which is what the server checks against
+ * the bearer token before it will create the order.
+ */
+export function buySupportPass(userId: string) {
+  return payFixedFlow('platform_support', userId);
+}
+
+/* ── Providers ───────────────────────────────────────────────────────────── */
+
+/**
+ * Submits a provider profile.
+ *
+ * The row lands as `pending_payment`; it becomes `active` only once the ₹99 registration fee
+ * settles against it. Submitting again while still unpaid updates the existing draft rather than
+ * failing, so an interrupted signup can be resumed.
+ */
+export async function onboardProvider(input: {
+  business_name: string;
+  business_type: BusinessType;
+  description: string;
+  location: string;
+  contact_phone: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  price_from?: number;
+  images?: string[];
+  extras?: Record<string, unknown>;
+}): Promise<ProviderDTO> {
+  const res = await api.post<{ provider: ProviderDTO }>('/api/providers/onboard', input, {
+    auth: true,
+  });
+  return res.provider;
+}
+
+/** The caller's provider profile, or null if they have never onboarded. */
+export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | null> {
+  const res = await api.get<{ provider: ProviderDTO | null }>('/api/providers/me', {
+    auth: true,
+    signal,
+  });
+  return res.provider ?? null;
+}
+
+/** The ₹99 registration fee. Settling it is what flips a provider to `active`. */
+export function payProviderRegistration(providerId: string) {
+  return payFixedFlow('provider_registration', providerId);
+}
+
+/** Bookings against every listing this provider owns, with the guest's contact details. */
+export function providerBookings(signal?: AbortSignal) {
+  return api.get<ProviderInboxDTO>('/api/bookings/provider', { auth: true, signal });
+}
+
+/* ── Favorites ───────────────────────────────────────────────────────────── */
+
+/** The listings themselves, for the Saved screen. */
+export async function listFavorites(signal?: AbortSignal): Promise<ListingDTO[]> {
+  const res = await api.get<{ items: ListingDTO[] }>('/api/favorites', { auth: true, signal });
+  return res.items ?? [];
+}
+
+/** Just the ids — enough to render a filled or empty heart without fetching every listing. */
+export async function favoriteIds(signal?: AbortSignal): Promise<string[]> {
+  const res = await api.get<{ ids: string[] }>('/api/favorites/ids', { auth: true, signal });
+  return res.ids ?? [];
+}
+
+export function addFavorite(listingId: string) {
+  return api.post<{ ok: boolean }>('/api/favorites', { listing_id: listingId }, { auth: true });
+}
+
+export function removeFavorite(listingId: string) {
+  return api.delete<{ ok: boolean }>(`/api/favorites/${listingId}`, { auth: true });
+}
+
+/* ── Reviews ─────────────────────────────────────────────────────────────── */
+
+export function listingReviews(listingId: string, signal?: AbortSignal) {
+  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[] }>(
+    `/api/reviews/listing/${listingId}`,
+    { signal }
+  );
+}
+
+export async function postReview(input: {
+  listing_id: string;
+  rating: number;
+  comment?: string;
+}): Promise<ReviewDTO> {
+  const res = await api.post<{ review: ReviewDTO }>('/api/reviews', input, { auth: true });
+  return res.review;
+}
+
+export function deleteReview(id: string) {
+  return api.delete<{ ok: boolean }>(`/api/reviews/${id}`, { auth: true });
+}
+
+/* ── Conditions ──────────────────────────────────────────────────────────── */
+
+/** Weather for a named location — 'darjeeling', 'kalimpong', … Unknown names fall back. */
+export function weather(location: string, signal?: AbortSignal) {
+  return api.get<WeatherDTO>(`/api/weather?location=${encodeURIComponent(location)}`, { signal });
+}
+
+/** Shared-jeep and taxi fare bands between two named hubs. */
+export function routeEstimate(from: string, to: string, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ from, to });
+  return api.get<RouteEstimateDTO>(`/api/routes/estimate?${qs}`, { signal });
 }
 
 /* ── Health ──────────────────────────────────────────────────────────────── */

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -19,10 +19,18 @@ import { colors, gutter, radius } from '@/theme';
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
 export default function ProviderBookings() {
   const { t } = useI18n();
-  const { state, pendingRequests, confirmBooking, declineBooking } = useStore();
+  const { state, pendingRequests, confirmBooking, declineBooking, syncProviderInbox, usingApi } =
+    useStore();
+
+  // The inbox is the server's, once there is one to ask.
+  useEffect(() => {
+    if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
+  }, [usingApi, state.signedIn, syncProviderInbox]);
 
   const top = pendingRequests[0];
-  const confirmed = state.bookings.filter((b) => b.status === 'confirmed');
+  const confirmed = state.providerLive
+    ? state.providerRequests.filter((b) => b.status === 'confirmed')
+    : state.bookings.filter((b) => b.status === 'confirmed');
 
   if (!top) {
     return (
@@ -49,7 +57,7 @@ export default function ProviderBookings() {
     );
   }
 
-  const guestName = 'Aanya Sharma';
+  const guestName = top.guestName ?? top.providerName;
 
   return (
     <Screen tone="green">
@@ -90,7 +98,7 @@ export default function ProviderBookings() {
         <Body bottomPad={16} padded={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
           <View style={styles.guestRow}>
             <Monogram
-              letter="A"
+              letter={(guestName.trim()[0] ?? 'G').toUpperCase()}
               size={46}
               corner={16}
               fontSize={16}
@@ -102,7 +110,7 @@ export default function ProviderBookings() {
                 {guestName}
               </Txt>
               <Txt size={12} color={colors.textMuted}>
-                {t('passMember')} · 2 {t('pastStays')} · ★ 5.0 {t('guestRating')}
+                {top.guestPhone ?? t('passMember')}
               </Txt>
             </View>
           </View>
@@ -137,18 +145,33 @@ export default function ProviderBookings() {
         </Body>
 
         <View style={styles.sheetFooter}>
-          <PrimaryButton
-            label={t('confirmBooking')}
-            haptic="success"
-            onPress={() => confirmBooking(top.id)}
-          />
+          {/*
+            A booking turns `confirmed` server-side only when the ₹1 commission settles against
+            it, which happens on the guest's side — there is no provider confirm endpoint. So
+            against a real backend this button would lie, and it says what is actually true
+            instead. Locally (the demo path) it still confirms, as it always did.
+          */}
+          {state.providerLive ? (
+            <Txt size={12} lineHeight={18} color={colors.textMuted} center>
+              {t('awaitingGuestPayment')}
+            </Txt>
+          ) : (
+            <PrimaryButton
+              label={t('confirmBooking')}
+              haptic="success"
+              onPress={() => confirmBooking(top.id)}
+            />
+          )}
           <View style={styles.footerRow}>
             <SecondaryButton label={t('suggestDates')} style={{ flex: 1 }} />
             <SecondaryButton
               label={t('decline')}
               color={colors.danger}
               style={{ flex: 1 }}
-              onPress={() => declineBooking(top.id)}
+              onPress={() => {
+                declineBooking(top.id);
+                if (state.providerLive) void syncProviderInbox().catch(() => {});
+              }}
             />
           </View>
         </View>

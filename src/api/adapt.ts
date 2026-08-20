@@ -1,6 +1,8 @@
 import {
   AMENITIES,
   type AmenityId,
+  type Driver,
+  type Place,
   type PropertyType,
   type RoomRate,
   type Stay,
@@ -217,4 +219,90 @@ export function listingToStay(dto: ListingDTO): Stay {
 
 export function listingsToStays(items: ListingDTO[]): Stay[] {
   return items.map(listingToStay);
+}
+
+/* ── The other listing types ─────────────────────────────────────────────── */
+
+/**
+ * A stable colour per listing, so a driver's monogram doesn't change hue between renders or
+ * between devices. Picked from the brand palette rather than generated, because an arbitrary
+ * hash-to-hex lands outside the design system as often as not.
+ */
+const MONOGRAM_COLORS = ['#2C5E3B', '#E07B39', '#1E4029', '#A86416', '#B0483A'];
+
+function monogramColorFor(id: string): string {
+  let sum = 0;
+  for (let i = 0; i < id.length; i += 1) sum = (sum + id.charCodeAt(i)) % 9973;
+  return MONOGRAM_COLORS[sum % MONOGRAM_COLORS.length];
+}
+
+/** Reads a string off `extras`, which is free-form JSON on the listings table. */
+function extraString(dto: ListingDTO, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = dto.extras?.[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+function extraNumber(dto: ListingDTO, ...keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = dto.extras?.[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return undefined;
+}
+
+/**
+ * Backend `driver` listing → the app's Driver card.
+ *
+ * `departs` and `seatsLeft` come from `extras` when a provider published them and are otherwise
+ * left undefined — a shared jeep's schedule is not something the listings table models, and a
+ * made-up departure time is the kind of detail a guest would plan a morning around.
+ */
+export function listingToDriver(dto: ListingDTO): Driver {
+  const name = dto.title.trim();
+  return {
+    id: dto.id,
+    name,
+    vehicle: extraString(dto, 'vehicle', 'vehicle_type') ?? dto.tags?.[0] ?? 'Shared jeep',
+    monogram: (name[0] ?? 'D').toUpperCase(),
+    monogramColor: monogramColorFor(dto.id),
+    departs: extraString(dto, 'departs', 'departure', 'departure_time'),
+    seatsLeft: extraNumber(dto, 'seats_left', 'seatsLeft', 'seats'),
+    rating: dto.rating || 0,
+    fare: dto.price || 0,
+  };
+}
+
+export function listingsToDrivers(items: ListingDTO[]): Driver[] {
+  return items.map(listingToDriver);
+}
+
+/** Which Eat & shop bucket a listing belongs in. The backend has `cafe` and `shop`. */
+function placeCategory(dto: ListingDTO): Place['category'] {
+  if (dto.type === 'shop') return 'shop';
+  const haystack = `${dto.title} ${dto.description ?? ''} ${(dto.tags ?? []).join(' ')}`.toLowerCase();
+  return /restaurant|kitchen|diner|momo|thali|eatery/.test(haystack) ? 'restaurant' : 'cafe';
+}
+
+/** Backend `cafe` / `shop` listing → the app's Place card. */
+export function listingToPlace(dto: ListingDTO): Place {
+  const area = dto.location?.split(',')[0]?.trim() || dto.location || 'Darjeeling';
+  return {
+    id: dto.id,
+    name: dto.title,
+    meta: [area, dto.price ? `₹${dto.price} for two` : null].filter(Boolean).join(' · '),
+    rating: dto.rating || 0,
+    photoLabel: dto.title,
+    chips: (dto.tags ?? []).slice(0, 3),
+    category: placeCategory(dto),
+    // `featured` and `deal` are curation, and curation for these types lives on the website.
+    featured: dto.extras?.featured === true,
+    deal: extraString(dto, 'deal', 'offer'),
+  };
+}
+
+export function listingsToPlaces(items: ListingDTO[]): Place[] {
+  return items.map(listingToPlace);
 }

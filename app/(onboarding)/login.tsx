@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -24,7 +24,9 @@ const DEV_OTP = '0000';
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { setUser, syncBookings } = useStore();
+  const { setUser, startSession } = useStore();
+  /** Where to return after signing in, when a screen sent the guest here mid-flow. */
+  const { next } = useLocalSearchParams<{ next?: string }>();
 
   const live = isApiEnabled();
   const devOtpEnabled = __DEV__;
@@ -97,10 +99,12 @@ export default function LoginScreen() {
         // Only consulted for a phone number the backend has never seen.
         name: name.trim() || 'Guest',
       });
-      setUser({ name: res.user.name, phone: res.user.phone });
-      // Anything booked on a previous device shows up straight away.
-      await syncBookings().catch(() => {});
-      router.push('/(onboarding)/interests');
+      // Adopts the whole server user — id, role and pass expiry included — and pulls the
+      // account's bookings, so anything booked on the website or a previous device is there.
+      await startSession(res.user);
+      // A guest sent here mid-booking goes back to it; a first-time sign-in continues onboarding.
+      if (next) router.replace(next as never);
+      else router.push('/(onboarding)/interests');
     } catch (err) {
       setError((err as Error).message);
     } finally {

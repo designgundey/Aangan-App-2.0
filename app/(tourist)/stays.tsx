@@ -47,7 +47,9 @@ export default function StaysScreen() {
   // The phone sheet edits a draft so "Apply" is a real commit, not live-filtering.
   const [draft, setDraft] = useState<Filters>(filters);
 
-  const { stays, loading, error, reload } = useStays();
+  // The destination goes to the server; price, amenities and rating stay client-side because
+  // they are properties of a derived rate, which the listings feed knows nothing about.
+  const { stays, loading, error, reload } = useStays(query.dest || undefined);
   const results = useMemo(() => applyFilters(stays, query, filters), [stays, query, filters]);
   const activeCount = countActiveFilters(filters);
 

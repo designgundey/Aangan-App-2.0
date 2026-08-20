@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import {
   Body,
@@ -12,14 +12,36 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { listingsToDrivers } from '@/api/adapt';
 import { DRIVERS, type Driver } from '@/data/content';
+import { useListings } from '@/data/useListings';
+import { useRouteEstimate } from '@/data/useRouteEstimate';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
 
+/**
+ * The route this screen quotes. These strings are hub names the backend's estimator recognises —
+ * it normalises them, and falls back to a default band for a pair it does not know.
+ */
+const FROM_HUB = 'NJP Railway Station';
+const TO_HUB = 'Darjeeling Town (Chowk Bazaar / Clubside)';
+
 /** 04 · RIDES & LOCAL DRIVERS */
 export default function RidesScreen() {
   const { t } = useI18n();
+  // Live `driver` listings when a backend is configured; the bundled jeeps otherwise.
+  const { items, loading, error, live } = useListings('driver');
+  const drivers = live ? listingsToDrivers(items) : DRIVERS;
+
+  /**
+   * Fare bands for the route shown above the driver list. The backend owns the distance,
+   * duration and the hatchback/SUV split — the same numbers the website quotes — so the two
+   * cannot drift apart the way two hardcoded prices would.
+   */
+  const { estimate } = useRouteEstimate(FROM_HUB, TO_HUB);
+  const sharedFare = estimate ? estimate.minFare : 300;
+  const cabFare = estimate ? estimate.suvFare : 2500;
 
   return (
     <Screen>
@@ -34,7 +56,7 @@ export default function RidesScreen() {
               ●
             </Txt>
             <Txt font="bodySemi" size={13.5}>
-              NJP Railway Station
+              {FROM_HUB}
             </Txt>
           </View>
           <View style={styles.routeRow}>
@@ -42,7 +64,7 @@ export default function RidesScreen() {
               ▼
             </Txt>
             <Txt font="bodySemi" size={13.5}>
-              Darjeeling Mall Road
+              {TO_HUB}
             </Txt>
           </View>
         </Card>
@@ -50,11 +72,20 @@ export default function RidesScreen() {
         <View style={styles.modeRow}>
           <View style={styles.modeActive}>
             <Txt font="bodyBold" size={12.5} color={colors.cream} center>
-              {t('sharedJeep')} ₹300
+              {t('sharedJeep')} ₹{sharedFare.toLocaleString('en-IN')}
             </Txt>
           </View>
-          <SecondaryButton label={`${t('reserveCab')} ₹2,500`} style={{ flex: 1 }} />
+          <SecondaryButton
+            label={`${t('reserveCab')} ₹${cabFare.toLocaleString('en-IN')}`}
+            style={{ flex: 1 }}
+          />
         </View>
+
+        {estimate && estimate.distanceKm > 0 ? (
+          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 8 }}>
+            {estimate.distanceKm} km · {estimate.durationHours} hr · {estimate.routeNote}
+          </Txt>
+        ) : null}
       </View>
 
       <Slab style={styles.sectionLabel} letterSpacing={0.9}>
@@ -62,7 +93,17 @@ export default function RidesScreen() {
       </Slab>
 
       <Body bottomPad={20} contentContainerStyle={{ gap: 11 }}>
-        {DRIVERS.map((d) => (
+        {loading && drivers.length === 0 ? (
+          <ActivityIndicator color={colors.green} style={{ marginTop: 18 }} />
+        ) : null}
+
+        {error && drivers.length === 0 ? (
+          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 18 }}>
+            {t('driversUnavailable')}
+          </Txt>
+        ) : null}
+
+        {drivers.map((d) => (
           <DriverCard key={d.id} driver={d} />
         ))}
 
@@ -96,12 +137,17 @@ function DriverCard({ driver }: { driver: Driver }) {
       type: 'ride',
       subjectId: driver.id,
       title: `Shared jeep · NJP → Darjeeling`,
-      subtitle: `Sat 12 Apr, ${driver.departs} · ${driver.name} · 2 seats · ₹${driver.fare * 2}`,
+      subtitle: [
+        driver.departs ? `Sat 12 Apr, ${driver.departs}` : 'Sat 12 Apr',
+        driver.name,
+        '2 seats',
+        `₹${driver.fare * 2}`,
+      ].join(' · '),
       providerName: driver.name,
       providerFirstName: driver.name.split(' ')[0],
       amount: driver.fare * 2,
       guests: 2,
-      dates: `Sat 12 Apr · ${driver.departs}`,
+      dates: driver.departs ? `Sat 12 Apr · ${driver.departs}` : 'Sat 12 Apr',
     });
     router.push(`/request-sent/${booking.id}`);
   };
@@ -133,7 +179,13 @@ function DriverCard({ driver }: { driver: Driver }) {
             {driver.name} · {driver.vehicle}
           </Txt>
           <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 1 }}>
-            {driver.departs} · {driver.seatsLeft} {t('seatsLeft')} · ★ {driver.rating}
+            {[
+              driver.departs,
+              driver.seatsLeft != null ? `${driver.seatsLeft} ${t('seatsLeft')}` : null,
+              driver.rating ? `★ ${driver.rating}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Txt>
         </View>
         <Txt font="displayBlack" size={15} color={colors.green}>

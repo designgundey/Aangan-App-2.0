@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -9,9 +10,10 @@ import React, {
   useRef,
 } from 'react';
 
-import { isApiEnabled } from '@/api/client';
+import { ApiError, getToken, isApiEnabled } from '@/api/client';
 import * as apiEndpoints from '@/api/endpoints';
-import type { BookingDTO } from '@/api/types';
+import { formatPassExpiry, hasPassFor } from '@/api/support';
+import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { notifyBookingConfirmed } from '@/notifications/local';
 import { refundFor, type Fare, type RefundQuote } from '@/data/search';
@@ -54,6 +56,11 @@ export type Booking = {
   freeCancelHours?: number;
   cancelledAt?: number;
   refundAmount?: number;
+
+  /* ── provider view ───────────────────────────────────────────────────── */
+  /** The guest, as GET /api/bookings/provider reports them. Absent on the guest's own rows. */
+  guestName?: string;
+  guestPhone?: string;
 };
 
 export type AppNotification = {
@@ -70,24 +77,50 @@ export type AppNotification = {
 export type Mode = 'tourist' | 'provider';
 
 export type ProviderProfile = {
+  /**
+   * The backend's provider id. Absent on a profile that only exists on this device (the demo
+   * path). It is what the ₹99 registration payment is referenced against, so the plan cannot be
+   * activated server-side without it.
+   */
+  id?: string;
   role: ProviderRoleId;
   businessName: string;
   location: string;
   upi: string;
+  /** Mirrors `status === 'active'` on the server: the ₹99 registration has settled. */
   planActive: boolean;
+  /** The server's own word — 'pending_payment' | 'active' | 'suspended'. */
+  status?: string;
+  /** Where the KYC checklist stands. The app shows it; uploading is still web-only. */
+  kycStatus?: string;
 };
 
 export type User = {
+  /**
+   * The backend's user id. Empty until sign-in — and required before the pass can be bought,
+   * because `platform_support` is referenced by the payer's own id.
+   */
+  id: string;
   name: string;
   phone: string;
   city: string;
   monogram: string;
   interests: string[];
   onboarded: boolean;
+  /** Mirrors the server's column. Drives `hasPass` whenever a backend is configured. */
+  supportExpiresAt: string | null;
+  /** Server role — 'tourist' | 'provider' | 'admin'. Both of the latter skip the support fee. */
+  role: string;
+  /** True once the ₹99 provider registration settled, which also exempts the support fee. */
+  providerPaid: boolean;
 };
 
 export type State = {
   hydrated: boolean;
+  /** False until a stored session has been checked against the server (or ruled out). */
+  sessionChecked: boolean;
+  /** True while signed in to the backend. Always false when running on seed content. */
+  signedIn: boolean;
   user: User;
   hasPass: boolean;
   passUntil: string;
@@ -96,19 +129,32 @@ export type State = {
   bookings: Booking[];
   notifications: AppNotification[];
   referrals: number;
+  /** Listing ids the signed-in guest has saved. Mirrors GET /api/favorites/ids. */
+  savedIds: string[];
+  /** Bookings against this provider's listings, from GET /api/bookings/provider. */
+  providerRequests: Booking[];
+  providerStats: { total: number; confirmed: number; pending: number; revenue: number };
+  /** True once the provider inbox has been read from the server at least once. */
+  providerLive: boolean;
 };
 
 /* ── Initial state ───────────────────────────────────────────────────────── */
 
 const INITIAL: State = {
   hydrated: false,
+  sessionChecked: false,
+  signedIn: false,
   user: {
+    id: '',
     name: 'Aanya Sharma',
     phone: '+91 98832 41067',
     city: 'Kolkata',
     monogram: 'A',
     interests: [],
     onboarded: false,
+    supportExpiresAt: null,
+    role: 'tourist',
+    providerPaid: false,
   },
   hasPass: false,
   passUntil: '9 Nov 2027',
@@ -150,6 +196,10 @@ const INITIAL: State = {
     },
   ],
   referrals: 2,
+  savedIds: [],
+  providerRequests: [],
+  providerStats: { total: 0, confirmed: 0, pending: 0, revenue: 0 },
+  providerLive: false,
 };
 
 /* ── Actions ─────────────────────────────────────────────────────────────── */
@@ -159,6 +209,10 @@ type Action =
   | { type: 'setUser'; payload: Partial<User> }
   | { type: 'setInterests'; payload: string[] }
   | { type: 'buyPass' }
+  /** Adopts a user row from the server as the source of truth, pass status included. */
+  | { type: 'session'; payload: { user: UserDTO } }
+  | { type: 'sessionChecked' }
+  | { type: 'signOut' }
   | { type: 'setMode'; payload: Mode }
   | { type: 'setProvider'; payload: ProviderProfile | null }
   | { type: 'activatePlan' }
@@ -166,7 +220,13 @@ type Action =
   | { type: 'setBookingStatus'; payload: { id: string; status: BookingStatus; code?: string } }
   | { type: 'cancelBooking'; payload: { id: string; refund: number } }
   | { type: 'notify'; payload: AppNotification }
-  | { type: 'markAllRead' };
+  | { type: 'markAllRead' }
+  | { type: 'setSaved'; payload: string[] }
+  | {
+      type: 'providerInbox';
+      payload: { items: Booking[]; stats: State['providerStats'] };
+    }
+  | { type: 'toggleSaved'; payload: { id: string; on: boolean } };
 
 function bookingCode(): string {
   const n = Math.floor(1000 + Math.random() * 9000);
@@ -200,8 +260,56 @@ function reducer(state: State, action: Action): State {
     case 'setInterests':
       return { ...state, user: { ...state.user, interests: action.payload } };
 
+    // Only reached when no backend is configured — the seed-content demo path. With a server,
+    // the pass status arrives on the user row and 'session' below is what sets it.
     case 'buyPass':
       return { ...state, hasPass: true };
+
+    case 'session': {
+      const dto = action.payload.user;
+      const name = dto.name?.trim() || state.user.name;
+      return {
+        ...state,
+        signedIn: true,
+        sessionChecked: true,
+        user: {
+          ...state.user,
+          id: dto.id,
+          name,
+          phone: dto.phone || state.user.phone,
+          monogram: name.trim().charAt(0).toUpperCase() || 'A',
+          role: dto.role ?? 'tourist',
+          providerPaid: dto.providerPaid === true,
+          supportExpiresAt: dto.supportExpiresAt ?? null,
+        },
+        // The server's answer replaces whatever the device believed. That is the whole fix for
+        // a pass that used to be a local flag: it can now go false again if it lapsed.
+        hasPass: hasPassFor(dto),
+        passUntil: formatPassExpiry(dto.supportExpiresAt) ?? state.passUntil,
+      };
+    }
+
+    case 'sessionChecked':
+      return { ...state, sessionChecked: true };
+
+    case 'signOut':
+      return {
+        ...state,
+        signedIn: false,
+        sessionChecked: true,
+        user: { ...INITIAL.user, interests: state.user.interests, onboarded: state.user.onboarded },
+        hasPass: false,
+        passUntil: INITIAL.passUntil,
+        provider: null,
+        mode: 'tourist',
+        savedIds: [],
+        providerRequests: [],
+        providerStats: INITIAL.providerStats,
+        providerLive: false,
+        // Server-side bookings belong to the account that just left. Local-only rows (the seeded
+        // ticket, anything made before signing in) are the device's own and stay.
+        bookings: state.bookings.filter((b) => b.id.startsWith('b-') || b.id.startsWith('seed-')),
+      };
 
     case 'setMode':
       return { ...state, mode: action.payload };
@@ -259,6 +367,25 @@ function reducer(state: State, action: Action): State {
         notifications: state.notifications.map((n) => ({ ...n, unread: false })),
       };
 
+    case 'setSaved':
+      return { ...state, savedIds: action.payload };
+
+    case 'providerInbox':
+      return {
+        ...state,
+        providerRequests: action.payload.items,
+        providerStats: action.payload.stats,
+        providerLive: true,
+      };
+
+    case 'toggleSaved':
+      return {
+        ...state,
+        savedIds: action.payload.on
+          ? [...new Set([...state.savedIds, action.payload.id])]
+          : state.savedIds.filter((id) => id !== action.payload.id),
+      };
+
     default:
       return state;
   }
@@ -314,7 +441,38 @@ type StoreValue = {
   cancelBooking: (id: string) => RefundQuote;
   /** What a cancellation would refund right now, without performing it. */
   refundPreview: (booking: Booking) => RefundQuote;
-  buyPass: () => void;
+  /**
+   * Buys the ₹12 support pass against the backend, then adopts the server's answer. Rejects if
+   * the payment could not be taken, so the caller can show why rather than claiming success.
+   * With no backend configured it flips the local demo flag, as it always did.
+   */
+  buyPass: () => Promise<void>;
+  /** Re-reads the signed-in user from the server — pass status, role, name. */
+  refreshUser: () => Promise<void>;
+  /** Saves or unsaves a listing; resolves to the new state. Rejects (and reverts) on refusal. */
+  toggleSaved: (listingId: string) => Promise<boolean>;
+  /** Pulls the caller's provider profile from the server into `state.provider`. */
+  syncProvider: () => Promise<void>;
+  /** Pulls bookings made against this provider's listings. */
+  syncProviderInbox: () => Promise<void>;
+  /** Registers as a provider and settles the ₹99 fee, so the profile goes live. */
+  registerProvider: (input: {
+    role: ProviderRoleId;
+    businessName: string;
+    location: string;
+    upi: string;
+    description: string;
+    contactPhone: string;
+    priceFrom?: number;
+  }) => Promise<void>;
+  /** Pulls the saved-listing ids from the server. */
+  syncFavorites: () => Promise<void>;
+  /** Permanently deletes the account server-side, then signs out. */
+  deleteAccount: () => Promise<void>;
+  /** Adopts a freshly signed-in user and pulls their bookings. */
+  startSession: (user: UserDTO) => Promise<void>;
+  /** Ends the session, clears the stored token and drops server-owned state. */
+  signOut: () => Promise<void>;
   setMode: (mode: Mode) => void;
   setProvider: (p: ProviderProfile | null) => void;
   activatePlan: () => void;
@@ -382,6 +540,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       Object.values(pending).forEach(clearTimeout);
     };
   }, []);
+
 
   const notify = useCallback((n: Omit<AppNotification, 'id' | 'at' | 'unread'>) => {
     dispatch({
@@ -520,6 +679,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(timer);
         delete timers.current[id];
       }
+      // Declining is a cancellation server-side — the route accepts the listing's owner as well
+      // as the guest. There is no separate decline endpoint, and none is needed.
+      if (isApiEnabled() && stateRef.current.signedIn && !id.startsWith('b-')) {
+        void apiEndpoints.cancelBooking(id).catch(() => {
+          /* the next provider-inbox fetch is the source of truth */
+        });
+      }
       dispatch({ type: 'setBookingStatus', payload: { id, status: 'declined' } });
       notify({
         icon: '😔',
@@ -596,6 +762,242 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'hydrate', payload: { bookings: [...merged, ...localOnly] } });
   }, []);
 
+  /** Pulls the saved-listing ids for the signed-in guest. Cheap enough to run on every resume. */
+  const syncFavorites = useCallback(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const ids = await apiEndpoints.favoriteIds();
+    dispatch({ type: 'setSaved', payload: ids });
+  }, []);
+
+  /**
+   * Saves or unsaves a listing.
+   *
+   * Optimistic, because a heart that waits on a round trip feels broken — but the local change
+   * is rolled back if the server refuses, so the icon never claims something that did not
+   * happen. Saving is behind the support fee server-side, so a 402 reaches the caller intact
+   * and the screen sends the guest to the pass.
+   */
+  const toggleSaved = useCallback<StoreValue['toggleSaved']>(async (listingId) => {
+    const on = !stateRef.current.savedIds.includes(listingId);
+    dispatch({ type: 'toggleSaved', payload: { id: listingId, on } });
+
+    if (!isApiEnabled() || !stateRef.current.signedIn) return on;
+    try {
+      if (on) await apiEndpoints.addFavorite(listingId);
+      else await apiEndpoints.removeFavorite(listingId);
+    } catch (err) {
+      dispatch({ type: 'toggleSaved', payload: { id: listingId, on: !on } });
+      throw err;
+    }
+    return on;
+  }, []);
+
+  /**
+   * Pulls every booking made against this provider's listings.
+   *
+   * The guest's name and phone come attached, which is the point: a host confirming a stay needs
+   * to reach the person arriving. Amounts come from the listing's flat price times nights, since
+   * the itemised fare only ever existed on the guest's device.
+   */
+  const syncProviderInbox = useCallback<StoreValue['syncProviderInbox']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const res = await apiEndpoints.providerBookings();
+
+    const items: Booking[] = (res.items ?? []).map((dto) => {
+      const nights =
+        dto.check_in && dto.check_out
+          ? Math.max(
+              1,
+              Math.round(
+                (Date.parse(dto.check_out) - Date.parse(dto.check_in)) / 86_400_000
+              )
+            )
+          : 1;
+      const price = typeof dto.listing?.price === 'number' ? dto.listing.price : 0;
+      const guest = dto.customer?.name ?? 'Guest';
+      return {
+        id: dto.id,
+        type: 'stay' as BookingType,
+        subjectId: dto.listing_id,
+        title: dto.listing_title,
+        subtitle: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`,
+        // From the provider's side the counterparty is the guest, so that is who these name.
+        providerName: guest,
+        providerFirstName: guest.split(' ')[0],
+        amount: price * nights,
+        status: mapStatus(dto.status),
+        createdAt: Date.parse(dto.created_at) || Date.now(),
+        confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,
+        guests: dto.guests,
+        checkIn: dto.check_in ?? undefined,
+        checkOut: dto.check_out ?? undefined,
+        nights,
+        message: dto.notes ?? undefined,
+        dates: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || undefined,
+        guestName: guest,
+        guestPhone: dto.customer?.phone,
+      };
+    });
+
+    dispatch({
+      type: 'providerInbox',
+      payload: { items, stats: res.stats ?? INITIAL.providerStats },
+    });
+  }, []);
+
+  /** Adopts the server's provider row, or clears the local one when there is none. */
+  const syncProvider = useCallback<StoreValue['syncProvider']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const dto = await apiEndpoints.myProvider();
+    if (!dto) {
+      dispatch({ type: 'setProvider', payload: null });
+      return;
+    }
+    dispatch({
+      type: 'setProvider',
+      payload: {
+        id: dto.id,
+        role: dto.business_type as ProviderRoleId,
+        businessName: dto.business_name,
+        location: dto.location,
+        // The backend has no UPI column, so whatever the device collected is kept.
+        upi: stateRef.current.provider?.upi ?? '',
+        planActive: dto.status === 'active',
+        status: dto.status,
+        kycStatus: dto.kyc_status,
+      },
+    });
+  }, []);
+
+  /**
+   * Registers a provider against the backend and settles the ₹99 fee.
+   *
+   * Two calls, because a provider row lands as `pending_payment` and only the settled payment
+   * flips it to `active` — which is also what exempts them from the ₹12 support fee. Submitting
+   * again while still unpaid updates the draft rather than failing, so an interrupted signup
+   * resumes rather than stranding someone.
+   */
+  const registerProvider = useCallback<StoreValue['registerProvider']>(
+    async (input) => {
+      if (!isApiEnabled()) {
+        // Demo path: the profile stays on the device, exactly as the prototype did.
+        dispatch({
+          type: 'setProvider',
+          payload: { ...input, planActive: true },
+        });
+        return;
+      }
+      if (!stateRef.current.signedIn) throw new Error('Sign in before registering as a provider.');
+
+      const dto = await apiEndpoints.onboardProvider({
+        business_name: input.businessName,
+        business_type: input.role as 'homestay' | 'driver' | 'shop' | 'cafe',
+        description: input.description,
+        location: input.location,
+        contact_phone: input.contactPhone,
+        price_from: input.priceFrom ?? 0,
+        extras: input.upi ? { upi: input.upi } : {},
+      });
+
+      if (dto.status !== 'active') {
+        await apiEndpoints.payProviderRegistration(dto.id);
+      }
+      // Read both back: the provider row for its new status, and the user row because paying
+      // the registration also sets providerPaid, which is what exempts the support fee.
+      const [, session] = await Promise.all([syncProvider(), apiEndpoints.me()]);
+      dispatch({ type: 'session', payload: { user: session.user } });
+    },
+    [syncProvider]
+  );
+
+  /**
+   * Restores a session from the token in secure storage.
+   *
+   * Runs once on boot. A token that the server no longer accepts is cleared rather than left to
+   * fail the next write with a confusing 401 — which is what happened before, because nothing
+   * ever called /auth/me.
+   */
+  const restoreSession = useCallback(async () => {
+    if (!isApiEnabled()) {
+      dispatch({ type: 'sessionChecked' });
+      return;
+    }
+    const token = await getToken();
+    if (!token) {
+      dispatch({ type: 'sessionChecked' });
+      return;
+    }
+    try {
+      const { user } = await apiEndpoints.me();
+      dispatch({ type: 'session', payload: { user } });
+      await Promise.all([syncFavorites().catch(() => {}), syncProvider().catch(() => {})]);
+    } catch (err) {
+      if (err instanceof ApiError && err.isAuth) {
+        await apiEndpoints.signOut();
+        dispatch({ type: 'signOut' });
+      } else {
+        // A flaky network is not a signed-out user — keep the token and try again next launch.
+        dispatch({ type: 'sessionChecked' });
+      }
+    }
+  }, [syncFavorites, syncProvider]);
+
+  const refreshUser = useCallback<StoreValue['refreshUser']>(async () => {
+    if (!isApiEnabled()) return;
+    const { user } = await apiEndpoints.me();
+    dispatch({ type: 'session', payload: { user } });
+  }, []);
+
+  const startSession = useCallback<StoreValue['startSession']>(
+    async (user) => {
+      dispatch({ type: 'session', payload: { user } });
+      await Promise.all([
+        syncBookings().catch(() => {
+          /* a first sync that fails is not a failed sign-in */
+        }),
+        syncFavorites().catch(() => {}),
+        syncProvider().catch(() => {}),
+      ]);
+    },
+    [syncBookings, syncFavorites, syncProvider]
+  );
+
+  const signOut = useCallback<StoreValue['signOut']>(async () => {
+    await apiEndpoints.signOut();
+    dispatch({ type: 'signOut' });
+  }, []);
+
+  /**
+   * Irreversible, and the stores require it to exist. The server deletes the account's listings,
+   * bookings and payments; the local session is torn down the same way a sign-out would.
+   */
+  const deleteAccount = useCallback<StoreValue['deleteAccount']>(async () => {
+    if (isApiEnabled() && stateRef.current.signedIn) {
+      await apiEndpoints.deleteAccount();
+    }
+    await apiEndpoints.signOut();
+    dispatch({ type: 'signOut' });
+  }, []);
+
+  /**
+   * The real ₹12 purchase. Three things have to be true before the server will take it: there is
+   * a backend, someone is signed in, and the reference is that same person's user id.
+   */
+  const buyPass = useCallback<StoreValue['buyPass']>(async () => {
+    if (!isApiEnabled()) {
+      dispatch({ type: 'buyPass' });
+      return;
+    }
+    const userId = stateRef.current.user.id;
+    if (!userId) {
+      throw new Error('Sign in before buying the pass.');
+    }
+    await apiEndpoints.buySupportPass(userId);
+    // Read the pass back rather than assuming — the expiry is computed server-side, and it is
+    // what every later 402 will be decided on.
+    await refreshUser();
+  }, [refreshUser]);
+
   const cancelBooking = useCallback<StoreValue['cancelBooking']>(
     (id) => {
       const timer = timers.current[id];
@@ -631,6 +1033,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [notify, refundPreview]
   );
 
+  // Check the stored token once, after hydration so a restored session isn't overwritten by it.
+  const sessionRestored = useRef(false);
+  useEffect(() => {
+    if (!state.hydrated || sessionRestored.current) return;
+    sessionRestored.current = true;
+    void restoreSession();
+  }, [state.hydrated, restoreSession]);
+
+  /**
+   * Re-sync whenever the app comes back to the foreground.
+   *
+   * Bookings used to be fetched exactly once, at login, so a stay booked on the website — or
+   * cancelled by the host — never showed up. Foreground is the right trigger: it costs one
+   * request at the moment the guest is about to look at the screen.
+   */
+  useEffect(() => {
+    if (!state.signedIn) return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') return;
+      void syncBookings().catch(() => {});
+      void refreshUser().catch(() => {});
+      void syncFavorites().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [state.signedIn, syncBookings, refreshUser, syncFavorites]);
+
   const value = useMemo<StoreValue>(() => {
     // A provider only sees requests for the kind of business they run, so a
     // jeep request never turns up in a homestay owner's inbox.
@@ -645,8 +1073,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pendingFromUser = state.bookings.filter(
       (b) => b.status === 'pending' && accepted.includes(b.type)
     );
+    // Once the server has answered, its inbox is the whole truth — no seeded requests beside it.
     const seeded: Booking[] =
-      state.provider?.role === 'homestay'
+      !state.providerLive && state.provider?.role === 'homestay'
         ? SEED_HOST_REQUESTS.map((r) => ({
             id: r.id,
             type: 'stay' as const,
@@ -675,14 +1104,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       declineBooking,
       cancelBooking,
       refundPreview,
-      buyPass: () => dispatch({ type: 'buyPass' }),
+      buyPass,
+      refreshUser,
+      startSession,
+      signOut,
+      toggleSaved,
+      syncFavorites,
+      deleteAccount,
+      syncProvider,
+      syncProviderInbox,
+      registerProvider,
       setMode: (mode) => dispatch({ type: 'setMode', payload: mode }),
       setProvider: (p) => dispatch({ type: 'setProvider', payload: p }),
       activatePlan: () => dispatch({ type: 'activatePlan' }),
       setUser: (u) => dispatch({ type: 'setUser', payload: u }),
       setInterests: (ids) => dispatch({ type: 'setInterests', payload: ids }),
       markAllRead: () => dispatch({ type: 'markAllRead' }),
-      pendingRequests: [...pendingFromUser, ...seeded].sort((a, b) => b.createdAt - a.createdAt),
+      pendingRequests: (state.providerLive
+        ? state.providerRequests.filter((b) => b.status === 'pending')
+        : [...pendingFromUser, ...seeded]
+      ).sort((a, b) => b.createdAt - a.createdAt),
       unreadCount: state.notifications.filter((n) => n.unread).length,
     };
   }, [
@@ -695,6 +1136,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     declineBooking,
     cancelBooking,
     refundPreview,
+    buyPass,
+    refreshUser,
+    startSession,
+    signOut,
+    toggleSaved,
+    syncFavorites,
+    deleteAccount,
+    syncProvider,
+    syncProviderInbox,
+    registerProvider,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
