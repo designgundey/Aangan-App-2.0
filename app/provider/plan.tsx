@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Chip, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -64,7 +65,8 @@ export default function ProviderPlan() {
       setMode('provider');
       router.replace('/(provider)/dashboard');
     } catch (err) {
-      setError((err as Error).message);
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
     } finally {
       setBusy(false);
     }

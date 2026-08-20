@@ -35,6 +35,7 @@ import {
   quote,
 } from '@/data/search';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius, readingMax, useLayout } from '@/theme';
 
@@ -165,8 +166,11 @@ export default function BookScreen() {
             : `/request-sent/${booking.id}`
         );
       } catch (err) {
-        // Three failures deserve more than the server's sentence in a red line.
-        if (err instanceof ApiError && err.isSupportRequired) {
+        // The booking row exists by now; only its payment was abandoned. It stays pending and
+        // the guest can pay from Trips, so this is not an error state.
+        if (err instanceof PaymentCancelled) {
+          setSubmitError(t('paymentCancelled'));
+        } else if (err instanceof ApiError && err.isSupportRequired) {
           // The guest cannot pay from here, so send them where they can — and bring them back.
           router.push(`/pass?next=${encodeURIComponent(here)}`);
         } else if (err instanceof ApiError && err.isConflict) {

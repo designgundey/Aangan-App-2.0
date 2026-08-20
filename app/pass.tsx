@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -42,7 +43,8 @@ export default function PassScreen() {
       await buyPass();
       leave();
     } catch (err) {
-      setError((err as Error).message);
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 import { api, setToken } from './client';
+import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
 import type {
   BookingDTO,
   BusinessType,
@@ -151,22 +152,60 @@ export function completeMockPayment(input: {
   });
 }
 
+/** Confirms a Razorpay payment server-side. Nothing settles until this signature checks out. */
+export function verifyPayment(input: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  flow: PaymentFlow;
+  reference_id: string;
+}) {
+  return api.post<{ ok: boolean; status: string; already: boolean }>(
+    '/api/payments/verify',
+    input,
+    { auth: true }
+  );
+}
+
+/** What each flow is called on the Razorpay sheet, so the payer knows what they are paying for. */
+const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
+  booking_commission: 'Booking confirmation',
+  platform_support: '1 Darjeeling pass · 1 year',
+  provider_registration: 'Provider registration · 1 year',
+  donation: 'Donation to 1 Darjeeling',
+};
+
 /**
- * Take a fixed-price flow all the way to settled.
+ * Takes a fixed-price flow all the way to settled, against either kind of server.
  *
- * Against a mock-payments server this completes end to end. Against a real one
- * the order comes back with a live gateway id that needs the Razorpay checkout
- * sheet, which this app does not embed — so we stop and say so rather than
- * pretending the payment went through.
+ * A mock server settles through /payments/mock/complete. A real one returns a live gateway order,
+ * which goes through the Razorpay sheet and then /payments/verify — and only that verify call,
+ * which recomputes the HMAC server-side, actually settles anything. A client cannot confirm a
+ * booking or activate a pass by claiming success.
+ *
+ * The amount is never sent from here. It lives in the server's own table and is baked into the
+ * order before this function sees it.
  */
-export async function payFixedFlow(flow: PaymentFlow, referenceId: string): Promise<void> {
+export async function payFixedFlow(
+  flow: PaymentFlow,
+  referenceId: string,
+  prefill?: CheckoutPrefill
+): Promise<void> {
   const order = await createOrder(flow, referenceId);
-  if (!order.mock) {
-    throw new Error(
-      'This server takes real payments — the Razorpay checkout is not wired into the app yet.'
-    );
+
+  if (order.mock) {
+    await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });
+    return;
   }
-  await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });
+
+  const result = await openCheckout(order, FLOW_DESCRIPTION[flow], prefill);
+  await verifyPayment({
+    razorpay_order_id: result.razorpay_order_id,
+    razorpay_payment_id: result.razorpay_payment_id,
+    razorpay_signature: result.razorpay_signature,
+    flow,
+    reference_id: referenceId,
+  });
 }
 
 /**
@@ -177,8 +216,8 @@ export async function payFixedFlow(flow: PaymentFlow, referenceId: string): Prom
  * reference for this flow is the payer's own user id, which is what the server checks against
  * the bearer token before it will create the order.
  */
-export function buySupportPass(userId: string) {
-  return payFixedFlow('platform_support', userId);
+export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('platform_support', userId, prefill);
 }
 
 /* ── Providers ───────────────────────────────────────────────────────────── */
@@ -218,8 +257,8 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
 }
 
 /** The ₹99 registration fee. Settling it is what flips a provider to `active`. */
-export function payProviderRegistration(providerId: string) {
-  return payFixedFlow('provider_registration', providerId);
+export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('provider_registration', providerId, prefill);
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */

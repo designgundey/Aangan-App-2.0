@@ -684,7 +684,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (input.instant) {
         // A booking that was created but could not be paid for is left pending
         // rather than being reported as confirmed.
-        await apiEndpoints.payFixedFlow('booking_commission', dto.id);
+        await apiEndpoints.payFixedFlow('booking_commission', dto.id, {
+          name: stateRef.current.user.name,
+          contact: stateRef.current.user.phone,
+        });
         status = 'confirmed';
       }
 
@@ -930,7 +933,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (dto.status !== 'active') {
-        await apiEndpoints.payProviderRegistration(dto.id);
+        await apiEndpoints.payProviderRegistration(dto.id, {
+          name: input.businessName,
+          contact: input.contactPhone,
+        });
       }
       // Read both back: the provider row for its new status, and the user row because paying
       // the registration also sets providerPaid, which is what exempts the support fee.
@@ -1018,11 +1024,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'buyPass' });
       return;
     }
-    const userId = stateRef.current.user.id;
-    if (!userId) {
+    const user = stateRef.current.user;
+    if (!user.id) {
       throw new Error('Sign in before buying the pass.');
     }
-    await apiEndpoints.buySupportPass(userId);
+    // Prefilled so the payer is not retyping the number they just signed in with.
+    await apiEndpoints.buySupportPass(user.id, { name: user.name, contact: user.phone });
     // Read the pass back rather than assuming — the expiry is computed server-side, and it is
     // what every later 402 will be decided on.
     await refreshUser();
