@@ -49,14 +49,22 @@ if (-not $SkipPrebuild) {
   npx expo prebuild --platform android --clean
 }
 
-$ks = Join-Path $root 'android\app\release.keystore'
-if (-not (Test-Path $ks)) {
-  Write-Host "Creating a test keystore..." -ForegroundColor Cyan
+# The keystore lives OUTSIDE android/, because `prebuild --clean` deletes that directory. Kept
+# inside it, every build would mint a fresh key — and Android refuses to install an APK over one
+# signed with a different key, so every tester would have to uninstall first and lose their
+# session. Generated once, reused, copied in where Gradle expects it.
+$keyDir = Join-Path $root 'credentials'
+$keyStore = Join-Path $keyDir 'release.keystore'
+New-Item -ItemType Directory -Force -Path $keyDir | Out-Null
+
+if (-not (Test-Path $keyStore)) {
+  Write-Host "Creating a test keystore (kept in credentials/, reused by later builds)..." -ForegroundColor Cyan
   & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
-    -keystore $ks -alias onedarjeeling -keyalg RSA -keysize 2048 -validity 10000 `
+    -keystore $keyStore -alias onedarjeeling -keyalg RSA -keysize 2048 -validity 10000 `
     -storepass onedarjeeling -keypass onedarjeeling `
     -dname "CN=1 Darjeeling, OU=Studio 1947, O=Studio 1947, L=Darjeeling, ST=West Bengal, C=IN" | Out-Null
 }
+Copy-Item $keyStore (Join-Path $root 'android\app\release.keystore') -Force
 
 # prebuild --clean rewrites build.gradle, so the signing config is re-applied every run.
 $gradle = Join-Path $root 'android\app\build.gradle'
