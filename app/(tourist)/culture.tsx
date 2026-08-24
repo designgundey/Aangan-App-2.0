@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Placeholder, Screen, Slab, Touch, Txt } from '@/components';
 import { CULTURE_EVENT, CULTURE_TILES } from '@/data/content';
+import { isApiEnabled } from '@/api/client';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { colors, gutter, radius } from '@/theme';
@@ -25,7 +26,7 @@ export default function CultureScreen() {
         meta: dto.location,
         photoLabel: dto.title,
       }))
-    : CULTURE_TILES;
+    : isApiEnabled() ? [] : CULTURE_TILES;
 
   const featured = eventsLive && events[0] ? events[0] : null;
   const event = featured
@@ -34,7 +35,7 @@ export default function CultureScreen() {
         title: featured.title,
         meta: featured.location,
       }
-    : CULTURE_EVENT;
+    : isApiEnabled() ? null : CULTURE_EVENT;
 
   const pairs: (typeof tiles)[number][][] = [];
   for (let i = 0; i < tiles.length; i += 2) {
@@ -53,6 +54,8 @@ export default function CultureScreen() {
       </View>
 
       <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
+        {/* No live event, no invented one. */}
+        {event ? (
         <View style={styles.event}>
           <Slab color="#FFE3C4" letterSpacing={0.84}>
             {event.label}
@@ -77,6 +80,7 @@ export default function CultureScreen() {
             </View>
           </View>
         </View>
+        ) : null}
 
         {pairs.map((pair, i) => (
           <View key={i} style={styles.tileRow}>

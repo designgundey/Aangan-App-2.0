@@ -18,8 +18,10 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { isApiEnabled } from '@/api/client';
 import { STAYS } from '@/data/content';
 import { defaultQuery, toSearchParams } from '@/data/search';
+import { useStays } from '@/data/useStays';
 import { useWeather, weatherIcon } from '@/data/useWeather';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -41,7 +43,18 @@ export default function HomeScreen() {
     return t('greetEvening');
   }, [t]);
 
-  const featured = STAYS.find((s) => s.featured) ?? STAYS[0];
+  /**
+   * The card at the top of the app.
+   *
+   * It used to be `STAYS.find(s => s.featured)` unconditionally — a bundled fixture, shown even
+   * against a healthy backend, linking to an id the server 404s on. And the failure was silent:
+   * useStay seeds itself from the same array by id, so the dead link opened a complete detail
+   * page and a traveller could walk it to checkout before anything complained. Live inventory
+   * now leads; the fixture is the fallback for the no-server demo, where the connection banner
+   * is already saying so.
+   */
+  const { stays: liveStays } = useStays();
+  const featured = liveStays[0] ?? (isApiEnabled() ? undefined : STAYS[0]);
   const firstName = state.user.name.split(' ')[0];
 
   // Real conditions when there is a server; the string-table line as a fallback.
@@ -110,7 +123,8 @@ export default function HomeScreen() {
         {/* Says whether any of this is real. Renders nothing when the backend is healthy. */}
         <ConnectionBanner />
 
-        {/* Featured stay */}
+        {/* Featured stay — omitted rather than faked when there is nothing live to show. */}
+        {featured ? (
         <Touch
           accessibilityRole="button"
           accessibilityLabel={featured.name}
@@ -140,6 +154,7 @@ export default function HomeScreen() {
             </View>
           </Card>
         </Touch>
+        ) : null}
 
         {/* Biodiversity spotlight */}
         <View style={styles.spotlight}>

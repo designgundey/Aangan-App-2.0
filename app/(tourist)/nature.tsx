@@ -13,6 +13,7 @@ import {
   Txt,
 } from '@/components';
 import { NATURE_SIGHTINGS, TRAILS, type Trail } from '@/data/content';
+import { isApiEnabled } from '@/api/client';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -32,7 +33,12 @@ export default function NatureScreen() {
     { id: 'sanctuaries', label: t('tabSanctuaries') },
   ];
 
-  const list = TRAILS.filter((tr) => tr.category === cat);
+  // Guided walks are bundled fixtures with no backend behind them: a listing row has a title,
+  // a price and a location, but no difficulty, duration, meeting point or season. Against a
+  // server they are hidden rather than shown as inventory — booking one used to create a local
+  // row that auto-confirmed itself twenty seconds later, under a hardcoded guide's name, for a
+  // walk nobody had been told about.
+  const list = isApiEnabled() ? [] : TRAILS.filter((tr) => tr.category === cat);
 
   /**
    * The species strip runs on live `biodiversity` listings when there is a backend.
@@ -48,7 +54,7 @@ export default function NatureScreen() {
         title: dto.title,
         meta: dto.location,
       }))
-    : NATURE_SIGHTINGS;
+    : isApiEnabled() ? [] : NATURE_SIGHTINGS;
   const hero = list.find((tr) => tr.featured) ?? list[0];
   const rest = list.filter((tr) => tr.id !== hero?.id);
 

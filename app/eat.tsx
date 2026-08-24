@@ -15,6 +15,7 @@ import {
 } from '@/components';
 import { listingsToPlaces } from '@/api/adapt';
 import { PLACES, type Place } from '@/data/content';
+import { isApiEnabled } from '@/api/client';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { colors, gutter, radius } from '@/theme';
@@ -32,7 +33,9 @@ export default function EatShopScreen() {
 
   // Cafés and restaurants both live under the backend's `cafe` type; shops under `shop`.
   const { items, loading, error, live } = useListings(cat === 'shop' ? 'shop' : 'cafe');
-  const source = live ? listingsToPlaces(items) : PLACES;
+  // Seed content is for the no-server demo only. A *failed* fetch against a configured
+  // server must show nothing and say so — not fixtures a tester will file bugs against.
+  const source = isApiEnabled() ? listingsToPlaces(items) : PLACES;
 
   const list = source.filter((p) => p.category === cat);
   const hero = list.find((p) => p.featured);

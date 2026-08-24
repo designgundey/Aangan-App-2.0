@@ -13,7 +13,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
-import { ApiError } from '@/api/client';
+import { ApiError, isApiEnabled } from '@/api/client';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { listingsToDrivers } from '@/api/adapt';
 import { DRIVERS, type Driver } from '@/data/content';
@@ -35,7 +35,9 @@ export default function RidesScreen() {
   const { t } = useI18n();
   // Live `driver` listings when a backend is configured; the bundled jeeps otherwise.
   const { items, loading, error, live } = useListings('driver');
-  const drivers = live ? listingsToDrivers(items) : DRIVERS;
+  // Seed content is for the no-server demo only. A *failed* fetch against a configured
+  // server must show nothing and say so — not fixtures a tester will file bugs against.
+  const drivers = isApiEnabled() ? listingsToDrivers(items) : DRIVERS;
 
   /**
    * Fare bands for the route shown above the driver list. The backend owns the distance,

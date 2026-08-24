@@ -238,9 +238,24 @@ type Action =
     }
   | { type: 'toggleSaved'; payload: { id: string; on: boolean } };
 
-function bookingCode(): string {
+/**
+ * A reference for a booking the device made on its own — the bundled demo, which has no server
+ * to issue one.
+ *
+ * It is deliberately never used for a booking that exists on the backend. It used to be: a
+ * confirmed server booking with no local record got a fresh `1DJ-` number minted from
+ * Math.random(), so the same stay showed a different code after a reinstall or on a second
+ * phone, and a host had no way to verify the one a guest showed them. Server bookings now
+ * carry the id the server issued.
+ */
+function localBookingCode(): string {
   const n = Math.floor(1000 + Math.random() * 9000);
   return `1DJ-${n}`;
+}
+
+/** The reference a guest shows a host. Short, stable, and the server's own. */
+function bookingRef(id: string): string {
+  return `1DJ-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 }
 
 /** Backend booking status → the app's. `pending_payment` is our `pending`. */
@@ -347,7 +362,7 @@ function reducer(state: State, action: Action): State {
                 status: action.payload.status,
                 code:
                   action.payload.status === 'confirmed'
-                    ? (action.payload.code ?? b.code ?? bookingCode())
+                    ? (action.payload.code ?? b.code ?? bookingRef(b.id))
                     : b.code,
                 confirmedAt: action.payload.status === 'confirmed' ? Date.now() : b.confirmedAt,
               }
@@ -497,9 +512,14 @@ const StoreContext = createContext<StoreValue | null>(null);
 const STORAGE_KEY = '1d.state.v1';
 
 /**
- * In the real product a host confirms from their own phone. So the prototype
- * stays demoable by one person, a pending request auto-confirms after this
- * delay — unless the user switches to provider mode and confirms it first.
+ * The bundled demo confirms a pending request by itself after this long, so one person can walk
+ * the whole flow with no server and no second device.
+ *
+ * It must never run against a backend. It used to: rides and nature walks called
+ * `requestBooking` unconditionally, so twenty seconds after tapping Book a traveller was shown
+ * "Dawa confirmed your booking! Code 1DJ-4821 · contact unlocked" — plus an OS notification —
+ * for a request that had never left the phone. `requestBooking` now refuses to arm the timer
+ * when an API is configured.
  */
 const AUTO_CONFIRM_MS = 20_000;
 
@@ -582,8 +602,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const code = bookingCode();
-      dispatch({ type: 'setBookingStatus', payload: { id, status: 'confirmed', code } });
+      // Local demo row only — anything with a server id took the branch above.
+      dispatch({
+        type: 'setBookingStatus',
+        payload: { id, status: 'confirmed', code: localBookingCode() },
+      });
     },
     []
   );
@@ -628,10 +651,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         title: `Request sent to ${booking.providerFirstName}`,
         body: booking.subtitle,
       });
-      timers.current[booking.id] = setTimeout(() => {
-        delete timers.current[booking.id];
-        confirmBooking(booking.id);
-      }, AUTO_CONFIRM_MS);
+      // Demo only. With a server, a host confirms from their own phone and nothing here may
+      // pretend they did.
+      if (!isApiEnabled()) {
+        timers.current[booking.id] = setTimeout(() => {
+          delete timers.current[booking.id];
+          void confirmBooking(booking.id);
+        }, AUTO_CONFIRM_MS);
+      }
       return booking;
     },
     [notify, confirmBooking]
@@ -643,7 +670,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...input,
         id: newId(),
         status: 'confirmed',
-        code: bookingCode(),
+        code: localBookingCode(),
         createdAt: Date.now(),
         confirmedAt: Date.now(),
       };
@@ -691,7 +718,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...input,
         id: dto.id,
         status,
-        code: status === 'confirmed' ? bookingCode() : undefined,
+        code: status === 'confirmed' ? bookingRef(dto.id) : undefined,
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: status === 'confirmed' ? Date.now() : undefined,
       };
@@ -754,7 +781,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // through the platform — the ₹1 fee is the only thing that did.
         amount: local?.amount ?? (dto.listing?.price ?? 0) * (local?.nights ?? 1),
         status,
-        code: status === 'confirmed' ? (local?.code ?? bookingCode()) : local?.code,
+        code: status === 'confirmed' ? bookingRef(dto.id) : local?.code,
         createdAt: Date.parse(dto.created_at) || local?.createdAt || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : local?.confirmedAt,
         guests: dto.guests,
@@ -1079,9 +1106,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pendingFromUser = state.bookings.filter(
       (b) => b.status === 'pending' && accepted.includes(b.type)
     );
-    // Once the server has answered, its inbox is the whole truth — no seeded requests beside it.
+    // Demo fixtures only. This was gated on `providerLive`, which is false until the server has
+    // answered — so a host whose inbox request simply failed was shown three invented booking
+    // requests, with guest names and dates, and could accept one.
     const seeded: Booking[] =
-      !state.providerLive && state.provider?.role === 'homestay'
+      !isApiEnabled() && state.provider?.role === 'homestay'
         ? SEED_HOST_REQUESTS.map((r) => ({
             id: r.id,
             type: 'stay' as const,
@@ -1125,7 +1154,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setUser: (u) => dispatch({ type: 'setUser', payload: u }),
       setInterests: (ids) => dispatch({ type: 'setInterests', payload: ids }),
       markAllRead: () => dispatch({ type: 'markAllRead' }),
-      pendingRequests: (state.providerLive
+      pendingRequests: (isApiEnabled()
         ? state.providerRequests.filter((b) => b.status === 'pending')
         : [...pendingFromUser, ...seeded]
       ).sort((a, b) => b.createdAt - a.createdAt),
