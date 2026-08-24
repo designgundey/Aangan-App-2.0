@@ -234,7 +234,7 @@ export default function ListingDetail() {
 
         <View style={{ marginTop: 24 }}>
           <View style={styles.reviewHead}>
-            <Slab style={{ flex: 1 }}>{t('reviews')}</Slab>
+            <Slab style={{ flex: 1 }}>{t('reviewsHeading')}</Slab>
             <Touch
               accessibilityRole="button"
               accessibilityLabel={t('writeReview')}

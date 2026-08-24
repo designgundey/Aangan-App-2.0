@@ -157,7 +157,7 @@ export default function StayDetail() {
       <View style={styles.reviews}>
         <View style={styles.reviewHead}>
           <Slab size={10} letterSpacing={0.8} style={{ flex: 1 }}>
-            {t('reviews')}
+            {t('reviewsHeading')}
           </Slab>
           <Touch
             accessibilityRole="button"
