@@ -34,6 +34,17 @@ describe('normalisePhone', () => {
   it('rejects a number that is only punctuation', () => {
     expect(normalisePhone('---- ----')).toBeNull();
   });
+
+  it('rejects a placeholder somebody typed to clear a required field', () => {
+    // Production carries providers listed as 0000000000. Ten digits, so a length check passes
+    // it, and the traveller gets a Call button that dials nothing.
+    expect(normalisePhone('0000000000')).toBeNull();
+    expect(normalisePhone('+910000000000')).toBeNull();
+    expect(normalisePhone('9999999999')).toBeNull();
+    expect(normalisePhone('1111111111')).toBeNull();
+    // A real number that merely contains a run is fine.
+    expect(normalisePhone('9000000042')).toBe('9000000042');
+  });
 });
 
 describe('canContact', () => {

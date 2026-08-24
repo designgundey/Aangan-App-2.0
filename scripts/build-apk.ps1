@@ -82,7 +82,11 @@ $2
 '@
   # The template ships release signed with the debug key; point it at the real one.
   $text = $text -replace "(release \{[^\}]*?)signingConfig signingConfigs\.debug", '$1signingConfig signingConfigs.release'
-  Set-Content $gradle $text -Encoding utf8
+  # WriteAllText, not Set-Content -Encoding utf8: Windows PowerShell 5.1 writes a UTF-8 BOM,
+  # and Gradle cannot parse a build file that starts with one — it fails with
+  # "Unexpected character: '\ufeff'" pointing at line 1, which reads like a syntax error in a
+  # file you did not touch. .NET's default UTF8 encoding here writes no BOM.
+  [System.IO.File]::WriteAllText($gradle, $text)
 }
 
 $props = Join-Path $root 'android\gradle.properties'
