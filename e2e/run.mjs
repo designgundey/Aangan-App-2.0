@@ -82,17 +82,31 @@ async function persona(name, fn, ctx) {
 
 (async () => {
   const run = runId();
-  const ctx = { run, seq: Number(run.slice(-3)) };
+  const ctx = { run, seq: Number(run.slice(-3)), storage: { ok: true } };
 
   console.log(`\n${C.b}1 Darjeeling · end-to-end${C.x}`);
   console.log(`${C.d}${BASE} · run ${run}${C.x}`);
 
+  // A degraded stack is not a dead one, and the difference matters: a backend with no object
+  // storage answers 503 while every flow except the KYC upload works perfectly. Only a database
+  // that is down is grounds for refusing to run at all.
   const health = await raw('GET', '/api/health');
-  if (health.status !== 200) {
-    console.error(`\n${C.r}The server is not answering /api/health (${health.status}).${C.x}\n`);
+  const dbOk = health.body?.checks?.database?.ok;
+  const storageOk = health.body?.checks?.storage?.ok;
+
+  if (!dbOk) {
+    console.error(`\n${C.r}The database is down (/api/health ${health.status}) — nothing here can run.${C.x}\n`);
     process.exit(2);
   }
-  console.log(`${C.d}health: ${health.body?.status} · db ${health.body?.checks?.database?.ok}${C.x}`);
+  if (health.status !== 200 && health.status !== 503) {
+    console.error(`\n${C.r}/api/health answered ${health.status}.${C.x}\n`);
+    process.exit(2);
+  }
+  console.log(`${C.d}health: ${health.body?.status} · db ${dbOk} · storage ${storageOk}${C.x}`);
+  if (storageOk === false) {
+    console.log(`${C.y}Object storage is down here — the KYC upload will report as skipped.${C.x}`);
+  }
+  ctx.storage.ok = storageOk !== false;
 
   // Providers first: they create the inventory everything else depends on.
   await persona('Norbu · homestay host', homestayHost, ctx);

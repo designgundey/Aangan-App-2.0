@@ -123,23 +123,27 @@ export async function homestayHost(t, ctx) {
   const needsProperty = profile.checklist.some((c) => c.key === 'property_proof');
   t.ok('a homestay is asked for property proof', needsProperty);
 
-  const doc = (
-    await call('POST', '/api/providers/me/kyc', {
-      token: session.token,
-      body: { doc_type: 'property_proof', file: TINY_PNG, filename: 'deed.png' },
-    })
-  ).document;
-  t.eq('can upload a KYC document', doc.doc_type, 'property_proof');
-
-  const wrongType = await raw('POST', '/api/providers/me/kyc', {
+  const upload = await raw('POST', '/api/providers/me/kyc', {
     token: session.token,
-    body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
+    body: { doc_type: 'property_proof', file: TINY_PNG, filename: 'deed.png' },
   });
-  t.ok(
-    'is refused a document its business type does not ask for',
-    wrongType.status >= 400,
-    `got ${wrongType.status}`
-  );
+  if (upload.status === 503 || !ctx.storage?.ok) {
+    // Object storage is down. That is this environment missing a service, not the product being
+    // wrong — and the app already says so to a provider rather than implying their scan was bad.
+    t.skip('KYC upload — object storage is unavailable here');
+  } else {
+    t.eq('can upload a KYC document', upload.body?.document?.doc_type, 'property_proof');
+
+    const wrongType = await raw('POST', '/api/providers/me/kyc', {
+      token: session.token,
+      body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
+    });
+    t.ok(
+      'is refused a document its business type does not ask for',
+      wrongType.status >= 400,
+      `got ${wrongType.status}`
+    );
+  }
 
   ctx.host = session;
   return session;
@@ -507,19 +511,15 @@ export async function otpDoor(t, ctx) {
   t.ok('a wrong code does not sign anyone in', wrong.status >= 400, `got ${wrong.status}`);
   t.ok('and no token comes back with it', !wrong.body?.token);
 
-  // `/otp/send` checks that `phone` is present and never that it is a phone number, so an
-  // arbitrary string is accepted, reserved against the daily OTP budget, and handed to the
-  // messaging provider. On a mock-mode server it goes further: the universal code verifies it,
-  // and an account exists with that string as its identity — which also means the per-phone
-  // rate limit and the ten-a-day budget, both keyed on the raw string, are bypassed by using a
-  // different one. Reproduced against staging on 2026-08-24 and the account deleted after.
-  //
-  // In production the blast radius is smaller: MOCK_OTP is off, no code reaches the sender, so
-  // no account is created. What remains is a wasted provider call per garbage request.
+  // This route used to check only that `phone` was present, so an arbitrary string was reserved
+  // against the daily OTP budget and handed to the messaging provider — and in mock mode the
+  // universal code then verified it, leaving an account whose identity was "not-a-number".
+  // Fixed in backend/src/lib/phone.ts; a server that predates it will fail here.
   const malformed = await raw('POST', '/api/auth/otp/send', { body: { phone: 'not-a-number' } });
-  t.known(
-    'a malformed number is refused',
-    malformed.status >= 400,
-    `returns ${malformed.status}; no format validation on phone before the budget is reserved`
-  );
+  t.eq('a malformed number is refused before anything is spent', malformed.status, 400);
+
+  const junkSession = await raw('POST', '/api/auth/otp/verify', {
+    body: { phone: 'not-a-number', otp: '123456', name: 'Garbage Identity' },
+  });
+  t.ok('and no session can be minted for one', !junkSession.body?.token, `got ${junkSession.status}`);
 }

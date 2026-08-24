@@ -39,17 +39,24 @@ behind. Phone numbers and dates are salted with a per-run id, so reruns never co
 seven personas from one IP, so `signIn` backs off and waits the window out rather than reporting
 a limiter doing its job as a failure. That is most of the run's wall-clock time.
 
-## Known, unfixed
+## Environments
 
-Reported in yellow and listed in the summary, but they do not fail the run — so this stays usable
-as a gate without a finding being quietly dropped. When one is fixed its assertion passes and the
-marker gets deleted.
+The suite adapts rather than failing on an environment gap:
 
-- **`/otp/send` does not validate that `phone` is a phone number.** It checks presence only, then
-  reserves against the daily OTP budget and hands the string to the messaging provider. On a
-  mock-mode server the universal code then verifies it, so an account exists whose identity is an
-  arbitrary string — and the per-phone rate limit and ten-a-day budget, both keyed on that raw
-  string, are bypassed by picking a different one. In production the blast radius is smaller:
-  `MOCK_OTP` is off, no code reaches the sender, so no account is created; what remains is a
-  wasted provider call per garbage request. Reproduced against staging 2026-08-24; the account
-  created during that check was deleted. Fix belongs in `backend/src/routes/auth.ts`.
+- **No object storage** (a local stack without MinIO) — `/api/health` answers 503 with the
+  database still green. The KYC upload reports as **skipped**; everything else runs.
+- **A live payment gateway** — the ₹1, ₹12 and ₹99 flows need the Razorpay sheet, so the personas
+  that depend on them report as **skipped**.
+- **A database that is down** is the only thing that stops the run outright.
+
+## History
+
+`/otp/send` used to check that `phone` was present and never that it was a phone number: an
+arbitrary string was reserved against the daily OTP budget and handed to the messaging provider,
+and in mock mode the universal code then verified it, leaving an account whose identity was
+`not-a-number`. The per-phone rate limit and the ten-a-day budget both keyed on that raw string,
+so a different spelling reset them.
+
+This suite found it, and it is fixed in `backend/src/lib/phone.ts`
+(`fix/otp-phone-validation`). The OTP-door persona now asserts the correct behaviour directly —
+a server predating that fix will fail there.
