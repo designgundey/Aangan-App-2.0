@@ -152,6 +152,11 @@ export default function BookScreen() {
       freeCancelHours: rate.freeCancelHours,
       listingType: stay.listingType ?? 'homestay',
       instant: rate.instant,
+      // The introduction is what the fee buys, so the host's number and pin travel with the
+      // booking rather than being fetched again on the confirmation screen.
+      providerPhone: stay.providerPhone ?? null,
+      latitude: stay.latitude ?? null,
+      longitude: stay.longitude ?? null,
     };
 
     // With a backend configured the booking is created and settled server-side;

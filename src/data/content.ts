@@ -83,6 +83,15 @@ export type Stay = {
   /** Remote photo URL when the stay came from the backend. */
   photo?: string;
   /**
+   * The host's public number, straight off `provider_phone`. Null on seed stays and on any
+   * listing whose provider row carries no contact line — the UI offers no call button rather
+   * than a dead one.
+   */
+  providerPhone?: string | null;
+  /** The listing's map pin, so directions go to the property and not to a name search. */
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
    * True when the rate plans were derived from a single stored price rather
    * than published by the provider. The rate list says so, so nobody mistakes
    * a presentation default for real inventory.
@@ -601,6 +610,8 @@ export type Driver = {
   seatsLeft?: number;
   rating: number;
   fare: number;
+  /** The driver's public number. Talking to a driver is the whole transaction. */
+  providerPhone?: string | null;
 };
 
 export const DRIVERS: Driver[] = [
@@ -638,6 +649,11 @@ export type Place = {
   category: 'cafe' | 'restaurant' | 'shop';
   featured?: boolean;
   deal?: string;
+  /** Cafés and shops are never booked — calling or walking in is the only action. */
+  providerPhone?: string | null;
+  location?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export const PLACES: Place[] = [

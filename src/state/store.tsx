@@ -64,6 +64,17 @@ export type Booking = {
   cancelledAt?: number;
   refundAmount?: number;
 
+  /* ── reaching the other party ────────────────────────────────────────── */
+  /**
+   * The provider's public number, captured when the booking was made. The platform's job is the
+   * introduction, so this is the payload of a confirmed booking — not a nicety. Absent on rows
+   * restored from the server, which is why the confirmation screen can re-resolve it.
+   */
+  providerPhone?: string | null;
+  /** The listing's map pin, so "Directions" goes to the property rather than to a name search. */
+  latitude?: number | null;
+  longitude?: number | null;
+
   /* ── provider view ───────────────────────────────────────────────────── */
   /** The guest, as GET /api/bookings/provider reports them. Absent on the guest's own rows. */
   guestName?: string;
@@ -422,6 +433,10 @@ export type BookingInput = {
   rateId?: string;
   fare?: Fare;
   freeCancelHours?: number;
+  /** Carried onto the booking so the confirmation screen can offer call and WhatsApp. */
+  providerPhone?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   /** The backend listing type, needed by POST /api/bookings. */
   listingType?: string;
   /** Whether this rate confirms instantly or waits on the host. */

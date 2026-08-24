@@ -1,17 +1,20 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import {
   Body,
   Card,
+  ContactActions,
   Monogram,
   Screen,
-  SecondaryButton,
+  Sheet,
   Slab,
   Touch,
   Txt,
 } from '@/components';
+import { ApiError } from '@/api/client';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { listingsToDrivers } from '@/api/adapt';
 import { DRIVERS, type Driver } from '@/data/content';
 import { useListings } from '@/data/useListings';
@@ -69,17 +72,33 @@ export default function RidesScreen() {
           </View>
         </Card>
 
+        {/*
+          Both bands are what the backend's estimator says this route costs — information a
+          traveller uses when they talk to a driver, not something the platform sells. There is
+          no "reserve a cab" product: 1 Darjeeling introduces, the driver quotes and is paid
+          directly. The old button here offered a reservation nothing could fulfil.
+        */}
         <View style={styles.modeRow}>
-          <View style={styles.modeActive}>
-            <Txt font="bodyBold" size={12.5} color={colors.cream} center>
-              {t('sharedJeep')} ₹{sharedFare.toLocaleString('en-IN')}
+          <View style={styles.fareBand}>
+            <Slab size={9.5} color={colors.textMono}>
+              {t('sharedJeep')}
+            </Slab>
+            <Txt font="displayBold" size={15} style={{ marginTop: 2 }}>
+              ₹{sharedFare.toLocaleString('en-IN')}
             </Txt>
           </View>
-          <SecondaryButton
-            label={`${t('reserveCab')} ₹${cabFare.toLocaleString('en-IN')}`}
-            style={{ flex: 1 }}
-          />
+          <View style={styles.fareBand}>
+            <Slab size={9.5} color={colors.textMono}>
+              {t('privateCab')}
+            </Slab>
+            <Txt font="displayBold" size={15} style={{ marginTop: 2 }}>
+              ₹{cabFare.toLocaleString('en-IN')}
+            </Txt>
+          </View>
         </View>
+        <Txt size={11} color={colors.textFaint} style={{ marginTop: 7 }}>
+          {t('fareBandNote')}
+        </Txt>
 
         {estimate && estimate.distanceKm > 0 ? (
           <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 8 }}>
@@ -123,44 +142,71 @@ export default function RidesScreen() {
   );
 }
 
+/**
+ * One driver.
+ *
+ * A driver is not booked the way a room is: the website's call to action is "Talk to driver",
+ * and what the platform sells is the introduction. So this card creates the booking the ₹1
+ * convenience fee is charged against and then hands over the driver's own number — it does not
+ * reserve seats, quote a fare for a journey, or invent a departure date, none of which the
+ * backend models or the business does.
+ */
 function DriverCard({ driver }: { driver: Driver }) {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, requestBooking } = useStore();
+  const { state, bookViaApi, usingApi } = useStore();
 
-  const request = () => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Opened once there is a booking to attach the introduction to. */
+  const [contactOpen, setContactOpen] = useState(false);
+
+  const talk = async () => {
+    setError(null);
+    if (busy) return;
+
+    // Browsing is free; reaching a provider is what the pass and the fee unlock.
     if (!state.hasPass) {
       router.push('/pass');
       return;
     }
-    const booking = requestBooking({
-      type: 'ride',
-      subjectId: driver.id,
-      title: `Shared jeep · NJP → Darjeeling`,
-      subtitle: [
-        driver.departs ? `Sat 12 Apr, ${driver.departs}` : 'Sat 12 Apr',
-        driver.name,
-        '2 seats',
-        `₹${driver.fare * 2}`,
-      ].join(' · '),
-      providerName: driver.name,
-      providerFirstName: driver.name.split(' ')[0],
-      amount: driver.fare * 2,
-      guests: 2,
-      dates: driver.departs ? `Sat 12 Apr · ${driver.departs}` : 'Sat 12 Apr',
-    });
-    router.push(`/request-sent/${booking.id}`);
-  };
-
-  const call = () => {
-    const url = 'tel:+919883241067';
-    if (Platform.OS === 'web') {
-      Alert.alert('Call', `Would dial ${driver.name}`);
+    if (usingApi && !state.signedIn) {
+      router.push('/(onboarding)/login?next=%2F(tourist)%2Frides');
       return;
     }
-    void Linking.openURL(url).catch(() =>
-      Alert.alert('Call', `Could not start a call to ${driver.name}`)
-    );
+
+    // Without a backend there is nothing to charge and nothing to record, so the demo simply
+    // shows the contact sheet.
+    if (!usingApi) {
+      setContactOpen(true);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const booking = await bookViaApi({
+        type: 'ride',
+        subjectId: driver.id,
+        title: driver.name,
+        subtitle: `${driver.vehicle} · ${FROM_HUB} → ${TO_HUB}`,
+        providerName: driver.name,
+        providerFirstName: driver.name.split(' ')[0],
+        amount: driver.fare,
+        guests: 1,
+        listingType: 'driver',
+        instant: true,
+        providerPhone: driver.providerPhone ?? null,
+      });
+      router.push(`/confirmed/${booking.id}`);
+    } catch (err) {
+      if (err instanceof PaymentCancelled) setError(t('paymentCancelled'));
+      else if (err instanceof ApiError && err.isSupportRequired) router.push('/pass');
+      else if (err instanceof ApiError && err.isAuth) {
+        router.push('/(onboarding)/login?next=%2F(tourist)%2Frides');
+      } else setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -194,18 +240,33 @@ function DriverCard({ driver }: { driver: Driver }) {
       </View>
 
       <View style={styles.driverActions}>
-        <Touch accessibilityRole="button" onPress={request} style={styles.driverPrimary}>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={t('talkToDriver')}
+          disabled={busy}
+          onPress={() => void talk()}
+          style={styles.driverPrimary}
+        >
           <Txt font="bodyBold" size={12} color={colors.cream} center>
-            {t('ctaBook')}
+            {busy ? t('booking') : t('talkToDriver')}
           </Txt>
         </Touch>
-        <SecondaryButton
-          label={t('call')}
-          onPress={call}
-          style={{ width: 80, paddingVertical: 9 }}
-          size={12}
-        />
       </View>
+
+      {error ? (
+        <Txt size={11.5} color={colors.danger} style={{ marginTop: 8 }}>
+          {error}
+        </Txt>
+      ) : null}
+
+      <Sheet visible={contactOpen} onClose={() => setContactOpen(false)} title={driver.name}>
+        <ContactActions
+          phone={driver.providerPhone}
+          subject={`${driver.name} · ${driver.vehicle}`}
+          // A driver has no premises to walk to; the introduction is the whole thing.
+          showDirections={false}
+        />
+      </Sheet>
     </Card>
   );
 }
@@ -216,6 +277,15 @@ const styles = StyleSheet.create({
   routeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   routeRowTop: { borderBottomWidth: 1, borderBottomColor: colors.border },
   modeRow: { flexDirection: 'row', gap: 9, marginTop: 11 },
+  fareBand: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.cardXs,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+  },
   modeActive: {
     flex: 1,
     backgroundColor: colors.ink,

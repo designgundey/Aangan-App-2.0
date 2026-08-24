@@ -191,7 +191,8 @@ export function listingToStay(dto: ListingDTO): Stay {
     shortName: dto.title,
     area: dto.location,
     blurb: [area, ...(dto.tags ?? []).slice(0, 1)].filter(Boolean).join(' · '),
-    // The listings feed exposes no host identity, only a provider id.
+    // The list endpoint carries no host name — only the detail endpoint carries a phone, and
+    // neither carries a person's name. The badge is what we can honestly say.
     hostName: dto.provider_verified ? 'Verified host' : 'Host',
     hostFirstName: 'the host',
     hostMonogram: (dto.title.trim()[0] ?? 'D').toUpperCase(),
@@ -214,6 +215,9 @@ export function listingToStay(dto: ListingDTO): Stay {
     photo: dto.image || undefined,
     derivedRates: published === null,
     listingType: dto.type,
+    providerPhone: dto.provider_phone ?? null,
+    latitude: dto.latitude,
+    longitude: dto.longitude,
   };
 }
 
@@ -272,6 +276,7 @@ export function listingToDriver(dto: ListingDTO): Driver {
     seatsLeft: extraNumber(dto, 'seats_left', 'seatsLeft', 'seats'),
     rating: dto.rating || 0,
     fare: dto.price || 0,
+    providerPhone: dto.provider_phone ?? null,
   };
 }
 
@@ -300,6 +305,10 @@ export function listingToPlace(dto: ListingDTO): Place {
     // `featured` and `deal` are curation, and curation for these types lives on the website.
     featured: dto.extras?.featured === true,
     deal: extraString(dto, 'deal', 'offer'),
+    providerPhone: dto.provider_phone ?? null,
+    location: dto.location,
+    latitude: dto.latitude,
+    longitude: dto.longitude,
   };
 }
 

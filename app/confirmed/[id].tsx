@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   CancelBookingSheet,
+  ContactActions,
   FareSummary,
   Placeholder,
   PrimaryButton,
@@ -15,6 +16,7 @@ import {
   Txt,
 } from '@/components';
 import { inr } from '@/data/search';
+import { useListingContact } from '@/data/useListingContact';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
 import { colors, radius, readingMax } from '@/theme';
@@ -28,6 +30,14 @@ export default function Confirmed() {
   const booking = useBooking(id);
   const firstName = state.user.name.split(' ')[0];
   const [cancelOpen, setCancelOpen] = useState(false);
+  // Above the early return, because hooks cannot run conditionally. Seeded from what the
+  // booking already carries and re-resolved from the listing when it carries nothing — which
+  // is the case for any booking restored from the server.
+  const contact = useListingContact(booking?.subjectId, {
+    phone: booking?.providerPhone,
+    latitude: booking?.latitude,
+    longitude: booking?.longitude,
+  });
 
   if (!booking) {
     return (
@@ -49,27 +59,6 @@ export default function Confirmed() {
   const minutes = booking.confirmedAt
     ? Math.max(1, Math.round((booking.confirmedAt - booking.createdAt) / 60_000))
     : 17;
-
-  const call = () => {
-    if (Platform.OS === 'web') {
-      Alert.alert(t('call'), `Would dial ${booking.providerName}`);
-      return;
-    }
-    void Linking.openURL('tel:+919883241067').catch(() =>
-      Alert.alert(t('call'), `Could not start a call to ${booking.providerName}`)
-    );
-  };
-
-  const directions = () => {
-    const query = encodeURIComponent(`${booking.title}, Darjeeling`);
-    const url =
-      Platform.OS === 'ios'
-        ? `http://maps.apple.com/?q=${query}`
-        : `geo:0,0?q=${query}`;
-    void Linking.openURL(url).catch(() =>
-      void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`)
-    );
-  };
 
   const cancelled = booking.status === 'cancelled';
 
@@ -123,16 +112,23 @@ export default function Confirmed() {
           </View>
         </View>
 
+        {/*
+          The point of the whole transaction. A confirmed booking is an introduction, so the
+          host's real number — not a placeholder — is the first thing under the ticket.
+        */}
         <View style={styles.actions}>
-          <SecondaryButton
-            label={`📞 ${t('call')} ${booking.providerFirstName}`}
-            style={{ flex: 1 }}
-            onPress={call}
-          />
-          <SecondaryButton
-            label={`🧭 ${t('directions')}`}
-            style={{ flex: 1 }}
-            onPress={directions}
+          <Slab size={10} style={{ marginBottom: 9 }}>
+            {t('yourHost')}
+          </Slab>
+          <ContactActions
+            phone={contact.phone}
+            subject={booking.title}
+            bookingId={booking.id}
+            place={{
+              latitude: contact.latitude,
+              longitude: contact.longitude,
+              label: `${booking.title}, ${booking.subtitle}`,
+            }}
           />
         </View>
 
@@ -216,7 +212,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   ticketBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  actions: { marginTop: 20 },
   upsell: {
     marginTop: 18,
     backgroundColor: colors.greenTint,

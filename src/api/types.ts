@@ -39,6 +39,13 @@ export type ListingDTO = {
   rating: number;
   review_count: number;
   provider_verified: boolean;
+  /**
+   * The provider's public contact line, present on GET /api/listings/:id and null when no
+   * provider row matches. This is what the whole product turns on: 1 Darjeeling introduces a
+   * traveller to a provider and charges a fee for the introduction, so this number is the
+   * deliverable. The list endpoint does not send it — only the detail one does.
+   */
+  provider_phone?: string | null;
 };
 
 /** Backend booking lifecycle. Confirmation is driven by the payments flow. */
