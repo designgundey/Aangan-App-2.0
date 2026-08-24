@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -12,6 +13,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -20,13 +22,34 @@ const COMPLETENESS = 0.82;
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
+  const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
+  const { listings } = useMyListings();
   const provider = state.provider;
 
-  const rows = [
-    { key: 'photos', label: t('rowPhotos'), value: '12 ›' },
-    { key: 'rooms', label: t('rowRooms'), value: '3 rooms ›' },
+  // Two of these now go somewhere real. The rest stay as they were — a calendar and a payout
+  // account are features the backend has no model for yet, and a row that navigates nowhere is
+  // more honest than one that opens an empty screen.
+  const rows: {
+    key: string;
+    label: string;
+    value: string;
+    tone?: string;
+    route?: string;
+  }[] = [
+    {
+      key: 'listings',
+      label: t('myListings'),
+      value: `${listings.length} ›`,
+      route: '/provider/listings',
+    },
+    {
+      key: 'verification',
+      label: t('fieldVerification'),
+      value: `${provider?.kycStatus ?? t('kycStatusPending')} ›`,
+      route: '/provider/kyc',
+    },
     { key: 'calendar', label: t('rowCalendar'), value: '›' },
     { key: 'payout', label: t('rowPayout'), value: `${provider?.upi ?? ''} ›` },
     { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
@@ -83,6 +106,7 @@ export default function ProviderListing() {
                 key={row.key}
                 accessibilityRole="button"
                 accessibilityLabel={row.label}
+                onPress={row.route ? () => router.push(row.route as never) : undefined}
                 style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
               >
                 <Txt font="bodySemi" size={13} style={{ flex: 1 }}>

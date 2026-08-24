@@ -6,6 +6,7 @@ import {
   Body,
   Card,
   Chip,
+  ConnectionBanner,
   FilterPill,
   HomeHeaderActions,
   Placeholder,
@@ -19,6 +20,7 @@ import {
 } from '@/components';
 import { STAYS } from '@/data/content';
 import { defaultQuery, toSearchParams } from '@/data/search';
+import { useWeather, weatherIcon } from '@/data/useWeather';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius, shadow, useLayout } from '@/theme';
@@ -42,6 +44,14 @@ export default function HomeScreen() {
   const featured = STAYS.find((s) => s.featured) ?? STAYS[0];
   const firstName = state.user.name.split(' ')[0];
 
+  // Real conditions when there is a server; the string-table line as a fallback.
+  const { data: conditions } = useWeather();
+  const weatherLine = conditions
+    ? `${conditions.name} · ${conditions.condition} ${weatherIcon(
+        conditions.kanchenjungaIndex
+      )} ${conditions.temp}°`
+    : t('homeWeather');
+
   const filters = [
     { id: 'all', label: t('filterAll') },
     { id: 'stays', label: `🏠 ${t('navStays')}`, route: '/stays' as const },
@@ -59,7 +69,7 @@ export default function HomeScreen() {
               {greeting} {firstName} 👋
             </Txt>
             <Txt font="displayBlack" size={25} lineHeight={28} style={{ letterSpacing: -0.5 }}>
-              {t('homeWeather')}
+              {weatherLine}
             </Txt>
           </View>
           {/* The web header already carries these destinations. */}
@@ -97,6 +107,9 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 10 }}>
+        {/* Says whether any of this is real. Renders nothing when the backend is healthy. */}
+        <ConnectionBanner />
+
         {/* Featured stay */}
         <Touch
           accessibilityRole="button"

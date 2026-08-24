@@ -27,7 +27,13 @@ export type StaysResult = {
 
 const LISTING_TYPE = 'homestay';
 
-export function useStays(): StaysResult {
+/**
+ * `q` is handed to the server, which matches it against a listing's title, description and
+ * location — so searching finds real inventory instead of filtering the bundled array. A
+ * destination the search widget offers as a preset is still sent: it is a place name, and place
+ * names are exactly what the server's `location` match is for.
+ */
+export function useStays(q?: string): StaysResult {
   const enabled = isApiEnabled();
   const [stays, setStays] = useState<Stay[]>(enabled ? [] : STAYS);
   const [loading, setLoading] = useState(enabled);
@@ -43,7 +49,7 @@ export function useStays(): StaysResult {
     setLoading(true);
     setError(null);
 
-    listListings({ type: LISTING_TYPE, limit: 100, signal: controller.signal })
+    listListings({ type: LISTING_TYPE, q, limit: 100, signal: controller.signal })
       .then((items) => {
         if (cancelled) return;
         setStays(listingsToStays(items));
@@ -63,7 +69,7 @@ export function useStays(): StaysResult {
       cancelled = true;
       controller.abort();
     };
-  }, [enabled, nonce]);
+  }, [enabled, q, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 

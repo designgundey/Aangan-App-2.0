@@ -61,13 +61,16 @@ export async function setToken(token: string | null): Promise<void> {
   }
 }
 
-/** An HTTP failure carrying the backend's own `detail` message. */
+/** An HTTP failure carrying the backend's own `detail` message and, where sent, its `code`. */
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** Machine-readable reason, when the route sends one. Prefer this over matching `message`. */
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
   /** The caller's session is gone — sign them out rather than retrying. */
   get isAuth(): boolean {
@@ -76,6 +79,13 @@ export class ApiError extends Error {
   /** Those dates just went to someone else (bookings return 409). */
   get isConflict(): boolean {
     return this.status === 409;
+  }
+  /**
+   * The annual ₹12 support fee has not been paid, so this action is refused. The server keys it
+   * on `code`, not the sentence, because the sentence is user-facing copy and will change.
+   */
+  get isSupportRequired(): boolean {
+    return this.status === 402 && this.code === 'support_required';
   }
 }
 
@@ -148,8 +158,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!res.ok) {
-    const detail = (parsed as ErrorDTO | null)?.detail;
-    throw new ApiError(res.status, detail || `Request failed (${res.status}).`);
+    const err = parsed as ErrorDTO | null;
+    throw new ApiError(res.status, err?.detail || `Request failed (${res.status}).`, err?.code);
   }
 
   return parsed as T;

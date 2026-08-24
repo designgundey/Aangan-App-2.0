@@ -37,16 +37,22 @@ export default function ProviderSetup() {
   const [name, setName] = useState(provider?.businessName ?? '');
   const [location, setLocation] = useState(provider?.location ?? '');
   const [upi, setUpi] = useState(provider?.upi ?? '');
+  // Required by POST /api/providers/onboard, and the first thing a guest reads about a place.
+  const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState(3);
   const [registrationDone, setRegistrationDone] = useState(false);
 
   const next = () => {
     if (!provider) return;
     setProvider({ ...provider, businessName: name.trim(), location: location.trim(), upi: upi.trim() });
-    router.push('/provider/plan');
+    router.push(`/provider/plan?description=${encodeURIComponent(description.trim())}`);
   };
 
-  const valid = name.trim().length > 1 && location.trim().length > 1 && upi.includes('@');
+  const valid =
+    name.trim().length > 1 &&
+    location.trim().length > 1 &&
+    description.trim().length > 9 &&
+    upi.includes('@');
 
   return (
     <Screen>
@@ -70,6 +76,12 @@ export default function ProviderSetup() {
 
           <Field label={t('fieldBusinessName')} value={name} onChange={setName} />
           <Field label={t('fieldLocation')} value={location} onChange={setLocation} trailing="📍" />
+          <Field
+            label={t('fieldDescription')}
+            value={description}
+            onChange={setDescription}
+            multiline
+          />
 
           <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
           <View style={styles.photoRow}>
@@ -139,12 +151,14 @@ function Field({
   onChange,
   trailing,
   keyboard,
+  multiline,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   trailing?: string;
   keyboard?: 'default' | 'email-address';
+  multiline?: boolean;
 }) {
   return (
     <Card style={styles.field}>
@@ -156,7 +170,9 @@ function Field({
           accessibilityLabel={label}
           keyboardType={keyboard ?? 'default'}
           autoCapitalize={keyboard === 'email-address' ? 'none' : 'sentences'}
-          style={styles.input}
+          multiline={multiline}
+          numberOfLines={multiline ? 3 : 1}
+          style={[styles.input, multiline && styles.inputMulti]}
         />
       </View>
       {trailing ? <Txt size={16}>{trailing}</Txt> : null}
@@ -182,6 +198,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
     padding: 0,
   },
+  inputMulti: { minHeight: 58, textAlignVertical: 'top' },
   photoRow: { flexDirection: 'row', gap: 9, marginTop: 7 },
   addPhoto: {
     width: 74,

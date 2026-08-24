@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -12,6 +12,7 @@ import {
   Slab,
   Txt,
 } from '@/components';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -19,10 +20,21 @@ import { colors, gutter, radius } from '@/theme';
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
 export default function ProviderBookings() {
   const { t } = useI18n();
-  const { state, pendingRequests, confirmBooking, declineBooking } = useStore();
+  const { state, pendingRequests, confirmBooking, declineBooking, syncProviderInbox, usingApi } =
+    useStore();
+
+  // The inbox is the server's, once there is one to ask.
+  useEffect(() => {
+    if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
+  }, [usingApi, state.signedIn, syncProviderInbox]);
+
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   const top = pendingRequests[0];
-  const confirmed = state.bookings.filter((b) => b.status === 'confirmed');
+  const confirmed = state.providerLive
+    ? state.providerRequests.filter((b) => b.status === 'confirmed')
+    : state.bookings.filter((b) => b.status === 'confirmed');
 
   if (!top) {
     return (
@@ -49,7 +61,24 @@ export default function ProviderBookings() {
     );
   }
 
-  const guestName = 'Aanya Sharma';
+  const guestName = top.guestName ?? top.providerName;
+
+  const accept = async () => {
+    setAcceptError(null);
+    setAccepting(true);
+    try {
+      await confirmBooking(top.id);
+      if (state.providerLive) await syncProviderInbox().catch(() => {});
+    } catch (err) {
+      // A 409 here means the nights went to someone else while the request sat in the inbox —
+      // worth saying plainly, because the host's next move is to tell the guest, not retry.
+      setAcceptError(
+        err instanceof ApiError && err.isConflict ? t('bookDatesGoneBody') : (err as Error).message
+      );
+    } finally {
+      setAccepting(false);
+    }
+  };
 
   return (
     <Screen tone="green">
@@ -90,7 +119,7 @@ export default function ProviderBookings() {
         <Body bottomPad={16} padded={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
           <View style={styles.guestRow}>
             <Monogram
-              letter="A"
+              letter={(guestName.trim()[0] ?? 'G').toUpperCase()}
               size={46}
               corner={16}
               fontSize={16}
@@ -102,7 +131,7 @@ export default function ProviderBookings() {
                 {guestName}
               </Txt>
               <Txt size={12} color={colors.textMuted}>
-                {t('passMember')} · 2 {t('pastStays')} · ★ 5.0 {t('guestRating')}
+                {top.guestPhone ?? t('passMember')}
               </Txt>
             </View>
           </View>
@@ -137,18 +166,36 @@ export default function ProviderBookings() {
         </Body>
 
         <View style={styles.sheetFooter}>
+          {/*
+            Accepting moves the booking to `accepted` server-side and takes the dates off the
+            market. It does NOT confirm it — payment still does that, on the guest's side — so
+            the copy below the button says what the host is actually agreeing to.
+          */}
           <PrimaryButton
-            label={t('confirmBooking')}
+            label={accepting ? t('acceptingRequest') : t('acceptRequest')}
             haptic="success"
-            onPress={() => confirmBooking(top.id)}
+            disabled={accepting}
+            onPress={accept}
           />
+          {acceptError ? (
+            <Txt size={11.5} lineHeight={17} color={colors.danger} center style={{ marginTop: 8 }}>
+              {acceptError}
+            </Txt>
+          ) : (
+            <Txt size={11.5} lineHeight={17} color={colors.textFaint} center style={{ marginTop: 8 }}>
+              {t('acceptedAwaitingPayment')}
+            </Txt>
+          )}
           <View style={styles.footerRow}>
             <SecondaryButton label={t('suggestDates')} style={{ flex: 1 }} />
             <SecondaryButton
               label={t('decline')}
               color={colors.danger}
               style={{ flex: 1 }}
-              onPress={() => declineBooking(top.id)}
+              onPress={() => {
+                declineBooking(top.id);
+                if (state.providerLive) void syncProviderInbox().catch(() => {});
+              }}
             />
           </View>
         </View>

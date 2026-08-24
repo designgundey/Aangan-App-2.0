@@ -592,8 +592,13 @@ export type Driver = {
   vehicle: string;
   monogram: string;
   monogramColor: string;
-  departs: string;
-  seatsLeft: number;
+  /**
+   * Departure time and remaining seats are shared-jeep facts the backend has nowhere to store —
+   * a listing row has one price and no schedule. They are present on seed drivers and absent on
+   * live ones, and the card omits what it does not have rather than inventing a departure.
+   */
+  departs?: string;
+  seatsLeft?: number;
   rating: number;
   fare: number;
 };

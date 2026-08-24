@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
-import React from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -11,9 +12,43 @@ import { colors, formMax, radius } from '@/theme';
 export default function PassScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, buyPass } = useStore();
+  const { state, buyPass, usingApi } = useStore();
+  // Where to send the guest once the pass is theirs. Set when a screen bounced them here
+  // because the server refused an action for want of the fee.
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const perks = [t('passPerk1'), t('passPerk2'), t('passPerk3'), t('passPerk4')];
+
+  const leave = () => {
+    if (next) router.replace(next as never);
+    else if (router.canGoBack()) router.back();
+    else router.replace('/(tourist)/home');
+  };
+
+  const onBuy = async () => {
+    setError(null);
+    // Buying is a real payment against the backend, so it can fail — and until it settles the
+    // server refuses bookings. Staying on this screen with the reason beats returning to a
+    // booking that will be rejected again.
+    if (usingApi && !state.signedIn) {
+      // Come back to this screen after signing in, still carrying wherever the guest was headed.
+      const back = next ? `/pass?next=${encodeURIComponent(next as string)}` : '/pass';
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(back)}`);
+      return;
+    }
+    setBusy(true);
+    try {
+      await buyPass();
+      leave();
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Screen tone="ink">
@@ -62,20 +97,23 @@ export default function PassScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
+        {error ? (
+          <Txt size={12.5} lineHeight={18} color={colors.orange} center style={{ marginBottom: 10 }}>
+            {error}
+          </Txt>
+        ) : null}
         <PrimaryButton
-          label={state.hasPass ? t('passActiveCta') : t('passCta')}
+          label={state.hasPass ? t('passActiveCta') : busy ? t('passBuying') : t('passCta')}
           background={colors.lime}
           color={colors.limeInk}
           haptic="success"
-          disabled={state.hasPass}
-          onPress={() => {
-            buyPass();
-            if (router.canGoBack()) router.back();
-            else router.replace('/(tourist)/home');
-          }}
+          disabled={state.hasPass || busy}
+          onPress={onBuy}
         />
         <Txt size={12} color={colors.textOnDarkFaint} center style={{ marginTop: 10 }}>
-          {t('passBrowseFree')}
+          {state.hasPass && state.passUntil
+            ? `${t('passActiveUntil')} ${state.passUntil}`
+            : t('passBrowseFree')}
         </Txt>
       </View>
     </Screen>

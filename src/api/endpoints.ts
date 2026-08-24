@@ -1,11 +1,21 @@
 import { api, setToken } from './client';
+import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
 import type {
   BookingDTO,
+  BusinessType,
   CancelResponse,
   ListingDTO,
   OtpSendResponse,
   OtpVerifyResponse,
+  KycDocDTO,
+  ProviderDTO,
+  ProviderInboxDTO,
+  ProviderProfileDTO,
+  ReviewDTO,
+  ReviewSummaryDTO,
+  RouteEstimateDTO,
   UserDTO,
+  WeatherDTO,
 } from './types';
 
 /* ── Auth ────────────────────────────────────────────────────────────────── */
@@ -31,6 +41,27 @@ export function me() {
 
 export async function signOut() {
   await setToken(null);
+}
+
+/* ── Account ─────────────────────────────────────────────────────────────── */
+
+/** Only `name`, `email`, `language` and `avatar` are writable — the server ignores the rest. */
+export async function updateProfile(patch: {
+  name?: string;
+  email?: string;
+  language?: string;
+  avatar?: string;
+}): Promise<UserDTO> {
+  const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
+  return res.user;
+}
+
+/**
+ * Irreversible. The server also deletes the account's listings, bookings and payments, so the
+ * caller should confirm first and sign out straight after.
+ */
+export function deleteAccount() {
+  return api.delete<{ deleted: boolean }>('/api/users/me', { auth: true });
 }
 
 /* ── Listings ────────────────────────────────────────────────────────────── */
@@ -121,22 +152,278 @@ export function completeMockPayment(input: {
   });
 }
 
+/** Confirms a Razorpay payment server-side. Nothing settles until this signature checks out. */
+export function verifyPayment(input: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  flow: PaymentFlow;
+  reference_id: string;
+}) {
+  return api.post<{ ok: boolean; status: string; already: boolean }>(
+    '/api/payments/verify',
+    input,
+    { auth: true }
+  );
+}
+
+/** What each flow is called on the Razorpay sheet, so the payer knows what they are paying for. */
+const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
+  booking_commission: 'Booking confirmation',
+  platform_support: '1 Darjeeling pass · 1 year',
+  provider_registration: 'Provider registration · 1 year',
+  donation: 'Donation to 1 Darjeeling',
+};
+
 /**
- * Take a fixed-price flow all the way to settled.
+ * Takes a fixed-price flow all the way to settled, against either kind of server.
  *
- * Against a mock-payments server this completes end to end. Against a real one
- * the order comes back with a live gateway id that needs the Razorpay checkout
- * sheet, which this app does not embed — so we stop and say so rather than
- * pretending the payment went through.
+ * A mock server settles through /payments/mock/complete. A real one returns a live gateway order,
+ * which goes through the Razorpay sheet and then /payments/verify — and only that verify call,
+ * which recomputes the HMAC server-side, actually settles anything. A client cannot confirm a
+ * booking or activate a pass by claiming success.
+ *
+ * The amount is never sent from here. It lives in the server's own table and is baked into the
+ * order before this function sees it.
  */
-export async function payFixedFlow(flow: PaymentFlow, referenceId: string): Promise<void> {
+export async function payFixedFlow(
+  flow: PaymentFlow,
+  referenceId: string,
+  prefill?: CheckoutPrefill
+): Promise<void> {
   const order = await createOrder(flow, referenceId);
-  if (!order.mock) {
-    throw new Error(
-      'This server takes real payments — the Razorpay checkout is not wired into the app yet.'
-    );
+
+  if (order.mock) {
+    await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });
+    return;
   }
-  await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });
+
+  const result = await openCheckout(order, FLOW_DESCRIPTION[flow], prefill);
+  await verifyPayment({
+    razorpay_order_id: result.razorpay_order_id,
+    razorpay_payment_id: result.razorpay_payment_id,
+    razorpay_signature: result.razorpay_signature,
+    flow,
+    reference_id: referenceId,
+  });
+}
+
+/**
+ * Buys the ₹12 annual platform support fee — the "tourist pass".
+ *
+ * Until this settles the server refuses bookings, favourites and reviews with a 402 carrying
+ * `support_required`, so this is not an upsell: it is the gate on the whole tourist funnel. The
+ * reference for this flow is the payer's own user id, which is what the server checks against
+ * the bearer token before it will create the order.
+ */
+export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('platform_support', userId, prefill);
+}
+
+/* ── Providers ───────────────────────────────────────────────────────────── */
+
+/**
+ * Submits a provider profile.
+ *
+ * The row lands as `pending_payment`; it becomes `active` only once the ₹99 registration fee
+ * settles against it. Submitting again while still unpaid updates the existing draft rather than
+ * failing, so an interrupted signup can be resumed.
+ */
+export async function onboardProvider(input: {
+  business_name: string;
+  business_type: BusinessType;
+  description: string;
+  location: string;
+  contact_phone: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  price_from?: number;
+  images?: string[];
+  extras?: Record<string, unknown>;
+}): Promise<ProviderDTO> {
+  const res = await api.post<{ provider: ProviderDTO }>('/api/providers/onboard', input, {
+    auth: true,
+  });
+  return res.provider;
+}
+
+/** The caller's provider profile, or null if they have never onboarded. */
+export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | null> {
+  const res = await api.get<{ provider: ProviderDTO | null }>('/api/providers/me', {
+    auth: true,
+    signal,
+  });
+  return res.provider ?? null;
+}
+
+/** The ₹99 registration fee. Settling it is what flips a provider to `active`. */
+export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('provider_registration', providerId, prefill);
+}
+
+/** Bookings against every listing this provider owns, with the guest's contact details. */
+export function providerBookings(signal?: AbortSignal) {
+  return api.get<ProviderInboxDTO>('/api/bookings/provider', { auth: true, signal });
+}
+
+/**
+ * Accepts a booking request. Host or admin only.
+ *
+ * Accepting is not confirming — payment still confirms. What it does is take the dates off the
+ * market unconditionally, where a pending booking only holds them for the checkout window.
+ */
+export async function acceptBooking(id: string): Promise<BookingDTO> {
+  const res = await api.patch<{ booking: BookingDTO }>(`/api/bookings/${id}/confirm`, undefined, {
+    auth: true,
+  });
+  return res.booking;
+}
+
+/** The onboarding checklist and KYC state the website's provider dashboard shows. */
+export function providerProfile(signal?: AbortSignal) {
+  return api.get<ProviderProfileDTO>('/api/providers/me/profile', { auth: true, signal });
+}
+
+export async function kycDocuments(signal?: AbortSignal): Promise<KycDocDTO[]> {
+  const res = await api.get<{ documents: KycDocDTO[] }>('/api/providers/me/kyc', {
+    auth: true,
+    signal,
+  });
+  return res.documents ?? [];
+}
+
+/**
+ * Uploads or replaces one KYC document. `file` is a `data:<mime>;base64,…` URL.
+ *
+ * The server checks the declared type against the file's actual magic bytes and caps it at 5 MB,
+ * so a mismatch or an oversized scan comes back as a 400 with a usable message rather than a
+ * silent failure. A 503 means the storage backend is down — not the provider's fault, and worth
+ * saying so rather than implying their document was rejected.
+ */
+export async function uploadKycDocument(input: {
+  doc_type: string;
+  file: string;
+  filename: string;
+}): Promise<KycDocDTO> {
+  const res = await api.post<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
+    auth: true,
+  });
+  return res.document;
+}
+
+export function deleteKycDocument(docType: string) {
+  return api.delete<{ ok: boolean }>(`/api/providers/me/kyc/${docType}`, { auth: true });
+}
+
+/* ── Listing management ──────────────────────────────────────────────────── */
+
+/**
+ * Creates a listing owned by the caller's provider profile.
+ *
+ * `provider_id` is deliberately not sent: the server resolves it from the bearer token for
+ * anyone who is not an admin, so a client cannot file a listing under someone else's provider.
+ * `spot` is admin-only and will 403 — those are curated editorial content, not a business.
+ */
+export async function createListing(input: {
+  title: string;
+  type: BusinessType;
+  description: string;
+  location: string;
+  price?: number;
+  image?: string;
+  tags?: string[];
+  latitude?: number | null;
+  longitude?: number | null;
+  extras?: Record<string, unknown>;
+}): Promise<ListingDTO> {
+  const res = await api.post<{ item: ListingDTO }>('/api/listings', input, { auth: true });
+  return res.item;
+}
+
+/** `type` is absent by design — the server refuses to re-type a listing after it exists. */
+export async function updateListing(
+  id: string,
+  patch: {
+    title?: string;
+    description?: string;
+    location?: string;
+    price?: number;
+    image?: string;
+    tags?: string[];
+    extras?: Record<string, unknown>;
+  }
+): Promise<ListingDTO> {
+  const res = await api.patch<{ item: ListingDTO }>(`/api/listings/${id}`, patch, { auth: true });
+  return res.item;
+}
+
+export function deleteListing(id: string) {
+  return api.delete<{ ok: boolean }>(`/api/listings/${id}`, { auth: true });
+}
+
+/** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
+export async function uploadListingImage(file: string, filename: string): Promise<string> {
+  const res = await api.post<{ url: string }>('/api/listings/upload', { file, filename }, {
+    auth: true,
+  });
+  return res.url;
+}
+
+/* ── Favorites ───────────────────────────────────────────────────────────── */
+
+/** The listings themselves, for the Saved screen. */
+export async function listFavorites(signal?: AbortSignal): Promise<ListingDTO[]> {
+  const res = await api.get<{ items: ListingDTO[] }>('/api/favorites', { auth: true, signal });
+  return res.items ?? [];
+}
+
+/** Just the ids — enough to render a filled or empty heart without fetching every listing. */
+export async function favoriteIds(signal?: AbortSignal): Promise<string[]> {
+  const res = await api.get<{ ids: string[] }>('/api/favorites/ids', { auth: true, signal });
+  return res.ids ?? [];
+}
+
+export function addFavorite(listingId: string) {
+  return api.post<{ ok: boolean }>('/api/favorites', { listing_id: listingId }, { auth: true });
+}
+
+export function removeFavorite(listingId: string) {
+  return api.delete<{ ok: boolean }>(`/api/favorites/${listingId}`, { auth: true });
+}
+
+/* ── Reviews ─────────────────────────────────────────────────────────────── */
+
+export function listingReviews(listingId: string, signal?: AbortSignal) {
+  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[] }>(
+    `/api/reviews/listing/${listingId}`,
+    { signal }
+  );
+}
+
+export async function postReview(input: {
+  listing_id: string;
+  rating: number;
+  comment?: string;
+}): Promise<ReviewDTO> {
+  const res = await api.post<{ review: ReviewDTO }>('/api/reviews', input, { auth: true });
+  return res.review;
+}
+
+export function deleteReview(id: string) {
+  return api.delete<{ ok: boolean }>(`/api/reviews/${id}`, { auth: true });
+}
+
+/* ── Conditions ──────────────────────────────────────────────────────────── */
+
+/** Weather for a named location — 'darjeeling', 'kalimpong', … Unknown names fall back. */
+export function weather(location: string, signal?: AbortSignal) {
+  return api.get<WeatherDTO>(`/api/weather?location=${encodeURIComponent(location)}`, { signal });
+}
+
+/** Shared-jeep and taxi fare bands between two named hubs. */
+export function routeEstimate(from: string, to: string, signal?: AbortSignal) {
+  const qs = new URLSearchParams({ from, to });
+  return api.get<RouteEstimateDTO>(`/api/routes/estimate?${qs}`, { signal });
 }
 
 /* ── Health ──────────────────────────────────────────────────────────────── */

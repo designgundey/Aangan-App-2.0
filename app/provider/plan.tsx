@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
-import React from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Chip, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -11,7 +12,10 @@ import { colors, radius } from '@/theme';
 export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
-  const { activatePlan, setMode } = useStore();
+  const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
+  const { description } = useLocalSearchParams<{ description?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const perks = [t('planPerk1'), t('planPerk2'), t('planPerk3'), t('planPerk4')];
   const kinds = [
@@ -21,10 +25,51 @@ export default function ProviderPlan() {
     `🌿 ${t('roleGuide').split(' /')[0]}`,
   ];
 
-  const join = () => {
-    activatePlan();
-    setMode('provider');
-    router.replace('/(provider)/dashboard');
+  /**
+   * Registers the business and settles the ₹99 fee. Both matter: the row lands as
+   * `pending_payment` and only the settled payment makes it `active`, which is what puts the
+   * listing on the website and exempts the owner from the ₹12 support fee.
+   */
+  const join = async () => {
+    setError(null);
+
+    if (!usingApi) {
+      // Demo path — no server to register against.
+      activatePlan();
+      setMode('provider');
+      router.replace('/(provider)/dashboard');
+      return;
+    }
+
+    if (!state.signedIn) {
+      router.push('/(onboarding)/login?next=%2Fprovider%2Fplan');
+      return;
+    }
+
+    const profile = state.provider;
+    if (!profile) {
+      router.replace('/provider/join');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await registerProvider({
+        role: profile.role,
+        businessName: profile.businessName,
+        location: profile.location,
+        upi: profile.upi,
+        description: (description as string) || profile.businessName,
+        contactPhone: state.user.phone,
+      });
+      setMode('provider');
+      router.replace('/(provider)/dashboard');
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -77,11 +122,17 @@ export default function ProviderPlan() {
       </ScrollView>
 
       <View style={styles.footer}>
+        {error ? (
+          <Txt size={12.5} lineHeight={18} color={colors.orange} center style={{ marginBottom: 10 }}>
+            {error}
+          </Txt>
+        ) : null}
         <PrimaryButton
-          label={t('planCta')}
+          label={busy ? t('planJoining') : t('planCta')}
           background={colors.lime}
           color={colors.limeInk}
           haptic="success"
+          disabled={busy}
           onPress={join}
         />
         <Txt size={12} color={colors.textOnDarkFaint} center style={{ marginTop: 10 }}>

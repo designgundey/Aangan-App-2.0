@@ -13,6 +13,7 @@ import {
   Txt,
 } from '@/components';
 import { NATURE_SIGHTINGS, TRAILS, type Trail } from '@/data/content';
+import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -32,6 +33,22 @@ export default function NatureScreen() {
   ];
 
   const list = TRAILS.filter((tr) => tr.category === cat);
+
+  /**
+   * The species strip runs on live `biodiversity` listings when there is a backend.
+   *
+   * The guided-walk list below it does not, and cannot yet: a listing row has a title, a price
+   * and a location, but no difficulty, duration, meeting point or season — the fields a walk is
+   * chosen on. Those need columns before this screen can be honest about them.
+   */
+  const { items: species, live: speciesLive } = useListings('biodiversity', { limit: 12 });
+  const sightings = speciesLive
+    ? species.slice(0, 2).map((dto) => ({
+        label: (dto.tags?.[0] ?? 'SPOTTED HERE').toUpperCase(),
+        title: dto.title,
+        meta: dto.location,
+      }))
+    : NATURE_SIGHTINGS;
   const hero = list.find((tr) => tr.featured) ?? list[0];
   const rest = list.filter((tr) => tr.id !== hero?.id);
 
@@ -75,7 +92,7 @@ export default function NatureScreen() {
         {hero ? <TrailHero trail={hero} /> : null}
 
         <View style={styles.sightingRow}>
-          {NATURE_SIGHTINGS.map((s) => (
+          {sightings.map((s) => (
             <View key={s.title} style={styles.sighting}>
               <Slab size={10} color={colors.sage} letterSpacing={0.6}>
                 {s.label}

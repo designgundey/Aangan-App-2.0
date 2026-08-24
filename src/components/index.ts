@@ -28,6 +28,7 @@ export { StayCard } from './StayCard';
 export { RateCard } from './RateCard';
 export { FareSummary } from './FareSummary';
 export { CancelBookingSheet } from './CancelBookingSheet';
+export { ConnectionBanner } from './ConnectionBanner';
 export { DateRangePicker } from './DateRangePicker';
 export { GuestPicker, partyLabel } from './GuestPicker';
 export type { Party } from './GuestPicker';
