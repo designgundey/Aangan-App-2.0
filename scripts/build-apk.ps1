@@ -102,7 +102,30 @@ ONEDARJEELING_KEY_PASSWORD=onedarjeeling
 "@
 }
 
-Write-Host "Building (first run pulls Gradle and takes a while)..." -ForegroundColor Cyan
+# A Gradle killed mid-build leaves two kinds of wreckage that the next run cannot recover from
+# on its own, and neither error names the real cause:
+#
+#   - a held lock on ~/.gradle/caches, which the next build reports as "Timeout waiting to lock
+#     journal cache" with a PID that no longer means anything to you;
+#   - half-written ninja manifests under each native module's .cxx, which surface as
+#     "ninja: error: manifest 'build.ninja' still dirty after 100 tries" — a message that reads
+#     like a toolchain bug rather than leftover state.
+#
+# Both are cleared here rather than left for whoever hits them next.
+$stale = Get-Process -Name java -ErrorAction SilentlyContinue
+if ($stale) {
+  Write-Warning "Gradle is already running (PID $($stale.Id -join ', ')). Two builds cannot share the cache."
+  Write-Warning "Stop them and re-run, or this build will fail on a lock timeout."
+  throw "A Gradle build is already in progress."
+}
+
+$cxx = Get-ChildItem -Path (Join-Path $root 'node_modules') -Directory -Recurse -Filter '.cxx' -ErrorAction SilentlyContinue
+if ($cxx) {
+  Write-Host "Clearing $($cxx.Count) stale native build directories..." -ForegroundColor Cyan
+  foreach ($d in $cxx) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Write-Host "Building (the C++ across four ABIs is the slow part; expect a while from cold)..." -ForegroundColor Cyan
 Set-Location (Join-Path $root 'android')
 .\gradlew.bat assembleRelease --no-daemon
 Set-Location $root
