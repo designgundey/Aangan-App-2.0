@@ -24,11 +24,11 @@ export default function ProviderAccount() {
   const { state, setMode } = useStore();
   const provider = state.provider;
 
-  const rows = [
-    { key: 'lang', label: t('rowLanguage'), value: '›' },
-    { key: 'payout', label: t('rowPayout'), value: `${provider?.upi ?? ''} ›` },
-    { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
-    { key: 'help', label: t('rowHelp'), value: '›' },
+  const rows: { key: string; label: string; value: string; tone?: string; go?: string }[] = [
+    { key: 'refer', label: t('rowReferProvider'), value: `${t('monthFree')} ›`, tone: colors.orange, go: '/refer' },
+    { key: 'kyc', label: t('fieldVerification'), value: `${provider?.kycStatus ?? ''} ›`, go: '/provider/kyc' },
+    { key: 'listings', label: t('myListings'), value: '›', go: '/provider/listings' },
+    { key: 'legal', label: t('legalTitle'), value: '›', go: '/legal' },
   ];
 
   return (
@@ -67,6 +67,7 @@ export default function ProviderAccount() {
               key={row.key}
               accessibilityRole="button"
               accessibilityLabel={row.label}
+              onPress={row.go ? () => router.push(row.go as never) : undefined}
               style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
             >
               <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
