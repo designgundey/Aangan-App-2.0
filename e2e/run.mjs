@@ -1,0 +1,130 @@
+/**
+ * The end-to-end runner.
+ *
+ *   npm run e2e                                  # against the default staging box
+ *   E2E_BASE_URL=http://localhost:8000 npm run e2e
+ *
+ * Every persona runs in sequence against a real server and leaves real rows behind: the phone
+ * numbers and dates are salted with a per-run id so a rerun never collides with the last one.
+ * Point it at staging or a local stack, never at a production database.
+ *
+ * It needs a server in mock mode. `mock_otp` is what makes signing in unattended possible, and
+ * `MOCK_PAYMENTS` is what lets the ₹1, ₹12 and ₹99 flows settle without the Razorpay sheet. Where
+ * the gateway is live the affected personas report as skipped rather than failing, because
+ * nothing is wrong — that path simply needs a human and a card.
+ */
+
+import { BASE, raw, runId } from './client.mjs';
+import {
+  accountLifecycle,
+  boundaries,
+  cafeOwner,
+  driver,
+  homestayHost,
+  hostReceivesBooking,
+  otpDoor,
+  traveller,
+} from './personas.mjs';
+
+const C = process.stdout.isTTY
+  ? { g: '\x1b[32m', r: '\x1b[31m', y: '\x1b[33m', d: '\x1b[2m', b: '\x1b[1m', x: '\x1b[0m' }
+  : { g: '', r: '', y: '', d: '', b: '', x: '' };
+
+const results = [];
+let current = null;
+
+/** The assertions a persona is handed. Failures are collected, never thrown — one broken step
+ *  should not hide the twenty after it. */
+const t = {
+  ok(what, cond, detail = '') {
+    record(Boolean(cond), what, detail);
+  },
+  eq(what, got, want) {
+    record(got === want, what, got === want ? '' : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  },
+  skip(why) {
+    results.push({ persona: current, what: why, state: 'skip' });
+    console.log(`  ${C.y}~${C.x} ${C.d}${why}${C.x}`);
+  },
+  /**
+   * A defect that is known, reproduced and not yet fixed.
+   *
+   * It reports and is listed in the summary, but does not fail the run — so this suite stays
+   * usable as a gate in CI without the finding being quietly dropped. When the fix lands the
+   * assertion passes and the marker is deleted.
+   */
+  known(what, cond, note) {
+    const fixed = Boolean(cond);
+    results.push({ persona: current, what, state: fixed ? 'pass' : 'known', detail: note });
+    if (fixed) {
+      console.log(`  ${C.g}✓${C.x} ${what} ${C.d}(known issue now fixed — drop the marker)${C.x}`);
+    } else {
+      console.log(`  ${C.y}!${C.x} ${what}  ${C.d}known: ${note}${C.x}`);
+    }
+  },
+};
+
+function record(pass, what, detail) {
+  results.push({ persona: current, what, state: pass ? 'pass' : 'fail', detail });
+  const mark = pass ? `${C.g}✓${C.x}` : `${C.r}✗${C.x}`;
+  console.log(`  ${mark} ${what}${detail ? `  ${C.d}${detail}${C.x}` : ''}`);
+}
+
+async function persona(name, fn, ctx) {
+  current = name;
+  console.log(`\n${C.b}${name}${C.x}`);
+  try {
+    await fn(t, ctx);
+  } catch (err) {
+    record(false, 'persona ran to completion', err.message);
+  }
+}
+
+(async () => {
+  const run = runId();
+  const ctx = { run, seq: Number(run.slice(-3)) };
+
+  console.log(`\n${C.b}1 Darjeeling · end-to-end${C.x}`);
+  console.log(`${C.d}${BASE} · run ${run}${C.x}`);
+
+  const health = await raw('GET', '/api/health');
+  if (health.status !== 200) {
+    console.error(`\n${C.r}The server is not answering /api/health (${health.status}).${C.x}\n`);
+    process.exit(2);
+  }
+  console.log(`${C.d}health: ${health.body?.status} · db ${health.body?.checks?.database?.ok}${C.x}`);
+
+  // Providers first: they create the inventory everything else depends on.
+  await persona('Norbu · homestay host', homestayHost, ctx);
+  await persona('Suraj · shared-jeep driver', driver, ctx);
+  await persona('Dechen · café owner', cafeOwner, ctx);
+  await persona('Aanya · first-time traveller', traveller, ctx);
+  await persona('Norbu · receives the booking', hostReceivesBooking, ctx);
+  await persona('Riya · account lifecycle', accountLifecycle, ctx);
+  await persona('Boundaries · authorisation and conflicts', boundaries, ctx);
+  await persona('The OTP door', otpDoor, ctx);
+
+  const pass = results.filter((r) => r.state === 'pass').length;
+  const fail = results.filter((r) => r.state === 'fail');
+  const skip = results.filter((r) => r.state === 'skip').length;
+  const known = results.filter((r) => r.state === 'known');
+
+  console.log(`\n${'─'.repeat(64)}`);
+  if (fail.length) {
+    console.log(`\n${C.r}${C.b}${fail.length} failed${C.x}`);
+    for (const f of fail) console.log(`  ${C.r}✗${C.x} ${C.d}${f.persona}${C.x} — ${f.what}${f.detail ? `  ${f.detail}` : ''}`);
+  }
+  if (known.length) {
+    console.log(`\n${C.y}${C.b}${known.length} known, unfixed${C.x}`);
+    for (const k of known) {
+      console.log(`  ${C.y}!${C.x} ${C.d}${k.persona}${C.x} — ${k.what}`);
+      console.log(`    ${C.d}${k.detail}${C.x}`);
+    }
+  }
+  console.log(
+    `\n${pass} passed, ${fail.length} failed` +
+      `${known.length ? `, ${known.length} known` : ''}${skip ? `, ${skip} skipped` : ''}` +
+      `  ${C.d}(run ${run})${C.x}\n`
+  );
+  process.exit(fail.length ? 1 : 0);
+})();

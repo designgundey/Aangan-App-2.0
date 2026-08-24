@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "prebuild": "expo prebuild --clean",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.1",

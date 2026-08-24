@@ -1,0 +1,55 @@
+# End-to-end suite
+
+Runs the whole product against a live server, one persona at a time.
+
+```sh
+npm run e2e                                     # staging (default)
+E2E_BASE_URL=http://localhost:8000 npm run e2e  # a local stack
+```
+
+Exits non-zero if anything fails, so it works as a CI gate.
+
+## What it covers
+
+The order is the point. The providers run first and publish the inventory; the traveller then
+books against what they published. That is the only way to prove the introduction can actually
+be made, because a listing's `provider_phone` comes from the provider's own onboarding.
+
+| Persona | Covers |
+| --- | --- |
+| **Norbu** · homestay host | Signs up, onboards, is refused a listing before the ₹99 settles, pays, lists, is refused an admin-only tourist spot, works the KYC checklist, is refused a document his business type never asks for |
+| **Suraj** · shared-jeep driver | Onboards as a driver, publishes a reachable number, gets the driver KYC matrix (licence, RC, permit) rather than the homestay one |
+| **Dechen** · café owner | Onboards as a café — a listing type that is never booked, only contacted — and gets the FSSAI matrix |
+| **Aanya** · first-time traveller | Browses signed out, is refused a booking without an account, signs in, is refused booking *and* saving *and* reviewing without the ₹12 pass, buys it, reads the host's number off the listing, books, pays the ₹1, sees it confirmed, saves, reviews |
+| **Norbu** · receives the booking | The booking reaches the host's inbox with the guest's name, number and note; the host accepts |
+| **Riya** · account lifecycle | Cancels her own booking, the nights go back on the market, renames herself, cannot change her own phone or promote herself to admin, deletes her account, and her session and bookings die with it |
+| **Boundaries** | One traveller cannot cancel another's booking; the same nights cannot be double-booked; missing and forged tokens; a rating outside 1–5; an unknown listing |
+| **The OTP door** | A code can be requested, a burst for one number is rate limited, a wrong code signs nobody in |
+
+## What it needs
+
+A server in **mock mode**. `mock_otp` is what lets it sign in unattended; `MOCK_PAYMENTS` is what
+lets the ₹1, ₹12 and ₹99 flows settle without the Razorpay sheet. Where the gateway is live the
+affected personas report as **skipped**, not failed — that path needs a person and a card.
+
+Point it at staging or a local stack. **Never at production**: every persona leaves real rows
+behind. Phone numbers and dates are salted with a per-run id, so reruns never collide.
+
+`/otp/send` is rate limited five a minute per IP and three a minute per phone. The suite signs in
+seven personas from one IP, so `signIn` backs off and waits the window out rather than reporting
+a limiter doing its job as a failure. That is most of the run's wall-clock time.
+
+## Known, unfixed
+
+Reported in yellow and listed in the summary, but they do not fail the run — so this stays usable
+as a gate without a finding being quietly dropped. When one is fixed its assertion passes and the
+marker gets deleted.
+
+- **`/otp/send` does not validate that `phone` is a phone number.** It checks presence only, then
+  reserves against the daily OTP budget and hands the string to the messaging provider. On a
+  mock-mode server the universal code then verifies it, so an account exists whose identity is an
+  arbitrary string — and the per-phone rate limit and ten-a-day budget, both keyed on that raw
+  string, are bypassed by picking a different one. In production the blast radius is smaller:
+  `MOCK_OTP` is off, no code reaches the sender, so no account is created; what remains is a
+  wasted provider call per garbage request. Reproduced against staging 2026-08-24; the account
+  created during that check was deleted. Fix belongs in `backend/src/routes/auth.ts`.
