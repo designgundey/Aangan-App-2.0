@@ -12,7 +12,7 @@ import {
 
 import { isApiEnabled } from '@/api/client';
 import { sendOtp, verifyOtp } from '@/api/endpoints';
-import { Card, PrimaryButton, Screen, Slab, Txt } from '@/components';
+import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
@@ -120,11 +120,7 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.mark}>
-            <Txt font="displayBlack" size={22} color={colors.cream}>
-              1D
-            </Txt>
-          </View>
+          <Logo size={60} plate style={styles.mark} />
 
           <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
             {t('loginTitle')}

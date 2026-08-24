@@ -5,6 +5,7 @@ import {
   Badge,
   Body,
   Card,
+  Logo,
   Monogram,
   PrimaryButton,
   Screen,
@@ -99,11 +100,7 @@ export default function ProviderBookings() {
 
       {/* Push notification preview */}
       <View style={styles.push}>
-        <View style={styles.pushMark}>
-          <Txt font="displayBlack" size={13} color={colors.limeInk}>
-            1D
-          </Txt>
-        </View>
+        <Logo size={34} plate />
         <View style={{ flex: 1 }}>
           <Txt font="bodyBold" size={12.5} color={colors.cream}>
             {t('pushNow')}
@@ -280,14 +277,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  pushMark: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   sheet: {
     flex: 1,
