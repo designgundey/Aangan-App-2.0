@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { AMENITIES, type Stay } from '@/data/content';
 import {
   inr,
-  leadRate,
   nightsBetween,
   toSearchParams,
   type Filters,
@@ -16,7 +15,7 @@ import { colors, shadow } from '@/theme';
 
 import { Photo } from './Photo';
 import { Txt } from './Txt';
-import { Badge, Card, Chip, Tag, Touch } from './ui';
+import { Card, Chip, Tag, Touch } from './ui';
 
 const AMENITY_LABEL = Object.fromEntries(AMENITIES.map((a) => [a.id, a])) as Record<
   string,
@@ -30,61 +29,38 @@ const AMENITY_LABEL = Object.fromEntries(AMENITIES.map((a) => [a.id, a])) as Rec
 export function StayCard({
   stay,
   query,
-  filters,
   layout = 'row',
 }: {
   stay: Stay;
   query: SearchQuery;
-  /** Applied filters, so the advertised rate is one the filters allow. */
-  filters?: Filters;
   layout?: 'row' | 'tile';
 }) {
   const router = useRouter();
   const { t } = useI18n();
 
-  const rate = leadRate(stay, query, filters);
   const nights = nightsBetween(query.checkIn, query.checkOut);
-  const perNight = rate?.pricePerNight ?? stay.pricePerNight;
-  const stayTotal = perNight * nights * query.rooms;
+  const perNight = stay.pricePerNight;
 
   const open = () =>
     router.push(`/stay/${stay.id}?${toSearchParams(query)}` as never);
 
   const facts = stay.amenities.slice(0, layout === 'tile' ? 3 : 2).map((id) => AMENITY_LABEL[id]);
 
+  // The provider's own nightly price, shown once. No struck-through "was" figure and no
+  // "only 2 left": the backend stores no inventory count, so the badge that used to sit here
+  // was a constant on every listing in the catalogue.
   const priceBlock = (
     <View style={layout === 'tile' ? styles.tilePrice : styles.rowPrice}>
-      {stay.strikePrice ? (
-        <Txt size={11.5} color={colors.textFaint} style={styles.strike}>
-          {inr(stay.strikePrice)}
-        </Txt>
-      ) : null}
       <Txt font="displayBlack" size={layout === 'tile' ? 18 : 16}>
         {inr(perNight)}
       </Txt>
       <Txt size={10.5} color={colors.textFaint}>
         {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
       </Txt>
-      <Txt size={10.5} color={colors.textMuted} style={{ marginTop: 1 }}>
-        {inr(stayTotal)} {t('forNights', { count: nights })}
-      </Txt>
-    </View>
-  );
-
-  const tags = (
-    <View style={styles.tagRow}>
-      {rate && rate.freeCancelHours > 0 ? (
-        <Badge label={t('badgeFreeCancel')} background={colors.greenTint} color={colors.green} />
-      ) : null}
-      {rate?.instant ? (
-        <Badge label={t('badgeInstant')} background={colors.orangeSoft} color={colors.orangeInk} />
-      ) : null}
-      {rate && rate.left <= 2 ? (
-        <Badge
-          label={t('badgeLeft', { count: rate.left })}
-          background={colors.orangeSoft}
-          color={colors.danger}
-        />
+      {nights > 0 ? (
+        <Txt size={10.5} color={colors.textMuted} style={{ marginTop: 1 }}>
+          {t('forNights', { count: nights })}
+        </Txt>
       ) : null}
     </View>
   );
@@ -116,7 +92,6 @@ export function StayCard({
                 <Chip key={f.label} label={`${f.icon} ${f.label}`} size={10.5} />
               ))}
             </View>
-            {tags}
             <View style={styles.tileFoot}>{priceBlock}</View>
           </View>
         </Card>
@@ -148,7 +123,6 @@ export function StayCard({
               <Chip key={f.label} label={`${f.icon} ${f.label}`} size={10.5} />
             ))}
           </View>
-          {tags}
           {priceBlock}
         </View>
       </Card>

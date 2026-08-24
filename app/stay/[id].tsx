@@ -5,10 +5,10 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Card,
   Chip,
+  ContactActions,
   Monogram,
   Photo,
   PrimaryButton,
-  RateCard,
   Screen,
   ScreenHeader,
   Slab,
@@ -21,10 +21,7 @@ import { useStay } from '@/data/useStays';
 import {
   formatDateLong,
   inr,
-  leadRate,
   nightsBetween,
-  quote,
-  ratesFor,
   toSearchParams,
   queryFromParams,
 } from '@/data/search';
@@ -50,7 +47,6 @@ export default function StayDetail() {
 
   // Null until the guest picks; the lead rate stands in meanwhile, so the
   // selection survives the listing arriving asynchronously.
-  const [rateId, setRateId] = useState<string | null>(null);
 
   /**
    * Saving is gated behind the support fee and behind having an account, exactly like booking.
@@ -102,20 +98,11 @@ export default function StayDetail() {
     );
   }
 
-  // Rates that can hold the party come first; the rest are shown greyed-out
-  // rather than hidden, so a guest can see what a smaller party would unlock.
-  const bookable = ratesFor(stay, query);
-  const pool = bookable.length ? bookable : stay.rates;
-  const sorted = [...pool].sort((a, b) => a.pricePerNight - b.pricePerNight);
+  // The host's price for the requested nights. Shown so a traveller can budget, not quoted as
+  // something the platform will collect — it is settled with the host directly.
+  const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
-  const rate =
-    sorted.find((r) => r.id === rateId) ??
-    sorted.find((r) => r.id === leadRate(stay, query)?.id) ??
-    sorted[0];
-  const fare = quote({ rate, nights, rooms: query.rooms, hasPass: state.hasPass });
-
-  const goBook = () =>
-    router.push(`/book/${stay.id}?rate=${rate.id}&${toSearchParams(query)}` as never);
+  const goBook = () => router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
 
   const amenityRows = AMENITIES.filter((a) => stay.amenities.includes(a.id));
 
@@ -223,34 +210,15 @@ export default function StayDetail() {
 
   const rateList = (
     <>
-      <Slab style={{ marginBottom: 4 }}>{t('chooseRate')}</Slab>
-      <Txt size={12} color={colors.textFaint} style={{ marginBottom: 11 }}>
-        {formatDateLong(query.checkIn)} – {formatDateLong(query.checkOut)} ·{' '}
-        {t('nightsRooms', { nights, rooms: query.rooms })}
+      <Slab style={{ marginBottom: 4 }}>{t('contactHost')}</Slab>
+      <Txt size={12} lineHeight={18} color={colors.textFaint} style={{ marginBottom: 12 }}>
+        {t('contactHostNote')}
       </Txt>
-      <View style={{ gap: 10 }}>
-        {sorted.map((r) => (
-          <RateCard
-            key={r.id}
-            rate={r}
-            nights={nights}
-            rooms={query.rooms}
-            hasPass={state.hasPass}
-            selected={r.id === rate.id}
-            onSelect={() => setRateId(r.id)}
-          />
-        ))}
-      </View>
-      {bookable.length === 0 ? (
-        <Txt size={12} color={colors.danger} style={{ marginTop: 10 }}>
-          {t('noRateForParty')}
-        </Txt>
-      ) : null}
-      {stay.derivedRates ? (
-        <Txt size={11} color={colors.textFaint} style={{ marginTop: 10 }}>
-          {t('derivedRatesNote')}
-        </Txt>
-      ) : null}
+      <ContactActions
+        phone={stay.providerPhone}
+        subject={stay.name}
+        place={{ latitude: stay.latitude, longitude: stay.longitude, label: stay.area }}
+      />
     </>
   );
 
@@ -288,61 +256,37 @@ export default function StayDetail() {
 
                   <View style={styles.bookDivider} />
 
-                  <Txt font="bodyBold" size={13}>
-                    {rate.room}
-                  </Txt>
-                  <Txt size={11.5} color={colors.textMuted}>
-                    {rate.plan}
-                  </Txt>
-
                   <View style={styles.bookRow}>
                     <Txt size={12.5} color={colors.textBody}>
-                      {inr(rate.pricePerNight)} × {nights} × {query.rooms}
+                      {inr(stay.pricePerNight)} × {nights} × {query.rooms}
                     </Txt>
                     <Txt font="bodyBold" size={12.5}>
-                      {inr(fare.base)}
+                      {inr(hostTotal)}
                     </Txt>
                   </View>
-                  {fare.roomDiscount > 0 ? (
-                    <View style={styles.bookRow}>
-                      <Txt size={12.5} color={colors.green}>
-                        {t('passDiscount')}
-                      </Txt>
-                      <Txt font="bodyBold" size={12.5} color={colors.green}>
-                        −{inr(fare.roomDiscount)}
-                      </Txt>
-                    </View>
-                  ) : null}
-                  <View style={styles.bookRow}>
-                    <Txt size={12.5} color={colors.textBody}>
-                      {t('taxesAndFees')}
-                    </Txt>
-                    <Txt font="bodyBold" size={12.5}>
-                      {inr(fare.taxes + fare.serviceFee)}
-                    </Txt>
-                  </View>
+                  <Txt size={11} lineHeight={16} color={colors.textFaint} style={{ marginTop: 4 }}>
+                    {t('paidToHostNote')}
+                  </Txt>
 
                   <View style={styles.bookDivider} />
 
                   <View style={styles.bookRow}>
                     <Txt font="displayBold" size={14}>
-                      {t('total')}
+                      {t('platformFeeLabel')}
                     </Txt>
                     <Txt font="displayBlack" size={19} color={colors.green}>
-                      {inr(fare.total)}
+                      ₹1
                     </Txt>
                   </View>
 
                   <PrimaryButton
-                    label={rate.instant ? t('ctaBookNow') : t('ctaRequestBook')}
+                    label={t('ctaBookNow')}
                     onPress={goBook}
                     style={{ marginTop: 14 }}
                     haptic="medium"
                   />
                   <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
-                    {rate.freeCancelHours > 0
-                      ? t('freeCancelUntil', { hours: rate.freeCancelHours })
-                      : t('nonRefundableNote')}
+                    {t('platformFeeNote')}
                   </Txt>
                 </Card>
               </View>
@@ -395,17 +339,16 @@ export default function StayDetail() {
       <View style={styles.footer}>
         <View style={{ flex: 1 }}>
           <Txt font="displayBlack" size={19}>
-            {inr(fare.total)}
+            {inr(stay.pricePerNight)}
+            <Txt size={11} color={colors.textFaint}>
+              {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+            </Txt>
           </Txt>
           <Txt size={10.5} color={colors.textFaint}>
-            {t('nightsRooms', { nights, rooms: query.rooms })} · {t('inclTaxes')}
+            {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
           </Txt>
         </View>
-        <PrimaryButton
-          label={rate.instant ? t('ctaBookNow') : t('ctaRequestBook')}
-          style={{ flex: 1.2 }}
-          onPress={goBook}
-        />
+        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} />
       </View>
     </Screen>
   );

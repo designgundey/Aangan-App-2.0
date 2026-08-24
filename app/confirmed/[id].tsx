@@ -5,7 +5,6 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   CancelBookingSheet,
   ContactActions,
-  FareSummary,
   Placeholder,
   PrimaryButton,
   Screen,
@@ -132,19 +131,13 @@ export default function Confirmed() {
           />
         </View>
 
-        {booking.fare ? (
-          <View style={{ marginTop: 18 }}>
-            <FareSummary fare={booking.fare} payMode="atStay" hasPass={state.hasPass} />
-          </View>
-        ) : null}
-
         {cancelled ? (
           <View style={styles.cancelledNote}>
             <Txt font="bodyBold" size={13} color={colors.danger}>
               {t('statusCancelled')}
             </Txt>
             <Txt size={12.5} color={colors.textBody} style={{ marginTop: 3 }}>
-              {t('refundedAmount', { amount: inr(booking.refundAmount ?? 0) })}
+              {t('cancelledHostTold')}
             </Txt>
           </View>
         ) : (

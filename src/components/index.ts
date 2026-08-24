@@ -25,8 +25,6 @@ export {
 export { Sheet } from './Sheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';
 export { StayCard } from './StayCard';
-export { RateCard } from './RateCard';
-export { FareSummary } from './FareSummary';
 export { CancelBookingSheet } from './CancelBookingSheet';
 export { ConnectionBanner } from './ConnectionBanner';
 export { ContactActions } from './ContactActions';

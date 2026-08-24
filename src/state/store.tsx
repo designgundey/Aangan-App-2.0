@@ -16,7 +16,6 @@ import { formatPassExpiry, hasPassFor } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { notifyBookingConfirmed } from '@/notifications/local';
-import { refundFor, type Fare, type RefundQuote } from '@/data/search';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -55,14 +54,7 @@ export type Booking = {
   checkIn?: string;
   checkOut?: string;
   nights?: number;
-  roomCount?: number;
-  rateId?: string;
-  /** Fare snapshot taken at booking time — prices move, receipts don't. */
-  fare?: Fare;
-  /** Copied off the rate so the policy survives a catalogue change. */
-  freeCancelHours?: number;
   cancelledAt?: number;
-  refundAmount?: number;
 
   /* ── reaching the other party ────────────────────────────────────────── */
   /**
@@ -236,7 +228,7 @@ type Action =
   | { type: 'activatePlan' }
   | { type: 'addBooking'; payload: Booking }
   | { type: 'setBookingStatus'; payload: { id: string; status: BookingStatus; code?: string } }
-  | { type: 'cancelBooking'; payload: { id: string; refund: number } }
+  | { type: 'cancelBooking'; payload: { id: string } }
   | { type: 'notify'; payload: AppNotification }
   | { type: 'markAllRead' }
   | { type: 'setSaved'; payload: string[] }
@@ -368,12 +360,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         bookings: state.bookings.map((b) =>
           b.id === action.payload.id
-            ? {
-                ...b,
-                status: 'cancelled' as const,
-                cancelledAt: Date.now(),
-                refundAmount: action.payload.refund,
-              }
+            ? { ...b, status: 'cancelled' as const, cancelledAt: Date.now() }
             : b
         ),
       };
@@ -429,10 +416,6 @@ export type BookingInput = {
   checkIn?: string;
   checkOut?: string;
   nights?: number;
-  roomCount?: number;
-  rateId?: string;
-  fare?: Fare;
-  freeCancelHours?: number;
   /** Carried onto the booking so the confirmation screen can offer call and WhatsApp. */
   providerPhone?: string | null;
   latitude?: number | null;
@@ -464,10 +447,8 @@ type StoreValue = {
    */
   confirmBooking: (id: string) => Promise<void>;
   declineBooking: (id: string) => void;
-  /** Cancels and returns what the guest gets back under the rate's policy. */
-  cancelBooking: (id: string) => RefundQuote;
-  /** What a cancellation would refund right now, without performing it. */
-  refundPreview: (booking: Booking) => RefundQuote;
+  /** Cancels the booking. Rejects if the server refused, so the sheet can say why. */
+  cancelBooking: (id: string) => Promise<void>;
   /**
    * Buys the ₹12 support pass against the backend, then adopts the server's answer. Rejects if
    * the payment could not be taken, so the caller can show why rather than claiming success.
@@ -746,28 +727,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
-   * A booking made before rates carried a fare snapshot still has to be
-   * cancellable, so fall back to treating the stored amount as the total.
-   */
-  const fareOf = (b: Booking) =>
-    b.fare ?? {
-      total: b.amount,
-      taxes: 0,
-      serviceFee: 0,
-      pricePerNight: b.nights ? Math.round(b.amount / b.nights) : b.amount,
-      rooms: b.roomCount ?? 1,
-    };
-
-  const refundPreview = useCallback<StoreValue['refundPreview']>((booking) => {
-    return refundFor({
-      fare: fareOf(booking),
-      freeCancelHours: booking.freeCancelHours ?? 24,
-      // Rides and walks have no ISO date; treat them as cancellable today.
-      checkIn: booking.checkIn ?? new Date().toISOString().slice(0, 10),
-    });
-  }, []);
-
-  /**
    * Pulls the signed-in user's bookings. The backend cannot store a fare
    * breakdown, so anything we already hold locally for a booking (fare,
    * cancellation window, room) is merged over the server row rather than lost.
@@ -791,7 +750,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ([dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`),
         providerName: local?.providerName ?? 'Host',
         providerFirstName: local?.providerFirstName ?? 'the host',
-        amount: local?.amount ?? local?.fare?.total ?? 0,
+        // The provider's own price for the stay, for reference. It is not money that moved
+        // through the platform — the ₹1 fee is the only thing that did.
+        amount: local?.amount ?? (dto.listing?.price ?? 0) * (local?.nights ?? 1),
         status,
         code: status === 'confirmed' ? (local?.code ?? bookingCode()) : local?.code,
         createdAt: Date.parse(dto.created_at) || local?.createdAt || Date.now(),
@@ -1051,7 +1012,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const cancelBooking = useCallback<StoreValue['cancelBooking']>(
-    (id) => {
+    async (id) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
@@ -1059,30 +1020,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       const booking = stateRef.current.bookings.find((b) => b.id === id);
 
-      // Tell the server too, but never block the guest's screen on it — the
-      // refund quote below is computed from the rate's own policy either way.
-      if (isApiEnabled() && booking) {
-        void apiEndpoints.cancelBooking(id).catch(() => {
-          /* surfaced by the next syncBookings */
-        });
+      // Awaited, and the error is allowed to reach the caller. This used to be fire-and-forget
+      // behind a message quoting a refund figure to two decimal places — for money the platform
+      // never held. It collects the ₹1 convenience fee; the room is settled with the host, so a
+      // cancellation here is a message to the host, not a reversal of a payment we took.
+      if (isApiEnabled() && booking && !id.startsWith('b-')) {
+        await apiEndpoints.cancelBooking(id);
       }
-      const quote: RefundQuote = booking
-        ? refundPreview(booking)
-        : { refundable: false, refund: 0, penalty: 0, reason: 'Booking not found.' };
 
-      dispatch({ type: 'cancelBooking', payload: { id, refund: quote.refund } });
+      dispatch({ type: 'cancelBooking', payload: { id } });
       notify({
         icon: '🚫',
         iconTone: 'orange',
         title: 'Booking cancelled',
-        body:
-          quote.refund > 0
-            ? `₹${quote.refund.toLocaleString('en-IN')} will be refunded in 5–7 working days.`
-            : 'No refund is due under this rate’s policy.',
+        body: 'The host has been told. Anything you agreed to pay them directly is between you.',
       });
-      return quote;
     },
-    [notify, refundPreview]
+    [notify]
   );
 
   // Check the stored token once, after hydration so a restored session isn't overwritten by it.
@@ -1155,7 +1109,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       confirmBooking,
       declineBooking,
       cancelBooking,
-      refundPreview,
       buyPass,
       refreshUser,
       startSession,
@@ -1187,7 +1140,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     confirmBooking,
     declineBooking,
     cancelBooking,
-    refundPreview,
     buyPass,
     refreshUser,
     startSession,
