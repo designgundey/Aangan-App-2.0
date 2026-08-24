@@ -42,7 +42,41 @@ if (-not (Test-Path $env:ANDROID_HOME)) { throw "No Android SDK at $env:ANDROID_
 
 if ($ApiUrl) { $env:EXPO_PUBLIC_API_URL = $ApiUrl }
 $target = if ($ApiUrl) { $ApiUrl } else { (Select-String -Path .env -Pattern 'EXPO_PUBLIC_API_URL=(.*)').Matches.Groups[1].Value }
-Write-Host "Building against: $target" -ForegroundColor Cyan
+
+# Which server, in one word, for the filename. Guessing from the URL beats a flag nobody
+# remembers to pass, and a build labelled "prod" that talks to staging is worse than no label.
+$envName =
+  if ($target -match '1darjeeling\.in')        { 'prod' }
+  elseif ($target -match 'duckdns')            { 'staging' }
+  elseif ($target -match 'localhost|127\.0\.0') { 'local' }
+  else                                         { 'custom' }
+
+$cfg = Get-Content 'app.json' -Raw | ConvertFrom-Json
+$versionName = $cfg.expo.version
+
+# Android will only treat a build as an upgrade if versionCode INCREASES, and every build so far
+# shipped as 1 — so two builds were indistinguishable both to the phone and to whoever was
+# holding it. Derived from the date as yyMMddNN: always increasing, needs no counter file to
+# lose, self-describing in a bug report, and leaves room for 99 builds a day.
+$today = Get-Date -Format 'yyMMdd'
+$outDir = Join-Path $env:USERPROFILE 'Desktopdarjeeling-apk'
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$todayCount = @(Get-ChildItem $outDir -Filter "*-b$today*.apk" -ErrorAction SilentlyContinue).Count
+$versionCode = [int]("$today{0:D2}" -f ($todayCount + 1))
+
+$sha = (& git rev-parse --short HEAD 2>$null)
+if (-not $sha) { $sha = 'nogit' }
+if ((& git status --porcelain 2>$null)) { $sha = "$sha-dirty" }
+
+Write-Host "Building  $versionName ($versionCode)  ->  $envName  @  $sha" -ForegroundColor Cyan
+Write-Host "Server:   $target" -ForegroundColor Cyan
+
+# Written before prebuild, which bakes it into the manifest, then restored so the repo does not
+# churn on a number that is derived from the date anyway.
+$appJsonBackup = Get-Content 'app.json' -Raw
+$cfg.expo.android.versionCode = $versionCode
+$cfg.expo.ios.buildNumber = "$versionCode"
+$cfg | ConvertTo-Json -Depth 32 | Set-Content 'app.json' -Encoding utf8
 
 if (-not $SkipPrebuild) {
   Write-Host "Generating the native project..." -ForegroundColor Cyan
@@ -112,11 +146,26 @@ ONEDARJEELING_KEY_PASSWORD=onedarjeeling
 #     like a toolchain bug rather than leftover state.
 #
 # Both are cleared here rather than left for whoever hits them next.
+# An idle Gradle daemon is normal — Android Studio leaves them around — so stop them politely
+# rather than refusing to build. Only a daemon that will not shut down is worth failing over,
+# because that is the one that will still be holding the cache lock.
+Push-Location (Join-Path $root 'android')
+if (Test-Path 'gradlew.bat') { & .\gradlew.bat --stop 2>&1 | Out-Null }
+Pop-Location
+
+# `--stop` returns before the daemon has actually exited, so give it a moment rather than
+# racing it — checking immediately reports a PID that is already on its way out.
+for ($i = 0; $i -lt 15; $i++) {
+  if (-not (Get-Process -Name java -ErrorAction SilentlyContinue)) { break }
+  Start-Sleep -Milliseconds 400
+}
+
 $stale = Get-Process -Name java -ErrorAction SilentlyContinue
 if ($stale) {
-  Write-Warning "Gradle is already running (PID $($stale.Id -join ', ')). Two builds cannot share the cache."
-  Write-Warning "Stop them and re-run, or this build will fail on a lock timeout."
-  throw "A Gradle build is already in progress."
+  Write-Warning "Java is still running after 'gradlew --stop' (PID $($stale.Id -join ', '))."
+  Write-Warning "If that is another build, stop it: two cannot share ~/.gradle/caches, and the"
+  Write-Warning "failure you get instead is a lock timeout naming a PID that means nothing to you."
+  throw "Something is still holding the Gradle cache."
 }
 
 $cxx = Get-ChildItem -Path (Join-Path $root 'node_modules') -Directory -Recurse -Filter '.cxx' -ErrorAction SilentlyContinue
@@ -133,8 +182,22 @@ Set-Location $root
 $apk = Join-Path $root 'android\app\build\outputs\apk\release\app-release.apk'
 if (-not (Test-Path $apk)) { throw "Gradle finished but produced no APK at $apk" }
 
+# app.json goes back to how it was; the version code lives in the filename and the manifest.
+Set-Content (Join-Path $root 'app.json') $appJsonBackup -NoNewline -Encoding utf8
+
 $mb = [math]::Round((Get-Item $apk).Length / 1MB, 1)
+$name = "1darjeeling-v$versionName-b$versionCode-$envName-$sha.apk"
+$dest = Join-Path $outDir $name
+Copy-Item $apk $dest -Force
+
+# One line per build, so "which APK was that?" has an answer six weeks from now.
+$logLine = "{0}  {1,-34} {2,6} MB  {3,-8} {4}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $name, $mb, $envName, $target
+Add-Content (Join-Path $outDir 'builds.log') $logLine
+
 Write-Host ""
-Write-Host "APK ready: $apk  ($mb MB)" -ForegroundColor Green
-Write-Host "Install with: adb install -r `"$apk`"" -ForegroundColor Green
-Write-Host "It talks to: $target" -ForegroundColor Green
+Write-Host "APK ready" -ForegroundColor Green
+Write-Host "  $dest" -ForegroundColor Green
+Write-Host "  $mb MB   version $versionName ($versionCode)   $envName   $sha" -ForegroundColor Green
+Write-Host "  talks to $target" -ForegroundColor Green
+Write-Host ""
+Write-Host "  adb install -r `"$dest`"" -ForegroundColor Green
