@@ -62,7 +62,6 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
-    "privacy": "public",
     "extra": {
       "privacyPolicyUrl": "https://1darjeeling.in/privacy"
     }
