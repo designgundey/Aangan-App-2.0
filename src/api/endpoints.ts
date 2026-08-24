@@ -305,7 +305,7 @@ export async function uploadKycDocument(input: {
   file: string;
   filename: string;
 }): Promise<KycDocDTO> {
-  const res = await api.post<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
+  const res = await api.upload<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
     auth: true,
   });
   return res.document;
@@ -363,7 +363,7 @@ export function deleteListing(id: string) {
 
 /** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
 export async function uploadListingImage(file: string, filename: string): Promise<string> {
-  const res = await api.post<{ url: string }>('/api/listings/upload', { file, filename }, {
+  const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
     auth: true,
   });
   return res.url;

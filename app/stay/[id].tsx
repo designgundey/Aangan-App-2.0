@@ -6,6 +6,7 @@ import {
   Card,
   Chip,
   ContactActions,
+  ReviewSheet,
   Monogram,
   Photo,
   PrimaryButton,
@@ -39,7 +40,8 @@ export default function StayDetail() {
   const { isDesktop } = useLayout();
   // Saving lives on the server now, so the heart reflects the account rather than this screen.
   const saved = state.savedIds.includes(params.id);
-  const { reviews, summary } = useReviews(params.id);
+  const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
@@ -152,11 +154,26 @@ export default function StayDetail() {
       </View>
 
       {/* What guests actually wrote. The star average above was already live; this is the text. */}
-      {reviews.length > 0 ? (
-        <View style={styles.reviews}>
-          <Slab size={10} letterSpacing={0.8}>
-            {t('reviews')}
+      <View style={styles.reviews}>
+        <View style={styles.reviewHead}>
+          <Slab size={10} letterSpacing={0.8} style={{ flex: 1 }}>
+            {t('reviewsHeading')}
           </Slab>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('writeReview')}
+            onPress={() => setReviewOpen(true)}
+          >
+            <Txt font="bodyBold" size={12.5} color={colors.green}>
+              {t('writeReview')}
+            </Txt>
+          </Touch>
+        </View>
+        {reviews.length === 0 ? (
+          <Txt size={12.5} color={colors.textFaint} style={{ marginTop: 8 }}>
+            {t('beFirstToReview')}
+          </Txt>
+        ) : null}
           {reviews.slice(0, 3).map((r) => (
             <Card key={r.id} style={styles.reviewCard}>
               <View style={styles.reviewTop}>
@@ -179,9 +196,17 @@ export default function StayDetail() {
               {t('reviewsMore', { count: summary.count - 3 })}
             </Txt>
           ) : null}
-        </View>
-      ) : null}
+      </View>
 
+      <ReviewSheet
+        listingId={stay.id}
+        listingTitle={stay.name}
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        onPosted={reloadReviews}
+        onNeedsPass={() => router.push('/pass')}
+        onNeedsAccount={() => router.push('/(onboarding)/login')}
+      />
     </>
   );
 
@@ -355,6 +380,7 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   ratingBlock: { alignItems: 'flex-end' },
+  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   reviews: { marginTop: 18, gap: 8 },
   reviewCard: { paddingHorizontal: 14, paddingVertical: 12 },
   reviewTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

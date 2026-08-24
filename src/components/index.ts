@@ -23,6 +23,7 @@ export {
   Tag,
   Touch,
 } from './ui';
+export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';
 export { StayCard } from './StayCard';

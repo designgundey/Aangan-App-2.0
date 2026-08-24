@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -11,6 +12,7 @@ import {
   Screen,
   ScreenHeader,
   Tag,
+  Touch,
   Txt,
 } from '@/components';
 import { listingsToPlaces } from '@/api/adapt';
@@ -23,6 +25,7 @@ import { colors, gutter, radius } from '@/theme';
 /** 05 · EAT & SHOP — CAFÉS + LOCAL SHOPS */
 export default function EatShopScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const [cat, setCat] = useState<Place['category']>('cafe');
 
   const tabs: { id: Place['category']; label: string }[] = [
@@ -36,6 +39,11 @@ export default function EatShopScreen() {
   // Seed content is for the no-server demo only. A *failed* fetch against a configured
   // server must show nothing and say so — not fixtures a tester will file bugs against.
   const source = isApiEnabled() ? listingsToPlaces(items) : PLACES;
+
+  // Only a live listing has a detail page; a bundled demo place has no id the server knows.
+  const open = (id: string) => {
+    if (isApiEnabled()) router.push(`/listing/${id}` as never);
+  };
 
   const list = source.filter((p) => p.category === cat);
   const hero = list.find((p) => p.featured);
@@ -72,6 +80,11 @@ export default function EatShopScreen() {
         ) : null}
 
         {hero ? (
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={hero.name}
+            onPress={() => open(hero.id)}
+          >
           <Card style={styles.hero}>
             <View>
               <Placeholder label={hero.photoLabel} height={110} />
@@ -89,10 +102,17 @@ export default function EatShopScreen() {
               </Txt>
             </View>
           </Card>
+          </Touch>
         ) : null}
 
         {rest.map((p) => (
-          <Card key={p.id} style={styles.row}>
+          <Touch
+            key={p.id}
+            accessibilityRole="button"
+            accessibilityLabel={p.name}
+            onPress={() => open(p.id)}
+          >
+          <Card style={styles.row}>
             <Placeholder label={p.photoLabel} width={88} height={80} radius={14} />
             <View style={styles.rowBody}>
               <View style={styles.rowBetween}>
@@ -113,16 +133,22 @@ export default function EatShopScreen() {
               ) : null}
             </View>
           </Card>
+          </Touch>
         ))}
 
-        <View style={styles.note}>
-          <Txt size={12} lineHeight={18} color={colors.green}>
-            <Txt font="bodyBold" size={12} color={colors.green}>
-              28 {t('shopsAcceptPass')}
-            </Txt>{' '}
-            {t('shopsAcceptPassBody')}
-          </Txt>
-        </View>
+        {/* The number here was the literal 28, on every build and whatever the catalogue held.
+            It is now what is actually on screen — and the note is dropped entirely when that is
+            nothing, rather than advertising a network that is not there yet. */}
+        {source.length > 0 ? (
+          <View style={styles.note}>
+            <Txt size={12} lineHeight={18} color={colors.green}>
+              <Txt font="bodyBold" size={12} color={colors.green}>
+                {source.length} {t('shopsAcceptPass')}
+              </Txt>{' '}
+              {t('shopsAcceptPassBody')}
+            </Txt>
+          </View>
+        ) : null}
       </Body>
     </Screen>
   );
