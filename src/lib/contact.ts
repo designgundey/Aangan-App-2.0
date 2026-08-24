@@ -20,6 +20,17 @@ export function normalisePhone(raw: string | null | undefined): string | null {
   if (!trimmed) return null;
   const digits = trimmed.replace(/\D/g, '');
   if (digits.length < 10) return null;
+
+  // A placeholder somebody typed to get past a required field. Production carries several
+  // providers listed as 0000000000: ten digits, so a length check passes it, and the traveller
+  // gets a Call button that dials nothing — worse than no button, because they blame the app or
+  // the provider for a number that was never real.
+  //
+  // The check is on the last ten digits rather than the whole string, so a country code cannot
+  // disguise one: +910000000000 is exactly as dead as 0000000000.
+  const subscriber = digits.slice(-10);
+  if (/^(\d)\1+$/.test(subscriber)) return null;
+
   return trimmed.startsWith('+') ? `+${digits}` : digits;
 }
 

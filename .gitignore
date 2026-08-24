@@ -17,3 +17,5 @@ ios/
 
 expo-env.d.ts
 # @end expo-cli
+# Signing keys. Never committed — a real one is generated once and kept somewhere safe.
+credentials/
