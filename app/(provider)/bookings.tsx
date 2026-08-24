@@ -137,8 +137,24 @@ export default function ProviderBookings() {
           </View>
 
           <Card style={styles.detailCard}>
-            <DetailRow label={t('dates')} value={`${top.dates} · 2 ${t('nights')}`} />
-            <DetailRow label={t('guests')} value={`${top.guests ?? 2} ${t('adults')}`} />
+            {/*
+              `2` was interpolated here regardless of the booking — on the screen where a host
+              commits their property, and where accepting takes the dates off the market
+              unconditionally. `top.nights` was computed correctly in syncProviderInbox and
+              never read.
+            */}
+            <DetailRow
+              label={t('dates')}
+              value={
+                top.nights
+                  ? `${top.dates ?? ''} · ${top.nights} ${top.nights === 1 ? t('night') : t('nights')}`
+                  : (top.dates ?? '—')
+              }
+            />
+            <DetailRow
+              label={t('guests')}
+              value={top.guests != null ? String(top.guests) : '—'}
+            />
             <DetailRow label={t('room')} value={top.room ?? '—'} />
             <View style={styles.detailDivider} />
             <View style={styles.detailRow}>
@@ -187,7 +203,6 @@ export default function ProviderBookings() {
             </Txt>
           )}
           <View style={styles.footerRow}>
-            <SecondaryButton label={t('suggestDates')} style={{ flex: 1 }} />
             <SecondaryButton
               label={t('decline')}
               color={colors.danger}

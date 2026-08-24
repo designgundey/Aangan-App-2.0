@@ -44,7 +44,11 @@ export default function ProviderAccount() {
               {state.user.phone}
             </Txt>
           </View>
-          <Badge label={t('verified')} />
+          {/* Shown unconditionally before. The backend is careful to withhold a verified badge
+              from a suspended provider; the app overrode that with a literal. */}
+          {provider?.kycStatus === 'verified' && provider?.status === 'active' ? (
+            <Badge label={t('verified')} />
+          ) : null}
         </View>
 
         <View style={styles.planCard}>

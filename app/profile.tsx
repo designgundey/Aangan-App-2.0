@@ -121,9 +121,11 @@ export default function ProfileScreen() {
         </Touch>
 
         <View style={styles.stats}>
+          {/* Trips is real. The other two were the literals "5" and "★ 5.0" on every profile,
+              sitting beside it and borrowing its credibility. Nothing counts reviews or rates a
+              traveller yet, so there is nothing honest to show. */}
           <Stat value={String(confirmedTrips)} label={t('statTrips')} />
-          <Stat value="5" label={t('statReviews')} />
-          <Stat value="★ 5.0" label={t('statRating')} />
+          <Stat value={String(state.savedIds.length)} label={t('rowSaved')} />
         </View>
 
         <Card style={styles.rows}>
