@@ -89,6 +89,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Told when the server rejects the stored session.
+ *
+ * A callback rather than an event emitter: there is exactly one listener — the store, which tears
+ * the session down — and wiring an emitter for one subscriber is more machinery than the job
+ * needs. Registered by `StoreProvider` on mount.
+ */
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
 export class ApiUnconfiguredError extends Error {
   constructor() {
     super('EXPO_PUBLIC_API_URL is not set — the app is running on seed content.');
@@ -99,18 +112,32 @@ export class ApiUnconfiguredError extends Error {
 /** Requests that outlive this are treated as a dead server, not a slow one. */
 const TIMEOUT_MS = 15_000;
 
+/**
+ * Uploads get their own, much longer budget.
+ *
+ * Both upload routes take the file as a `data:` URL inside a JSON body, and base64 adds a third
+ * to it — so the server's 5 MB cap is about 6.7 MB on the wire. On a hill-town connection at
+ * 1 Mbps that is a minute, and the fifteen-second budget above aborted every one of them with
+ * "the server took too long", on the single flow that gates a provider's ability to earn. Worse,
+ * the upload had often succeeded: the provider re-scanned a perfectly good document and sent it
+ * again.
+ */
+const UPLOAD_TIMEOUT_MS = 180_000;
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Attach the bearer token. Required by everything except public reads. */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Sending a file. Uses the upload timeout instead of the ordinary one. */
+  upload?: boolean;
 };
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_BASE) throw new ApiUnconfiguredError();
 
-  const { method = 'GET', body, auth = false, signal } = options;
+  const { method = 'GET', body, auth = false, signal, upload = false } = options;
 
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -122,7 +149,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   // Own timeout, chained to any caller-supplied signal so a screen unmounting
   // still aborts the request.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), upload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 
@@ -136,7 +163,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     });
   } catch (err) {
     if ((err as Error).name === 'AbortError') {
-      throw new ApiError(0, 'The server took too long to respond.');
+      throw new ApiError(
+        0,
+        upload
+          ? 'The upload timed out. It may still have gone through — check before sending it again.'
+          : 'The server took too long to respond.'
+      );
     }
     throw new ApiError(0, 'Could not reach the server. Check your connection.');
   } finally {
@@ -159,6 +191,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (!res.ok) {
     const err = parsed as ErrorDTO | null;
+
+    // A token the server no longer accepts is dead, and keeping it means every later write fails
+    // the same way. Only `restoreSession` used to notice, and only at launch — so a session that
+    // expired mid-use left the app looking signed in with nothing working until it was killed and
+    // reopened. Clearing it here lets the store react once, everywhere.
+    if (res.status === 401 && auth) {
+      await setToken(null);
+      onUnauthorized?.();
+    }
+
     throw new ApiError(res.status, err?.detail || `Request failed (${res.status}).`, err?.code);
   }
 
@@ -170,6 +212,9 @@ export const api = {
     request<T>(path, { ...opts, method: 'GET' }),
   post: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     request<T>(path, { ...opts, method: 'POST', body }),
+  /** POST carrying a file. Same shape, the upload timeout. */
+  upload: <T>(path: string, body: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
+    request<T>(path, { ...opts, method: 'POST', body, upload: true }),
   patch: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     request<T>(path, { ...opts, method: 'PATCH', body }),
   delete: <T>(path: string, opts?: Omit<RequestOptions, 'method' | 'body'>) =>

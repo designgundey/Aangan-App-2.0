@@ -10,7 +10,7 @@ import React, {
   useRef,
 } from 'react';
 
-import { ApiError, getToken, isApiEnabled } from '@/api/client';
+import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler } from '@/api/client';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
@@ -976,7 +976,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     const token = await getToken();
     if (!token) {
-      dispatch({ type: 'sessionChecked' });
+      // No token means no session, whatever the persisted state says. `signedIn` and `hasPass`
+      // are written to AsyncStorage and restored verbatim, and only `sessionChecked` used to run
+      // here — so the app came up believing it was signed in, showed "Pass active" with the buy
+      // button disabled, and 401'd on every write. The two stores genuinely diverge: Android's
+      // auto-backup restores AsyncStorage onto a new device while Keystore values, being
+      // device-bound, cannot come back.
+      dispatch({ type: stateRef.current.signedIn ? 'signOut' : 'sessionChecked' });
       return;
     }
     try {
@@ -1078,6 +1084,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [notify]
   );
+
+  /**
+   * The server rejected the stored session — sign out, once, wherever it happened.
+   *
+   * Guarded on `signedIn` because a 401 from a call made while already signed out is not news,
+   * and dispatching for it would clear local state a second time.
+   */
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (!stateRef.current.signedIn) return;
+      dispatch({ type: 'signOut' });
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   // Check the stored token once, after hydration so a restored session isn't overwritten by it.
   const sessionRestored = useRef(false);
