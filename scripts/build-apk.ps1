@@ -265,6 +265,14 @@ $2
 
 }
 
+# versionCode/versionName are stamped into build.gradle, not just app.json. app.json only reaches
+# the APK through `expo prebuild`, so with -SkipPrebuild the manifest kept whatever it was
+# generated with — and the build came out as versionCode 1 under a filename claiming otherwise.
+$gradleText = [System.IO.File]::ReadAllText($gradle)
+$gradleText = $gradleText -replace '(?m)^(\s*)versionCode\s+\d+', "`${1}versionCode $versionCode"
+$gradleText = $gradleText -replace '(?m)^(\s*)versionName\s+"[^"]*"', "`${1}versionName `"$versionName`""
+[System.IO.File]::WriteAllText($gradle, $gradleText)
+
 
 
 $props = Join-Path $root 'android\gradle.properties'
