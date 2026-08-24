@@ -182,29 +182,6 @@ export default function StayDetail() {
         </View>
       ) : null}
 
-      <Card style={styles.hostCard}>
-        <Monogram
-          letter={stay.hostMonogram}
-          size={42}
-          corner={14}
-          fontSize={15}
-          background={colors.orange}
-          color="#FFFFFF"
-        />
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13.5}>
-            {stay.hostName}
-          </Txt>
-          <Txt size={11.5} color={colors.textFaint}>
-            {t('verifiedHost')}
-          </Txt>
-        </View>
-        <View style={styles.chatBtn}>
-          <Txt font="bodyBold" size={12.5} color={colors.green}>
-            {t('chat')}
-          </Txt>
-        </View>
-      </Card>
     </>
   );
 

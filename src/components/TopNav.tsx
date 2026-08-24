@@ -7,6 +7,7 @@ import { useStore } from '@/state/store';
 import { colors, contentMax, radius, useLayout } from '@/theme';
 
 import { Txt } from './Txt';
+import { Logo } from './Logo';
 import { Monogram, Touch } from './ui';
 
 export type NavLink = { href: string; label: string; icon?: string };
@@ -78,11 +79,7 @@ export function TopNav({
           onPress={() => router.push('/(tourist)/home')}
           style={styles.brand}
         >
-          <View style={styles.mark}>
-            <Txt font="displayBlack" size={13} color={colors.limeInk}>
-              1D
-            </Txt>
-          </View>
+          <Logo size={30} plate />
           {isDesktop ? (
             <Txt font="displayBlack" size={16} style={{ letterSpacing: -0.3 }}>
               1 Darjeeling
@@ -187,14 +184,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  mark: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   links: { flexDirection: 'row', alignItems: 'center', gap: 2, flex: 1, flexWrap: 'wrap' },
   link: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.chip },
   linkActive: { backgroundColor: colors.greenTint },

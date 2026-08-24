@@ -241,6 +241,9 @@ export default function BookScreen() {
     <Card style={styles.block}>
       <Slab size={10}>{t('messageLabel')}</Slab>
       <Field
+        // The Slab above is the section heading; repeating it on the field printed the label
+        // twice. Kept as the accessibility label only.
+        hideLabel
         label={t('messageLabel')}
         value={message}
         onChange={setMessage}
@@ -378,6 +381,7 @@ export default function BookScreen() {
 
 function Field({
   label,
+  hideLabel,
   value,
   onChange,
   placeholder,
@@ -386,6 +390,8 @@ function Field({
   keyboardType,
 }: {
   label: string;
+  /** The caller already renders a heading; keep `label` for screen readers only. */
+  hideLabel?: boolean;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -395,7 +401,7 @@ function Field({
 }) {
   return (
     <View style={{ marginTop: 12 }}>
-      <Slab size={9.5}>{label}</Slab>
+      {hideLabel ? null : <Slab size={9.5}>{label}</Slab>}
       <TextInput
         value={value}
         onChangeText={onChange}

@@ -22,7 +22,7 @@
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#17211B"
+        "backgroundColor": "#2C5E3B"
       }
     },
     "web": {

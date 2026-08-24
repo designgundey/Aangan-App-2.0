@@ -1,0 +1,525 @@
+/**
+ * End-to-end flows, one per persona.
+ *
+ * The order matters and is the point: the hosts, the driver and the café owner run first and
+ * create the inventory, then the traveller books against what they published. That is the whole
+ * product in one pass — 1 Darjeeling introduces a traveller to a provider and charges a
+ * convenience fee for the introduction — and it is the only way to prove the introduction can
+ * actually be made, because `provider_phone` on a listing comes from the provider's own
+ * onboarding.
+ *
+ * Gates are asserted as loudly as happy paths. A booking that succeeds without the ₹12 pass, or
+ * a listing created by a provider who never paid the ₹99, is a worse failure than a 500.
+ */
+
+import {
+  TINY_PNG,
+  call,
+  listing,
+  listings,
+  me,
+  payFlow,
+  raw,
+  signIn,
+  wait,
+} from './client.mjs';
+
+/** Dates far enough out that nothing else in the catalogue is holding them. */
+function stayDates(offsetDays) {
+  const inDate = new Date(Date.now() + (200 + offsetDays) * 86_400_000);
+  const outDate = new Date(inDate.getTime() + 2 * 86_400_000);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return { check_in: iso(inDate), check_out: iso(outDate) };
+}
+
+/* ── Persona B · Norbu, a homestay host ───────────────────────────────────── */
+
+export async function homestayHost(t, ctx) {
+  const phone = `+9192${ctx.run}01`;
+  const session = await signIn(phone, 'Norbu Lama');
+  t.ok('signs in with a number the platform has never seen', session.user.id);
+  t.eq('starts as a tourist', session.user.role, 'tourist');
+
+  const before = await call('GET', '/api/providers/me', { token: session.token });
+  t.eq('has no provider profile yet', before.provider, null);
+
+  const provider = (
+    await call('POST', '/api/providers/onboard', {
+      token: session.token,
+      body: {
+        business_name: `Norbu Homestay ${ctx.run}`,
+        business_type: 'homestay',
+        description: 'A family homestay above the Lebong valley, with a Kanchenjunga view.',
+        location: 'Lebong, Darjeeling',
+        // This is the number a traveller will end up calling. The whole product hangs off it.
+        contact_phone: `98${ctx.run}01`,
+        price_from: 1800,
+      },
+    })
+  ).provider;
+  t.eq('onboards as pending_payment, not active', provider.status, 'pending_payment');
+
+  // The ₹99 has not settled, so nothing may be listed yet.
+  const early = await raw('POST', '/api/listings', {
+    token: session.token,
+    body: {
+      title: 'Should not exist',
+      type: 'homestay',
+      description: 'Listing attempted before the registration fee settled.',
+      location: 'Lebong, Darjeeling',
+    },
+  });
+  t.eq('cannot list anything before paying the ₹99', early.status, 403);
+
+  const fee = await payFlow(session.token, 'provider_registration', provider.id);
+  ctx.mockPayments = fee.mock;
+  t.eq('registration fee is ₹99 (9900 paise)', fee.amount, 9900);
+  if (!fee.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
+  t.ok('registration settles', fee.settled);
+
+  const active = await call('GET', '/api/providers/me', { token: session.token });
+  t.eq('provider is now active', active.provider.status, 'active');
+
+  const user = (await me(session.token)).user;
+  t.ok('paying the ₹99 also exempts them from the ₹12 pass', user.providerPaid === true);
+
+  const created = (
+    await call('POST', '/api/listings', {
+      token: session.token,
+      body: {
+        title: `Norbu Homestay ${ctx.run}`,
+        type: 'homestay',
+        description: 'Three rooms, home-cooked meals, and the 4 a.m. walk up to Tiger Hill.',
+        location: 'Lebong, Darjeeling',
+        price: 1800,
+        tags: ['mountain view', 'meals included'],
+      },
+    })
+  ).item;
+  t.ok('can list once active', created.id);
+  ctx.homestayId = created.id;
+
+  // Curated editorial content is admin-only, whatever the provider has paid.
+  const spot = await raw('POST', '/api/listings', {
+    token: session.token,
+    body: {
+      title: 'Batasia Loop',
+      type: 'spot',
+      description: 'A curated tourist spot, which a business may not publish.',
+      location: 'Darjeeling',
+    },
+  });
+  t.eq('still cannot publish an admin-only tourist spot', spot.status, 403);
+
+  const detail = await listing(created.id);
+  t.eq(
+    'the listing carries the contact line the traveller will use',
+    detail.item.provider_phone,
+    `98${ctx.run}01`
+  );
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  t.ok('has a KYC checklist to work through', profile.checklist.length > 0);
+  const needsProperty = profile.checklist.some((c) => c.key === 'property_proof');
+  t.ok('a homestay is asked for property proof', needsProperty);
+
+  const upload = await raw('POST', '/api/providers/me/kyc', {
+    token: session.token,
+    body: { doc_type: 'property_proof', file: TINY_PNG, filename: 'deed.png' },
+  });
+  if (upload.status === 503 || !ctx.storage?.ok) {
+    // Object storage is down. That is this environment missing a service, not the product being
+    // wrong — and the app already says so to a provider rather than implying their scan was bad.
+    t.skip('KYC upload — object storage is unavailable here');
+  } else {
+    t.eq('can upload a KYC document', upload.body?.document?.doc_type, 'property_proof');
+
+    const wrongType = await raw('POST', '/api/providers/me/kyc', {
+      token: session.token,
+      body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
+    });
+    t.ok(
+      'is refused a document its business type does not ask for',
+      wrongType.status >= 400,
+      `got ${wrongType.status}`
+    );
+  }
+
+  ctx.host = session;
+  return session;
+}
+
+/* ── Persona C · Suraj, a shared-jeep driver ──────────────────────────────── */
+
+export async function driver(t, ctx) {
+  if (!ctx.mockPayments) return t.skip('live gateway — driver persona needs mock payments');
+
+  const phone = `+9192${ctx.run}02`;
+  const session = await signIn(phone, 'Suraj Rai');
+  const provider = (
+    await call('POST', '/api/providers/onboard', {
+      token: session.token,
+      body: {
+        business_name: `Suraj Jeeps ${ctx.run}`,
+        business_type: 'driver',
+        description: 'Shared jeep and reserved cab between NJP and Darjeeling town, daily.',
+        location: 'NJP Railway Station',
+        contact_phone: `98${ctx.run}02`,
+        price_from: 300,
+      },
+    })
+  ).provider;
+  await payFlow(session.token, 'provider_registration', provider.id);
+
+  const created = (
+    await call('POST', '/api/listings', {
+      token: session.token,
+      body: {
+        title: `Suraj Rai ${ctx.run}`,
+        type: 'driver',
+        description: 'Bolero, six seats, NJP pickup for the morning train.',
+        location: 'NJP Railway Station',
+        price: 300,
+      },
+    })
+  ).item;
+  ctx.driverId = created.id;
+
+  const detail = await listing(created.id);
+  t.eq(
+    'a driver publishes a reachable number — talking to them is the transaction',
+    detail.item.provider_phone,
+    `98${ctx.run}02`
+  );
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  const needsLicence = profile.checklist.some((c) => c.key === 'driving_license');
+  t.ok('a driver is asked for a licence, not property proof', needsLicence);
+
+  return session;
+}
+
+/* ── Persona D · Dechen, a café owner ─────────────────────────────────────── */
+
+export async function cafeOwner(t, ctx) {
+  if (!ctx.mockPayments) return t.skip('live gateway — café persona needs mock payments');
+
+  const phone = `+9192${ctx.run}03`;
+  const session = await signIn(phone, 'Dechen Bhutia');
+  const provider = (
+    await call('POST', '/api/providers/onboard', {
+      token: session.token,
+      body: {
+        business_name: `Dechen's Kitchen ${ctx.run}`,
+        business_type: 'cafe',
+        description: 'Momos, thukpa and first-flush pourovers, a minute off Chowrasta.',
+        location: 'Chowrasta, Darjeeling',
+        contact_phone: `98${ctx.run}03`,
+        price_from: 250,
+      },
+    })
+  ).provider;
+  await payFlow(session.token, 'provider_registration', provider.id);
+
+  const created = (
+    await call('POST', '/api/listings', {
+      token: session.token,
+      body: {
+        title: `Dechen's Kitchen ${ctx.run}`,
+        type: 'cafe',
+        description: 'Steam momos, thukpa, and a window seat over the mist.',
+        location: 'Chowrasta, Darjeeling',
+        price: 250,
+      },
+    })
+  ).item;
+  ctx.cafeId = created.id;
+
+  const detail = await listing(created.id);
+  // A café is never booked — on the website its call to action is "Visit Cafe", and the only
+  // thing the app can offer is a way to reach them.
+  t.eq('a café publishes a number to call', detail.item.provider_phone, `98${ctx.run}03`);
+  t.ok('a café carries no bookable price model beyond its own', typeof detail.item.price === 'number');
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  t.ok(
+    'a café is asked for an FSSAI licence',
+    profile.checklist.some((c) => c.key === 'fssai_license')
+  );
+
+  return session;
+}
+
+/* ── Persona A · Aanya, a first-time traveller ────────────────────────────── */
+
+export async function traveller(t, ctx) {
+  // Browsing is free and needs no account at all.
+  const open = await listings('homestay', 5);
+  t.ok('can browse without an account', Array.isArray(open.items));
+
+  const anon = await raw('POST', '/api/bookings', {
+    body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2 },
+  });
+  t.eq('cannot book without signing in', anon.status, 401);
+
+  const phone = `+9190${ctx.run}01`;
+  const session = await signIn(phone, 'Aanya Sharma');
+  t.ok('signs in over OTP', session.token);
+  t.eq('the server reports the channel it actually used', typeof session.channel, 'string');
+
+  const fresh = (await me(session.token)).user;
+  t.eq('a new account has no pass', fresh.supportExpiresAt, null);
+
+  // The ₹12 gates the three things it is sold on: booking, saving, reviewing.
+  const dates = stayDates(ctx.seq);
+  const gated = await raw('POST', '/api/bookings', {
+    token: session.token,
+    body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2, ...dates },
+  });
+  t.eq('booking is refused without the pass', gated.status, 402);
+  t.eq('and says why in a code the app can key on', gated.body?.code, 'support_required');
+
+  const gatedSave = await raw('POST', '/api/favorites', {
+    token: session.token,
+    body: { listing_id: ctx.homestayId },
+  });
+  t.eq('saving is refused without the pass', gatedSave.status, 402);
+
+  const gatedReview = await raw('POST', '/api/reviews', {
+    token: session.token,
+    body: { listing_id: ctx.homestayId, rating: 5, comment: 'Lovely.' },
+  });
+  t.eq('reviewing is refused without the pass', gatedReview.status, 402);
+
+  const pass = await payFlow(session.token, 'platform_support', session.user.id);
+  t.eq('the pass is ₹12 (1200 paise)', pass.amount, 1200);
+  if (!pass.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
+  t.ok('the pass settles', pass.settled);
+
+  const member = (await me(session.token)).user;
+  t.ok('the pass is now on the user row', Boolean(member.supportExpiresAt));
+
+  // The introduction — the thing the fee actually buys.
+  const detail = await listing(ctx.homestayId);
+  t.ok('the listing detail carries the host’s number', Boolean(detail.item.provider_phone));
+
+  const booking = (
+    await call('POST', '/api/bookings', {
+      token: session.token,
+      body: {
+        listing_id: ctx.homestayId,
+        listing_type: 'homestay',
+        guests: 2,
+        notes: 'Arriving on the 11 a.m. train from NJP.',
+        ...dates,
+      },
+    })
+  ).booking;
+  t.eq('a new booking starts unpaid', booking.status, 'pending_payment');
+  ctx.bookingId = booking.id;
+  ctx.bookingDates = dates;
+
+  const commission = await payFlow(session.token, 'booking_commission', booking.id);
+  t.eq('the convenience fee is ₹1 (100 paise)', commission.amount, 100);
+  t.ok('the fee settles', commission.settled);
+
+  const mine = (await call('GET', '/api/bookings/me', { token: session.token })).items;
+  const row = mine.find((b) => b.id === booking.id);
+  t.eq('the booking is confirmed once the fee settles', row?.status, 'confirmed');
+
+  await call('POST', '/api/favorites', { token: session.token, body: { listing_id: ctx.cafeId } });
+  const saved = (await call('GET', '/api/favorites', { token: session.token })).items;
+  t.ok('a saved place comes back in the list', saved.some((i) => i.id === ctx.cafeId));
+
+  const review = (
+    await call('POST', '/api/reviews', {
+      token: session.token,
+      body: { listing_id: ctx.homestayId, rating: 5, comment: `A lovely stay. ${ctx.run}` },
+    })
+  ).review;
+  t.eq('can leave a review', review.rating, 5);
+
+  const summary = await call('GET', `/api/reviews/listing/${ctx.homestayId}`);
+  t.ok('the review shows on the listing', summary.reviews.some((r) => r.id === review.id));
+
+  ctx.traveller = session;
+  return session;
+}
+
+/* ── The host sees the guest, and can act ─────────────────────────────────── */
+
+export async function hostReceivesBooking(t, ctx) {
+  if (!ctx.host || !ctx.bookingId) return t.skip('needs the host and traveller personas');
+
+  const inbox = await call('GET', '/api/bookings/provider', { token: ctx.host.token });
+  const row = inbox.items.find((b) => b.id === ctx.bookingId);
+  t.ok('the booking reaches the host’s inbox', Boolean(row));
+  t.eq('the host sees who is coming', row?.customer?.name, 'Aanya Sharma');
+  t.ok('and how to reach them', Boolean(row?.customer?.phone));
+  t.ok('with the guest’s note', row?.notes?.includes('NJP'));
+
+  const accepted = (
+    await call('PATCH', `/api/bookings/${ctx.bookingId}/confirm`, { token: ctx.host.token })
+  ).booking;
+  t.ok(
+    'the host can accept — which holds the dates',
+    ['accepted', 'confirmed'].includes(accepted.status),
+    accepted.status
+  );
+}
+
+/* ── Persona E · the adversarial pass ─────────────────────────────────────── */
+
+export async function boundaries(t, ctx) {
+  if (!ctx.traveller || !ctx.homestayId) return t.skip('needs the traveller persona');
+
+  // A second traveller, so cross-account rules can be tested with two real sessions.
+  const other = await signIn(`+9190${ctx.run}02`, 'Kabir Sen');
+  await payFlow(other.token, 'platform_support', other.user.id);
+
+  const stolen = await raw('PATCH', `/api/bookings/${ctx.bookingId}/cancel`, { token: other.token });
+  t.ok(
+    'one traveller cannot cancel another’s booking',
+    stolen.status === 403 || stolen.status === 404,
+    `got ${stolen.status}`
+  );
+
+  const clash = await raw('POST', '/api/bookings', {
+    token: other.token,
+    body: {
+      listing_id: ctx.homestayId,
+      listing_type: 'homestay',
+      guests: 2,
+      ...ctx.bookingDates,
+    },
+  });
+  t.eq('the same nights cannot be double-booked', clash.status, 409);
+
+  const noAuth = await raw('GET', '/api/bookings/me');
+  t.eq('the booking list needs a token', noAuth.status, 401);
+
+  const badToken = await raw('GET', '/api/auth/me', { token: 'not-a-real-token' });
+  t.eq('a forged token is refused', badToken.status, 401);
+
+  const notAProvider = await raw('GET', '/api/providers/me/profile', { token: other.token });
+  t.ok(
+    'a traveller has no provider profile to read',
+    notAProvider.status === 404 || notAProvider.body?.provider === null,
+    `got ${notAProvider.status}`
+  );
+
+  const badRating = await raw('POST', '/api/reviews', {
+    token: other.token,
+    body: { listing_id: ctx.homestayId, rating: 9 },
+  });
+  t.eq('a rating outside 1–5 is rejected', badRating.status, 400);
+
+  const ghost = await raw('GET', '/api/listings/00000000-0000-0000-0000-000000000000');
+  t.eq('an unknown listing is a clean 404', ghost.status, 404);
+}
+
+/* ── Persona F · the account's own lifecycle ──────────────────────────────── */
+
+export async function accountLifecycle(t, ctx) {
+  if (!ctx.mockPayments) return t.skip('live gateway — lifecycle persona needs mock payments');
+
+  const phone = `+9190${ctx.run}03`;
+  const session = await signIn(phone, 'Riya Menon');
+  await payFlow(session.token, 'platform_support', session.user.id);
+
+  // A traveller changing their own mind about a booking they made.
+  const dates = stayDates(ctx.seq + 40);
+  const booking = (
+    await call('POST', '/api/bookings', {
+      token: session.token,
+      body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 1, ...dates },
+    })
+  ).booking;
+  await payFlow(session.token, 'booking_commission', booking.id);
+
+  const cancelled = await call('PATCH', `/api/bookings/${booking.id}/cancel`, {
+    token: session.token,
+  });
+  const status = cancelled.booking?.status ?? cancelled.status;
+  t.eq('a traveller can cancel their own booking', status, 'cancelled');
+
+  // Cancelling frees the nights, which is the whole reason the host is told.
+  const reuse = await raw('POST', '/api/bookings', {
+    token: ctx.traveller.token,
+    body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2, ...dates },
+  });
+  t.eq('and the nights go back on the market', reuse.status, 200);
+  if (reuse.status === 200) {
+    await raw('PATCH', `/api/bookings/${reuse.body.booking.id}/cancel`, {
+      token: ctx.traveller.token,
+    });
+  }
+
+  // Profile edits the app's edit-profile screen performs.
+  const renamed = await call('PATCH', '/api/users/me', {
+    token: session.token,
+    body: { name: 'Riya M', language: 'ne' },
+  });
+  t.eq('can rename themselves', renamed.user.name, 'Riya M');
+
+  const phoneAttempt = await call('PATCH', '/api/users/me', {
+    token: session.token,
+    body: { phone: '+919999999999', role: 'admin' },
+  });
+  t.eq('cannot change their own phone', phoneAttempt.user.phone, phone);
+  t.eq('cannot promote themselves to admin', phoneAttempt.user.role, 'tourist');
+
+  // Deletion, which the stores require to be possible from inside the app.
+  const gone = await call('DELETE', '/api/users/me', { token: session.token });
+  t.ok('can delete their account', gone.deleted === true);
+
+  const after = await raw('GET', '/api/auth/me', { token: session.token });
+  t.ok('and the session dies with it', after.status === 401 || after.status === 404, `got ${after.status}`);
+
+  const orphan = await raw('GET', `/api/bookings/${booking.id}`);
+  t.ok('their bookings go too', orphan.status >= 400, `got ${orphan.status}`);
+}
+
+/* ── Persona G · the OTP door ─────────────────────────────────────────────── */
+
+export async function otpDoor(t, ctx) {
+  // A throwaway number, so the daily budget this consumes belongs to nobody real.
+  const phone = `+9188${ctx.run}09`;
+
+  // Everything above has been signing people in, and the per-IP window is five a minute. This
+  // persona is the one that deliberately fills a window, so it needs an empty one to start in.
+  await wait(62_000);
+
+  const first = await raw('POST', '/api/auth/otp/send', { body: { phone, channel: 'sms' } });
+  t.eq('a code can be requested', first.status, 200);
+  t.ok('mock mode returns the code so this suite can run', Boolean(first.body?.mock_otp));
+
+  // Three per minute per phone. The fourth in quick succession is the one that should bounce.
+  let limited = null;
+  for (let i = 0; i < 4; i += 1) {
+    const r = await raw('POST', '/api/auth/otp/send', { body: { phone, channel: 'sms' } });
+    if (r.status === 429) {
+      limited = r;
+      break;
+    }
+  }
+  t.ok('a burst of requests for one number is rate limited', Boolean(limited), limited ? '429' : 'never limited');
+
+  const wrong = await raw('POST', '/api/auth/otp/verify', {
+    body: { phone, otp: '000001', name: 'Nobody' },
+  });
+  t.ok('a wrong code does not sign anyone in', wrong.status >= 400, `got ${wrong.status}`);
+  t.ok('and no token comes back with it', !wrong.body?.token);
+
+  // This route used to check only that `phone` was present, so an arbitrary string was reserved
+  // against the daily OTP budget and handed to the messaging provider — and in mock mode the
+  // universal code then verified it, leaving an account whose identity was "not-a-number".
+  // Fixed in backend/src/lib/phone.ts; a server that predates it will fail here.
+  const malformed = await raw('POST', '/api/auth/otp/send', { body: { phone: 'not-a-number' } });
+  t.eq('a malformed number is refused before anything is spent', malformed.status, 400);
+
+  const junkSession = await raw('POST', '/api/auth/otp/verify', {
+    body: { phone: 'not-a-number', otp: '123456', name: 'Garbage Identity' },
+  });
+  t.ok('and no session can be minted for one', !junkSession.body?.token, `got ${junkSession.status}`);
+}

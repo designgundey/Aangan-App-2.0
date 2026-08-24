@@ -229,7 +229,6 @@ const en = {
 
   // ── stay detail / request ────────────────────────────────────────────────
   ctaBook: 'Request to book',
-  verifiedHost: 'Verified host · replies in ~10 min',
   requestTitle: 'Request this stay',
   checkIn: 'CHECK-IN',
   checkOut: 'CHECK-OUT',
@@ -724,7 +723,6 @@ const hi: Table = {
   staysMore: 'और होमस्टे',
 
   ctaBook: 'बुकिंग अनुरोध भेजें',
-  verifiedHost: 'सत्यापित मेज़बान · ~10 मिनट में जवाब',
   requestTitle: 'यह होमस्टे अनुरोध करें',
   checkIn: 'चेक-इन',
   checkOut: 'चेक-आउट',
@@ -1078,7 +1076,6 @@ const bn: Table = {
   staysMore: 'আরও হোমস্টে',
 
   ctaBook: 'বুকিং অনুরোধ পাঠান',
-  verifiedHost: 'যাচাইকৃত হোস্ট · ~১০ মিনিটে উত্তর',
   requestTitle: 'এই হোমস্টের অনুরোধ',
   checkIn: 'চেক-ইন',
   checkOut: 'চেক-আউট',
@@ -1432,7 +1429,6 @@ const ne: Table = {
   staysMore: 'थप होमस्टे',
 
   ctaBook: 'बुकिङ अनुरोध',
-  verifiedHost: 'प्रमाणित होस्ट · ~१० मिनेटमा जवाफ',
   requestTitle: 'यो बसाइको अनुरोध',
   checkIn: 'चेक-इन',
   checkOut: 'चेक-आउट',

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
-import { Screen, Txt } from '@/components';
+import { Logo, Screen, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors } from '@/theme';
@@ -49,11 +49,7 @@ export default function Splash() {
     <Screen tone="ink" edges="none">
       <View style={styles.center}>
         <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
-          <View style={styles.mark}>
-            <Txt font="displayBlack" size={34} color={colors.limeInk}>
-              1D
-            </Txt>
-          </View>
+          <Logo size={96} label="1 Darjeeling" style={styles.mark} />
           <Txt font="displayBlack" size={34} color={colors.cream} center style={styles.wordmark}>
             1 Darjeeling
           </Txt>
