@@ -150,6 +150,12 @@ export type State = {
 
 /* ── Initial state ───────────────────────────────────────────────────────── */
 
+/**
+ * Whether the bundled demo content is in play. False as soon as a backend is configured: with a
+ * server, everything a traveller sees belongs to their account.
+ */
+const SEED_STATE = !isApiEnabled();
+
 const INITIAL: State = {
   hydrated: false,
   sessionChecked: false,
@@ -170,42 +176,49 @@ const INITIAL: State = {
   passUntil: '9 Nov 2027',
   mode: 'tourist',
   provider: null,
-  bookings: [
-    {
-      id: 'seed-walk',
-      type: 'walk',
-      subjectId: 'rhodo',
-      title: 'Rhododendron walk · Tiger Hill',
-      subtitle: '2 spots · guide Dawa · ₹700 paid',
-      providerName: 'Dawa Sherpa',
-      providerFirstName: 'Dawa',
-      amount: 700,
-      status: 'ticket',
-      createdAt: Date.now() - 86_400_000,
-      dates: 'Sat 6 AM',
-    },
-  ],
-  notifications: [
-    {
-      id: 'seed-referral',
-      icon: '🎁',
-      iconTone: 'green',
-      title: 'Referral reward unlocked!',
-      body: 'Riya joined with your code — you both got +3 months pass',
-      at: Date.now() - 86_400_000,
-      unread: true,
-    },
-    {
-      id: 'seed-reminder',
-      icon: '🌺',
-      iconTone: 'green',
-      title: 'Reminder: Rhododendron walk',
-      body: 'Sat 6 AM · Tiger Hill gate · carry a jacket',
-      at: Date.now() - 82_800_000,
-      unread: false,
-    },
-  ],
-  referrals: 2,
+  // Demo furniture, and only that. A signed-in traveller's trips and activity are the account's,
+  // so these are empty whenever a backend is configured — a seeded ticket for a walk with a
+  // hardcoded guide used to sit in My Trips beside real confirmed bookings.
+  bookings: SEED_STATE
+    ? [
+        {
+          id: 'seed-walk',
+          type: 'walk',
+          subjectId: 'rhodo',
+          title: 'Rhododendron walk · Tiger Hill',
+          subtitle: '2 spots · guide Dawa · ₹700 paid',
+          providerName: 'Dawa Sherpa',
+          providerFirstName: 'Dawa',
+          amount: 700,
+          status: 'ticket',
+          createdAt: Date.now() - 86_400_000,
+          dates: 'Sat 6 AM',
+        },
+      ]
+    : [],
+  notifications: SEED_STATE
+    ? [
+        {
+          id: 'seed-referral',
+          icon: '🎁',
+          iconTone: 'green',
+          title: 'Referral reward unlocked!',
+          body: 'Riya joined with your code — you both got +3 months pass',
+          at: Date.now() - 86_400_000,
+          unread: true,
+        },
+        {
+          id: 'seed-reminder',
+          icon: '🌺',
+          iconTone: 'green',
+          title: 'Reminder: Rhododendron walk',
+          body: 'Sat 6 AM · Tiger Hill gate · carry a jacket',
+          at: Date.now() - 82_800_000,
+          unread: false,
+        },
+      ]
+    : [],
+  referrals: SEED_STATE ? 2 : 0,
   savedIds: [],
   providerRequests: [],
   providerStats: { total: 0, confirmed: 0, pending: 0, revenue: 0 },
