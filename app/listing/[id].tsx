@@ -12,6 +12,7 @@ import {
   Photo,
   PrimaryButton,
   Rating,
+  ReviewSheet,
   Screen,
   ScreenHeader,
   Slab,
@@ -51,7 +52,8 @@ export default function ListingDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const { reviews, summary } = useReviews(id);
+  const { reviews, summary, reload: reloadReviews } = useReviews(id);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -230,9 +232,26 @@ export default function ListingDetail() {
           </Touch>
         ) : null}
 
-        {reviews.length > 0 ? (
-          <View style={{ marginTop: 24 }}>
-            <Slab style={{ marginBottom: 8 }}>{t('reviews')}</Slab>
+        <View style={{ marginTop: 24 }}>
+          <View style={styles.reviewHead}>
+            <Slab style={{ flex: 1 }}>{t('reviews')}</Slab>
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={t('writeReview')}
+              onPress={() => setReviewOpen(true)}
+            >
+              <Txt font="bodyBold" size={12.5} color={colors.green}>
+                {t('writeReview')}
+              </Txt>
+            </Touch>
+          </View>
+
+          {reviews.length === 0 ? (
+            <Txt size={12.5} color={colors.textFaint} style={{ marginTop: 8 }}>
+              {t('beFirstToReview')}
+            </Txt>
+          ) : null}
+
             {reviews.slice(0, 3).map((r) => (
               <Card key={r.id} style={styles.review}>
                 <View style={styles.reviewTop}>
@@ -247,10 +266,19 @@ export default function ListingDetail() {
                   </Txt>
                 ) : null}
               </Card>
-            ))}
-          </View>
-        ) : null}
+          ))}
+        </View>
       </ScrollView>
+
+      <ReviewSheet
+        listingId={item.id}
+        listingTitle={item.title}
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        onPosted={reloadReviews}
+        onNeedsPass={() => router.push('/pass')}
+        onNeedsAccount={() => router.push('/(onboarding)/login')}
+      />
 
       {/* A bookable listing gets a bar; the rest are already served by the actions above, and a
           second button that only scrolls somewhere is noise. */}
@@ -292,6 +320,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   review: { paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
   reviewTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heart: {
