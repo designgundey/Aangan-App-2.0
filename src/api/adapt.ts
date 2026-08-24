@@ -4,7 +4,6 @@ import {
   type Driver,
   type Place,
   type PropertyType,
-  type RoomRate,
   type Stay,
 } from '@/data/content';
 
@@ -13,16 +12,16 @@ import type { ListingDTO } from './types';
 /**
  * Translates a backend listing into the app's `Stay`.
  *
- * The two models do not line up, and this file is where that is handled openly:
+ * A listing carries one price, and that price belongs to the provider: the traveller settles it
+ * with them directly and 1 Darjeeling never touches it. So this adapter copies it across with a
+ * unit label and stops there.
  *
- *  - The backend stores **one flat price** per listing and has no room, rate
- *    plan, inclusion or cancellation-policy column. The booking funnel is built
- *    around rate plans, so when a listing carries none we derive a standard
- *    three-plan ladder from its price. It is a presentation-layer default, not
- *    invented inventory — `derivedRates` is true on any stay whose plans came
- *    from here, so the UI can say so.
- *  - `extras.rates` is read first. A backend that later stores real rate plans
- *    starts driving the app without a change on this side.
+ * It used to do more. From that single number it derived a three-plan rate ladder — a
+ * non-refundable plan at 85%, a "Breakfast included" plan, a "Deluxe room · 1 king bed ·
+ * 220 sq ft · all meals" plan at 135% — and assigned each a cancellation window of 0, 24 or 48
+ * hours. None of it came from the host. The platform has no standing to state a meal plan or a
+ * refund policy on a provider's behalf, and the guest and the host ended up looking at two
+ * different numbers for the same booking. It is gone.
  */
 
 /** Mall Road, the point every "distance from centre" is measured against. */
@@ -84,105 +83,15 @@ function derivePropertyType(dto: ListingDTO): PropertyType {
   return 'homestay';
 }
 
-/** Rate plans a listing explicitly published, if the backend has grown them. */
-function ratesFromExtras(dto: ListingDTO): RoomRate[] | null {
-  const raw = dto.extras?.rates;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-
-  const rates = raw.flatMap((entry, i): RoomRate[] => {
-    if (typeof entry !== 'object' || entry === null) return [];
-    const r = entry as Record<string, unknown>;
-    const price = Number(r.price_per_night ?? r.pricePerNight ?? r.price);
-    if (!Number.isFinite(price) || price <= 0) return [];
-    return [
-      {
-        id: String(r.id ?? `${dto.id}-rate-${i}`),
-        room: String(r.room ?? r.name ?? 'Room'),
-        plan: String(r.plan ?? 'Room only'),
-        bed: String(r.bed ?? '1 double bed'),
-        sizeSqft: Number(r.size_sqft ?? r.sizeSqft ?? 160),
-        maxGuests: Number(r.max_guests ?? r.maxGuests ?? 2),
-        pricePerNight: Math.round(price),
-        inclusions: Array.isArray(r.inclusions)
-          ? (r.inclusions as unknown[]).map(String)
-          : [],
-        freeCancelHours: Number(r.free_cancel_hours ?? r.freeCancelHours ?? 24),
-        instant: r.instant !== false,
-        left: Number(r.left ?? r.rooms_left ?? 4),
-      },
-    ];
-  });
-
-  return rates.length ? rates : null;
-}
-
-/**
- * The standard ladder derived from a single stored price: a cheaper
- * non-refundable plan, the listed price with breakfast, and a full-board plan.
- */
-function deriveRates(dto: ListingDTO, amenities: AmenityId[]): RoomRate[] {
-  const base = Math.max(1, Math.round(dto.price));
-  const hostel = derivePropertyType(dto) === 'hostel';
-  const room = hostel ? 'Dorm bed' : 'Standard room';
-  const bed = hostel ? '1 bunk in shared dorm' : '1 double bed';
-  const maxGuests = hostel ? 1 : 3;
-  const amenityLabels = labelsFor(amenities);
-
-  return [
-    {
-      id: `${dto.id}-saver`,
-      room,
-      plan: 'Room only · non-refundable',
-      bed,
-      sizeSqft: hostel ? 40 : 150,
-      maxGuests,
-      pricePerNight: Math.round(base * 0.85),
-      inclusions: amenityLabels.slice(0, 2),
-      freeCancelHours: 0,
-      instant: true,
-      left: 4,
-    },
-    {
-      id: `${dto.id}-standard`,
-      room,
-      plan: 'Breakfast included',
-      bed,
-      sizeSqft: hostel ? 40 : 150,
-      maxGuests,
-      pricePerNight: base,
-      inclusions: ['Breakfast for 2', ...amenityLabels.slice(0, 2)],
-      freeCancelHours: 24,
-      instant: true,
-      left: 4,
-    },
-    {
-      id: `${dto.id}-full`,
-      room: hostel ? 'Private room' : 'Deluxe room',
-      plan: 'All meals included',
-      bed: hostel ? '1 double bed' : '1 king bed',
-      sizeSqft: hostel ? 130 : 220,
-      maxGuests: maxGuests + 1,
-      pricePerNight: Math.round(base * 1.35),
-      inclusions: ['Breakfast, lunch & dinner', ...amenityLabels.slice(0, 3)],
-      freeCancelHours: 48,
-      instant: true,
-      left: 2,
-    },
-  ];
-}
-
 /** Backend listing → app Stay. */
 export function listingToStay(dto: ListingDTO): Stay {
   const amenities = deriveAmenities(dto);
-  const published = ratesFromExtras(dto);
-  const rates = published ?? deriveRates(dto, amenities);
 
   // "Lebong, Darjeeling" → area "Lebong" for the compact result blurb.
   const area = dto.location?.split(',')[0]?.trim() || dto.location || 'Darjeeling';
   const distanceKm =
     dto.latitude != null && dto.longitude != null ? haversineKm(dto.latitude, dto.longitude) : 0;
 
-  const cheapest = Math.min(...rates.map((r) => r.pricePerNight));
   const amenityLabels = labelsFor(amenities);
 
   return {
@@ -191,14 +100,15 @@ export function listingToStay(dto: ListingDTO): Stay {
     shortName: dto.title,
     area: dto.location,
     blurb: [area, ...(dto.tags ?? []).slice(0, 1)].filter(Boolean).join(' · '),
-    // The listings feed exposes no host identity, only a provider id.
+    // The list endpoint carries no host name — only the detail endpoint carries a phone, and
+    // neither carries a person's name. The badge is what we can honestly say.
     hostName: dto.provider_verified ? 'Verified host' : 'Host',
     hostFirstName: 'the host',
     hostMonogram: (dto.title.trim()[0] ?? 'D').toUpperCase(),
     hostMeta: dto.provider_verified ? 'Verified provider' : 'Local provider',
     rating: dto.rating || 0,
     reviews: dto.review_count || 0,
-    pricePerNight: cheapest,
+    pricePerNight: Math.max(0, Math.round(dto.price)),
     priceUnit: derivePropertyType(dto) === 'hostel' ? 'bed' : 'night',
     chips: (dto.tags ?? []).slice(0, 5),
     listChips: amenityLabels.slice(0, 2),
@@ -206,14 +116,15 @@ export function listingToStay(dto: ListingDTO): Stay {
     heroLabel: dto.title,
     photoCount: 1,
     description: dto.description,
-    rooms: rates[0]?.room ?? 'Room',
+    rooms: derivePropertyType(dto) === 'hostel' ? 'Dorm bed' : 'Room',
     propertyType: derivePropertyType(dto),
     amenities,
-    rates,
     distanceKm,
     photo: dto.image || undefined,
-    derivedRates: published === null,
     listingType: dto.type,
+    providerPhone: dto.provider_phone ?? null,
+    latitude: dto.latitude,
+    longitude: dto.longitude,
   };
 }
 
@@ -272,6 +183,7 @@ export function listingToDriver(dto: ListingDTO): Driver {
     seatsLeft: extraNumber(dto, 'seats_left', 'seatsLeft', 'seats'),
     rating: dto.rating || 0,
     fare: dto.price || 0,
+    providerPhone: dto.provider_phone ?? null,
   };
 }
 
@@ -300,6 +212,10 @@ export function listingToPlace(dto: ListingDTO): Place {
     // `featured` and `deal` are curation, and curation for these types lives on the website.
     featured: dto.extras?.featured === true,
     deal: extraString(dto, 'deal', 'offer'),
+    providerPhone: dto.provider_phone ?? null,
+    location: dto.location,
+    latitude: dto.latitude,
+    longitude: dto.longitude,
   };
 }
 

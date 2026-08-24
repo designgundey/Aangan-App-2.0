@@ -74,19 +74,6 @@ export function FilterPanel({
         })}
       </Group>
 
-      <Group label={t('filterBooking')}>
-        <CheckRow
-          label={t('filterFreeCancel')}
-          active={value.freeCancel}
-          onPress={() => set({ freeCancel: !value.freeCancel })}
-        />
-        <CheckRow
-          label={t('filterInstant')}
-          active={value.instantOnly}
-          onPress={() => set({ instantOnly: !value.instantOnly })}
-        />
-      </Group>
-
       <Group label={t('filterPropertyType')}>
         {TYPES.map((type) => (
           <CheckRow

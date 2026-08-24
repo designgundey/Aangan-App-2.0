@@ -1,0 +1,150 @@
+import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
+import { ApiError, isApiEnabled } from '@/api/client';
+import { listFavorites } from '@/api/endpoints';
+import type { ListingDTO } from '@/api/types';
+import { Body, Card, Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { inr } from '@/data/search';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+import { colors, radius } from '@/theme';
+
+/**
+ * Saved listings.
+ *
+ * Saving was already fully wired — the hearts worked, the ids synced from /favorites/ids, and
+ * the profile row showed a live count — but there was nowhere to go and see them:
+ * `listFavorites` was implemented and called from no screen, and the count had no tap handler.
+ * Saving is one of the three things the ₹12 pass is sold on, so this is the screen that makes
+ * that claim true.
+ */
+export default function SavedScreen() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state } = useStore();
+
+  const [items, setItems] = useState<ListingDTO[]>([]);
+  const [loading, setLoading] = useState(isApiEnabled() && state.signedIn);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!isApiEnabled() || !state.signedIn) {
+      setLoading(false);
+      return;
+    }
+    setError(null);
+    try {
+      setItems(await listFavorites());
+    } catch (err) {
+      // A 402 here means the pass has lapsed — the server gates saving behind it, so say that
+      // rather than showing a generic failure on a list the traveller knows they filled.
+      setError(
+        err instanceof ApiError && err.isSupportRequired ? t('savedNeedsPass') : (err as Error).message
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [state.signedIn, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!state.signedIn && isApiEnabled()) {
+    return (
+      <Screen>
+        <ScreenHeader title={t('rowSaved')} />
+        <Body>
+          <Card style={styles.empty}>
+            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+              {t('savedNeedsAccount')}
+            </Txt>
+            <PrimaryButton
+              label={t('sendCode')}
+              onPress={() => router.push('/(onboarding)/login')}
+              style={{ marginTop: 14 }}
+            />
+          </Card>
+        </Body>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <ScreenHeader title={t('rowSaved')} />
+      <Body bottomPad={28} contentContainerStyle={{ gap: 11, paddingTop: 8 }}>
+        {loading ? <ActivityIndicator color={colors.green} style={{ marginTop: 24 }} /> : null}
+
+        {!loading && error ? (
+          <Card style={styles.empty}>
+            <Txt size={13} lineHeight={20} color={colors.danger} center>
+              {error}
+            </Txt>
+          </Card>
+        ) : null}
+
+        {!loading && !error && items.length === 0 ? (
+          <Card style={styles.empty}>
+            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+              {t('savedEmpty')}
+            </Txt>
+          </Card>
+        ) : null}
+
+        {items.map((item) => (
+          <Touch
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            // Only homestays have a detail screen so far; the rest open on the category they
+            // belong to rather than a route that does not exist.
+            onPress={() =>
+              item.type === 'homestay'
+                ? router.push(`/stay/${item.id}` as never)
+                : router.push(routeForType(item.type) as never)
+            }
+          >
+            <Card style={styles.row}>
+              <Photo uri={item.image} label={item.title} width={84} height={84} radius={radius.tile} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt font="bodyBold" size={14} numberOfLines={1}>
+                  {item.title}
+                </Txt>
+                <Txt size={11.5} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 2 }}>
+                  {item.location}
+                </Txt>
+                {item.price > 0 ? (
+                  <Txt font="bodyBold" size={13} color={colors.green} style={{ marginTop: 5 }}>
+                    {inr(item.price)}
+                  </Txt>
+                ) : null}
+              </View>
+            </Card>
+          </Touch>
+        ))}
+      </Body>
+    </Screen>
+  );
+}
+
+function routeForType(type: string): string {
+  switch (type) {
+    case 'driver':
+      return '/(tourist)/rides';
+    case 'cafe':
+    case 'shop':
+      return '/eat';
+    case 'biodiversity':
+      return '/(tourist)/nature';
+    default:
+      return '/(tourist)/culture';
+  }
+}
+
+const styles = StyleSheet.create({
+  empty: { padding: 22, marginTop: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 },
+});

@@ -27,28 +27,6 @@ export type PropertyType = 'homestay' | 'hostel' | 'boutique';
  * on several rate plans that differ by what's included and how forgiving the
  * cancellation is, and the cheapest one is what the search results advertise.
  */
-export type RoomRate = {
-  id: string;
-  /** Room name — repeated across rate plans for the same physical room. */
-  room: string;
-  /** Rate plan name, e.g. "Room only" / "Breakfast included". */
-  plan: string;
-  bed: string;
-  sizeSqft: number;
-  maxGuests: number;
-  pricePerNight: number;
-  inclusions: string[];
-  /**
-   * Hours before check-in that a free cancellation is still allowed. 0 means
-   * the rate is non-refundable — cheaper, exactly as it is on a real OTA.
-   */
-  freeCancelHours: number;
-  /** Instant-confirm rates book straight through; the rest go to the host. */
-  instant: boolean;
-  /** Rooms left at this rate — drives the "only N left" urgency line. */
-  left: number;
-};
-
 export type Stay = {
   id: string;
   name: string;
@@ -75,19 +53,19 @@ export type Stay = {
   /** ── booking model ─────────────────────────────────────────────────── */
   propertyType: PropertyType;
   amenities: AmenityId[];
-  rates: RoomRate[];
   /** Distance from Mall Road in km — the "distance from centre" sort. */
   distanceKm: number;
-  /** Struck-through pre-discount price, the way OTA results show a saving. */
-  strikePrice?: number;
   /** Remote photo URL when the stay came from the backend. */
   photo?: string;
   /**
-   * True when the rate plans were derived from a single stored price rather
-   * than published by the provider. The rate list says so, so nobody mistakes
-   * a presentation default for real inventory.
+   * The host's public number, straight off `provider_phone`. Null on seed stays and on any
+   * listing whose provider row carries no contact line — the UI offers no call button rather
+   * than a dead one.
    */
-  derivedRates?: boolean;
+  providerPhone?: string | null;
+  /** The listing's map pin, so directions go to the property and not to a name search. */
+  latitude?: number | null;
+  longitude?: number | null;
   /** The backend's own `type` discriminator, kept for the booking payload. */
   listingType?: string;
 };
@@ -120,61 +98,6 @@ export const STAYS: Stay[] = [
     propertyType: 'homestay',
     amenities: ['meals', 'view', 'wifi', 'pickup', 'parking', 'heater'],
     distanceKm: 2,
-    strikePrice: 2200,
-    rates: [
-      {
-        id: 'norbu-deluxe-bb',
-        room: 'Deluxe room',
-        plan: 'Breakfast included',
-        bed: '1 king bed',
-        sizeSqft: 220,
-        maxGuests: 3,
-        pricePerNight: 1800,
-        inclusions: ['Breakfast for 2', 'Kanchenjunga-facing window', 'Room heater'],
-        freeCancelHours: 48,
-        instant: true,
-        left: 2,
-      },
-      {
-        id: 'norbu-deluxe-ap',
-        room: 'Deluxe room',
-        plan: 'All meals included',
-        bed: '1 king bed',
-        sizeSqft: 220,
-        maxGuests: 3,
-        pricePerNight: 2400,
-        inclusions: ['Breakfast, lunch & dinner', 'Evening tea & pakoras', 'Room heater'],
-        freeCancelHours: 48,
-        instant: true,
-        left: 2,
-      },
-      {
-        id: 'norbu-attic',
-        room: 'Attic room',
-        plan: 'Room only · non-refundable',
-        bed: '2 single beds',
-        sizeSqft: 160,
-        maxGuests: 2,
-        pricePerNight: 1350,
-        inclusions: ['Shared bathroom', 'Garden access'],
-        freeCancelHours: 0,
-        instant: true,
-        left: 1,
-      },
-      {
-        id: 'norbu-cottage',
-        room: 'Garden cottage',
-        plan: 'Host approves · all meals',
-        bed: '1 queen + 1 single',
-        sizeSqft: 340,
-        maxGuests: 4,
-        pricePerNight: 3200,
-        inclusions: ['Private entrance', 'All meals', 'Sunrise trip to Tiger Hill'],
-        freeCancelHours: 72,
-        instant: false,
-        left: 1,
-      },
-    ],
   },
   {
     id: 'pahari',
@@ -201,47 +124,6 @@ export const STAYS: Stay[] = [
     propertyType: 'homestay',
     amenities: ['bonfire', 'pets', 'wifi', 'parking', 'heater'],
     distanceKm: 7,
-    rates: [
-      {
-        id: 'pahari-garden-ro',
-        room: 'Garden room',
-        plan: 'Room only',
-        bed: '1 queen bed',
-        sizeSqft: 180,
-        maxGuests: 2,
-        pricePerNight: 1450,
-        inclusions: ['Bonfire access', 'Pets welcome'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 3,
-      },
-      {
-        id: 'pahari-garden-bb',
-        room: 'Garden room',
-        plan: 'Breakfast included',
-        bed: '1 queen bed',
-        sizeSqft: 180,
-        maxGuests: 2,
-        pricePerNight: 1750,
-        inclusions: ['Churpee bread breakfast', 'Bonfire access', 'Pets welcome'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 3,
-      },
-      {
-        id: 'pahari-pine',
-        room: 'Pine deck suite',
-        plan: 'Breakfast included',
-        bed: '1 king bed',
-        sizeSqft: 300,
-        maxGuests: 4,
-        pricePerNight: 2600,
-        inclusions: ['Private deck', 'Breakfast for 2', 'Monastery walk'],
-        freeCancelHours: 48,
-        instant: true,
-        left: 1,
-      },
-    ],
   },
   {
     id: 'cloud9',
@@ -269,47 +151,6 @@ export const STAYS: Stay[] = [
     propertyType: 'hostel',
     amenities: ['cafe', 'desk', 'wifi', 'heater'],
     distanceKm: 0.3,
-    rates: [
-      {
-        id: 'cloud9-dorm',
-        room: 'Mixed dorm bed',
-        plan: 'Room only · non-refundable',
-        bed: '1 bunk in 8-bed dorm',
-        sizeSqft: 40,
-        maxGuests: 1,
-        pricePerNight: 600,
-        inclusions: ['Locker', 'Linen', 'Fast Wi-Fi'],
-        freeCancelHours: 0,
-        instant: true,
-        left: 6,
-      },
-      {
-        id: 'cloud9-dorm-bb',
-        room: 'Mixed dorm bed',
-        plan: 'Breakfast included',
-        bed: '1 bunk in 8-bed dorm',
-        sizeSqft: 40,
-        maxGuests: 1,
-        pricePerNight: 780,
-        inclusions: ['Café breakfast', 'Locker', 'Linen'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 6,
-      },
-      {
-        id: 'cloud9-private',
-        room: 'Private double',
-        plan: 'Breakfast included',
-        bed: '1 double bed',
-        sizeSqft: 130,
-        maxGuests: 2,
-        pricePerNight: 1500,
-        inclusions: ['Ensuite bathroom', 'Café breakfast', 'Work desk'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 2,
-      },
-    ],
   },
   {
     id: 'kanchen-view',
@@ -336,35 +177,6 @@ export const STAYS: Stay[] = [
     propertyType: 'boutique',
     amenities: ['view', 'meals', 'parking', 'wifi', 'heater'],
     distanceKm: 3.5,
-    strikePrice: 2600,
-    rates: [
-      {
-        id: 'kanchen-ridge-bb',
-        room: 'Ridge-facing room',
-        plan: 'Breakfast included',
-        bed: '1 king bed',
-        sizeSqft: 240,
-        maxGuests: 3,
-        pricePerNight: 2100,
-        inclusions: ['Breakfast for 2', 'Sunrise wake-up call', 'Room heater'],
-        freeCancelHours: 48,
-        instant: true,
-        left: 4,
-      },
-      {
-        id: 'kanchen-valley',
-        room: 'Valley-facing room',
-        plan: 'Room only · non-refundable',
-        bed: '2 single beds',
-        sizeSqft: 200,
-        maxGuests: 2,
-        pricePerNight: 1600,
-        inclusions: ['Room heater', 'Free parking'],
-        freeCancelHours: 0,
-        instant: true,
-        left: 2,
-      },
-    ],
   },
   {
     id: 'tea-bungalow',
@@ -392,34 +204,6 @@ export const STAYS: Stay[] = [
     propertyType: 'boutique',
     amenities: ['meals', 'view', 'parking', 'pickup', 'wifi', 'heater'],
     distanceKm: 32,
-    rates: [
-      {
-        id: 'tea-verandah',
-        room: 'Verandah suite',
-        plan: 'All meals + estate tour',
-        bed: '1 four-poster king',
-        sizeSqft: 420,
-        maxGuests: 3,
-        pricePerNight: 4200,
-        inclusions: ['All meals', 'Plucking walk', 'Tasting flight', 'NJP pickup'],
-        freeCancelHours: 72,
-        instant: false,
-        left: 1,
-      },
-      {
-        id: 'tea-garden-room',
-        room: 'Garden room',
-        plan: 'Breakfast included',
-        bed: '1 queen bed',
-        sizeSqft: 260,
-        maxGuests: 2,
-        pricePerNight: 3100,
-        inclusions: ['Breakfast for 2', 'Estate walk'],
-        freeCancelHours: 48,
-        instant: true,
-        left: 2,
-      },
-    ],
   },
   {
     id: 'mall-rooms',
@@ -446,34 +230,6 @@ export const STAYS: Stay[] = [
     propertyType: 'homestay',
     amenities: ['wifi', 'heater', 'cafe'],
     distanceKm: 0.1,
-    rates: [
-      {
-        id: 'mall-standard',
-        room: 'Standard double',
-        plan: 'Room only · non-refundable',
-        bed: '1 double bed',
-        sizeSqft: 150,
-        maxGuests: 2,
-        pricePerNight: 1250,
-        inclusions: ['Room heater', 'Wi-Fi'],
-        freeCancelHours: 0,
-        instant: true,
-        left: 5,
-      },
-      {
-        id: 'mall-square',
-        room: 'Square-facing room',
-        plan: 'Breakfast included',
-        bed: '1 double bed',
-        sizeSqft: 170,
-        maxGuests: 3,
-        pricePerNight: 1650,
-        inclusions: ['Breakfast', 'Square-facing window', 'Room heater'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 3,
-      },
-    ],
   },
   {
     id: 'sunrise-cottages',
@@ -500,35 +256,6 @@ export const STAYS: Stay[] = [
     propertyType: 'homestay',
     amenities: ['bonfire', 'meals', 'parking', 'pets', 'heater'],
     distanceKm: 11,
-    strikePrice: 2300,
-    rates: [
-      {
-        id: 'sunrise-cottage-bb',
-        room: 'Pine cottage',
-        plan: 'Breakfast included',
-        bed: '1 queen bed',
-        sizeSqft: 210,
-        maxGuests: 3,
-        pricePerNight: 1950,
-        inclusions: ['Breakfast for 2', 'Bonfire', 'Free parking'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 3,
-      },
-      {
-        id: 'sunrise-cottage-ap',
-        room: 'Pine cottage',
-        plan: 'All meals + guided sunrise walk',
-        bed: '1 queen bed',
-        sizeSqft: 210,
-        maxGuests: 3,
-        pricePerNight: 2800,
-        inclusions: ['All meals', 'Guided 4:30 AM walk', 'Bonfire'],
-        freeCancelHours: 48,
-        instant: false,
-        left: 2,
-      },
-    ],
   },
   {
     id: 'monastery-house',
@@ -555,34 +282,6 @@ export const STAYS: Stay[] = [
     propertyType: 'homestay',
     amenities: ['wifi', 'parking', 'heater'],
     distanceKm: 8,
-    rates: [
-      {
-        id: 'monastery-twin',
-        room: 'Twin room',
-        plan: 'Room only',
-        bed: '2 single beds',
-        sizeSqft: 140,
-        maxGuests: 2,
-        pricePerNight: 900,
-        inclusions: ['Room heater', 'Wi-Fi'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 4,
-      },
-      {
-        id: 'monastery-family',
-        room: 'Family room',
-        plan: 'Breakfast included',
-        bed: '1 double + 2 single',
-        sizeSqft: 260,
-        maxGuests: 4,
-        pricePerNight: 1400,
-        inclusions: ['Breakfast for 4', 'Room heater'],
-        freeCancelHours: 24,
-        instant: true,
-        left: 2,
-      },
-    ],
   },
 ];
 
@@ -601,6 +300,8 @@ export type Driver = {
   seatsLeft?: number;
   rating: number;
   fare: number;
+  /** The driver's public number. Talking to a driver is the whole transaction. */
+  providerPhone?: string | null;
 };
 
 export const DRIVERS: Driver[] = [
@@ -638,6 +339,11 @@ export type Place = {
   category: 'cafe' | 'restaurant' | 'shop';
   featured?: boolean;
   deal?: string;
+  /** Cafés and shops are never booked — calling or walking in is the only action. */
+  providerPhone?: string | null;
+  location?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export const PLACES: Place[] = [

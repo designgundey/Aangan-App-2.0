@@ -10,10 +10,8 @@ import {
 } from 'react-native';
 
 import {
-  Badge,
   Body,
   Card,
-  FareSummary,
   PrimaryButton,
   Screen,
   ScreenHeader,
@@ -24,22 +22,16 @@ import {
 import { ApiError } from '@/api/client';
 import { useStay } from '@/data/useStays';
 import {
-  cancellationLabel,
-  findRate,
   formatDateLong,
   formatRange,
   inr,
-  leadRate,
   nightsBetween,
   queryFromParams,
-  quote,
 } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius, readingMax, useLayout } from '@/theme';
-
-type PayMode = 'now' | 'atStay';
 
 /** REVIEW & BOOK — the checkout step between a rate and a confirmation. */
 export default function BookScreen() {
@@ -53,12 +45,7 @@ export default function BookScreen() {
   const query = useMemo(() => queryFromParams(params), [params]);
   const nights = nightsBetween(query.checkIn, query.checkOut);
 
-  const [payMode, setPayMode] = useState<PayMode>('atStay');
-  const [name, setName] = useState(state.user.name);
-  const [phone, setPhone] = useState(state.user.phone);
-  const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set when the server says these nights went to someone else — the form can't be retried. */
@@ -96,22 +83,16 @@ export default function BookScreen() {
     );
   }
 
-  const rate = findRate(stay, params.rate) ?? leadRate(stay, query) ?? stay.rates[0];
+  // What the host charges, for reference. The traveller settles it with them; the only money
+  // this screen moves is the ₹1 convenience fee.
+  const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
-  const fare = quote({
-    rate,
-    nights,
-    rooms: query.rooms,
-    hasPass: state.hasPass,
-    payMode,
-  });
-
-  const nameOk = name.trim().length >= 2;
-  const phoneOk = phone.replace(/\D/g, '').length >= 10;
-  const valid = nameOk && phoneOk;
+  // The website asks for dates, guests and a note — nothing else, because the account already
+  // says who is booking. The name/phone/email form that used to sit here was validated on
+  // every keystroke and then dropped on the floor: none of it was ever sent.
+  const valid = nights > 0 && query.adults >= 1;
 
   const submit = async () => {
-    setTouched(true);
     setSubmitError(null);
     if (!valid || submitting) return;
 
@@ -135,23 +116,27 @@ export default function BookScreen() {
       title: stay.name,
       subtitle: `${formatRange(query.checkIn, query.checkOut)} · ${nights} ${
         nights === 1 ? t('night') : t('nights')
-      } · ${query.adults} ${t('guests').toLowerCase()} · ${rate.room}`,
+      } · ${query.adults} ${t('guests').toLowerCase()}`,
       providerName: stay.hostName,
       providerFirstName: stay.hostFirstName,
-      amount: fare.total,
-      room: rate.room,
+      // The host's own price for the stay, recorded for reference. It is not collected here.
+      amount: hostTotal,
+      room: stay.rooms,
       guests: query.adults + query.children,
       dates: formatRange(query.checkIn, query.checkOut),
       message: message.trim() || undefined,
       checkIn: query.checkIn,
       checkOut: query.checkOut,
       nights,
-      roomCount: query.rooms,
-      rateId: rate.id,
-      fare,
-      freeCancelHours: rate.freeCancelHours,
       listingType: stay.listingType ?? 'homestay',
-      instant: rate.instant,
+      // Every booking settles its ₹1 fee up front, the way the website does. There is no
+      // "instant" versus "on request" split: that belonged to a rate ladder, not to the model.
+      instant: true,
+      // The introduction is what the fee buys, so the host's number and pin travel with the
+      // booking rather than being fetched again on the confirmation screen.
+      providerPhone: stay.providerPhone ?? null,
+      latitude: stay.latitude ?? null,
+      longitude: stay.longitude ?? null,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -189,20 +174,15 @@ export default function BookScreen() {
       return;
     }
 
-    if (rate.instant) {
-      const booking = bookInstant(shared);
-      router.replace(`/confirmed/${booking.id}`);
-    } else {
-      const booking = requestBooking(shared);
-      router.replace(`/request-sent/${booking.id}`);
-    }
+    // No backend configured — the bundled demo, which keeps the booking on the device.
+    const booking = bookInstant(shared);
+    router.replace(`/confirmed/${booking.id}`);
   };
 
-  const ctaLabel = !state.hasPass
-    ? `${t('passCta')} →`
-    : rate.instant
-      ? `${t('payAndBook', { amount: inr(fare.payNow) })} →`
-      : `${t('ctaRequestBook')} →`;
+  // Says what is actually about to be charged. It used to read "Pay ₹4,500 & book" against a
+  // Razorpay sheet that debits ₹1 — the platform's fee for the introduction, and the only
+  // thing it ever collects.
+  const ctaLabel = !state.hasPass ? `${t('passCta')} →` : `${t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
 
@@ -241,14 +221,17 @@ export default function BookScreen() {
       <View style={styles.roomRow}>
         <View style={{ flex: 1 }}>
           <Txt font="bodyBold" size={13}>
-            {rate.room}
+            {stay.rooms}
           </Txt>
           <Txt size={11.5} color={colors.textMuted}>
-            {rate.plan} · {rate.bed}
+            {t('nightsRooms', { nights, rooms: query.rooms })}
           </Txt>
         </View>
-        <Txt size={11.5} color={colors.textFaint}>
-          {t('nightsRooms', { nights, rooms: query.rooms })}
+        <Txt font="bodyBold" size={13}>
+          {inr(stay.pricePerNight)}
+          <Txt size={11} color={colors.textFaint}>
+            {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+          </Txt>
         </Txt>
       </View>
     </Card>
@@ -256,27 +239,7 @@ export default function BookScreen() {
 
   const guestCard = (
     <Card style={styles.block}>
-      <Slab size={10}>{t('guestDetails')}</Slab>
-      <Field
-        label={t('fieldName')}
-        value={name}
-        onChange={setName}
-        error={touched && !nameOk ? t('errName') : undefined}
-      />
-      <Field
-        label={t('fieldPhone')}
-        value={phone}
-        onChange={setPhone}
-        keyboardType="phone-pad"
-        error={touched && !phoneOk ? t('errPhone') : undefined}
-      />
-      <Field
-        label={`${t('fieldEmail')} · ${t('optional')}`}
-        value={email}
-        onChange={setEmail}
-        keyboardType="email-address"
-      />
-      {/* `messageLabel` already carries its own "(optional)" marker. */}
+      <Slab size={10}>{t('messageLabel')}</Slab>
       <Field
         label={t('messageLabel')}
         value={message}
@@ -287,47 +250,58 @@ export default function BookScreen() {
     </Card>
   );
 
+  /**
+   * What 1 Darjeeling charges, and what it does not.
+   *
+   * The two-option "Pay now / Pay at stay" card that used to sit here quoted the full room
+   * total and sent nothing anywhere — `payMode` never left the screen. Underneath it, in every
+   * build, ran the line "Prototype build — no payment is actually taken", immediately above a
+   * live Razorpay sheet.
+   */
   const payCard = (
     <Card style={styles.block}>
       <Slab size={10}>{t('paymentTitle')}</Slab>
-      <View style={{ gap: 9, marginTop: 10 }}>
-        <PayOption
-          active={payMode === 'atStay'}
-          onPress={() => setPayMode('atStay')}
-          title={t('payAtStayTitle')}
-          meta={t('payAtStayMeta', { amount: inr(fare.taxes + fare.serviceFee) })}
-        />
-        <PayOption
-          active={payMode === 'now'}
-          onPress={() => setPayMode('now')}
-          title={t('payNowTitle')}
-          meta={t('payNowMeta')}
-        />
+
+      <View style={styles.feeRow}>
+        <View style={{ flex: 1 }}>
+          <Txt font="bodyBold" size={13}>
+            {t('platformFeeLabel')}
+          </Txt>
+          <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+            {t('platformFeeNote')}
+          </Txt>
+        </View>
+        <Txt font="displayBlack" size={20} color={colors.green}>
+          ₹1
+        </Txt>
       </View>
-      <Txt size={11} color={colors.textFaint} style={{ marginTop: 10 }}>
-        {t('paymentDemoNote')}
-      </Txt>
+
+      <View style={styles.feeDivider} />
+
+      <View style={styles.feeRow}>
+        <View style={{ flex: 1 }}>
+          <Txt font="bodyBold" size={13}>
+            {t('paidToHostLabel')}
+          </Txt>
+          <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+            {t('paidToHostNote')}
+          </Txt>
+        </View>
+        <Txt font="bodyBold" size={15} color={colors.textBody}>
+          {inr(hostTotal)}
+        </Txt>
+      </View>
     </Card>
   );
 
   const policyCard = (
     <Card style={styles.block}>
-      <View style={styles.policyHead}>
-        <Slab size={10} style={{ flex: 1 }}>
-          {t('cancellationTitle')}
-        </Slab>
-        <Badge
-          label={rate.freeCancelHours > 0 ? t('badgeFreeCancel') : t('nonRefundable')}
-          background={rate.freeCancelHours > 0 ? colors.greenTint : colors.border}
-          color={rate.freeCancelHours > 0 ? colors.green : colors.textMuted}
-        />
-      </View>
+      <Slab size={10}>{t('cancellationTitle')}</Slab>
       <Txt size={12.5} color={colors.textBody} style={{ marginTop: 8, lineHeight: 19 }}>
-        {cancellationLabel(rate)}.{' '}
-        {rate.freeCancelHours > 0 ? t('policyThen') : t('policyNonRefundable')}
+        {t('policyDirect')}
       </Txt>
       <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 6 }}>
-        {rate.instant ? t('policyInstant') : t('policyRequest')}
+        {t('policyFeeNonRefundable')}
       </Txt>
     </Card>
   );
@@ -367,11 +341,10 @@ export default function BookScreen() {
             <View style={styles.formCol}>
               {tripCard}
               {guestCard}
-              {payCard}
               {policyCard}
             </View>
             <View style={styles.sumCol}>
-              <FareSummary fare={fare} payMode={payMode} hasPass={state.hasPass} />
+              {payCard}
               <View style={{ marginTop: 14 }}>{cta}</View>
             </View>
           </View>
@@ -394,7 +367,6 @@ export default function BookScreen() {
           {guestCard}
           {payCard}
           {policyCard}
-          <FareSummary fare={fare} payMode={payMode} hasPass={state.hasPass} />
         </Body>
         <View style={styles.footer}>{cta}</View>
       </KeyboardAvoidingView>
@@ -440,40 +412,6 @@ function Field({
         </Txt>
       ) : null}
     </View>
-  );
-}
-
-function PayOption({
-  active,
-  onPress,
-  title,
-  meta,
-}: {
-  active: boolean;
-  onPress: () => void;
-  title: string;
-  meta: string;
-}) {
-  return (
-    <Touch
-      accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={[styles.payOption, active && styles.payOptionOn]}
-    >
-      <View style={[styles.radio, active && styles.radioOn]}>
-        {active ? <View style={styles.radioDot} /> : null}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Txt font="bodyBold" size={13}>
-          {title}
-        </Txt>
-        <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }}>
-          {meta}
-        </Txt>
-      </View>
-    </Touch>
   );
 }
 
@@ -536,7 +474,8 @@ const styles = StyleSheet.create({
   },
   radioOn: { borderColor: colors.green },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green },
-  policyHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  feeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  feeDivider: { height: 1, backgroundColor: colors.border, marginTop: 13 },
   footer: {
     paddingHorizontal: 22,
     paddingTop: 12,

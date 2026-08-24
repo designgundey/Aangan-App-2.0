@@ -216,7 +216,7 @@ export default function StaysScreen() {
                 ? status
                 : results.map((stay) => (
                     <View key={stay.id} style={styles.gridItem}>
-                      <StayCard stay={stay} query={query} filters={filters} layout="tile" />
+                      <StayCard stay={stay} query={query} layout="tile" />
                     </View>
                   ))}
             </View>
@@ -240,7 +240,6 @@ export default function StaysScreen() {
                 key={stay.id}
                 stay={stay}
                 query={query}
-                filters={filters}
                 layout={isWide ? 'tile' : 'row'}
               />
             ))}

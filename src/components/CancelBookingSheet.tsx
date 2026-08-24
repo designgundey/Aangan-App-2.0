@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { inr } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -11,9 +10,16 @@ import { Slab, Txt } from './Txt';
 import { PrimaryButton, SecondaryButton } from './ui';
 
 /**
- * Cancellation with the refund shown *before* the guest commits. The quote is
- * recomputed at open time rather than stored, because how much comes back
- * depends on how close to check-in the cancellation happens.
+ * Cancelling a booking.
+ *
+ * This used to open on an itemised refund quote — amount paid, cancellation charge, "you get
+ * back ₹3,825", "refunded in 5–7 working days" — computed on the device from a fare the device
+ * had invented. The platform never held that money. It takes a ₹1 convenience fee for the
+ * introduction; everything else is settled between the traveller and the provider.
+ *
+ * So the sheet now says the true thing, which is shorter: the host will be told, the ₹1 is not
+ * returned, and anything already agreed with the host is theirs to sort out. The cancellation is
+ * awaited, and a server that refuses is reported rather than swallowed.
  */
 export function CancelBookingSheet({
   booking,
@@ -27,9 +33,25 @@ export function CancelBookingSheet({
   onCancelled?: () => void;
 }) {
   const { t } = useI18n();
-  const { cancelBooking, refundPreview } = useStore();
+  const { cancelBooking } = useStore();
 
-  const quote = refundPreview(booking);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelBooking(booking.id);
+      onClose();
+      onCancelled?.();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Sheet
@@ -40,13 +62,10 @@ export function CancelBookingSheet({
         <View style={styles.footer}>
           <SecondaryButton label={t('keepBooking')} onPress={onClose} style={{ flex: 1 }} />
           <PrimaryButton
-            label={t('confirmCancel')}
+            label={busy ? t('cancelling') : t('confirmCancel')}
             background={colors.danger}
-            onPress={() => {
-              cancelBooking(booking.id);
-              onClose();
-              onCancelled?.();
-            }}
+            disabled={busy}
+            onPress={() => void confirm()}
             style={{ flex: 1.3 }}
             haptic="medium"
           />
@@ -61,34 +80,23 @@ export function CancelBookingSheet({
           {booking.subtitle}
         </Txt>
 
-        <View style={styles.quote}>
-          <Slab size={10}>{t('refundBreakdown')}</Slab>
-
-          <Row label={t('amountPaid')} value={inr(booking.fare?.total ?? booking.amount)} />
-          <Row
-            label={t('cancellationCharge')}
-            value={quote.penalty > 0 ? `−${inr(quote.penalty)}` : inr(0)}
-            tone={quote.penalty > 0 ? 'danger' : undefined}
-          />
-
-          <View style={styles.divider} />
-
-          <View style={styles.row}>
-            <Txt font="bodyBold" size={13.5}>
-              {t('youGetBack')}
-            </Txt>
-            <Txt font="displayBlack" size={18} color={quote.refund > 0 ? colors.green : colors.textMuted}>
-              {inr(quote.refund)}
-            </Txt>
-          </View>
+        <View style={styles.panel}>
+          <Slab size={10}>{t('whatHappensNext')}</Slab>
+          <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 7 }}>
+            {t('cancelHostTold')}
+          </Txt>
+          <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 6 }}>
+            {t('cancelFeeNote')}
+          </Txt>
         </View>
 
-        <Txt size={12} color={colors.textBody} style={{ marginTop: 11, lineHeight: 18 }}>
-          {quote.reason}
+        <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
+          {t('cancelDirectNote')}
         </Txt>
-        {quote.refund > 0 ? (
-          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 5 }}>
-            {t('refundTiming')}
+
+        {error ? (
+          <Txt size={12} lineHeight={18} color={colors.danger} style={{ marginTop: 10 }}>
+            {error}
           </Txt>
         ) : null}
       </View>
@@ -96,21 +104,8 @@ export function CancelBookingSheet({
   );
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone?: 'danger' }) {
-  return (
-    <View style={[styles.row, { marginTop: 8 }]}>
-      <Txt size={12.5} color={colors.textBody} style={{ flex: 1 }}>
-        {label}
-      </Txt>
-      <Txt font="bodyBold" size={12.5} color={tone === 'danger' ? colors.danger : colors.textBody}>
-        {value}
-      </Txt>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  quote: {
+  panel: {
     marginTop: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -119,7 +114,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 14,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  divider: { height: 1, backgroundColor: colors.border, marginVertical: 11 },
   footer: { flexDirection: 'row', gap: 10 },
 });

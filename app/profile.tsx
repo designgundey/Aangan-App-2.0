@@ -40,8 +40,7 @@ export default function ProfileScreen() {
     { key: 'lang', label: t('rowLanguage'), value: `${LANGUAGE_META[lang].nativeName} ›`, tone: colors.green },
     // The count is the account's, not a number typed into the mock.
     { key: 'saved', label: t('rowSaved'), value: `${state.savedIds.length} ›` },
-    { key: 'reviews', label: t('rowReviews'), value: '›' },
-    { key: 'help', label: t('rowHelp'), value: '›' },
+    { key: 'legal', label: t('legalTitle'), value: '›' },
   ];
 
   const onSignOut = async () => {
@@ -122,9 +121,11 @@ export default function ProfileScreen() {
         </Touch>
 
         <View style={styles.stats}>
+          {/* Trips is real. The other two were the literals "5" and "★ 5.0" on every profile,
+              sitting beside it and borrowing its credibility. Nothing counts reviews or rates a
+              traveller yet, so there is nothing honest to show. */}
           <Stat value={String(confirmedTrips)} label={t('statTrips')} />
-          <Stat value="5" label={t('statReviews')} />
-          <Stat value="★ 5.0" label={t('statRating')} />
+          <Stat value={String(state.savedIds.length)} label={t('rowSaved')} />
         </View>
 
         <Card style={styles.rows}>
@@ -136,6 +137,8 @@ export default function ProfileScreen() {
               onPress={() => {
                 if (row.key === 'refer') router.push('/refer');
                 else if (row.key === 'lang') setLangOpen(true);
+                else if (row.key === 'legal') router.push('/legal');
+                else if (row.key === 'saved') router.push('/saved');
               }}
               style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
             >

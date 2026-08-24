@@ -17,7 +17,8 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
-/** Local development access code. It is never accepted by a production build. */
+/** Placeholder code for the bundled demo, which has no server to verify anything against.
+ *  It is never sent anywhere: the `!live` branch below is the only thing that reads it. */
 const DEV_OTP = '0000';
 
 /** 0B · LOGIN — MOBILE + OTP */
@@ -29,9 +30,13 @@ export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
 
   const live = isApiEnabled();
-  const devOtpEnabled = __DEV__;
-  const otpLength = devOtpEnabled ? DEV_OTP.length : live ? 6 : 4;
+  // Six digits against any real server. This used to be forced to 4 whenever __DEV__ was set,
+  // so a development build pointed at a live backend could neither type nor submit a genuine
+  // six-digit code — and the server's own mock hint was unreachable behind the same branch.
+  const otpLength = live ? 6 : 4;
 
+  // Populated when the server runs in mock-OTP mode, so a dev never has to guess the code.
+  const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
   const [name, setName] = useState('');
@@ -39,9 +44,6 @@ export default function LoginScreen() {
   const [countdown, setCountdown] = useState(live ? 0 : 24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Populated when the server runs in mock-OTP mode, so a dev never has to
-  // guess the code.
-  const [mockOtp, setMockOtp] = useState<string | null>(null);
   const otpRef = useRef<TextInput>(null);
 
   const digits = phone.replace(/\D/g, '');
@@ -92,10 +94,7 @@ export default function LoginScreen() {
     try {
       const res = await verifyOtp({
         phone: e164,
-        // The development backend's mock universal OTP remains server-side.
-        // Mapping the app's temporary 0000 code here keeps the convenience
-        // out of production builds and never exposes a bypass in the API.
-        otp: devOtpEnabled && otp === DEV_OTP ? '123456' : otp,
+        otp,
         // Only consulted for a phone number the backend has never seen.
         name: name.trim() || 'Guest',
       });
@@ -239,17 +238,7 @@ export default function LoginScreen() {
                 </Pressable>
               ) : null}
 
-              {devOtpEnabled ? (
-                <Pressable
-                  onPress={() => setOtp(DEV_OTP)}
-                  style={styles.hint}
-                  accessibilityRole="button"
-                >
-                  <Txt mono size={10} color={colors.textFaint}>
-                    DEVELOPMENT · TAP TO FILL {DEV_OTP}
-                  </Txt>
-                </Pressable>
-              ) : mockOtp ? (
+              {mockOtp ? (
                 <Pressable
                   onPress={() => setOtp(mockOtp)}
                   style={styles.hint}

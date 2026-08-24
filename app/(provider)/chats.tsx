@@ -1,49 +1,56 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Body, Card, Monogram, Screen, Txt } from '@/components';
+import { Body, Card, Monogram, Screen, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { callProvider, canContact, whatsappProvider } from '@/lib/contact';
 import { useStore } from '@/state/store';
-import { colors, gutter } from '@/theme';
+import { colors, gutter, radius } from '@/theme';
 
 /**
- * Chats list. The handoff lists "chat thread UI" under Next Steps, so this
- * screen renders the inbox in the established card style; opening a thread is
- * the next design deliverable.
+ * The host's guests, and how to reach each of them.
+ *
+ * This screen used to render a hardcoded inbox — Aanya asking about the 11 AM train from NJP,
+ * Kabir asking about the garden room, an unread dot — for an app with no chat backend and a
+ * website with no chat feature. It was a full navigation tab of invented conversation.
+ *
+ * There is no messaging to build here, and there does not need to be: `GET /api/bookings/provider`
+ * already attaches each guest's name and phone, and the way people in the hills actually talk is
+ * WhatsApp. So this is the real list — every guest who has booked, newest first, one tap from a
+ * call or a message.
  */
 export default function ProviderChats() {
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, syncProviderInbox, usingApi } = useStore();
 
-  const threads = [
-    {
-      id: 'aanya',
-      name: 'Aanya Sharma',
-      monogram: 'A',
-      color: colors.ink,
-      last: "We're arriving by the 11 AM train from NJP…",
-      time: '9:41 AM',
-      unread: true,
-    },
-    {
-      id: 'kabir',
-      name: 'Kabir Sen',
-      monogram: 'K',
-      color: colors.orange,
-      last: 'Is the garden room available on the 19th?',
-      time: 'Yesterday',
-      unread: false,
-    },
-    {
-      id: 'riya',
-      name: 'Riya Menon',
-      monogram: 'R',
-      color: colors.green,
-      last: 'Thank you — the momos were unreal 🥟',
-      time: 'Last week',
-      unread: false,
-    },
-  ];
+  useEffect(() => {
+    if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
+  }, [usingApi, state.signedIn, syncProviderInbox]);
+
+  // One row per guest rather than per booking: a guest who has stayed three times is one
+  // person to talk to, and their most recent booking is the useful context.
+  const guests = useMemo(() => {
+    const byPhone = new Map<
+      string,
+      { name: string; phone: string; subject: string; at: number }
+    >();
+    for (const b of state.providerRequests) {
+      const phone = b.guestPhone ?? '';
+      if (!canContact(phone)) continue;
+      const existing = byPhone.get(phone);
+      if (!existing || b.createdAt > existing.at) {
+        byPhone.set(phone, {
+          name: b.guestName ?? b.providerName,
+          phone,
+          subject: b.title,
+          at: b.createdAt,
+        });
+      }
+    }
+    return [...byPhone.values()].sort((a, b) => b.at - a.at);
+  }, [state.providerRequests]);
+
+  const labels = { unavailable: t('contactUnavailable'), failed: t('contactFailed') };
 
   return (
     <Screen>
@@ -57,30 +64,57 @@ export default function ProviderChats() {
       </View>
 
       <Body bottomPad={24} contentContainerStyle={{ gap: 10, paddingTop: 14 }}>
-        {threads.map((thread) => (
-          <Card key={thread.id} style={styles.thread}>
+        {guests.length === 0 ? (
+          <Card style={styles.empty}>
+            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+              {t('chatsEmpty')}
+            </Txt>
+          </Card>
+        ) : null}
+
+        {guests.map((guest) => (
+          <Card key={guest.phone} style={styles.thread}>
             <Monogram
-              letter={thread.monogram}
+              letter={(guest.name.trim()[0] ?? 'G').toUpperCase()}
               size={44}
               corner={16}
               fontSize={16}
-              background={thread.color}
+              background={colors.ink}
               color={colors.cream}
             />
-            <View style={{ flex: 1 }}>
-              <View style={styles.threadTop}>
-                <Txt font="bodyBold" size={13.5} style={{ flex: 1 }}>
-                  {thread.name}
-                </Txt>
-                <Txt size={10.5} color={colors.textFaint}>
-                  {thread.time}
-                </Txt>
-              </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt font="bodyBold" size={13.5} numberOfLines={1}>
+                {guest.name}
+              </Txt>
               <Txt size={12} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 2 }}>
-                {thread.last}
+                {guest.subject}
               </Txt>
             </View>
-            {thread.unread ? <View style={styles.unread} /> : null}
+
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={`${t('whatsappProvider')} ${guest.name}`}
+              haptic="medium"
+              onPress={() =>
+                void whatsappProvider(
+                  guest.phone,
+                  t('waMessageHost', { title: guest.subject }),
+                  labels
+                )
+              }
+              style={[styles.action, styles.whatsapp]}
+            >
+              <Txt size={15}>💬</Txt>
+            </Touch>
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={`${t('callProvider')} ${guest.name}`}
+              haptic="medium"
+              onPress={() => void callProvider(guest.phone, labels)}
+              style={[styles.action, styles.call]}
+            >
+              <Txt size={15}>📞</Txt>
+            </Touch>
           </Card>
         ))}
       </Body>
@@ -90,7 +124,22 @@ export default function ProviderChats() {
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: 12 },
-  thread: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, paddingVertical: 13 },
-  threadTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green },
+  empty: { padding: 22 },
+  thread: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+  },
+  // 48px, not the 34px the icon buttons elsewhere in the app used.
+  action: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  whatsapp: { backgroundColor: '#25D366' },
+  call: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: colors.greenTintBorder },
 });

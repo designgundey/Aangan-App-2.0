@@ -200,7 +200,7 @@ function TripCard({ booking }: { booking: Booking }) {
       </Txt>
       {isCancelled ? (
         <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 7 }}>
-          {t('refundedAmount', { amount: inr(booking.refundAmount ?? 0) })}
+          {t('cancelledHostTold')}
         </Txt>
       ) : null}
     </Card>

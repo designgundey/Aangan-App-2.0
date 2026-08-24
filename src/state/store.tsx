@@ -16,7 +16,6 @@ import { formatPassExpiry, hasPassFor } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { notifyBookingConfirmed } from '@/notifications/local';
-import { refundFor, type Fare, type RefundQuote } from '@/data/search';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -55,14 +54,18 @@ export type Booking = {
   checkIn?: string;
   checkOut?: string;
   nights?: number;
-  roomCount?: number;
-  rateId?: string;
-  /** Fare snapshot taken at booking time — prices move, receipts don't. */
-  fare?: Fare;
-  /** Copied off the rate so the policy survives a catalogue change. */
-  freeCancelHours?: number;
   cancelledAt?: number;
-  refundAmount?: number;
+
+  /* ── reaching the other party ────────────────────────────────────────── */
+  /**
+   * The provider's public number, captured when the booking was made. The platform's job is the
+   * introduction, so this is the payload of a confirmed booking — not a nicety. Absent on rows
+   * restored from the server, which is why the confirmation screen can re-resolve it.
+   */
+  providerPhone?: string | null;
+  /** The listing's map pin, so "Directions" goes to the property rather than to a name search. */
+  latitude?: number | null;
+  longitude?: number | null;
 
   /* ── provider view ───────────────────────────────────────────────────── */
   /** The guest, as GET /api/bookings/provider reports them. Absent on the guest's own rows. */
@@ -225,7 +228,7 @@ type Action =
   | { type: 'activatePlan' }
   | { type: 'addBooking'; payload: Booking }
   | { type: 'setBookingStatus'; payload: { id: string; status: BookingStatus; code?: string } }
-  | { type: 'cancelBooking'; payload: { id: string; refund: number } }
+  | { type: 'cancelBooking'; payload: { id: string } }
   | { type: 'notify'; payload: AppNotification }
   | { type: 'markAllRead' }
   | { type: 'setSaved'; payload: string[] }
@@ -235,9 +238,24 @@ type Action =
     }
   | { type: 'toggleSaved'; payload: { id: string; on: boolean } };
 
-function bookingCode(): string {
+/**
+ * A reference for a booking the device made on its own — the bundled demo, which has no server
+ * to issue one.
+ *
+ * It is deliberately never used for a booking that exists on the backend. It used to be: a
+ * confirmed server booking with no local record got a fresh `1DJ-` number minted from
+ * Math.random(), so the same stay showed a different code after a reinstall or on a second
+ * phone, and a host had no way to verify the one a guest showed them. Server bookings now
+ * carry the id the server issued.
+ */
+function localBookingCode(): string {
   const n = Math.floor(1000 + Math.random() * 9000);
   return `1DJ-${n}`;
+}
+
+/** The reference a guest shows a host. Short, stable, and the server's own. */
+function bookingRef(id: string): string {
+  return `1DJ-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 }
 
 /** Backend booking status → the app's. `pending_payment` is our `pending`. */
@@ -344,7 +362,7 @@ function reducer(state: State, action: Action): State {
                 status: action.payload.status,
                 code:
                   action.payload.status === 'confirmed'
-                    ? (action.payload.code ?? b.code ?? bookingCode())
+                    ? (action.payload.code ?? b.code ?? bookingRef(b.id))
                     : b.code,
                 confirmedAt: action.payload.status === 'confirmed' ? Date.now() : b.confirmedAt,
               }
@@ -357,12 +375,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         bookings: state.bookings.map((b) =>
           b.id === action.payload.id
-            ? {
-                ...b,
-                status: 'cancelled' as const,
-                cancelledAt: Date.now(),
-                refundAmount: action.payload.refund,
-              }
+            ? { ...b, status: 'cancelled' as const, cancelledAt: Date.now() }
             : b
         ),
       };
@@ -418,10 +431,10 @@ export type BookingInput = {
   checkIn?: string;
   checkOut?: string;
   nights?: number;
-  roomCount?: number;
-  rateId?: string;
-  fare?: Fare;
-  freeCancelHours?: number;
+  /** Carried onto the booking so the confirmation screen can offer call and WhatsApp. */
+  providerPhone?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   /** The backend listing type, needed by POST /api/bookings. */
   listingType?: string;
   /** Whether this rate confirms instantly or waits on the host. */
@@ -449,10 +462,8 @@ type StoreValue = {
    */
   confirmBooking: (id: string) => Promise<void>;
   declineBooking: (id: string) => void;
-  /** Cancels and returns what the guest gets back under the rate's policy. */
-  cancelBooking: (id: string) => RefundQuote;
-  /** What a cancellation would refund right now, without performing it. */
-  refundPreview: (booking: Booking) => RefundQuote;
+  /** Cancels the booking. Rejects if the server refused, so the sheet can say why. */
+  cancelBooking: (id: string) => Promise<void>;
   /**
    * Buys the ₹12 support pass against the backend, then adopts the server's answer. Rejects if
    * the payment could not be taken, so the caller can show why rather than claiming success.
@@ -501,9 +512,14 @@ const StoreContext = createContext<StoreValue | null>(null);
 const STORAGE_KEY = '1d.state.v1';
 
 /**
- * In the real product a host confirms from their own phone. So the prototype
- * stays demoable by one person, a pending request auto-confirms after this
- * delay — unless the user switches to provider mode and confirms it first.
+ * The bundled demo confirms a pending request by itself after this long, so one person can walk
+ * the whole flow with no server and no second device.
+ *
+ * It must never run against a backend. It used to: rides and nature walks called
+ * `requestBooking` unconditionally, so twenty seconds after tapping Book a traveller was shown
+ * "Dawa confirmed your booking! Code 1DJ-4821 · contact unlocked" — plus an OS notification —
+ * for a request that had never left the phone. `requestBooking` now refuses to arm the timer
+ * when an API is configured.
  */
 const AUTO_CONFIRM_MS = 20_000;
 
@@ -586,8 +602,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const code = bookingCode();
-      dispatch({ type: 'setBookingStatus', payload: { id, status: 'confirmed', code } });
+      // Local demo row only — anything with a server id took the branch above.
+      dispatch({
+        type: 'setBookingStatus',
+        payload: { id, status: 'confirmed', code: localBookingCode() },
+      });
     },
     []
   );
@@ -632,10 +651,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         title: `Request sent to ${booking.providerFirstName}`,
         body: booking.subtitle,
       });
-      timers.current[booking.id] = setTimeout(() => {
-        delete timers.current[booking.id];
-        confirmBooking(booking.id);
-      }, AUTO_CONFIRM_MS);
+      // Demo only. With a server, a host confirms from their own phone and nothing here may
+      // pretend they did.
+      if (!isApiEnabled()) {
+        timers.current[booking.id] = setTimeout(() => {
+          delete timers.current[booking.id];
+          void confirmBooking(booking.id);
+        }, AUTO_CONFIRM_MS);
+      }
       return booking;
     },
     [notify, confirmBooking]
@@ -647,7 +670,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...input,
         id: newId(),
         status: 'confirmed',
-        code: bookingCode(),
+        code: localBookingCode(),
         createdAt: Date.now(),
         confirmedAt: Date.now(),
       };
@@ -695,7 +718,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...input,
         id: dto.id,
         status,
-        code: status === 'confirmed' ? bookingCode() : undefined,
+        code: status === 'confirmed' ? bookingRef(dto.id) : undefined,
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: status === 'confirmed' ? Date.now() : undefined,
       };
@@ -731,28 +754,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
-   * A booking made before rates carried a fare snapshot still has to be
-   * cancellable, so fall back to treating the stored amount as the total.
-   */
-  const fareOf = (b: Booking) =>
-    b.fare ?? {
-      total: b.amount,
-      taxes: 0,
-      serviceFee: 0,
-      pricePerNight: b.nights ? Math.round(b.amount / b.nights) : b.amount,
-      rooms: b.roomCount ?? 1,
-    };
-
-  const refundPreview = useCallback<StoreValue['refundPreview']>((booking) => {
-    return refundFor({
-      fare: fareOf(booking),
-      freeCancelHours: booking.freeCancelHours ?? 24,
-      // Rides and walks have no ISO date; treat them as cancellable today.
-      checkIn: booking.checkIn ?? new Date().toISOString().slice(0, 10),
-    });
-  }, []);
-
-  /**
    * Pulls the signed-in user's bookings. The backend cannot store a fare
    * breakdown, so anything we already hold locally for a booking (fare,
    * cancellation window, room) is merged over the server row rather than lost.
@@ -776,9 +777,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ([dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`),
         providerName: local?.providerName ?? 'Host',
         providerFirstName: local?.providerFirstName ?? 'the host',
-        amount: local?.amount ?? local?.fare?.total ?? 0,
+        // The provider's own price for the stay, for reference. It is not money that moved
+        // through the platform — the ₹1 fee is the only thing that did.
+        amount: local?.amount ?? (dto.listing?.price ?? 0) * (local?.nights ?? 1),
         status,
-        code: status === 'confirmed' ? (local?.code ?? bookingCode()) : local?.code,
+        code: status === 'confirmed' ? bookingRef(dto.id) : local?.code,
         createdAt: Date.parse(dto.created_at) || local?.createdAt || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : local?.confirmedAt,
         guests: dto.guests,
@@ -1036,7 +1039,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const cancelBooking = useCallback<StoreValue['cancelBooking']>(
-    (id) => {
+    async (id) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
@@ -1044,30 +1047,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       const booking = stateRef.current.bookings.find((b) => b.id === id);
 
-      // Tell the server too, but never block the guest's screen on it — the
-      // refund quote below is computed from the rate's own policy either way.
-      if (isApiEnabled() && booking) {
-        void apiEndpoints.cancelBooking(id).catch(() => {
-          /* surfaced by the next syncBookings */
-        });
+      // Awaited, and the error is allowed to reach the caller. This used to be fire-and-forget
+      // behind a message quoting a refund figure to two decimal places — for money the platform
+      // never held. It collects the ₹1 convenience fee; the room is settled with the host, so a
+      // cancellation here is a message to the host, not a reversal of a payment we took.
+      if (isApiEnabled() && booking && !id.startsWith('b-')) {
+        await apiEndpoints.cancelBooking(id);
       }
-      const quote: RefundQuote = booking
-        ? refundPreview(booking)
-        : { refundable: false, refund: 0, penalty: 0, reason: 'Booking not found.' };
 
-      dispatch({ type: 'cancelBooking', payload: { id, refund: quote.refund } });
+      dispatch({ type: 'cancelBooking', payload: { id } });
       notify({
         icon: '🚫',
         iconTone: 'orange',
         title: 'Booking cancelled',
-        body:
-          quote.refund > 0
-            ? `₹${quote.refund.toLocaleString('en-IN')} will be refunded in 5–7 working days.`
-            : 'No refund is due under this rate’s policy.',
+        body: 'The host has been told. Anything you agreed to pay them directly is between you.',
       });
-      return quote;
     },
-    [notify, refundPreview]
+    [notify]
   );
 
   // Check the stored token once, after hydration so a restored session isn't overwritten by it.
@@ -1110,9 +1106,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const pendingFromUser = state.bookings.filter(
       (b) => b.status === 'pending' && accepted.includes(b.type)
     );
-    // Once the server has answered, its inbox is the whole truth — no seeded requests beside it.
+    // Demo fixtures only. This was gated on `providerLive`, which is false until the server has
+    // answered — so a host whose inbox request simply failed was shown three invented booking
+    // requests, with guest names and dates, and could accept one.
     const seeded: Booking[] =
-      !state.providerLive && state.provider?.role === 'homestay'
+      !isApiEnabled() && state.provider?.role === 'homestay'
         ? SEED_HOST_REQUESTS.map((r) => ({
             id: r.id,
             type: 'stay' as const,
@@ -1140,7 +1138,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       confirmBooking,
       declineBooking,
       cancelBooking,
-      refundPreview,
       buyPass,
       refreshUser,
       startSession,
@@ -1157,7 +1154,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setUser: (u) => dispatch({ type: 'setUser', payload: u }),
       setInterests: (ids) => dispatch({ type: 'setInterests', payload: ids }),
       markAllRead: () => dispatch({ type: 'markAllRead' }),
-      pendingRequests: (state.providerLive
+      pendingRequests: (isApiEnabled()
         ? state.providerRequests.filter((b) => b.status === 'pending')
         : [...pendingFromUser, ...seeded]
       ).sort((a, b) => b.createdAt - a.createdAt),
@@ -1172,7 +1169,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     confirmBooking,
     declineBooking,
     cancelBooking,
-    refundPreview,
     buyPass,
     refreshUser,
     startSession,
