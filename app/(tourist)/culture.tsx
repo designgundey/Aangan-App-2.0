@@ -37,6 +37,11 @@ export default function CultureScreen() {
       }
     : isApiEnabled() ? null : CULTURE_EVENT;
 
+  // Only a live listing has a detail page — a bundled tile has no id the server knows.
+  const open = (id: string) => {
+    if (isApiEnabled()) router.push(`/listing/${id}` as never);
+  };
+
   const pairs: (typeof tiles)[number][][] = [];
   for (let i = 0; i < tiles.length; i += 2) {
     pairs.push(tiles.slice(i, i + 2));
@@ -56,6 +61,12 @@ export default function CultureScreen() {
       <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
         {/* No live event, no invented one. */}
         {event ? (
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={event.title}
+          onPress={() => featured && open(featured.id)}
+          disabled={!featured}
+        >
         <View style={styles.event}>
           <Slab color="#FFE3C4" letterSpacing={0.84}>
             {event.label}
@@ -80,22 +91,31 @@ export default function CultureScreen() {
             </View>
           </View>
         </View>
+        </Touch>
         ) : null}
 
         {pairs.map((pair, i) => (
           <View key={i} style={styles.tileRow}>
             {pair.map((tile) => (
-              <Card key={tile.id} style={styles.tile}>
-                <Placeholder label={tile.photoLabel} height={74} />
-                <View style={styles.tileBody}>
-                  <Txt font="bodyBold" size={12.5}>
-                    {tile.title}
-                  </Txt>
-                  <Txt size={11} color={colors.textFaint}>
-                    {tile.meta}
-                  </Txt>
-                </View>
-              </Card>
+              <Touch
+                key={tile.id}
+                accessibilityRole="button"
+                accessibilityLabel={tile.title}
+                onPress={() => open(tile.id)}
+                style={{ flex: 1 }}
+              >
+                <Card style={styles.tile}>
+                  <Placeholder label={tile.photoLabel} height={74} />
+                  <View style={styles.tileBody}>
+                    <Txt font="bodyBold" size={12.5}>
+                      {tile.title}
+                    </Txt>
+                    <Txt size={11} color={colors.textFaint}>
+                      {tile.meta}
+                    </Txt>
+                  </View>
+                </Card>
+              </Touch>
             ))}
             {pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
           </View>

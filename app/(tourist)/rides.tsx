@@ -213,6 +213,14 @@ function DriverCard({ driver }: { driver: Driver }) {
 
   return (
     <Card style={styles.driverCard}>
+      {/* The card body opens the driver's own page; the button below still does the thing. */}
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={driver.name}
+        haptic="light"
+        disabled={!usingApi}
+        onPress={() => router.push(`/listing/${driver.id}` as never)}
+      >
       <View style={styles.driverTop}>
         <Monogram
           letter={driver.monogram}
@@ -240,6 +248,7 @@ function DriverCard({ driver }: { driver: Driver }) {
           ₹{driver.fare}
         </Txt>
       </View>
+      </Touch>
 
       <View style={styles.driverActions}>
         <Touch

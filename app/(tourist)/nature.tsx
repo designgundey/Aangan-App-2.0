@@ -24,6 +24,7 @@ type Category = Trail['category'];
 /** 06 · BIODIVERSITY / NATURE */
 export default function NatureScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const [cat, setCat] = useState<Category>('trails');
 
   const tabs: { id: Category; label: string }[] = [
@@ -50,11 +51,12 @@ export default function NatureScreen() {
   const { items: species, live: speciesLive } = useListings('biodiversity', { limit: 12 });
   const sightings = speciesLive
     ? species.slice(0, 2).map((dto) => ({
+        id: dto.id,
         label: (dto.tags?.[0] ?? 'SPOTTED HERE').toUpperCase(),
         title: dto.title,
         meta: dto.location,
       }))
-    : isApiEnabled() ? [] : NATURE_SIGHTINGS;
+    : isApiEnabled() ? [] : NATURE_SIGHTINGS.map((n) => ({ ...n, id: undefined }));
   const hero = list.find((tr) => tr.featured) ?? list[0];
   const rest = list.filter((tr) => tr.id !== hero?.id);
 
@@ -99,7 +101,15 @@ export default function NatureScreen() {
 
         <View style={styles.sightingRow}>
           {sightings.map((s) => (
-            <View key={s.title} style={styles.sighting}>
+            <Touch
+              key={s.title}
+              accessibilityRole="button"
+              accessibilityLabel={s.title}
+              disabled={!s.id}
+              onPress={() => s.id && router.push(`/listing/${s.id}` as never)}
+              style={{ flex: 1 }}
+            >
+            <View style={styles.sighting}>
               <Slab size={10} color={colors.sage} letterSpacing={0.6}>
                 {s.label}
               </Slab>
@@ -110,6 +120,7 @@ export default function NatureScreen() {
                 {s.meta}
               </Txt>
             </View>
+            </Touch>
           ))}
         </View>
 
