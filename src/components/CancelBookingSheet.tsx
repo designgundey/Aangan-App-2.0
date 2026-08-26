@@ -52,6 +52,9 @@ export function CancelBookingSheet({
       setBusy(false);
     }
   };
+  // A driver has no dates to free up, and is not anyone's host.
+  const isRide = booking.listingType === 'driver';
+
 
   return (
     <Sheet
@@ -83,7 +86,7 @@ export function CancelBookingSheet({
         <View style={styles.panel}>
           <Slab size={10}>{t('whatHappensNext')}</Slab>
           <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 7 }}>
-            {t('cancelHostTold')}
+            {isRide ? t('cancelDriverTold') : t('cancelHostTold')}
           </Txt>
           <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 6 }}>
             {t('cancelFeeNote')}
@@ -91,7 +94,7 @@ export function CancelBookingSheet({
         </View>
 
         <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
-          {t('cancelDirectNote')}
+          {isRide ? t('cancelDirectNoteRide') : t('cancelDirectNote')}
         </Txt>
 
         {error ? (

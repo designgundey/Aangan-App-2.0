@@ -40,6 +40,12 @@ export type Booking = {
   providerFirstName: string;
   amount: number;
   status: BookingStatus;
+  /**
+   * The backend listing type this booking was made against — `homestay`, `driver`, and so on.
+   * Already carried at runtime (it is spread in from the booking input); declaring it lets the
+   * confirmation and cancellation screens say "driver" where they used to say "host".
+   */
+  listingType?: string;
   code?: string;
   createdAt: number;
   confirmedAt?: number;
@@ -156,22 +162,42 @@ export type State = {
  */
 const SEED_STATE = !isApiEnabled();
 
+/**
+ * The identity a device carries before anyone signs in.
+ *
+ * With a backend configured this is deliberately blank. It used to be the bundled demo persona
+ * in every build, and because `signOut` resets to it and the profile screen renders it
+ * unconditionally, signing out replaced your details with a fabricated name and a
+ * real-looking phone number presented as your own — which a first-time user also saw before
+ * they had ever logged in. The demo persona now only exists where it means something: the
+ * no-server demo, which has no account to sign into in the first place.
+ */
+const ANON_USER = {
+  id: '',
+  name: '',
+  phone: '',
+  city: '',
+  monogram: '',
+  interests: [] as string[],
+  onboarded: false,
+  supportExpiresAt: null,
+  role: 'tourist' as const,
+  providerPaid: false,
+};
+
+const DEMO_USER = {
+  ...ANON_USER,
+  name: 'Aanya Sharma',
+  phone: '+91 98832 41067',
+  city: 'Kolkata',
+  monogram: 'A',
+};
+
 const INITIAL: State = {
   hydrated: false,
   sessionChecked: false,
   signedIn: false,
-  user: {
-    id: '',
-    name: 'Aanya Sharma',
-    phone: '+91 98832 41067',
-    city: 'Kolkata',
-    monogram: 'A',
-    interests: [],
-    onboarded: false,
-    supportExpiresAt: null,
-    role: 'tourist',
-    providerPaid: false,
-  },
+  user: SEED_STATE ? DEMO_USER : ANON_USER,
   hasPass: false,
   passUntil: '9 Nov 2027',
   mode: 'tourist',
@@ -782,7 +808,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return {
         ...local,
         id: dto.id,
-        type: (local?.type ?? 'stay') as BookingType,
+        // Both of these used to be guessed as a stay, because only a booking made on this
+        // device in this session carried its type. The server has always sent `listing_type`,
+        // so a ride restored after a reinstall no longer comes back calling its driver a host.
+        type: (local?.type ?? (dto.listing_type === 'driver' ? 'ride' : 'stay')) as BookingType,
+        listingType: dto.listing_type ?? local?.listingType,
         subjectId: dto.listing_id,
         title: dto.listing_title,
         subtitle:

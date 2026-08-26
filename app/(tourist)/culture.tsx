@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Body, Card, Placeholder, Screen, Slab, Touch, Txt } from '@/components';
+import { Body, Card, Photo, Screen, Slab, Touch, Txt } from '@/components';
 import { CULTURE_EVENT, CULTURE_TILES } from '@/data/content';
 import { isApiEnabled } from '@/api/client';
 import { useListings } from '@/data/useListings';
@@ -25,8 +25,12 @@ export default function CultureScreen() {
         title: dto.title,
         meta: dto.location,
         photoLabel: dto.title,
+        photo: dto.image || undefined,
       }))
-    : isApiEnabled() ? [] : CULTURE_TILES;
+    : isApiEnabled()
+      ? []
+      // The bundled tiles ship no photo of their own, so they keep the placeholder.
+      : CULTURE_TILES.map((tile) => ({ ...tile, photo: undefined as string | undefined }));
 
   const featured = eventsLive && events[0] ? events[0] : null;
   const event = featured
@@ -105,7 +109,7 @@ export default function CultureScreen() {
                 style={{ flex: 1 }}
               >
                 <Card style={styles.tile}>
-                  <Placeholder label={tile.photoLabel} height={74} />
+                  <Photo uri={tile.photo} label={tile.photoLabel} height={74} />
                   <View style={styles.tileBody}>
                     <Txt font="bodyBold" size={12.5}>
                       {tile.title}

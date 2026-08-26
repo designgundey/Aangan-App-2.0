@@ -7,7 +7,7 @@ import {
   Card,
   Chip,
   FilterPill,
-  Placeholder,
+  Photo,
   Rating,
   Screen,
   ScreenHeader,
@@ -46,6 +46,10 @@ export default function EatShopScreen() {
   };
 
   const list = source.filter((p) => p.category === cat);
+  // The pass note counts places that actually carry a member deal. It used to count whatever
+  // was on screen and call them "verified shops" — on the Cafés tab that was the café count
+  // under a shop label, and nothing in the catalogue is verified at all.
+  const withDeals = list.filter((p) => p.deal);
   const hero = list.find((p) => p.featured);
   const rest = list.filter((p) => !p.featured);
 
@@ -87,7 +91,7 @@ export default function EatShopScreen() {
           >
           <Card style={styles.hero}>
             <View>
-              <Placeholder label={hero.photoLabel} height={110} />
+              <Photo uri={hero.photo} label={hero.photoLabel} height={110} />
               {hero.deal ? <Tag label={hero.deal} style={styles.heroTag} /> : null}
             </View>
             <View style={styles.heroBody}>
@@ -95,7 +99,7 @@ export default function EatShopScreen() {
                 <Txt font="displayBold" size={15} style={{ flex: 1 }} numberOfLines={1}>
                   {hero.name}
                 </Txt>
-                <Rating value={hero.rating} size={12} />
+                <Rating value={hero.rating} size={12} newLabel={t('ratingNew')} />
               </View>
               <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
                 {hero.meta}
@@ -113,13 +117,13 @@ export default function EatShopScreen() {
             onPress={() => open(p.id)}
           >
           <Card style={styles.row}>
-            <Placeholder label={p.photoLabel} width={88} height={80} radius={14} />
+            <Photo uri={p.photo} label={p.photoLabel} width={88} height={80} radius={14} />
             <View style={styles.rowBody}>
               <View style={styles.rowBetween}>
                 <Txt font="displayBold" size={14} style={{ flex: 1 }} numberOfLines={1}>
                   {p.name}
                 </Txt>
-                <Rating value={p.rating} size={12} />
+                <Rating value={p.rating} size={12} newLabel={t('ratingNew')} />
               </View>
               <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>
                 {p.meta}
@@ -139,11 +143,11 @@ export default function EatShopScreen() {
         {/* The number here was the literal 28, on every build and whatever the catalogue held.
             It is now what is actually on screen — and the note is dropped entirely when that is
             nothing, rather than advertising a network that is not there yet. */}
-        {source.length > 0 ? (
+        {withDeals.length > 0 ? (
           <View style={styles.note}>
             <Txt size={12} lineHeight={18} color={colors.green}>
               <Txt font="bodyBold" size={12} color={colors.green}>
-                {source.length} {t('shopsAcceptPass')}
+                {withDeals.length} {t('shopsAcceptPass')}
               </Txt>{' '}
               {t('shopsAcceptPassBody')}
             </Txt>

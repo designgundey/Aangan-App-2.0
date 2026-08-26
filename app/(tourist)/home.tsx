@@ -140,7 +140,7 @@ export default function HomeScreen() {
                 <Txt font="displayBold" size={16.5} style={{ flex: 1 }} numberOfLines={1}>
                   {featured.name}
                 </Txt>
-                <Rating value={featured.rating} />
+                <Rating value={featured.rating} newLabel={t('ratingNew')} />
               </View>
               <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
                 {featured.area} · ₹{featured.pricePerNight.toLocaleString('en-IN')}

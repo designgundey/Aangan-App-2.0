@@ -236,6 +236,7 @@ function DriverCard({ driver }: { driver: Driver }) {
           </Txt>
           <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 1 }}>
             {[
+              driver.providerVerified ? t('verified') : null,
               driver.departs,
               driver.seatsLeft != null ? `${driver.seatsLeft} ${t('seatsLeft')}` : null,
               driver.rating ? `★ ${driver.rating}` : null,
