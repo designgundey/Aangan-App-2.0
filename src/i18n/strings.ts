@@ -255,6 +255,10 @@ const en = {
   spotlightOpen: 'Read more',
   natureEmpty: 'Nothing listed here yet.',
   cafesListed: 'cafés listed',
+  inviteCodeLabel: 'INVITE CODE',
+  referLoading: 'Getting your code…',
+  referUnavailable: 'Invite codes are not available yet.',
+  inviteCodePlaceholder: 'Optional — from a friend',
 
   // ── stays ────────────────────────────────────────────────────────────────
   staysSearch: 'Darjeeling · 12–14 Apr · 2 guests',
@@ -401,13 +405,13 @@ const en = {
   referTitle: 'Bring a friend, both travel longer',
   referBodyPre: 'Friend joins with your code → you both get',
   referBodyBold: '+3 months of pass free',
-  referBodyPost: 'and a café deal voucher.',
+  referBodyPost: 'on your ₹12 pass.',
   yourCode: 'YOUR CODE',
   yourReferrals: 'YOUR REFERRALS',
   joinedCount: 'JOINED',
-  referProviderNote: 'Providers earn too: refer another homestay, driver or shop and get',
-  referProviderBold: '1 month free',
-  referProviderPost: 'on your ₹99 plan.',
+  // The provider line promised a month off a ₹99 plan that has no expiry to extend —
+  // `providerPaid` is a boolean. Restore it when the plan gains a renewal model.
+  referProviderNote: 'Your code works whoever you send it to — a friend, a host, a driver.',
 
   inviteWhatsApp: 'Invite via WhatsApp',
   copied: 'Code copied',
@@ -797,6 +801,10 @@ const hi: Table = {
   spotlightOpen: 'और पढ़ें',
   natureEmpty: 'अभी यहाँ कुछ सूचीबद्ध नहीं है।',
   cafesListed: 'कैफ़े सूचीबद्ध',
+  inviteCodeLabel: 'इनवाइट कोड',
+  referLoading: 'आपका कोड आ रहा है…',
+  referUnavailable: 'इनवाइट कोड अभी उपलब्ध नहीं हैं।',
+  inviteCodePlaceholder: 'वैकल्पिक — किसी दोस्त से',
 
   staysCount: 'होमस्टे · रेटिंग के अनुसार',
   staysMore: 'और होमस्टे',
@@ -1189,6 +1197,10 @@ const bn: Table = {
   spotlightOpen: 'আরও পড়ুন',
   natureEmpty: 'এখানে এখনও কিছু তালিকাভুক্ত নেই।',
   cafesListed: 'ক্যাফে তালিকাভুক্ত',
+  inviteCodeLabel: 'ইনভাইট কোড',
+  referLoading: 'আপনার কোড আনা হচ্ছে…',
+  referUnavailable: 'ইনভাইট কোড এখনও উপলব্ধ নয়।',
+  inviteCodePlaceholder: 'ঐচ্ছিক — বন্ধুর কাছ থেকে',
 
   staysCount: 'হোমস্টে · রেটিং অনুযায়ী',
   staysMore: 'আরও হোমস্টে',
@@ -1583,6 +1595,10 @@ const ne: Table = {
   spotlightOpen: 'थप पढ्नुहोस्',
   natureEmpty: 'यहाँ अहिलेसम्म केही सूचीबद्ध छैन।',
   cafesListed: 'क्याफे सूचीबद्ध',
+  inviteCodeLabel: 'निमन्त्रणा कोड',
+  referLoading: 'तपाईंको कोड ल्याउँदै…',
+  referUnavailable: 'निमन्त्रणा कोड अहिले उपलब्ध छैन।',
+  inviteCodePlaceholder: 'वैकल्पिक — साथीबाट',
 
   staysCount: 'होमस्टे · रेटिङअनुसार',
   staysMore: 'थप होमस्टे',

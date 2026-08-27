@@ -29,10 +29,30 @@ export function sendOtp(phone: string, channel: 'whatsapp' | 'sms' = 'whatsapp')
  * when the phone number is new, so passing it always makes first login and
  * returning login the same call.
  */
-export async function verifyOtp(input: { phone: string; otp: string; name?: string }) {
+export async function verifyOtp(input: {
+  phone: string;
+  otp: string;
+  name?: string;
+  /** Only ever honoured on the request that creates the account — see backend lib/referrals.ts. */
+  referral_code?: string;
+}) {
   const res = await api.post<OtpVerifyResponse>('/api/auth/otp/verify', input);
   await setToken(res.token);
   return res;
+}
+
+/**
+ * The caller's own invite code and how many accounts it has actually brought in.
+ *
+ * The code used to be built on the client as `${firstName}-1D`, which collided between any two
+ * users sharing a first name and matched nothing on the server, because the server had no
+ * referral concept at all. It is now issued and counted server-side.
+ */
+export function getReferrals() {
+  return api.get<{ code: string; joined: number; reward_days: number }>(
+    '/api/users/me/referrals',
+    { auth: true }
+  );
 }
 
 export function me() {

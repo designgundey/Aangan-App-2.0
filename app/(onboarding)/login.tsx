@@ -42,6 +42,9 @@ export default function LoginScreen() {
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
   const [name, setName] = useState('');
+  // Only reaches the server on the request that creates the account; ignored on a returning
+  // sign-in, and ignored server-side too, so a stale value here can never re-credit anyone.
+  const [invite, setInvite] = useState('');
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(live ? 0 : 24);
   const [busy, setBusy] = useState(false);
@@ -99,6 +102,7 @@ export default function LoginScreen() {
         otp,
         // Only consulted for a phone number the backend has never seen.
         name: name.trim() || 'Guest',
+        ...(invite.trim() ? { referral_code: invite.trim() } : {}),
       });
       // Adopts the whole server user — id, role and pass expiry included — and pulls the
       // account's bookings, so anything booked on the website or a previous device is there.
@@ -154,17 +158,35 @@ export default function LoginScreen() {
           </View>
 
           {live && askingForPhone ? (
-            <Card style={styles.nameBox}>
-              <Slab size={9.5}>{t('nameForSignup')}</Slab>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder={t('nameForSignupHint')}
-                placeholderTextColor={colors.textFaint}
-                accessibilityLabel={t('nameForSignup')}
-                style={styles.nameInput}
-              />
-            </Card>
+            <>
+              <Card style={styles.nameBox}>
+                <Slab size={9.5}>{t('nameForSignup')}</Slab>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder={t('nameForSignupHint')}
+                  placeholderTextColor={colors.textFaint}
+                  accessibilityLabel={t('nameForSignup')}
+                  style={styles.nameInput}
+                />
+              </Card>
+              {/* The invite screen has always told people to share a code; until now there was
+                  nowhere to type one in, so no code could ever be redeemed. */}
+              <Card style={styles.nameBox}>
+                <Slab size={9.5}>{t('inviteCodeLabel')}</Slab>
+                <TextInput
+                  value={invite}
+                  onChangeText={(v) => setInvite(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={12}
+                  placeholder={t('inviteCodePlaceholder')}
+                  placeholderTextColor={colors.textFaint}
+                  accessibilityLabel={t('inviteCodeLabel')}
+                  style={styles.nameInput}
+                />
+              </Card>
+            </>
           ) : null}
 
           {!askingForPhone ? (
