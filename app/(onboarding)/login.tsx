@@ -36,6 +36,8 @@ export default function LoginScreen() {
   const otpLength = live ? 6 : 4;
 
   // Populated when the server runs in mock-OTP mode, so a dev never has to guess the code.
+  // Never in a release build: a shipped app must not print a login code on screen, whatever a
+  // misconfigured server chooses to send back.
   const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
@@ -68,7 +70,7 @@ export default function LoginScreen() {
     setError(null);
     try {
       const res = await sendOtp(e164);
-      setMockOtp(res.mock_otp ?? null);
+      setMockOtp(__DEV__ ? (res.mock_otp ?? null) : null);
       setPhase('otp');
       setCountdown(30);
       setOtp('');
