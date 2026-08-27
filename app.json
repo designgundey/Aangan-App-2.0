@@ -23,7 +23,12 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2C5E3B"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -47,7 +52,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "1 Darjeeling uses your photos so you can add pictures to a listing you host."
+          "photosPermission": "1 Darjeeling uses your photos so you can add pictures to a listing you host.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],
@@ -58,9 +65,7 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "enabled": true,
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "enabled": false
     },
     "extra": {
       "privacyPolicyUrl": "https://1darjeeling.in/privacy"

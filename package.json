@@ -12,7 +12,9 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "e2e": "node e2e/run.mjs",
-    "build:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1"
+    "build:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
+    "build:aab": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1 -Bundle",
+    "make:uploadkey": "powershell -ExecutionPolicy Bypass -File scripts/make-upload-key.ps1"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
