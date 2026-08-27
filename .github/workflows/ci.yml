@@ -1,0 +1,39 @@
+# Typecheck and unit tests for the mobile app.
+#
+# This repo had no CI at all. The parent repo gates every deploy on backend tests, a typecheck
+# and a migration-drift check — but it does not reach in here, because this is a separate
+# repository. So the artefact that actually goes to Google Play was the only part of the system
+# whose checks ran when somebody remembered to run them.
+#
+# Deliberately NOT building the APK. That needs the Android SDK, the NDK and a C++ compile across
+# four ABIs — roughly fourteen minutes and a signing key that must never be in CI. Releases are
+# built locally with scripts/build-apk.ps1; this job answers the cheap question, quickly.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    name: Typecheck and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
