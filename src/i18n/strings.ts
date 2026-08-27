@@ -243,7 +243,7 @@ const en = {
   filterAll: 'All',
   filterEat: 'Eat',
   mostLoved: 'MOST LOVED ✦',
-  spotlightLabel: 'BIODIVERSITY SPOTLIGHT · APRIL',
+  spotlightLabel: 'BIODIVERSITY SPOTLIGHT',
   spotlightTitle: 'Rhododendrons are blooming on the Tiger Hill trail 🌺',
   spotlightMeta: 'Guided walk · Sat 6 AM · ₹350',
   spotlightCta: 'Grab a spot',
@@ -251,6 +251,10 @@ const en = {
   toyTrainMeta: 'from ₹1,000',
   cafesTitle: 'Cafés near you ☕',
   cafesMeta: '12 open now',
+  /** Live-mode replacements for the fixed promo copy above. See app/(tourist)/home.tsx. */
+  spotlightOpen: 'Read more',
+  natureEmpty: 'Nothing listed here yet.',
+  cafesListed: 'cafés listed',
 
   // ── stays ────────────────────────────────────────────────────────────────
   staysSearch: 'Darjeeling · 12–14 Apr · 2 guests',
@@ -404,6 +408,7 @@ const en = {
   referProviderNote: 'Providers earn too: refer another homestay, driver or shop and get',
   referProviderBold: '1 month free',
   referProviderPost: 'on your ₹99 plan.',
+
   inviteWhatsApp: 'Invite via WhatsApp',
   copied: 'Code copied',
 
@@ -789,6 +794,9 @@ const hi: Table = {
   filterAll: 'सभी',
   filterEat: 'खाना',
   spotlightCta: 'जगह बुक करें',
+  spotlightOpen: 'और पढ़ें',
+  natureEmpty: 'अभी यहाँ कुछ सूचीबद्ध नहीं है।',
+  cafesListed: 'कैफ़े सूचीबद्ध',
 
   staysCount: 'होमस्टे · रेटिंग के अनुसार',
   staysMore: 'और होमस्टे',
@@ -1178,6 +1186,9 @@ const bn: Table = {
   filterAll: 'সব',
   filterEat: 'খাবার',
   spotlightCta: 'জায়গা নিন',
+  spotlightOpen: 'আরও পড়ুন',
+  natureEmpty: 'এখানে এখনও কিছু তালিকাভুক্ত নেই।',
+  cafesListed: 'ক্যাফে তালিকাভুক্ত',
 
   staysCount: 'হোমস্টে · রেটিং অনুযায়ী',
   staysMore: 'আরও হোমস্টে',
@@ -1569,6 +1580,9 @@ const ne: Table = {
   filterAll: 'सबै',
   filterEat: 'खाना',
   spotlightCta: 'ठाउँ लिनुहोस्',
+  spotlightOpen: 'थप पढ्नुहोस्',
+  natureEmpty: 'यहाँ अहिलेसम्म केही सूचीबद्ध छैन।',
+  cafesListed: 'क्याफे सूचीबद्ध',
 
   staysCount: 'होमस्टे · रेटिङअनुसार',
   staysMore: 'थप होमस्टे',
