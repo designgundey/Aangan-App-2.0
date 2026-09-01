@@ -15,7 +15,7 @@ import { Alert, Linking } from 'react-native';
  */
 
 /** Overridable so a staging build points at a staging site rather than the live policies. */
-const WEB_BASE = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://1darjeeling.in').replace(
+const WEB_BASE = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://aangan.in').replace(
   /\/+$/,
   ''
 );

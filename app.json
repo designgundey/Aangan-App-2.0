@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "1 Darjeeling",
-    "slug": "one-darjeeling",
-    "scheme": "onedarjeeling",
+    "name": "aangan",
+    "slug": "aangan",
+    "scheme": "aangan",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "io.onedarjeeling.app",
+      "bundleIdentifier": "io.aangan.app",
       "buildNumber": "1",
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "io.onedarjeeling.app",
+      "package": "io.aangan.app",
       "versionCode": 1,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
@@ -52,7 +52,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "1 Darjeeling uses your photos so you can add pictures to a listing you host.",
+          "photosPermission": "aangan uses your photos so you can add pictures to a listing you host.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -69,7 +69,7 @@
       "enabled": false
     },
     "extra": {
-      "privacyPolicyUrl": "https://1darjeeling.in/privacy"
+      "privacyPolicyUrl": "https://aangan.in/privacy"
     }
   }
 }

@@ -66,7 +66,7 @@ export default function LoginScreen() {
       clientId: GOOGLE_CLIENT_ID,
       redirectUri: AuthSession.makeRedirectUri({
         // For native apps, this creates the proper redirect URI scheme
-        ...(Platform.OS !== 'web' ? { scheme: 'onedarjeeling' } : {}),
+        ...(Platform.OS !== 'web' ? { scheme: 'aangan' } : {}),
       }),
       scopes: ['openid', 'profile', 'email'],
     },
