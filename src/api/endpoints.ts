@@ -18,6 +18,11 @@ import type {
   WeatherDTO,
 } from './types';
 
+export interface GoogleSignInResponse {
+  token: string;
+  user: UserDTO;
+}
+
 /* ── Auth ────────────────────────────────────────────────────────────────── */
 
 export function sendOtp(phone: string, channel: 'whatsapp' | 'sms' = 'whatsapp') {
@@ -61,6 +66,22 @@ export function me() {
 
 export async function signOut() {
   await setToken(null);
+}
+
+/**
+ * Sign in or register with a Google ID token. The server verifies the token
+ * with Google, finds or creates the user, and returns a JWT session.
+ */
+export async function googleSignIn(
+  idToken: string,
+  role: 'tourist' | 'provider' = 'tourist'
+): Promise<GoogleSignInResponse> {
+  const res = await api.post<GoogleSignInResponse>('/api/auth/google', {
+    idToken,
+    role,
+  });
+  await setToken(res.token);
+  return res;
 }
 
 /* ── Account ─────────────────────────────────────────────────────────────── */

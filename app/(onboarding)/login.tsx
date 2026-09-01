@@ -9,13 +9,21 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
 
 import { isApiEnabled } from '@/api/client';
-import { sendOtp, verifyOtp } from '@/api/endpoints';
+import { sendOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
 import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
+
+// Complete any pending auth sessions (needed on web)
+WebBrowser.maybeCompleteAuthSession();
+
+// Google client ID from env — set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env
+const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 
 /** Placeholder code for the bundled demo, which has no server to verify anything against.
  *  It is never sent anywhere: the `!live` branch below is the only thing that reads it. */
@@ -49,7 +57,47 @@ export default function LoginScreen() {
   const [countdown, setCountdown] = useState(live ? 0 : 24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const otpRef = useRef<TextInput>(null);
+
+  // Google OAuth — use Google Identity Services
+  const [request, response, promptAsync] = AuthSession.useAuthRequest(
+    {
+      clientId: GOOGLE_CLIENT_ID,
+      redirectUri: AuthSession.makeRedirectUri({
+        // For native apps, this creates the proper redirect URI scheme
+        ...(Platform.OS !== 'web' ? { scheme: 'onedarjeeling' } : {}),
+      }),
+      scopes: ['openid', 'profile', 'email'],
+    },
+    // Use the Google auth endpoint directly (not Expo's proxy)
+    AuthSession.useAutoDiscovery('https://accounts.google.com')
+  );
+
+  // Handle Google sign-in response
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      if (id_token) {
+        handleGoogleSignIn(id_token);
+      }
+    }
+  }, [response]);
+
+  const handleGoogleSignIn = async (idToken: string) => {
+    setGoogleBusy(true);
+    setError(null);
+    try {
+      const res = await googleSignIn(idToken);
+      await startSession(res.user);
+      if (next) router.replace(next as never);
+      else router.push('/(onboarding)/interests');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
 
   const digits = phone.replace(/\D/g, '');
   const phoneValid = digits.length === 10;
@@ -290,6 +338,32 @@ export default function LoginScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
+          {/* Google Sign-In Button */}
+          {GOOGLE_CLIENT_ID ? (
+            <>
+              <Pressable
+                onPress={() => promptAsync()}
+                disabled={!request || googleBusy || busy}
+                style={({ pressed }) => [
+                  styles.googleButton,
+                  pressed && styles.googleButtonPressed,
+                ]}
+                accessibilityRole="button"
+              >
+                <Txt font="bodySemi" size={15} color={colors.text}>
+                  {googleBusy ? t('verifying') : '🌐 Continue with Google'}
+                </Txt>
+              </Pressable>
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Txt size={12} color={colors.textFaint} style={{ marginHorizontal: 12 }}>
+                  OR
+                </Txt>
+                <View style={styles.dividerLine} />
+              </View>
+            </>
+          ) : null}
+
           <PrimaryButton
             label={
               busy
@@ -355,6 +429,28 @@ const styles = StyleSheet.create({
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   resendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
   hint: { marginTop: 18, alignSelf: 'flex-start' },
+  googleButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  googleButtonPressed: {
+    opacity: 0.7,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
   footer: {
     paddingHorizontal: 26,
     paddingBottom: 30,
