@@ -25,8 +25,9 @@ export interface GoogleSignInResponse {
 
 /* ── Auth ────────────────────────────────────────────────────────────────── */
 
-export function sendOtp(phone: string, channel: 'whatsapp' | 'sms' = 'whatsapp') {
-  return api.post<OtpSendResponse>('/api/auth/otp/send', { phone, channel });
+/** Request the Aangan WhatsApp OTP. The delivery channel is intentionally fixed for mobile. */
+export function sendWhatsAppOtp(phone: string) {
+  return api.post<OtpSendResponse>('/api/auth/otp/send', { phone, channel: 'whatsapp' });
 }
 
 /**

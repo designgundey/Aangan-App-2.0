@@ -12,8 +12,8 @@ import {
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 
-import { isApiEnabled } from '@/api/client';
-import { sendOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
+import { ApiError, isApiEnabled } from '@/api/client';
+import { sendWhatsAppOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
 import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -120,14 +120,20 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendOtp(e164);
+      const res = await sendWhatsAppOtp(e164);
       setMockOtp(__DEV__ ? (res.mock_otp ?? null) : null);
       setPhase('otp');
       setCountdown(30);
       setOtp('');
       setTimeout(() => otpRef.current?.focus(), 250);
     } catch (err) {
-      setError((err as Error).message);
+      // Provider and connectivity failures cannot be fixed by re-entering the OTP. Keep the
+      // recovery instruction concise, while validation/rate-limit messages still come from API.
+      setError(
+        err instanceof ApiError && (err.status === 0 || err.status >= 500)
+          ? t('whatsappDeliveryFailed')
+          : (err as Error).message
+      );
     } finally {
       setBusy(false);
     }
@@ -243,7 +249,12 @@ export default function LoginScreen() {
                 {t('otpLabel', { count: otpLength })}
               </Slab>
 
-              <Pressable style={styles.otpRow} onPress={() => otpRef.current?.focus()}>
+              <Pressable
+                style={styles.otpRow}
+                onPress={() => otpRef.current?.focus()}
+                accessibilityRole="button"
+                accessibilityLabel={t('otpLabel', { count: otpLength })}
+              >
                 {Array.from({ length: otpLength }).map((_, i) => {
                   const filled = i < otp.length;
                   return (
@@ -282,6 +293,8 @@ export default function LoginScreen() {
                   <Pressable
                     onPress={() => (live ? void requestCode() : setCountdown(24))}
                     accessibilityRole="button"
+                    accessibilityLabel={t('otpResend')}
+                    style={styles.textAction}
                   >
                     <Txt font="bodyBold" size={12.5} color={colors.green}>
                       {t('otpResend')}
@@ -298,7 +311,8 @@ export default function LoginScreen() {
                     setError(null);
                   }}
                   accessibilityRole="button"
-                  style={{ marginTop: 12 }}
+                  accessibilityLabel={t('changeNumber')}
+                  style={[styles.textAction, { marginTop: 12 }]}
                 >
                   <Txt font="bodySemi" size={12.5} color={colors.green}>
                     ← {t('changeNumber')}
@@ -428,6 +442,7 @@ const styles = StyleSheet.create({
   otpBoxFilled: { borderColor: colors.green, borderWidth: 2 },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   resendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  textAction: { minHeight: 44, justifyContent: 'center' },
   hint: { marginTop: 18, alignSelf: 'flex-start' },
   googleButton: {
     backgroundColor: '#fff',
