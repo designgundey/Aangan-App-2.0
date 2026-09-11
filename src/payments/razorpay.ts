@@ -78,7 +78,7 @@ export async function openCheckout(
       // the right number means the sheet shows the guest what they will actually be charged.
       amount: order.order.amount,
       currency: order.order.currency || 'INR',
-      name: '1 Darjeeling',
+      name: 'aangan',
       description,
       order_id: order.order.id,
       prefill,

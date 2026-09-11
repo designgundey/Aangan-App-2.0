@@ -153,7 +153,7 @@ export default function ListingDetail() {
               {[area, item.provider_verified ? t('verified') : null].filter(Boolean).join(' · ')}
             </Txt>
             {summary && summary.count > 0 ? (
-              <Rating value={summary.average} />
+              <Rating value={summary.average} newLabel={t('ratingNew')} />
             ) : null}
           </View>
         </View>

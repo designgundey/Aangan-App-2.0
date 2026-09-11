@@ -184,6 +184,7 @@ export function listingToDriver(dto: ListingDTO): Driver {
     rating: dto.rating || 0,
     fare: dto.price || 0,
     providerPhone: dto.provider_phone ?? null,
+    providerVerified: dto.provider_verified === true,
   };
 }
 
@@ -207,6 +208,7 @@ export function listingToPlace(dto: ListingDTO): Place {
     meta: [area, dto.price ? `₹${dto.price} for two` : null].filter(Boolean).join(' · '),
     rating: dto.rating || 0,
     photoLabel: dto.title,
+    photo: dto.image || undefined,
     chips: (dto.tags ?? []).slice(0, 3),
     category: placeCategory(dto),
     // `featured` and `deal` are curation, and curation for these types lives on the website.

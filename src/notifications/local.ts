@@ -103,7 +103,7 @@ export async function notifyBookingConfirmed(bookingId: string): Promise<void> {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Booking confirmed',
-        body: 'Your 1 Darjeeling booking is confirmed. Open the app to view it.',
+        body: 'Your aangan booking is confirmed. Open the app to view it.',
         data: { bookingId },
         sound: 'default',
       },

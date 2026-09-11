@@ -4,8 +4,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Body,
+  Card,
   Chip,
   FilterPill,
+  Photo,
   Placeholder,
   Screen,
   Slab,
@@ -60,6 +62,19 @@ export default function NatureScreen() {
   const hero = list.find((tr) => tr.featured) ?? list[0];
   const rest = list.filter((tr) => tr.id !== hero?.id);
 
+  /**
+   * What this tab actually shows against a backend.
+   *
+   * Emptying the guided-walk list was right — see the comment above — but nothing replaced it,
+   * so all four category chips rendered over "Nothing listed here yet — check the other tabs",
+   * and the other tabs were equally empty. Every filter in the tab was a dead end while four
+   * real biodiversity listings sat in the catalogue with only two of them visible, in a strip.
+   *
+   * The chips filter `Trail.category`, which live listings do not carry, so they are hidden
+   * rather than left as controls that change nothing.
+   */
+  const speciesCards = speciesLive ? species.slice(sightings.length) : [];
+
   return (
     <Screen tone="ink">
       <View style={styles.header}>
@@ -76,24 +91,26 @@ export default function NatureScreen() {
           {t('natureTitle')}
         </Txt>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabs}
-        >
-          {tabs.map((tab) => (
-            <FilterPill
-              key={tab.id}
-              label={tab.label}
-              size={12}
-              onDark
-              active={cat === tab.id}
-              activeBackground={colors.lime}
-              activeColor={colors.limeInk}
-              onPress={() => setCat(tab.id)}
-            />
-          ))}
-        </ScrollView>
+        {isApiEnabled() ? null : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabs}
+          >
+            {tabs.map((tab) => (
+              <FilterPill
+                key={tab.id}
+                label={tab.label}
+                size={12}
+                onDark
+                active={cat === tab.id}
+                activeBackground={colors.lime}
+                activeColor={colors.limeInk}
+                onPress={() => setCat(tab.id)}
+              />
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       <Body bottomPad={20} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
@@ -128,9 +145,30 @@ export default function NatureScreen() {
           <TrailCard key={trail.id} trail={trail} />
         ))}
 
-        {list.length === 0 ? (
+        {speciesCards.map((dto) => (
+          <Touch
+            key={dto.id}
+            accessibilityRole="button"
+            accessibilityLabel={dto.title}
+            onPress={() => router.push(`/listing/${dto.id}` as never)}
+          >
+            <Card style={styles.speciesCard}>
+              <Photo uri={dto.image} label={dto.title} height={118} />
+              <View style={styles.speciesBody}>
+                <Txt font="displayBold" size={15}>
+                  {dto.title}
+                </Txt>
+                <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+                  {dto.location}
+                </Txt>
+              </View>
+            </Card>
+          </Touch>
+        ))}
+
+        {list.length === 0 && sightings.length === 0 && speciesCards.length === 0 ? (
           <Txt size={13} color={colors.textOnDarkMuted} center style={{ paddingVertical: 30 }}>
-            Nothing listed here yet — check the other tabs.
+            {t('natureEmpty')}
           </Txt>
         ) : null}
       </Body>
@@ -219,6 +257,8 @@ function TrailCard({ trail }: { trail: Trail }) {
 }
 
 const styles = StyleSheet.create({
+  speciesCard: { overflow: 'hidden', borderRadius: radius.card },
+  speciesBody: { padding: 12 },
   header: { paddingHorizontal: gutter, paddingTop: 12 },
   tabs: { gap: 8, paddingTop: 12, paddingRight: 4 },
   heroCard: { backgroundColor: colors.bg, borderRadius: radius.card, overflow: 'hidden' },

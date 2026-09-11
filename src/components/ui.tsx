@@ -282,10 +282,21 @@ export function Row({ style, children, ...rest }: ViewProps) {
   );
 }
 
-export function Rating({ value, size = 13, color = colors.green }: { value: number; size?: number; color?: string }) {
+/**
+ * A star score, or "New" when there is nothing to score yet.
+ *
+ * Every unrated listing used to render a filled "★ 0.0", which reads as rated-badly rather than
+ * not-yet-rated — on a catalogue where no listing has a review, that was every row.
+ */
+export function Rating({
+  value,
+  size = 13,
+  color = colors.green,
+  newLabel = 'New',
+}: { value: number; size?: number; color?: string; newLabel?: string }) {
   return (
     <Txt font="bodyBold" size={size} color={color}>
-      ★ {value.toFixed(1)}
+      {value > 0 ? `★ ${value.toFixed(1)}` : newLabel}
     </Txt>
   );
 }

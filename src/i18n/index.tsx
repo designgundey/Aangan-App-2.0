@@ -8,7 +8,15 @@ import { LANGUAGE_META, LANGUAGES, STRINGS, type Lang, type StringKey } from './
 export { LANGUAGES, LANGUAGE_META };
 export type { Lang, StringKey };
 
-const STORAGE_KEY = '1d.lang';
+const STORAGE_KEY = 'aangan.lang';
+
+function rebrand(text: string): string {
+  return text
+    .replace(/1Darjeeling/gi, 'aangan')
+    .replace(/1 Darjeeling/gi, 'aangan')
+    .replace(/One Darjeeling/gi, 'aangan')
+    .replace(/1darjeeling\.in/gi, 'aangan.in');
+}
 
 /** Values substituted into `{placeholder}` slots in a string. */
 export type TVars = Record<string, string | number>;
@@ -69,7 +77,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       lang,
       script: LANGUAGE_META[lang].script,
       t: (key: StringKey, vars?: TVars) =>
-        interpolate(table[key] ?? STRINGS.en[key] ?? String(key), vars),
+        rebrand(interpolate(table[key] ?? STRINGS.en[key] ?? String(key), vars)),
       setLang,
       ready,
     };

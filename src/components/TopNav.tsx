@@ -75,14 +75,14 @@ export function TopNav({
       <View style={[styles.inner, { paddingHorizontal: gutter }]}>
         <Touch
           accessibilityRole="link"
-          accessibilityLabel="1 Darjeeling — home"
+          accessibilityLabel="aangan — home"
           onPress={() => router.push('/(tourist)/home')}
           style={styles.brand}
         >
           <Logo size={30} plate />
           {isDesktop ? (
             <Txt font="displayBlack" size={16} style={{ letterSpacing: -0.3 }}>
-              1 Darjeeling
+              aangan
             </Txt>
           ) : null}
         </Touch>

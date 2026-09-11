@@ -49,9 +49,12 @@ export default function Splash() {
     <Screen tone="ink" edges="none">
       <View style={styles.center}>
         <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
-          <Logo size={96} label="1 Darjeeling" style={styles.mark} />
+          <Logo size={96} label="aangan" style={styles.mark} />
           <Txt font="displayBlack" size={34} color={colors.cream} center style={styles.wordmark}>
-            1 Darjeeling
+            aangan
+          </Txt>
+          <Txt size={11} color={colors.sage} center style={{ marginTop: 4, letterSpacing: 0.7 }}>
+            By studio 1947
           </Txt>
           <Txt size={14} color={colors.sage} center style={{ marginTop: 6 }}>
             {t('tagline')}

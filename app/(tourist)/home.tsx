@@ -9,7 +9,7 @@ import {
   ConnectionBanner,
   FilterPill,
   HomeHeaderActions,
-  Placeholder,
+  Photo,
   Rating,
   Screen,
   SearchWidget,
@@ -21,6 +21,7 @@ import {
 import { isApiEnabled } from '@/api/client';
 import { STAYS } from '@/data/content';
 import { defaultQuery, toSearchParams } from '@/data/search';
+import { useListings } from '@/data/useListings';
 import { useStays } from '@/data/useStays';
 import { useWeather, weatherIcon } from '@/data/useWeather';
 import { useI18n } from '@/i18n';
@@ -55,6 +56,23 @@ export default function HomeScreen() {
    */
   const { stays: liveStays } = useStays();
   const featured = liveStays[0] ?? (isApiEnabled() ? undefined : STAYS[0]);
+
+  /**
+   * The promo block below used to be four fixed strings, and every one of them asserted
+   * something untrue against a live catalogue: "12 open now" over four cafés, a guided walk at
+   * "Sat 6 AM · ₹350" that does not exist and whose button routed to a Nature tab deliberately
+   * showing no walks, a toy-train price nothing sells, and a spotlight month that was right in
+   * April only. `SEED_STATE` already gated the demo bookings and the demo user; this copy was
+   * never gated with them.
+   *
+   * They are now driven by the same live listings the destinations show, and each one omits
+   * itself rather than guessing when there is a backend and nothing to say.
+   */
+  const { items: liveSpecies, live: speciesLive } = useListings('biodiversity', { limit: 1 });
+  const { items: liveCafes, live: cafesLive } = useListings('cafe', { limit: 24 });
+  const { items: liveSpots } = useListings('spot', { limit: 1 });
+  const spotlight = speciesLive ? liveSpecies[0] : undefined;
+  const showSeedPromo = !isApiEnabled();
   const firstName = state.user.name.split(' ')[0];
 
   // Real conditions when there is a server; the string-table line as a fallback.
@@ -132,7 +150,7 @@ export default function HomeScreen() {
         >
           <Card style={[styles.featured, shadow.card]}>
             <View>
-              <Placeholder label={featured.photoLabel} height={128} />
+              <Photo uri={featured.photo} label={featured.photoLabel} height={128} />
               {featured.badge ? <Tag label={featured.badge} style={styles.featuredTag} /> : null}
             </View>
             <View style={styles.featuredBody}>
@@ -140,7 +158,7 @@ export default function HomeScreen() {
                 <Txt font="displayBold" size={16.5} style={{ flex: 1 }} numberOfLines={1}>
                   {featured.name}
                 </Txt>
-                <Rating value={featured.rating} />
+                <Rating value={featured.rating} newLabel={t('ratingNew')} />
               </View>
               <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
                 {featured.area} · ₹{featured.pricePerNight.toLocaleString('en-IN')}
@@ -156,37 +174,70 @@ export default function HomeScreen() {
         </Touch>
         ) : null}
 
-        {/* Biodiversity spotlight */}
-        <View style={styles.spotlight}>
-          <Slab color={colors.sage} letterSpacing={1.05}>
-            {t('spotlightLabel')}
-          </Slab>
-          <Txt
-            font="displayBlack"
-            size={18.5}
-            lineHeight={22}
-            color={colors.cream}
-            style={{ marginTop: 5 }}
+        {/* Biodiversity spotlight — a real species listing, or nothing. */}
+        {spotlight ? (
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={spotlight.title}
+            onPress={() => router.push(`/listing/${spotlight.id}` as never)}
           >
-            {t('spotlightTitle')}
-          </Txt>
-          <View style={[styles.rowBetween, { marginTop: 10 }]}>
-            <Txt size={12} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
-              {t('spotlightMeta')}
-            </Txt>
-            <Touch
-              accessibilityRole="button"
-              onPress={() => router.push('/(tourist)/nature')}
-              style={styles.limePill}
-            >
-              <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
-                {t('spotlightCta')}
+            <View style={styles.spotlight}>
+              <Slab color={colors.sage} letterSpacing={1.05}>
+                {t('spotlightLabel')}
+              </Slab>
+              <Txt
+                font="displayBlack"
+                size={18.5}
+                lineHeight={22}
+                color={colors.cream}
+                style={{ marginTop: 5 }}
+              >
+                {spotlight.title}
               </Txt>
-            </Touch>
+              <View style={[styles.rowBetween, { marginTop: 10 }]}>
+                <Txt size={12} color={colors.textOnDarkMuted} style={{ flex: 1 }} numberOfLines={1}>
+                  {spotlight.location}
+                </Txt>
+                <View style={styles.limePill}>
+                  <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
+                    {t('spotlightOpen')}
+                  </Txt>
+                </View>
+              </View>
+            </View>
+          </Touch>
+        ) : showSeedPromo ? (
+          <View style={styles.spotlight}>
+            <Slab color={colors.sage} letterSpacing={1.05}>
+              {t('spotlightLabel')}
+            </Slab>
+            <Txt
+              font="displayBlack"
+              size={18.5}
+              lineHeight={22}
+              color={colors.cream}
+              style={{ marginTop: 5 }}
+            >
+              {t('spotlightTitle')}
+            </Txt>
+            <View style={[styles.rowBetween, { marginTop: 10 }]}>
+              <Txt size={12} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
+                {t('spotlightMeta')}
+              </Txt>
+              <Touch
+                accessibilityRole="button"
+                onPress={() => router.push('/(tourist)/nature')}
+                style={styles.limePill}
+              >
+                <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
+                  {t('spotlightCta')}
+                </Txt>
+              </Touch>
+            </View>
           </View>
-        </View>
+        ) : null}
 
-        {/* Two quick tiles */}
+        {/* Two quick tiles. Each carries a real photo and a count it can stand behind. */}
         <View style={styles.tileRow}>
           <Touch
             style={{ flex: 1 }}
@@ -194,24 +245,34 @@ export default function HomeScreen() {
             onPress={() => router.push('/(tourist)/culture')}
           >
             <Card style={styles.tile}>
-              <Placeholder label="toy train" height={50} radius={12} />
+              <Photo uri={liveSpots[0]?.image} label="toy train" height={50} radius={12} />
               <Txt font="bodyBold" size={13} style={{ marginTop: 8 }}>
                 {t('toyTrainTitle')}
               </Txt>
-              <Txt size={11.5} color={colors.textFaint}>
-                {t('toyTrainMeta')}
-              </Txt>
+              {/* The "from ₹1,000" that used to sit here priced a ride nothing in the
+                  catalogue sells. Kept for the no-server demo, omitted against a backend. */}
+              {showSeedPromo ? (
+                <Txt size={11.5} color={colors.textFaint}>
+                  {t('toyTrainMeta')}
+                </Txt>
+              ) : null}
             </Card>
           </Touch>
           <Touch style={{ flex: 1 }} accessibilityRole="button" onPress={() => router.push('/eat')}>
             <Card style={styles.tile}>
-              <Placeholder label="café" height={50} radius={12} />
+              <Photo uri={liveCafes[0]?.image} label="café" height={50} radius={12} />
               <Txt font="bodyBold" size={13} style={{ marginTop: 8 }}>
                 {t('cafesTitle')}
               </Txt>
-              <Txt size={11.5} color={colors.textFaint}>
-                {t('cafesMeta')}
-              </Txt>
+              {cafesLive ? (
+                <Txt size={11.5} color={colors.textFaint}>
+                  {liveCafes.length} {t('cafesListed')}
+                </Txt>
+              ) : showSeedPromo ? (
+                <Txt size={11.5} color={colors.textFaint}>
+                  {t('cafesMeta')}
+                </Txt>
+              ) : null}
             </Card>
           </Touch>
         </View>

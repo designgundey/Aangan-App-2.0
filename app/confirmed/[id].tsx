@@ -60,6 +60,12 @@ export default function Confirmed() {
     : 17;
 
   const cancelled = booking.status === 'cancelled';
+  /**
+   * A driver is not a host and a ride is not a stay. This screen is the terminal step of the
+   * Rides tab as much as the Stays one, and it used to tell everyone who booked a taxi that
+   * their *stay* was confirmed, under a YOUR HOST heading, with the fare labelled "pay at stay".
+   */
+  const isRide = booking.listingType === 'driver';
 
   return (
     <Screen>
@@ -77,10 +83,16 @@ export default function Confirmed() {
         />
 
         <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
-          {cancelled ? t('cancelledTitle') : `${t('confirmedTitle')}, ${firstName}! 🏔`}
+          {cancelled
+            ? t('cancelledTitle')
+            : `${isRide ? t('confirmedTitleRide') : t('confirmedTitle')}, ${firstName}! 🏔`}
         </Txt>
         <Txt size={13.5} color={colors.textMuted} style={{ marginTop: 8 }}>
-          {cancelled ? t('cancelledBody') : t('confirmedBody')}
+          {cancelled
+            ? t('cancelledBody')
+            : isRide
+              ? t('confirmedBodyRide')
+              : t('confirmedBody')}
         </Txt>
 
         <View style={styles.ticket}>
@@ -105,7 +117,7 @@ export default function Confirmed() {
             <Txt font="displayBlack" size={18} color={colors.lime}>
               ₹{booking.amount.toLocaleString('en-IN')}{' '}
               <Txt font="bodyMedium" size={11} color={colors.textOnDarkMuted}>
-                {t('payAtStayShort')}
+                {isRide ? t('payDriverShort') : t('payAtStayShort')}
               </Txt>
             </Txt>
           </View>
@@ -117,7 +129,7 @@ export default function Confirmed() {
         */}
         <View style={styles.actions}>
           <Slab size={10} style={{ marginBottom: 9 }}>
-            {t('yourHost')}
+            {isRide ? t('yourDriver') : t('yourHost')}
           </Slab>
           <ContactActions
             phone={contact.phone}
@@ -137,7 +149,7 @@ export default function Confirmed() {
               {t('statusCancelled')}
             </Txt>
             <Txt size={12.5} color={colors.textBody} style={{ marginTop: 3 }}>
-              {t('cancelledHostTold')}
+              {isRide ? t('cancelledDriverTold') : t('cancelledHostTold')}
             </Txt>
           </View>
         ) : (

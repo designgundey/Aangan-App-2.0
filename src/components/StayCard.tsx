@@ -80,12 +80,14 @@ export function StayCard({
               </Txt>
               <View style={styles.ratingPill}>
                 <Txt font="bodyBold" size={11.5} color={colors.cream}>
-                  ★ {stay.rating.toFixed(1)}
+                  {stay.rating > 0 ? `★ ${stay.rating.toFixed(1)}` : t('ratingNew')}
                 </Txt>
               </View>
             </View>
             <Txt size={11.5} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 3 }}>
-              {stay.blurb} · {stay.distanceKm} km {t('fromCentre')}
+              {stay.distanceKm > 0
+                ? `${stay.blurb} · ${stay.distanceKm} km ${t('fromCentre')}`
+                : stay.blurb}
             </Txt>
             <View style={styles.chipRow}>
               {facts.map((f) => (
@@ -111,7 +113,7 @@ export function StayCard({
             </Txt>
             <View style={styles.ratingPill}>
               <Txt font="bodyBold" size={11} color={colors.cream}>
-                ★ {stay.rating.toFixed(1)}
+                {stay.rating > 0 ? `★ ${stay.rating.toFixed(1)}` : t('ratingNew')}
               </Txt>
             </View>
           </View>

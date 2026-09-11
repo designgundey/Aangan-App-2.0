@@ -44,7 +44,7 @@ function decodedBytes(base64: string): number {
 export async function pickImage(): Promise<PickedFile> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error('1 Darjeeling needs access to your photos to upload one.');
+    throw new Error('aangan needs access to your photos to upload one.');
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({

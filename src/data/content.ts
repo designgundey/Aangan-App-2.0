@@ -302,6 +302,12 @@ export type Driver = {
   fare: number;
   /** The driver's public number. Talking to a driver is the whole transaction. */
   providerPhone?: string | null;
+  /**
+   * Whether this provider actually cleared KYC. The list header used to assert "VERIFIED
+   * DRIVERS" over every row regardless; a claim about a stranger's vetting has to come from
+   * the row itself or not be made at all.
+   */
+  providerVerified?: boolean;
 };
 
 export const DRIVERS: Driver[] = [
@@ -335,6 +341,8 @@ export type Place = {
   meta: string;
   rating: number;
   photoLabel: string;
+  /** Remote photo URL when the place came from the backend. */
+  photo?: string;
   chips?: string[];
   category: 'cafe' | 'restaurant' | 'shop';
   featured?: boolean;

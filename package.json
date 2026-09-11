@@ -1,5 +1,5 @@
 {
-  "name": "one-darjeeling",
+  "name": "aangan",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
@@ -12,7 +12,9 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "e2e": "node e2e/run.mjs",
-    "build:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1"
+    "build:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
+    "build:aab": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1 -Bundle",
+    "make:uploadkey": "powershell -ExecutionPolicy Bypass -File scripts/make-upload-key.ps1"
   },
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
@@ -22,9 +24,11 @@
     "@expo/metro-runtime": "~57.0.13",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~57.0.16",
+    "expo-auth-session": "~57.0.10",
     "expo-blur": "~57.0.2",
     "expo-clipboard": "^57.0.1",
     "expo-constants": "~57.0.9",
+    "expo-crypto": "~57.0.2",
     "expo-document-picker": "~57.0.1",
     "expo-font": "~57.0.1",
     "expo-haptics": "~57.0.1",
@@ -38,6 +42,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.2",
     "expo-updates": "~57.0.17",
+    "expo-web-browser": "~57.0.2",
     "react": "19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "0.86.2",

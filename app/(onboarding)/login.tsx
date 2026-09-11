@@ -9,13 +9,21 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
 
-import { isApiEnabled } from '@/api/client';
-import { sendOtp, verifyOtp } from '@/api/endpoints';
+import { ApiError, isApiEnabled } from '@/api/client';
+import { sendWhatsAppOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
 import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
+
+// Complete any pending auth sessions (needed on web)
+WebBrowser.maybeCompleteAuthSession();
+
+// Google client ID from env — set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env
+const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 
 /** Placeholder code for the bundled demo, which has no server to verify anything against.
  *  It is never sent anywhere: the `!live` branch below is the only thing that reads it. */
@@ -36,15 +44,60 @@ export default function LoginScreen() {
   const otpLength = live ? 6 : 4;
 
   // Populated when the server runs in mock-OTP mode, so a dev never has to guess the code.
+  // Never in a release build: a shipped app must not print a login code on screen, whatever a
+  // misconfigured server chooses to send back.
   const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
   const [name, setName] = useState('');
+  // Only reaches the server on the request that creates the account; ignored on a returning
+  // sign-in, and ignored server-side too, so a stale value here can never re-credit anyone.
+  const [invite, setInvite] = useState('');
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(live ? 0 : 24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const otpRef = useRef<TextInput>(null);
+
+  // Google OAuth — use Google Identity Services
+  const [request, response, promptAsync] = AuthSession.useAuthRequest(
+    {
+      clientId: GOOGLE_CLIENT_ID,
+      redirectUri: AuthSession.makeRedirectUri({
+        // For native apps, this creates the proper redirect URI scheme
+        ...(Platform.OS !== 'web' ? { scheme: 'aangan' } : {}),
+      }),
+      scopes: ['openid', 'profile', 'email'],
+    },
+    // Use the Google auth endpoint directly (not Expo's proxy)
+    AuthSession.useAutoDiscovery('https://accounts.google.com')
+  );
+
+  // Handle Google sign-in response
+  useEffect(() => {
+    if (response?.type === 'success') {
+      const { id_token } = response.params;
+      if (id_token) {
+        handleGoogleSignIn(id_token);
+      }
+    }
+  }, [response]);
+
+  const handleGoogleSignIn = async (idToken: string) => {
+    setGoogleBusy(true);
+    setError(null);
+    try {
+      const res = await googleSignIn(idToken);
+      await startSession(res.user);
+      if (next) router.replace(next as never);
+      else router.push('/(onboarding)/interests');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
 
   const digits = phone.replace(/\D/g, '');
   const phoneValid = digits.length === 10;
@@ -67,14 +120,20 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendOtp(e164);
-      setMockOtp(res.mock_otp ?? null);
+      const res = await sendWhatsAppOtp(e164);
+      setMockOtp(__DEV__ ? (res.mock_otp ?? null) : null);
       setPhase('otp');
       setCountdown(30);
       setOtp('');
       setTimeout(() => otpRef.current?.focus(), 250);
     } catch (err) {
-      setError((err as Error).message);
+      // Provider and connectivity failures cannot be fixed by re-entering the OTP. Keep the
+      // recovery instruction concise, while validation/rate-limit messages still come from API.
+      setError(
+        err instanceof ApiError && (err.status === 0 || err.status >= 500)
+          ? t('whatsappDeliveryFailed')
+          : (err as Error).message
+      );
     } finally {
       setBusy(false);
     }
@@ -97,6 +156,7 @@ export default function LoginScreen() {
         otp,
         // Only consulted for a phone number the backend has never seen.
         name: name.trim() || 'Guest',
+        ...(invite.trim() ? { referral_code: invite.trim() } : {}),
       });
       // Adopts the whole server user — id, role and pass expiry included — and pulls the
       // account's bookings, so anything booked on the website or a previous device is there.
@@ -152,17 +212,35 @@ export default function LoginScreen() {
           </View>
 
           {live && askingForPhone ? (
-            <Card style={styles.nameBox}>
-              <Slab size={9.5}>{t('nameForSignup')}</Slab>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder={t('nameForSignupHint')}
-                placeholderTextColor={colors.textFaint}
-                accessibilityLabel={t('nameForSignup')}
-                style={styles.nameInput}
-              />
-            </Card>
+            <>
+              <Card style={styles.nameBox}>
+                <Slab size={9.5}>{t('nameForSignup')}</Slab>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder={t('nameForSignupHint')}
+                  placeholderTextColor={colors.textFaint}
+                  accessibilityLabel={t('nameForSignup')}
+                  style={styles.nameInput}
+                />
+              </Card>
+              {/* The invite screen has always told people to share a code; until now there was
+                  nowhere to type one in, so no code could ever be redeemed. */}
+              <Card style={styles.nameBox}>
+                <Slab size={9.5}>{t('inviteCodeLabel')}</Slab>
+                <TextInput
+                  value={invite}
+                  onChangeText={(v) => setInvite(v.toUpperCase())}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={12}
+                  placeholder={t('inviteCodePlaceholder')}
+                  placeholderTextColor={colors.textFaint}
+                  accessibilityLabel={t('inviteCodeLabel')}
+                  style={styles.nameInput}
+                />
+              </Card>
+            </>
           ) : null}
 
           {!askingForPhone ? (
@@ -171,7 +249,12 @@ export default function LoginScreen() {
                 {t('otpLabel', { count: otpLength })}
               </Slab>
 
-              <Pressable style={styles.otpRow} onPress={() => otpRef.current?.focus()}>
+              <Pressable
+                style={styles.otpRow}
+                onPress={() => otpRef.current?.focus()}
+                accessibilityRole="button"
+                accessibilityLabel={t('otpLabel', { count: otpLength })}
+              >
                 {Array.from({ length: otpLength }).map((_, i) => {
                   const filled = i < otp.length;
                   return (
@@ -210,6 +293,8 @@ export default function LoginScreen() {
                   <Pressable
                     onPress={() => (live ? void requestCode() : setCountdown(24))}
                     accessibilityRole="button"
+                    accessibilityLabel={t('otpResend')}
+                    style={styles.textAction}
                   >
                     <Txt font="bodyBold" size={12.5} color={colors.green}>
                       {t('otpResend')}
@@ -226,7 +311,8 @@ export default function LoginScreen() {
                     setError(null);
                   }}
                   accessibilityRole="button"
-                  style={{ marginTop: 12 }}
+                  accessibilityLabel={t('changeNumber')}
+                  style={[styles.textAction, { marginTop: 12 }]}
                 >
                   <Txt font="bodySemi" size={12.5} color={colors.green}>
                     ← {t('changeNumber')}
@@ -266,6 +352,32 @@ export default function LoginScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
+          {/* Google Sign-In Button */}
+          {GOOGLE_CLIENT_ID ? (
+            <>
+              <Pressable
+                onPress={() => promptAsync()}
+                disabled={!request || googleBusy || busy}
+                style={({ pressed }) => [
+                  styles.googleButton,
+                  pressed && styles.googleButtonPressed,
+                ]}
+                accessibilityRole="button"
+              >
+                <Txt font="bodySemi" size={15} color={colors.text}>
+                  {googleBusy ? t('verifying') : '🌐 Continue with Google'}
+                </Txt>
+              </Pressable>
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Txt size={12} color={colors.textFaint} style={{ marginHorizontal: 12 }}>
+                  OR
+                </Txt>
+                <View style={styles.dividerLine} />
+              </View>
+            </>
+          ) : null}
+
           <PrimaryButton
             label={
               busy
@@ -330,7 +442,30 @@ const styles = StyleSheet.create({
   otpBoxFilled: { borderColor: colors.green, borderWidth: 2 },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
   resendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  textAction: { minHeight: 44, justifyContent: 'center' },
   hint: { marginTop: 18, alignSelf: 'flex-start' },
+  googleButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  googleButtonPressed: {
+    opacity: 0.7,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
   footer: {
     paddingHorizontal: 26,
     paddingBottom: 30,

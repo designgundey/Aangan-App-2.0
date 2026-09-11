@@ -68,26 +68,53 @@ export default function ProfileScreen() {
     <Screen>
       <ScreenHeader />
       <Body bottomPad={34} contentContainerStyle={{ paddingTop: 6 }}>
-        <View style={styles.identity}>
-          <Monogram letter={state.user.monogram} size={62} corner={22} fontSize={24} />
-          <View style={{ flex: 1 }}>
-            <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
-              {state.user.name}
-            </Txt>
-            <Txt size={12} color={colors.textMuted}>
-              {state.user.phone} · {state.user.city}
-            </Txt>
-          </View>
+        {/*
+          Signed out, there is no identity to show — so the row offers the way in rather than
+          inventing a name. Editing is hidden for the same reason: there is nothing to edit yet.
+        */}
+        {usingApi && !state.signedIn ? (
           <Touch
             accessibilityRole="button"
-            accessibilityLabel={t('editProfile')}
-            onPress={() => router.push('/edit-profile')}
+            accessibilityLabel={t('signIn')}
+            onPress={() => router.push('/(onboarding)/login?next=%2Fprofile')}
           >
-            <Txt size={16} color={colors.textFaint}>
-              ✎
-            </Txt>
+            <View style={styles.identity}>
+              <Monogram letter="?" size={62} corner={22} fontSize={24} />
+              <View style={{ flex: 1 }}>
+                <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
+                  {t('notSignedIn')}
+                </Txt>
+                <Txt size={12} color={colors.textMuted}>
+                  {t('signInPrompt')}
+                </Txt>
+              </View>
+              <Txt font="bodyBold" size={13} color={colors.green}>
+                {t('signIn')}
+              </Txt>
+            </View>
           </Touch>
-        </View>
+        ) : (
+          <View style={styles.identity}>
+            <Monogram letter={state.user.monogram} size={62} corner={22} fontSize={24} />
+            <View style={{ flex: 1 }}>
+              <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
+                {state.user.name}
+              </Txt>
+              <Txt size={12} color={colors.textMuted}>
+                {[state.user.phone, state.user.city].filter(Boolean).join(' · ')}
+              </Txt>
+            </View>
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={t('editProfile')}
+              onPress={() => router.push('/edit-profile')}
+            >
+              <Txt size={16} color={colors.textFaint}>
+                ✎
+              </Txt>
+            </Touch>
+          </View>
+        )}
 
         {/* Pass card */}
         <Touch accessibilityRole="button" onPress={() => router.push('/pass')}>
@@ -101,8 +128,14 @@ export default function ProfileScreen() {
                   <Txt font="displayBlack" size={16} color={colors.lime} style={{ marginTop: 4 }}>
                     {t('memberTill')} {state.passUntil}
                   </Txt>
+                  {/* "+3 months from referrals" used to sit here on every pass, for the same
+                      reason the literal "5" trips did below: nothing counts referrals. There is
+                      no referral logic in the backend at all, `state.referrals` is always 0
+                      against a server, and the expiry above is exactly one year out — so the
+                      bonus was announced on a pass that had never received one, two rows above
+                      a "Refer & earn · 0 joined" that said so. */}
                   <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
-                    {t('passPerYear')} · {t('fromReferrals')}
+                    {t('passPerYear')}
                   </Txt>
                 </>
               ) : (
@@ -124,8 +157,16 @@ export default function ProfileScreen() {
           {/* Trips is real. The other two were the literals "5" and "★ 5.0" on every profile,
               sitting beside it and borrowing its credibility. Nothing counts reviews or rates a
               traveller yet, so there is nothing honest to show. */}
-          <Stat value={String(confirmedTrips)} label={t('statTrips')} />
-          <Stat value={String(state.savedIds.length)} label={t('rowSaved')} />
+          <Stat
+            value={String(confirmedTrips)}
+            label={t('statTrips')}
+            onPress={() => router.push('/trips')}
+          />
+          <Stat
+            value={String(state.savedIds.length)}
+            label={t('rowSaved')}
+            onPress={() => router.push('/saved')}
+          />
         </View>
 
         <Card style={styles.rows}>
@@ -292,8 +333,12 @@ export default function ProfileScreen() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
+/**
+ * Both tiles are cards sitting above a list of navigable rows, so they read as tappable and
+ * were not — the destinations they summarise already exist as screens.
+ */
+function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
+  const body = (
     <Card style={styles.stat}>
       <Txt font="displayBlack" size={17} color={colors.green}>
         {value}
@@ -302,6 +347,18 @@ function Stat({ value, label }: { value: string; label: string }) {
         {label}
       </Txt>
     </Card>
+  );
+
+  if (!onPress) return body;
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}`}
+      onPress={onPress}
+      style={{ flex: 1 }}
+    >
+      {body}
+    </Touch>
   );
 }
 
