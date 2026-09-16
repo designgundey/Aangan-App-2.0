@@ -39,7 +39,10 @@ export default function Splash() {
       if (state.user.onboarded) {
         router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
       } else {
-        router.replace('/(onboarding)/language');
+        // Straight to sign-in. The site has no language step — it ships in
+        // English — so onboarding no longer opens with one. The screen itself
+        // is kept, reachable from Profile, for anyone who wants to switch.
+        router.replace('/(onboarding)/login');
       }
     }, 900);
     return () => clearTimeout(timer);

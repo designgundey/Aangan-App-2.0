@@ -75,15 +75,13 @@ export function Container({
  * Scrollable body with the design's gutter and tab-bar-safe padding. On wide
  * viewports the content column is centred and capped rather than stretched.
  */
-export function Body({
-  children,
-  style,
-  contentContainerStyle,
-  padded = true,
-  bottomPad = 24,
-  max = contentMax,
-  ...rest
-}: ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }) {
+export const Body = React.forwardRef<
+  ScrollView,
+  ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }
+>(function Body(
+  { children, style, contentContainerStyle, padded = true, bottomPad = 24, max = contentMax, ...rest },
+  ref,
+) {
   const { gutter, isWide } = useLayout();
   const insets = useSafeAreaInsets();
   // The bottom nav is an overlay, not a tab bar, so it insets nothing on its
@@ -93,6 +91,7 @@ export function Body({
   const navPad = isWide ? 0 : bottomNavH + Math.max(insets.bottom, 10);
   return (
     <ScrollView
+      ref={ref}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       {...rest}
@@ -110,7 +109,7 @@ export function Body({
       {children}
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
