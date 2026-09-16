@@ -4,12 +4,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
-import { Body, ConnectionBanner, Screen, SearchWidget, Txt } from '@/components';
+import { Body, ConnectionBanner, Screen, Txt } from '@/components';
 import {
   DealsStrip,
   FeedCard,
   FeedPagination,
   FeedTabs,
+  HeroSearch,
   HomeHero,
   HomestayGrid,
   ProviderBanner,
@@ -18,7 +19,6 @@ import {
   SpotRail,
   type FeedTab,
 } from '@/components/home';
-import { defaultQuery, toSearchParams } from '@/data/search';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { colors, gutter, useLayout } from '@/theme';
@@ -53,7 +53,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const { t } = useI18n();
   const { height } = useLayout();
-  const [query, setQuery] = useState(defaultQuery);
   const [feedType, setFeedType] = useState('all');
   const [feedPage, setFeedPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -112,14 +111,7 @@ export default function HomeScreen() {
       <Body ref={scrollRef} padded={false} bottomPad={0} contentContainerStyle={styles.page}>
         {/* The hero runs under the status bar, as the site's runs under its header. */}
         <HomeHero height={Math.round(height * 0.86)}>
-          <SearchWidget
-            variant="bar"
-            query={query}
-            onSearch={(next) => {
-              setQuery(next);
-              router.push(`/category/homestay?${toSearchParams(next)}` as never);
-            }}
-          />
+          <HeroSearch />
         </HomeHero>
 
         <View style={styles.section}>

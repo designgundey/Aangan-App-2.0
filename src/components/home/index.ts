@@ -1,4 +1,5 @@
 export { HomeHero } from './HomeHero';
+export { HeroSearch } from './HeroSearch';
 export { DealsStrip } from './DealsStrip';
 export { SectionHead } from './Section';
 export { RouteFareCard } from './RouteFareCard';

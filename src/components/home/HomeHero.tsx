@@ -1,31 +1,101 @@
+import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
-import { ImageBackground, StyleSheet, View } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, ImageBackground, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { gutter } from '@/theme';
 
 import { Txt } from '../Txt';
 
-/** The site's hero photo (frontend/src/pages/Discover.tsx `HERO_POSTER`). */
-const HERO = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=1200&q=80';
-
 /**
- * The full-height hero from the site's home page: photo, dark wash, the
- * headline in two lines, the subtitle, and the search panel beneath.
+ * The site's hero: a silent looping video over a still poster, under a
+ * full-height dark gradient (frontend/src/components/HeroMedia.tsx).
  *
- * On the site the panel is `BookingWidget`, an inline form. There is no room
- * for that at phone width, so the panel is a summary pill that opens the app's
- * existing search sheet — the same destination, one tap further in.
+ * The site ships the clip as WebM, which iOS cannot play, so the app bundles an
+ * H.264 MP4 transcoded from the same source. The poster is painted underneath
+ * and stays visible while the video opens, and is all that shows when motion is
+ * turned off.
  */
+const HERO_VIDEO = require('../../../assets/video/hero.mp4');
+/** The site's poster frame (frontend/src/pages/Discover.tsx `HERO_POSTER`). */
+const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=1200&q=80';
+
 export function HomeHero({ height, children }: { height: number; children?: React.ReactNode }) {
   const { t } = useI18n();
+  // The site skips the video for anyone who asked for less motion; honour the
+  // same preference here.
+  const [stillOnly, setStillOnly] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => !cancelled && setStillOnly(reduce))
+      .catch(() => !cancelled && setStillOnly(false));
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduce) =>
+      setStillOnly(reduce),
+    );
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, []);
+
+  /**
+   * The clip is handed to the player as a local file rather than as the bundled
+   * module. In development the module resolves to a Metro dev-server URL, and
+   * the player's own HTTP stack times out fetching it even though the rest of
+   * the app loads over that server fine. Downloading it through expo-asset uses
+   * the normal fetch path and leaves a file:// URI the player just opens.
+   */
+  const [videoUri, setVideoUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Asset.fromModule(HERO_VIDEO)
+      .downloadAsync()
+      .then((asset) => {
+        if (!cancelled) setVideoUri(asset.localUri ?? asset.uri);
+      })
+      .catch(() => {
+        // The poster is already painted underneath, so a failure here just
+        // means the hero stays still.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const player = useVideoPlayer(videoUri, (p) => {
+    p.loop = true;
+    p.muted = true;
+  });
+
+  useEffect(() => {
+    if (stillOnly || !videoUri) player.pause();
+    else player.play();
+  }, [stillOnly, videoUri, player]);
+
+  const showVideo = !stillOnly && videoUri !== null;
 
   return (
-    <ImageBackground source={{ uri: HERO }} style={[styles.hero, { height }]} resizeMode="cover">
-      {/* Keeps the headline legible over whatever the photo does. */}
+    <View style={[styles.hero, { height }]}>
+      <ImageBackground source={{ uri: HERO_POSTER }} style={StyleSheet.absoluteFill} resizeMode="cover">
+        {showVideo ? (
+          <VideoView
+            player={player}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            nativeControls={false}
+            pointerEvents="none"
+          />
+        ) : null}
+      </ImageBackground>
+
+      {/* Full-height wash so the copy stays legible whatever the frame does. */}
       <LinearGradient
-        colors={['rgba(20,32,26,0.35)', 'rgba(20,32,26,0.55)', 'rgba(20,32,26,0.85)']}
+        colors={['rgba(0,0,0,0.8)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.75)']}
         style={StyleSheet.absoluteFill as never}
       />
 
@@ -41,12 +111,12 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
 
         <View style={styles.panel}>{children}</View>
       </View>
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { justifyContent: 'flex-end' },
+  hero: { justifyContent: 'flex-end', overflow: 'hidden' },
   body: { paddingHorizontal: gutter, paddingBottom: 34 },
   title: { letterSpacing: -0.8 },
   sub: { marginTop: 14, maxWidth: 420 },
