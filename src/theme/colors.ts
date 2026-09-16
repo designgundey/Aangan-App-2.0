@@ -1,63 +1,104 @@
 /**
- * Colour tokens — lifted verbatim from the 1 Darjeeling v2 design handoff.
- * Do not invent new colours; add a token here if the design introduces one.
+ * Colour tokens — the web app's palette (frontend/src/index.css `:root` and the
+ * `pine`/`flag`/`gold`/`mist`/`ink` scales in frontend/tailwind.config.js).
+ *
+ * The native app's own v2 handoff palette (lime stickers, terracotta, warm
+ * greys) was replaced wholesale so the app reads as the same product as the
+ * site. The key names are the handoff's and are deliberately unchanged — 55
+ * files build `StyleSheet.create` at module scope off `colors.*`, so renaming
+ * would touch nearly every file for no visual gain. Where a handoff token has
+ * no web counterpart it maps to the nearest web role, noted inline.
+ *
+ * Prefer the web-named aliases at the bottom in new code.
  */
+
+/** Pine — the brand green. Primary actions, provider context, prices. */
+const PINE = '#2C5E3B';
+const PINE_DARK = '#1F4429';
+const PINE_LIGHT = '#4E8261';
+/** Flag red — the loudest action colour: Book Now, sign in, active nav. */
+const FLAG = '#C42E2E';
+/** Gold — ratings, badges, fees. */
+const GOLD = '#F0B90B';
+/** Mist — the neutral surface fill. */
+const MIST = '#EEF2ED';
+const INK = '#14201A';
+const INK_SOFT = '#4B5C55';
+const LINE = '#E6E8E3';
+
 export const colors = {
-  /** App canvas — warm off-white */
+  /** App canvas — warm off-white (`--bg`) */
   bg: '#FAFAF7',
-  /** Canvas behind the phone frames in the handoff (used for web preview only) */
-  canvas: '#E9E7E2',
+  /** Canvas behind the phone frames in the handoff (web preview only) */
+  canvas: '#E4E9E4',
 
   /** Brand green — primary actions, active nav, prices */
-  green: '#2C5E3B',
-  greenDeep: '#1E4029',
-  /** Lime "sticker" accent */
-  lime: '#C6E86B',
-  limeInk: '#1E3312',
+  green: PINE,
+  greenDeep: PINE_DARK,
+  /**
+   * Was the lime "sticker" accent. The site has no lime; its bright accent is
+   * gold, so sticker surfaces become gold with ink on top.
+   */
+  lime: GOLD,
+  limeInk: INK,
   /** Near-black ink — dark surfaces, headings */
-  ink: '#17211B',
-  /** Warm off-white used as text on dark surfaces */
-  cream: '#F4F1E7',
-  /** Terracotta — secondary accent, alerts, culture */
-  orange: '#E07B39',
-  orangeSoft: '#FBEED9',
-  orangeInk: '#A86416',
-  danger: '#B0483A',
+  ink: INK,
+  /** Text on dark surfaces. The site uses plain white, not the handoff's cream. */
+  cream: '#FFFFFF',
+  /**
+   * Was terracotta (secondary accent, alerts, culture). The site's secondary
+   * accent is flag red, so these map onto the red ramp.
+   */
+  orange: FLAG,
+  orangeSoft: '#F9E9E9',
+  orangeInk: '#8F2222',
+  danger: FLAG,
 
   /** Text */
-  text: '#17211B',
-  textBody: '#4C473B',
-  textMuted: '#75705F',
-  textFaint: '#9A958A',
-  textMono: '#8F8A7C',
-  textOnDarkMuted: '#BFD3B3',
-  textOnDarkFaint: '#8F9A8A',
-  textOnDarkSoft: '#DCE8D4',
-  navInactiveDark: '#7D8A7F',
+  text: INK,
+  textBody: INK_SOFT,
+  textMuted: '#6B7C74',
+  textFaint: '#8B9A93',
+  textMono: '#6B7C74',
+  textOnDarkMuted: '#D6E0DA',
+  textOnDarkFaint: '#A8B5AE',
+  textOnDarkSoft: MIST,
+  navInactiveDark: '#A8B5AE',
 
   /** Surfaces & lines */
   surface: '#FFFFFF',
-  border: '#ECEAE2',
-  borderStrong: '#D9D5CA',
-  borderDashed: '#C9C4B6',
+  border: LINE,
+  borderStrong: '#C9D3CC',
+  borderDashed: '#C9D3CC',
 
   /** Tinted surfaces */
-  greenTint: '#EEF3EC',
-  greenTintBorder: '#C9D6BF',
-  sage: '#9DBE8D',
-  sageSoft: '#DCE8D4',
+  greenTint: MIST,
+  greenTintBorder: '#D3DDD4',
+  sage: PINE_LIGHT,
+  sageSoft: MIST,
 
   /** Placeholder blocks (photos not yet supplied) */
-  phA: '#E6E3DB',
-  phB: '#EFECE5',
+  phA: '#E4E9E4',
+  phB: MIST,
 
-  /** Translucent helpers */
-  onDarkLine: 'rgba(244,241,231,0.30)',
-  onDarkLineSoft: 'rgba(244,241,231,0.16)',
-  onDarkFill: 'rgba(244,241,231,0.08)',
-  onDarkFillStrong: 'rgba(244,241,231,0.12)',
-  onDarkGlass: 'rgba(244,241,231,0.14)',
-  limeGlow: 'rgba(198,232,107,0.30)',
+  /** Translucent helpers — white on dark, matching the site's overlays */
+  onDarkLine: 'rgba(255,255,255,0.30)',
+  onDarkLineSoft: 'rgba(255,255,255,0.16)',
+  onDarkFill: 'rgba(255,255,255,0.08)',
+  onDarkFillStrong: 'rgba(255,255,255,0.12)',
+  onDarkGlass: 'rgba(255,255,255,0.14)',
+  limeGlow: 'rgba(240,185,11,0.30)',
+
+  /* ---- Web-named aliases. Prefer these in new code. ---- */
+  pine: PINE,
+  pineDark: PINE_DARK,
+  pineLight: PINE_LIGHT,
+  flag: FLAG,
+  gold: GOLD,
+  mist: MIST,
+  inkSoft: INK_SOFT,
+  line: LINE,
+  muted: '#6B7C74',
 } as const;
 
 export type ColorToken = keyof typeof colors;

@@ -4,8 +4,8 @@ export { Logo } from './Logo';
 export { Placeholder } from './Placeholder';
 export { Photo } from './Photo';
 export { Screen, Body, Container } from './Screen';
-export { AppTabBar } from './TabBar';
-export type { TabItem } from './TabBar';
+export { BottomNav } from './BottomNav';
+export { CategorySheet } from './CategorySheet';
 export { TopNav, SiteHeader } from './TopNav';
 export type { NavLink } from './TopNav';
 export {

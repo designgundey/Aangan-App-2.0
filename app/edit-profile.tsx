@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   },
   readOnly: { backgroundColor: colors.bg },
   input: {
-    fontFamily: 'Instrument_700Bold',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 14,
     color: colors.text,
     marginTop: 3,

@@ -1,62 +1,31 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 import React from 'react';
 
-import { AppTabBar, type TabItem } from '@/components';
-import { useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
-import { colors, useLayout } from '@/theme';
+import { colors } from '@/theme';
 
 /**
- * Provider tab bar. The design gives homestay, driver and shop dashboards
- * different second/third tabs, so labels and icons switch with the role while
- * the underlying routes stay the same.
+ * Provider routes.
+ *
+ * Was a five-destination `Tabs` navigator whose middle two slots changed icon
+ * and label with the provider's role. The site has no provider tab bar: the
+ * same four-slot bar serves both sides, swapping its second and fourth slots to
+ * My Listings and the provider dashboard, and the dashboard carries its own
+ * Bookings / Listings / Profile tabs inside the page. So this is a plain stack
+ * and the bar lives beside the root `Stack` in app/_layout.tsx.
+ *
+ * The Chats tab is gone — the site has no in-app chat; a provider reaches a
+ * guest through the call and WhatsApp actions on the booking itself.
  */
 export default function ProviderLayout() {
-  const { t } = useI18n();
-  const { state } = useStore();
-  const { isWide } = useLayout();
-  const role = state.provider?.role ?? 'homestay';
-
-  const middle: Record<string, [TabItem, TabItem]> = {
-    homestay: [
-      { name: 'bookings', icon: '📅', label: t('navBookings') },
-      { name: 'listing', icon: '🏠', label: t('navListing') },
-    ],
-    driver: [
-      { name: 'bookings', icon: '🚕', label: t('navMyTrips') },
-      { name: 'listing', icon: '＋', label: t('navPostTrip') },
-    ],
-    cafe: [
-      { name: 'bookings', icon: '🎟', label: t('navDeals') },
-      { name: 'listing', icon: '☕', label: t('navListing') },
-    ],
-    shop: [
-      { name: 'bookings', icon: '🎟', label: t('navDeals') },
-      { name: 'listing', icon: '🧶', label: t('navListing') },
-    ],
-    guide: [
-      { name: 'bookings', icon: '📅', label: t('navBookings') },
-      { name: 'listing', icon: '🌿', label: t('navListing') },
-    ],
-  };
-
-  const items: TabItem[] = [
-    { name: 'dashboard', icon: '▤', label: t('navDashboard') },
-    ...(middle[role] ?? middle.homestay),
-    { name: 'chats', icon: '💬', label: t('navChats') },
-    { name: 'account', icon: '👤', label: t('navProfile') },
-  ];
-
-  // On wide screens the site header in the root layout carries these
-  // destinations instead, so the tab bar stands down.
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
-      tabBar={(props) => (isWide ? null : <AppTabBar {...props} items={items} />)}
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+        animation: 'slide_from_right',
+      }}
     >
-      {items.map((item) => (
-        <Tabs.Screen key={item.name} name={item.name} options={{ title: item.label }} />
-      ))}
-    </Tabs>
+      <Stack.Screen name="dashboard" options={{ animation: 'fade' }} />
+    </Stack>
   );
 }

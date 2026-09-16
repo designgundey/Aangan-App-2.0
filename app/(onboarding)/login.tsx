@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   codeBox: { paddingHorizontal: 14, paddingVertical: 15, justifyContent: 'center' },
   phoneBox: { flex: 1, paddingHorizontal: 16, justifyContent: 'center' },
   phoneInput: {
-    fontFamily: 'Instrument_700Bold',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 15,
     letterSpacing: 0.6,
     color: colors.text,
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   nameBox: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 11 },
   nameInput: {
-    fontFamily: 'Instrument_500Medium',
+    fontFamily: 'DMSans_500Medium',
     fontSize: 15,
     color: colors.text,
     paddingVertical: 6,

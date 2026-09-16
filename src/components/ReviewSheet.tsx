@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   // 48 square: a star is a target, not a glyph.
   star: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   input: {
-    fontFamily: 'Instrument_500Medium',
+    fontFamily: 'DMSans_500Medium',
     fontSize: 14,
     color: colors.text,
     marginTop: 6,

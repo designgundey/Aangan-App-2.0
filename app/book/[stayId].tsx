@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   input: {
-    fontFamily: 'Instrument_500Medium',
+    fontFamily: 'DMSans_500Medium',
     fontSize: 14,
     color: colors.text,
     marginTop: 5,

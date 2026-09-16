@@ -4,21 +4,47 @@ export type { Script } from './typography';
 export { breakpoints, contentMax, readingMax, formMax, layoutFor, useLayout, pick } from './layout';
 export type { Breakpoint, Layout } from './layout';
 
-/** Corner radii used across the design. */
+/**
+ * Corner radii, retuned to how the site actually rounds things: `rounded-full`
+ * on pills/buttons/badges/avatars, and a coarse 12/16/24/28 ladder everywhere
+ * else. The handoff's finer 12–22 ladder collapsed into that, so several keys
+ * below now share a value — they are kept as distinct names because the screens
+ * still reference them, and because they say what the surface is.
+ */
 export const radius = {
+  /** Pills, buttons, badges, icon buttons — and the site's `.chip`, which is one. */
+  pill: 999,
   chip: 999,
-  card: 22,
-  cardSm: 18,
-  cardXs: 16,
-  tile: 14,
-  tileSm: 12,
+  /** Text inputs and square-ish small controls. */
+  input: 12,
+  /** Cards and grid tiles. */
+  card: 16,
+  /** Hero panels, big CTA banners, form panels. */
+  panel: 24,
+  /** The top corners of a bottom sheet. */
   sheet: 28,
-  avatar: 20,
+
+  cardSm: 16,
+  cardXs: 16,
+  tile: 16,
+  tileSm: 12,
+  /** The site's avatars are circular. */
+  avatar: 999,
   hero: 24,
 } as const;
 
 /** Horizontal gutter used by nearly every screen in the design (22px). */
 export const gutter = 22;
+
+/**
+ * Height of the phone bottom nav, excluding the home-indicator inset — the
+ * site's `--bottom-nav-h` minus its `env(safe-area-inset-bottom)` term.
+ *
+ * The nav is an overlay rather than a tab navigator, so nothing insets the
+ * screen for it automatically: anything scrolling or pinned above the bar must
+ * offset by this plus the bottom inset.
+ */
+export const bottomNavH = 52;
 
 /** Standard elevation for the raised "most loved" style cards. */
 export const shadow = {

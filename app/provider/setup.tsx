@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   input: {
-    fontFamily: 'Instrument_700Bold',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 14,
     color: colors.text,
     marginTop: 3,

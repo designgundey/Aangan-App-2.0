@@ -55,6 +55,20 @@ const en = {
   navDeals: 'Deals',
   navMyTrips: 'My trips',
   navPostTrip: 'Post trip',
+  navMyListings: 'My listings',
+  navCategories: 'Categories',
+  navDiscover: 'Discover',
+
+  // Category tiles. Short forms, not the editorial names — the tiles are wide
+  // but these keep the label on one line at any width.
+  navSpots: 'Spots',
+  navHomestays: 'Homestays',
+  navDrivers: 'Drivers',
+  navShops: 'Shops',
+  navCafes: 'Cafes',
+  navEvents: 'Events',
+  navBiodiversity: 'Biodiversity',
+  navAllListings: 'All listings',
 
   // ── generic ──────────────────────────────────────────────────────────────
   continue: 'Continue',
