@@ -256,7 +256,7 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
           </View>
 
           {/* ── Bottom: CTAs + Provider link ── */}
-          <View style={[styles.heroBottom, { paddingBottom: insets.bottom + 84 }]}>
+          <View style={[styles.heroBottom, { paddingBottom: insets.bottom + 115 }]}>
             <View style={styles.ctaRow}>
               {/* Login — gradient fill */}
               <Pressable
