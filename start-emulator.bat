@@ -1,0 +1,3 @@
+@echo off
+echo Starting Darjeeling Android Emulator...
+start "" "%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe" -avd Darjeeling_API36

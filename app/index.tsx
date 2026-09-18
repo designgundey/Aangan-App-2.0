@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
-import { Logo, Screen, Txt } from '@/components';
+import { Logo, Screen, Txt, Wordmark } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors } from '@/theme';
@@ -52,10 +52,10 @@ export default function Splash() {
     <Screen tone="ink" edges="none">
       <View style={styles.center}>
         <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
-          <Logo size={96} label="aangan" style={styles.mark} />
-          <Txt font="displayBlack" size={34} color={colors.cream} center style={styles.wordmark}>
-            aangan
-          </Txt>
+          <Logo size={96} style={styles.mark} />
+          <View style={styles.wordmark}>
+            <Wordmark height={34} color={colors.cream} />
+          </View>
           <Txt size={11} color={colors.sage} center style={{ marginTop: 4, letterSpacing: 0.7 }}>
             By studio 1947
           </Txt>
@@ -80,22 +80,8 @@ export default function Splash() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  mark: {
-    width: 84,
-    height: 84,
-    borderRadius: 28,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    transform: [{ rotate: '-4deg' }],
-    shadowColor: colors.lime,
-    shadowOpacity: 0.25,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
-  },
-  wordmark: { marginTop: 22, letterSpacing: -0.7 },
+  mark: { alignSelf: 'center', transform: [{ rotate: '-4deg' }] },
+  wordmark: { marginTop: 22, alignItems: 'center' },
   dots: { flexDirection: 'row', gap: 6, marginTop: 36 },
   dot: {
     width: 7,

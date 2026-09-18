@@ -105,9 +105,10 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    // Hide the splash once fonts resolve — even on failure, so a missing font
-    // never leaves the user staring at the splash forever.
-    if (loaded || error) void SplashScreen.hideAsync();
+    if (loaded || error) {
+      console.log('[RootLayout] Hiding splash screen');
+      void SplashScreen.hideAsync();
+    }
   }, [loaded, error]);
 
   if (!loaded && !error) return null;

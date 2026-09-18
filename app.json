@@ -22,7 +22,7 @@
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2C5E3B"
+        "backgroundColor": "#03637E"
       },
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -44,7 +44,7 @@
         {
           "backgroundColor": "#17211B",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "imageWidth": 130,
           "resizeMode": "contain"
         }
       ],

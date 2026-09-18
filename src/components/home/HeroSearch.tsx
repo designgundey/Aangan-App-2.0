@@ -10,8 +10,17 @@ import {
   X,
 } from 'phosphor-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedProps,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Rect } from 'react-native-svg';
 
 import { listListings } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
@@ -43,6 +52,8 @@ const PLACES = [
 
 type Tab = 'stay' | 'driver';
 
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
 export function HeroSearch() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -58,6 +69,7 @@ export function HeroSearch() {
   const [datesOpen, setDatesOpen] = useState(false);
   const [field, setField] = useState<'q' | 'from' | 'to'>('q');
   const [matches, setMatches] = useState<ListingDTO[]>([]);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   const type = tab === 'stay' ? 'homestay' : 'driver';
   const term = field === 'from' ? from : field === 'to' ? to : q;
@@ -92,6 +104,12 @@ export function HeroSearch() {
     };
   }, [open, term, type]);
 
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => subscription.remove();
+  }, []);
+
   const dateLabel = checkIn && checkOut ? formatRange(checkIn, checkOut) : t('widgetAnyDates');
   const place = tab === 'driver' ? [from.trim(), to.trim()].filter(Boolean).join(' → ') : q.trim();
   const summary =
@@ -119,33 +137,37 @@ export function HeroSearch() {
   return (
     <>
       {/* Resting pill */}
-      <View style={styles.pill}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('widgetSearch')}
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(true)}
-          style={styles.pillMain}
-        >
-          <MapPin size={18} color="rgba(255,255,255,0.8)" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt font="bodySemi" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
-              {t('widgetSearch').toUpperCase()}
-            </Txt>
-            <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
-              {summary || t('widgetSearchShort')}
-            </Txt>
-          </View>
-        </Pressable>
+      <View style={styles.traceFrame}>
+        <RunningBorder active={!reduceMotion} />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('widgetSearch')}
-          onPress={submit}
-          style={({ pressed }) => [styles.go, pressed && { transform: [{ scale: 0.95 }] }]}
-        >
-          <MagnifyingGlass size={18} color="#FFFFFF" weight="bold" />
-        </Pressable>
+        <View style={styles.pill}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('widgetSearch')}
+            accessibilityState={{ expanded: open }}
+            onPress={() => setOpen(true)}
+            style={styles.pillMain}
+          >
+            <MapPin size={18} color="rgba(255,255,255,0.8)" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt font="bodySemi" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
+                {t('widgetSearch').toUpperCase()}
+              </Txt>
+              <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+                {summary || t('widgetSearchShort')}
+              </Txt>
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('widgetSearch')}
+            onPress={submit}
+            style={({ pressed }) => [styles.go, pressed && { transform: [{ scale: 0.95 }] }]}
+          >
+            <MagnifyingGlass size={18} color="#FFFFFF" weight="bold" />
+          </Pressable>
+        </View>
       </View>
 
       {/* Sheet */}
@@ -347,6 +369,74 @@ export function HeroSearch() {
   );
 }
 
+function RunningBorder({ active }: { active: boolean }) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const progress = useSharedValue(0);
+  const inset = 1.25;
+  const width = Math.max(0, size.width - inset * 2);
+  const height = Math.max(0, size.height - inset * 2);
+  const corner = Math.max(0, Math.min(height / 2, 28));
+  const perimeter = Math.max(1, 2 * (width + height - 2 * corner) + 2 * Math.PI * corner);
+  const trail = Math.min(96, perimeter * 0.3);
+
+  useEffect(() => {
+    if (!active || !size.width || !size.height) {
+      cancelAnimation(progress);
+      progress.value = 0;
+      return;
+    }
+    progress.value = withRepeat(
+      withTiming(1, { duration: 2800, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(progress);
+  }, [active, progress, size.height, size.width]);
+
+  const animatedProps = useAnimatedProps(
+    () => ({ strokeDashoffset: -progress.value * perimeter }),
+    [perimeter],
+  );
+
+  return (
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
+    >
+      {size.width && size.height ? (
+        <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill}>
+          <Rect
+            x={inset}
+            y={inset}
+            width={width}
+            height={height}
+            rx={corner}
+            fill="transparent"
+            stroke="rgba(255,255,255,0.32)"
+            strokeWidth={1.25}
+          />
+          {active ? (
+            <AnimatedRect
+              x={inset}
+              y={inset}
+              width={width}
+              height={height}
+              rx={corner}
+              fill="transparent"
+              stroke="#FFFFFF"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeDasharray={`${trail} ${perimeter - trail}`}
+              animatedProps={animatedProps}
+            />
+          ) : null}
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
 function TabButton({
   label,
   Icon,
@@ -443,7 +533,14 @@ function Step({
 const SHEET_BG = '#14201A';
 
 const styles = StyleSheet.create({
+  traceFrame: {
+    alignSelf: 'stretch',
+    padding: 1.5,
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+  },
   pill: {
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -451,9 +548,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 8,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: '#0C0C0D',
+    borderWidth: 0,
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 24,

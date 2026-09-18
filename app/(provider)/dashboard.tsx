@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, RequestCard, Screen, Slab, Txt } from '@/components';
@@ -14,8 +14,14 @@ import { colors, gutter, radius } from '@/theme';
  * operators different hero stats and body content.
  */
 export default function ProviderDashboard() {
-  const { state } = useStore();
+  const { state, syncProviderInbox, usingApi } = useStore();
   const provider = state.provider;
+
+  // Mirror the web dashboard: refresh the booking inbox when this screen opens
+  // so its summary does not display a previous session's values.
+  useEffect(() => {
+    if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
+  }, [usingApi, state.signedIn, syncProviderInbox]);
 
   if (!provider?.planActive) return <Redirect href="/provider/join" />;
 
@@ -29,6 +35,7 @@ export default function ProviderDashboard() {
 function HomestayDashboard() {
   const { t } = useI18n();
   const { state, pendingRequests } = useStore();
+  const stats = state.providerStats;
   const firstName = state.provider?.businessName.split(/['’ ]/)[0] ?? 'Norbu';
 
   return (
@@ -53,8 +60,8 @@ function HomestayDashboard() {
 
         <View style={styles.statRow}>
           <DarkStat value={String(pendingRequests.length)} label={t('newRequests')} />
-          <LightStat value="78%" label={t('occupancy')} />
-          <LightStat value="₹28.4k" label={t('thisMonth')} />
+          <LightStat value={String(stats.confirmed)} label={t('statusConfirmed')} />
+          <LightStat value={`₹${stats.revenue.toLocaleString('en-IN')}`} label={t('youEarn')} />
         </View>
       </View>
 
@@ -120,6 +127,7 @@ function HomestayDashboard() {
 function DriverDashboard() {
   const { t } = useI18n();
   const { state, pendingRequests } = useStore();
+  const stats = state.providerStats;
   const firstName = state.provider?.businessName.split(' ')[0] ?? 'Suraj';
   const seatsFilled = 7;
   const seatsTotal = 10;
@@ -147,9 +155,9 @@ function DriverDashboard() {
         </View>
 
         <View style={styles.statRow}>
-          <DarkStat value="₹2,140" label={t('earnedToday')} />
-          <LightStat value="2" label={t('tripsToday')} />
-          <LightStat value="★ 4.8" label={`212 ${t('rides')}`} />
+          <DarkStat value={`₹${stats.revenue.toLocaleString('en-IN')}`} label={t('youEarn')} />
+          <LightStat value={String(stats.total)} label={t('tripsToday')} />
+          <LightStat value={String(stats.confirmed)} label={t('statusConfirmed')} />
         </View>
       </View>
 

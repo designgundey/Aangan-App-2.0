@@ -6,8 +6,7 @@ import {
   Badge,
   Card,
   Monogram,
-  Placeholder,
-  ProgressBar,
+  Photo,
   Screen,
   Slab,
   Touch,
@@ -17,8 +16,6 @@ import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
-
-const COMPLETENESS = 0.82;
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
@@ -50,8 +47,6 @@ export default function ProviderListing() {
       value: `${provider?.kycStatus ?? t('kycStatusPending')} ›`,
       route: '/provider/kyc',
     },
-    { key: 'calendar', label: t('rowCalendar'), value: '›' },
-    { key: 'payout', label: t('rowPayout'), value: `${provider?.upi ?? ''} ›` },
     { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
   ];
 
@@ -59,7 +54,11 @@ export default function ProviderListing() {
     <Screen edges="none">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         <View>
-          <Placeholder label="cover photo — homestay exterior" height={150} />
+          <Photo
+            uri={listings[0]?.image}
+            label={provider?.businessName ?? t('myListings')}
+            height={150}
+          />
           <View style={styles.avatar}>
             <Monogram
               letter={(provider?.businessName ?? 'N').charAt(0)}
@@ -77,28 +76,13 @@ export default function ProviderListing() {
                 {provider?.businessName}
               </Txt>
               <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
-                {state.user.name.split(' ')[0]} · {t('hostSince')} 2019
+                {state.user.name}
               </Txt>
             </View>
-            <Badge label={t('verified')} />
+            {provider?.status === 'active' && provider?.kycStatus === 'verified' ? (
+              <Badge label={t('verified')} />
+            ) : null}
           </View>
-
-          <Card style={styles.completeness}>
-            <View style={styles.rowBetween}>
-              <Txt font="bodySemi" size={12}>
-                {t('listingCompleteness')}
-              </Txt>
-              <Txt font="displayBold" size={13} color={colors.orange}>
-                {Math.round(COMPLETENESS * 100)}%
-              </Txt>
-            </View>
-            <View style={{ marginTop: 8 }}>
-              <ProgressBar value={COMPLETENESS} height={7} color={colors.orange} />
-            </View>
-            <Txt size={11} color={colors.textFaint} style={{ marginTop: 7 }}>
-              {t('completenessHint')}
-            </Txt>
-          </Card>
 
           <Card style={styles.rows}>
             {rows.map((row, i) => (
@@ -129,7 +113,7 @@ export default function ProviderListing() {
                 {t('providerPlanLabel')}
               </Slab>
               <Txt font="displayBold" size={13.5} color={colors.lime} style={{ marginTop: 3 }}>
-                ₹99/year · renews 12 May 2027
+                ₹99/year · {provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
             <View style={styles.ghostBtn}>
@@ -155,8 +139,6 @@ const styles = StyleSheet.create({
   },
   body: { paddingHorizontal: gutter, paddingTop: 34 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  completeness: { marginTop: 13, paddingHorizontal: 15, paddingVertical: 12 },
   rows: { marginTop: 11, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },

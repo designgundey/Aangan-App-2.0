@@ -100,7 +100,7 @@ export default function ProviderBookings() {
 
       {/* Push notification preview */}
       <View style={styles.push}>
-        <Logo size={34} plate />
+        <Logo size={34} />
         <View style={{ flex: 1 }}>
           <Txt font="bodyBold" size={12.5} color={colors.cream}>
             {t('pushNow')}

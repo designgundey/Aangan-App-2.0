@@ -8,6 +8,7 @@ import { colors, contentMax, radius, useLayout } from '@/theme';
 
 import { Txt } from './Txt';
 import { Logo } from './Logo';
+import { Wordmark } from './Wordmark';
 import { Monogram, Touch } from './ui';
 
 export type NavLink = { href: string; label: string; icon?: string };
@@ -40,13 +41,16 @@ export function SiteHeader() {
     return <TopNav links={links} showAccount={false} />;
   }
 
+  // The site's header carries the categories themselves, which is also what the
+  // app now has screens for — Stays, Rides, Eat, Nature and Culture are gone.
   const links: NavLink[] = [
     { href: '/home', label: t('navHome') },
-    { href: '/stays', label: t('navStays') },
-    { href: '/rides', label: t('navRides') },
-    { href: '/eat', label: t('filterEat') },
-    { href: '/nature', label: t('navNature') },
-    { href: '/culture', label: t('navCulture') },
+    { href: '/category/spot', label: t('navSpots') },
+    { href: '/category/homestay', label: t('navHomestays') },
+    { href: '/category/driver', label: t('navDrivers') },
+    { href: '/category/cafe', label: t('navCafes') },
+    { href: '/category/event', label: t('navEvents') },
+    { href: '/category/biodiversity', label: t('navBiodiversity') },
   ];
   return <TopNav links={links} />;
 }
@@ -79,12 +83,8 @@ export function TopNav({
           onPress={() => router.push('/(tourist)/home')}
           style={styles.brand}
         >
-          <Logo size={30} plate />
-          {isDesktop ? (
-            <Txt font="displayBlack" size={16} style={{ letterSpacing: -0.3 }}>
-              aangan
-            </Txt>
-          ) : null}
+          <Logo size={30} />
+          {isDesktop ? <Wordmark height={16} /> : null}
         </Touch>
 
         <View style={styles.links}>

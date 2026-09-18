@@ -130,18 +130,12 @@ export default function SavedScreen() {
   );
 }
 
+/**
+ * Every type now goes to the one category screen, as on the site. The old
+ * Rides, Eat, Nature and Culture destinations were app-only groupings.
+ */
 function routeForType(type: string): string {
-  switch (type) {
-    case 'driver':
-      return '/(tourist)/rides';
-    case 'cafe':
-    case 'shop':
-      return '/eat';
-    case 'biodiversity':
-      return '/(tourist)/nature';
-    default:
-      return '/(tourist)/culture';
-  }
+  return `/category/${type}`;
 }
 
 const styles = StyleSheet.create({

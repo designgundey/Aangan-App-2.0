@@ -1,6 +1,7 @@
 export { Txt, Slab } from './Txt';
 export type { TxtProps, FontToken } from './Txt';
 export { Logo } from './Logo';
+export { Wordmark } from './Wordmark';
 export { Placeholder } from './Placeholder';
 export { Photo } from './Photo';
 export { Screen, Body, Container } from './Screen';

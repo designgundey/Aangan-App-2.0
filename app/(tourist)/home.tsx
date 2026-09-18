@@ -52,7 +52,8 @@ const TYPE_LABEL: Record<string, string> = {
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { height } = useLayout();
+  const { height, isWide } = useLayout();
+  const [viewportH, setViewportH] = useState(0);
   const [feedType, setFeedType] = useState('all');
   const [feedPage, setFeedPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -106,11 +107,22 @@ export default function HomeScreen() {
     scrollRef.current?.scrollTo({ y: feedYRef.current, animated: true });
   };
 
+  // On phones the hero fills the first screen exactly, so no strip of page background shows
+  // between the video and the bottom nav. The nav sits below the screen in the root layout
+  // (app/_layout.tsx), so the scroll view's own height already ends at the nav's top edge.
+  const heroH = isWide ? Math.round(height * 0.86) : viewportH || Math.round(height * 0.86);
+
   return (
     <Screen edges="none">
-      <Body ref={scrollRef} padded={false} bottomPad={0} contentContainerStyle={styles.page}>
+      <Body
+        ref={scrollRef}
+        padded={false}
+        bottomPad={0}
+        contentContainerStyle={styles.page}
+        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+      >
         {/* The hero runs under the status bar, as the site's runs under its header. */}
-        <HomeHero height={Math.round(height * 0.86)}>
+        <HomeHero height={heroH}>
           <HeroSearch />
         </HomeHero>
 

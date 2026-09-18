@@ -1,13 +1,16 @@
 import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, ImageBackground, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n';
 import { gutter } from '@/theme';
 
 import { Txt } from '../Txt';
+import { Wordmark } from '../Wordmark';
 
 /**
  * The site's hero: a silent looping video over a still poster, under a
@@ -24,6 +27,7 @@ const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w
 
 export function HomeHero({ height, children }: { height: number; children?: React.ReactNode }) {
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   // The site skips the video for anyone who asked for less motion; honour the
   // same preference here.
   const [stillOnly, setStillOnly] = useState(true);
@@ -99,7 +103,23 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
         style={StyleSheet.absoluteFill as never}
       />
 
-      <View style={styles.body}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Wordmark height={26} color="#FFFFFF" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Log in"
+          onPress={() => router.push('/(onboarding)/login')}
+          style={({ pressed }) => [styles.loginHitArea, pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.loginCta}>
+            <Txt font="bodyBold" size={14} color="#FFFFFF">
+              Log in
+            </Txt>
+          </View>
+        </Pressable>
+      </View>
+
+      <View style={[styles.body, { paddingTop: insets.top + 56 }]}>
         <Txt font="displayBlack" size={38} lineHeight={41} color="#FFFFFF" style={styles.title}>
           {t('heroTitle1')}
           {'\n'}
@@ -117,7 +137,31 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
 
 const styles = StyleSheet.create({
   hero: { justifyContent: 'flex-end', overflow: 'hidden' },
-  body: { paddingHorizontal: gutter, paddingBottom: 34 },
+  header: {
+    position: 'absolute',
+    top: 0,
+    right: gutter,
+    left: gutter,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  loginHitArea: { minWidth: 78, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  loginCta: {
+    minWidth: 76,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D92D2D',
+  },
+  body: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: gutter,
+    paddingBottom: 34,
+  },
   title: { letterSpacing: -0.8 },
   sub: { marginTop: 14, maxWidth: 420 },
   panel: { marginTop: 26 },
