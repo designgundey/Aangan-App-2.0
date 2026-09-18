@@ -14,7 +14,6 @@ import {
   HomeHero,
   HomestayGrid,
   ProviderBanner,
-  RouteFareCard,
   SectionHead,
   SpotRail,
   type FeedTab,
@@ -140,10 +139,6 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <DealsStrip />
-        </View>
-
-        <View style={styles.section}>
-          <RouteFareCard />
         </View>
 
         <View style={styles.section}>
