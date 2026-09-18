@@ -13,14 +13,16 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomNav, SiteHeader } from '@/components';
 import { I18nProvider } from '@/i18n';
+import { ScrollBusProvider, useScrollBus } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
+import { useStore } from '@/state/store';
 import { colors, useLayout } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -80,11 +82,73 @@ const boundary = StyleSheet.create({
  * `index`, which only decides where to send you and has no counterpart on the
  * site.
  */
+/**
+ * On the tourist home screen (guest hero), the bottom nav starts hidden and
+ * slides up once the user has scrolled past the hero. On every other screen it
+ * is always visible. The hamburger inside HomeHero carries the nav links before
+ * the nav becomes visible.
+ */
 function PhoneNav() {
   const { isWide } = useLayout();
   const pathname = usePathname();
+  const { state } = useStore();
+  const { subscribe } = useScrollBus();
+
+  const isGuest = !state.user.onboarded;
+  const isHome = pathname === '/(tourist)/home' || pathname === '/home';
+  // Hide initially only when guest is on the home hero screen
+  const hideUntilScroll = isGuest && isHome;
+
+  const slideY = useRef(new Animated.Value(hideUntilScroll ? 120 : 0)).current;
+  const [visible, setVisible] = useState(!hideUntilScroll);
+
+  useEffect(() => {
+    if (!hideUntilScroll) {
+      // Non-home routes: always visible, reset
+      setVisible(true);
+      Animated.spring(slideY, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      return;
+    }
+    // Guest on home: subscribe to scroll events from home screen
+    const unsub = subscribe((offset) => {
+      if (offset > 60 && !visible) {
+        setVisible(true);
+        Animated.spring(slideY, {
+          toValue: 0,
+          useNativeDriver: true,
+          bounciness: 4,
+          speed: 14,
+        }).start();
+      } else if (offset <= 60 && visible) {
+        Animated.timing(slideY, {
+          toValue: 120,
+          duration: 220,
+          useNativeDriver: true,
+        }).start(() => setVisible(false));
+      }
+    });
+    return unsub;
+  }, [hideUntilScroll, subscribe, slideY, visible]);
+
+  // Reset when navigating away from home
+  useEffect(() => {
+    if (!isHome) {
+      slideY.setValue(0);
+      setVisible(true);
+    } else if (hideUntilScroll) {
+      slideY.setValue(120);
+      setVisible(false);
+    }
+  }, [pathname, hideUntilScroll, isHome, slideY]);
+
   if (isWide || pathname === '/') return null;
-  return <BottomNav />;
+  if (!visible) return null;
+
+  return (
+    <Animated.View style={{ transform: [{ translateY: slideY }] }}>
+      <BottomNav />
+    </Animated.View>
+  );
 }
 
 export default function RootLayout() {
@@ -118,24 +182,26 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <I18nProvider>
           <StoreProvider>
-            {/* The site header sits above the navigator so it persists across
-                pushed routes on web, and renders nothing on phone widths. */}
-            <View style={{ flex: 1, backgroundColor: colors.bg }}>
-              <SiteHeader />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.bg },
-                  animation: 'slide_from_right',
-                }}
-              >
-                <Stack.Screen name="index" options={{ animation: 'fade' }} />
-                <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
-                <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
-                <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
-              </Stack>
-              <PhoneNav />
-            </View>
+            <ScrollBusProvider>
+              {/* The site header sits above the navigator so it persists across
+                  pushed routes on web, and renders nothing on phone widths. */}
+              <View style={{ flex: 1, backgroundColor: colors.bg }}>
+                <SiteHeader />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.bg },
+                    animation: 'slide_from_right',
+                  }}
+                >
+                  <Stack.Screen name="index" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
+                </Stack>
+                <PhoneNav />
+              </View>
+            </ScrollBusProvider>
           </StoreProvider>
         </I18nProvider>
       </SafeAreaProvider>

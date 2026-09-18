@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Compass } from 'phosphor-react-native';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
@@ -21,6 +21,7 @@ import {
 } from '@/components/home';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
+import { useScrollBus } from '@/state/scrollContext';
 import { colors, gutter, useLayout } from '@/theme';
 
 /**
@@ -53,11 +54,15 @@ export default function HomeScreen() {
   const router = useRouter();
   const { t } = useI18n();
   const { height, isWide } = useLayout();
+  const { publish } = useScrollBus();
   const [viewportH, setViewportH] = useState(0);
   const [feedType, setFeedType] = useState('all');
   const [feedPage, setFeedPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const feedYRef = useRef(0);
+
+  // Reset nav-hidden state when this screen mounts
+  useEffect(() => { publish(0); }, [publish]);
 
   const { items: all } = useListings('', { limit: 40 });
   const { items: spots } = useListings('spot', { limit: 8 });
@@ -120,6 +125,8 @@ export default function HomeScreen() {
         bottomPad={0}
         contentContainerStyle={styles.page}
         onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+        onScroll={(e) => publish(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
       >
         {/* The hero runs under the status bar, as the site's runs under its header. */}
         <HomeHero height={heroH}>
