@@ -15,7 +15,7 @@ import { PrimaryButton, SecondaryButton, Touch } from './ui';
  *
  * `postReview` and `deleteReview` were written months ago and called from no screen, so reviews
  * were read-only in the app while the website could write them — and reviewing is one of the
- * three things the ₹12 pass is actually sold on, alongside booking and saving.
+ * three things the ₹1 pass is actually sold on, alongside booking and saving.
  *
  * The server refuses a review from someone without the pass with a 402, so that case routes to
  * the pass screen instead of showing an error the traveller can do nothing about.

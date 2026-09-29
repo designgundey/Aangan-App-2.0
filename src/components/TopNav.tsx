@@ -14,7 +14,7 @@ import { Monogram, Touch } from './ui';
 export type NavLink = { href: string; label: string; icon?: string };
 
 /** Routes that are their own full-screen moment and take no site chrome. */
-const BARE_ROUTES = ['/', '/language', '/login', '/interests'];
+const BARE_ROUTES = ['/', '/login', '/interests'];
 
 /**
  * The persistent site header. Lives at the root so it survives navigation into

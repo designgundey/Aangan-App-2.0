@@ -10,21 +10,14 @@ import {
   X,
 } from 'phosphor-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedProps,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-import Svg, { Rect } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { listListings } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
 import { addDays, formatRange, startOfDay, toISODate } from '@/data/search';
+
 import { useI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 
@@ -52,11 +45,19 @@ const PLACES = [
 
 type Tab = 'stay' | 'driver';
 
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const SEARCH_HINTS = ['Home Stays', 'Local Drivers', 'Hidden Spots', 'Cafés & Food'];
 
 export function HeroSearch() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+
+  const [hintIndex, setHintIndex] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHintIndex((i) => (i + 1) % SEARCH_HINTS.length);
+    }, 2200);
+    return () => clearInterval(timer);
+  }, []);
 
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('stay');
@@ -104,12 +105,6 @@ export function HeroSearch() {
     };
   }, [open, term, type]);
 
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => subscription.remove();
-  }, []);
-
   const dateLabel = checkIn && checkOut ? formatRange(checkIn, checkOut) : t('widgetAnyDates');
   const place = tab === 'driver' ? [from.trim(), to.trim()].filter(Boolean).join(' → ') : q.trim();
   const summary =
@@ -136,39 +131,55 @@ export function HeroSearch() {
 
   return (
     <>
-      {/* Resting pill */}
-      <View style={styles.traceFrame}>
-        <RunningBorder active={!reduceMotion} />
-
-        <View style={styles.pill}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('widgetSearch')}
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(true)}
-            style={styles.pillMain}
-          >
-            <MapPin size={18} color="rgba(255,255,255,0.8)" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt font="bodySemi" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
-                {t('widgetSearch').toUpperCase()}
-              </Txt>
-              <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
-                {summary || t('widgetSearchShort')}
+      {/* Resting pill: gradient shell → dark inner */}
+      <LinearGradient
+        colors={['#00D6AF', '#9CFF85']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.searchBorderWrap}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('widgetSearch')}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(true)}
+          style={styles.searchWrap}
+        >
+          <View style={styles.searchLeft} pointerEvents="none">
+            <Txt font="bodySemi" size={15} color="rgba(255,255,255,0.72)">
+              Explore{' '}
+            </Txt>
+            <View style={styles.searchInputWrap}>
+              <Txt font="bodyMedium" size={15} color={summary ? '#FFFFFF' : '#5EAF7A'} numberOfLines={1}>
+                {summary || SEARCH_HINTS[hintIndex]}
               </Txt>
             </View>
-          </Pressable>
-
+          </View>
+          {/* Gradient circle submit button */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('widgetSearch')}
-            onPress={submit}
-            style={({ pressed }) => [styles.go, pressed && { transform: [{ scale: 0.95 }] }]}
+            accessibilityLabel="Search"
+            onPress={(e) => {
+              e.stopPropagation();
+              if (summary) {
+                submit();
+              } else {
+                setOpen(true);
+              }
+            }}
+            style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
           >
-            <MagnifyingGlass size={18} color="#FFFFFF" weight="bold" />
+            <LinearGradient
+              colors={['#00D6AF', '#9CFF85']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.searchBtn}
+            >
+              <Txt font="bodyBold" size={16} color="#0D2010">↗</Txt>
+            </LinearGradient>
           </Pressable>
-        </View>
-      </View>
+        </Pressable>
+      </LinearGradient>
 
       {/* Sheet */}
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -337,6 +348,7 @@ export function HeroSearch() {
                   label="−"
                   Icon={Minus}
                   disabled={guests <= 1}
+
                   onPress={() => setGuests((g) => Math.max(1, g - 1))}
                 />
                 <Txt font="displayBlack" size={18} color="#FFFFFF">
@@ -354,86 +366,24 @@ export function HeroSearch() {
             <Pressable
               accessibilityRole="button"
               onPress={submit}
-              style={({ pressed }) => [styles.submit, pressed && { opacity: 0.9 }]}
+              style={({ pressed }) => [styles.submitWrap, pressed && { opacity: 0.9 }]}
             >
-              <MagnifyingGlass size={18} color="#FFFFFF" weight="bold" />
-              <Txt font="displayBlack" size={15} color="#FFFFFF">
-                {t('widgetSearch')}
-              </Txt>
+              <LinearGradient
+                colors={['#00D6AF', '#9CFF85']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.submitGradient}
+              >
+                <MagnifyingGlass size={18} color="#0D1F14" weight="bold" />
+                <Txt font="displayBlack" size={15} color="#0D1F14">
+                  {t('widgetSearch')}
+                </Txt>
+              </LinearGradient>
             </Pressable>
           </View>
         </View>
-
       </Modal>
     </>
-  );
-}
-
-function RunningBorder({ active }: { active: boolean }) {
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const progress = useSharedValue(0);
-  const inset = 1.25;
-  const width = Math.max(0, size.width - inset * 2);
-  const height = Math.max(0, size.height - inset * 2);
-  const corner = Math.max(0, Math.min(height / 2, 28));
-  const perimeter = Math.max(1, 2 * (width + height - 2 * corner) + 2 * Math.PI * corner);
-  const trail = Math.min(96, perimeter * 0.3);
-
-  useEffect(() => {
-    if (!active || !size.width || !size.height) {
-      cancelAnimation(progress);
-      progress.value = 0;
-      return;
-    }
-    progress.value = withRepeat(
-      withTiming(1, { duration: 2800, easing: Easing.linear }),
-      -1,
-      false,
-    );
-    return () => cancelAnimation(progress);
-  }, [active, progress, size.height, size.width]);
-
-  const animatedProps = useAnimatedProps(
-    () => ({ strokeDashoffset: -progress.value * perimeter }),
-    [perimeter],
-  );
-
-  return (
-    <View
-      pointerEvents="none"
-      style={StyleSheet.absoluteFill}
-      onLayout={({ nativeEvent }) => setSize(nativeEvent.layout)}
-    >
-      {size.width && size.height ? (
-        <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill}>
-          <Rect
-            x={inset}
-            y={inset}
-            width={width}
-            height={height}
-            rx={corner}
-            fill="transparent"
-            stroke="rgba(255,255,255,0.32)"
-            strokeWidth={1.25}
-          />
-          {active ? (
-            <AnimatedRect
-              x={inset}
-              y={inset}
-              width={width}
-              height={height}
-              rx={corner}
-              fill="transparent"
-              stroke="#FFFFFF"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeDasharray={`${trail} ${perimeter - trail}`}
-              animatedProps={animatedProps}
-            />
-          ) : null}
-        </Svg>
-      ) : null}
-    </View>
   );
 }
 
@@ -455,8 +405,8 @@ function TabButton({
       onPress={onPress}
       style={[styles.tab, on && styles.tabOn]}
     >
-      <Icon size={14} color={on ? colors.pine : 'rgba(255,255,255,0.7)'} />
-      <Txt font="bodyBold" size={12} color={on ? colors.pine : 'rgba(255,255,255,0.7)'}>
+      <Icon size={14} color={on ? '#0D1F14' : 'rgba(255,255,255,0.7)'} />
+      <Txt font="bodyBold" size={12} color={on ? '#0D1F14' : 'rgba(255,255,255,0.7)'}>
         {label}
       </Txt>
     </Pressable>
@@ -533,40 +483,37 @@ function Step({
 const SHEET_BG = '#14201A';
 
 const styles = StyleSheet.create({
-  traceFrame: {
-    alignSelf: 'stretch',
+  searchBorderWrap: {
+    borderRadius: 34,
     padding: 1.5,
-    overflow: 'hidden',
-    borderRadius: radius.pill,
+    width: '100%',
   },
-  pill: {
-    zIndex: 1,
+  searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: '#0C0C0D',
-    borderWidth: 0,
-    shadowColor: '#000',
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 10,
+    borderRadius: 32,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    backgroundColor: 'rgba(5,20,10,0.82)',
   },
-  pillMain: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
-  kicker: { letterSpacing: 1.1 },
-  go: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.flag,
+  searchLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchInputWrap: {
+    flex: 1,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+  },
+  searchBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
+  kicker: { letterSpacing: 1.1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.8)' },
   sheet: {
     maxHeight: '85%',
@@ -602,7 +549,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: radius.pill,
   },
-  tabOn: { backgroundColor: '#FFFFFF' },
+  tabOn: { backgroundColor: '#00D6AF' },
   close: {
     width: 32,
     height: 32,
@@ -674,15 +621,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 10,
   },
-  submit: {
+  submitWrap: {
     margin: 20,
     marginTop: 12,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  submitGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 15,
     borderRadius: radius.pill,
-    backgroundColor: colors.flag,
   },
 });

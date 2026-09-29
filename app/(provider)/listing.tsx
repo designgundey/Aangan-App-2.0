@@ -113,7 +113,7 @@ export default function ProviderListing() {
                 {t('providerPlanLabel')}
               </Slab>
               <Txt font="displayBold" size={13.5} color={colors.lime} style={{ marginTop: 3 }}>
-                ₹99/year · {provider?.planActive ? t('active') : t('kycStatusPending')}
+                {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
             <View style={styles.ghostBtn}>

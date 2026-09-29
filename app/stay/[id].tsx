@@ -277,7 +277,7 @@ export default function StayDetail() {
                       {t('platformFeeLabel')}
                     </Txt>
                     <Txt font="displayBlack" size={19} color={colors.green}>
-                      ₹1
+                      {t('platformFeeFree')}
                     </Txt>
                   </View>
 

@@ -88,8 +88,8 @@ export default function BookScreen() {
   // passengers and a fare, never rooms or overnight dates.
   const isDriver = stay.listingType === 'driver';
 
-  // What the host charges, for reference. The traveller settles it with them; the only money
-  // this screen moves is the ₹1 convenience fee.
+  // What the host charges, for reference. The traveller settles it with them; booking itself is
+  // free, so this screen moves no money at all.
   const hostTotal = isDriver
     ? stay.pricePerNight
     : stay.pricePerNight * Math.max(1, nights) * query.rooms;
@@ -105,7 +105,7 @@ export default function BookScreen() {
 
     // Browsing is free; booking is what the pass unlocks. That rule predates
     // this flow and still holds, so the CTA diverts rather than failing.
-    // `next` brings the guest straight back here once the ₹12 has settled.
+    // `next` brings the guest straight back here once the ₹1 pass has settled.
     if (!state.hasPass) {
       router.push(`/pass?next=${encodeURIComponent(here)}`);
       return;
@@ -136,11 +136,11 @@ export default function BookScreen() {
       checkOut: isDriver ? undefined : query.checkOut,
       nights: isDriver ? undefined : nights,
       listingType: stay.listingType ?? 'homestay',
-      // Every booking settles its ₹1 fee up front, the way the website does. There is no
+      // Every booking is confirmed at checkout, the way the website does. There is no
       // "instant" versus "on request" split: that belonged to a rate ladder, not to the model.
       instant: true,
-      // The introduction is what the fee buys, so the host's number and pin travel with the
-      // booking rather than being fetched again on the confirmation screen.
+      // The introduction is the point of the booking, so the host's number and pin travel with
+      // it rather than being fetched again on the confirmation screen.
       providerPhone: stay.providerPhone ?? null,
       latitude: stay.latitude ?? null,
       longitude: stay.longitude ?? null,
@@ -158,8 +158,8 @@ export default function BookScreen() {
             : `/request-sent/${booking.id}`
         );
       } catch (err) {
-        // The booking row exists by now; only its payment was abandoned. It stays pending and
-        // the guest can pay from Trips, so this is not an error state.
+        // Checkout moves no money, so a cancelled payment sheet can only come from the pass
+        // purchase. Nothing was charged.
         if (err instanceof PaymentCancelled) {
           setSubmitError(t('paymentCancelled'));
         } else if (err instanceof ApiError && err.isSupportRequired) {
@@ -186,9 +186,8 @@ export default function BookScreen() {
     router.replace(`/confirmed/${booking.id}`);
   };
 
-  // Says what is actually about to be charged. It used to read "Pay ₹4,500 & book" against a
-  // Razorpay sheet that debits ₹1 — the platform's fee for the introduction, and the only
-  // thing it ever collects.
+  // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
+  // Razorpay sheet; booking is free now, so the label just confirms.
   const ctaLabel = !state.hasPass ? `${t('passCta')} →` : `${t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
@@ -299,7 +298,7 @@ export default function BookScreen() {
           </Txt>
         </View>
         <Txt font="displayBlack" size={20} color={colors.green}>
-          ₹1
+          {t('platformFeeFree')}
         </Txt>
       </View>
 

@@ -9,7 +9,6 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,22 +19,30 @@ import { colors, gutter } from '@/theme';
 
 import { Txt } from '../Txt';
 import { Wordmark } from '../Wordmark';
+import { HeroSearch } from './HeroSearch';
 
 const HERO_VIDEO = require('../../../assets/video/hero.mp4');
 const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=1200&q=80';
 
-/** Cycling placeholder labels for the search field */
-const SEARCH_HINTS = ['Home Stays', 'Local Drivers', 'Cafés & Food', 'Experiences'];
-
-export function HomeHero({ height, children }: { height: number; children?: React.ReactNode }) {
+export function HomeHero({
+  height,
+  children,
+  onExplore,
+}: {
+  height: number;
+  children?: React.ReactNode;
+  /** What "Explore ↓" does: the home screen scrolls down to its Explore Darjeeling feed. */
+  onExplore?: () => void;
+}) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { state } = useStore();
-  const isGuest = !state.user.onboarded;
+  const { state, signOut, usingApi } = useStore();
+  // Signed out means a guest, whatever onboarding they once finished: `onboarded` survives signing
+  // out, so keying on it left a signed-out user looking at "My Trips". On the no-server demo there
+  // is no account to sign into, so onboarding is all there is to go on.
+  const isGuest = usingApi ? !state.signedIn : !state.user.onboarded;
 
   const [stillOnly, setStillOnly] = useState(true);
-  const [hintIndex, setHintIndex] = useState(0);
-  const [searchText, setSearchText] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Honour reduce-motion preference
@@ -52,15 +59,6 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
       sub.remove();
     };
   }, []);
-
-  // Cycle placeholder hints every 2.2 s
-  useEffect(() => {
-    if (!isGuest) return;
-    const timer = setInterval(() => {
-      setHintIndex((i) => (i + 1) % SEARCH_HINTS.length);
-    }, 2200);
-    return () => clearInterval(timer);
-  }, [isGuest]);
 
   // Resolve video URI via expo-asset so Metro dev URLs work
   const [videoUri, setVideoUri] = useState<string | null>(null);
@@ -117,7 +115,7 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Refer someone"
-          onPress={() => router.push('/(onboarding)/login')}
+          onPress={() => router.push('/refer' as never)}
           style={({ pressed }) => [{ opacity: pressed ? 0.65 : 1 }]}
         >
           <Txt font="bodyBold" size={14} color="rgba(255,255,255,0.85)">
@@ -158,6 +156,7 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
             <Txt size={22} color="rgba(255,255,255,0.7)">✕</Txt>
           </Pressable>
 
+          {/* Wordmark in drawer */}
           <View style={{ marginBottom: 32, marginLeft: 4 }}>
             <Wordmark height={32} color="#FFFFFF" />
           </View>
@@ -167,6 +166,8 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
             { label: 'Home', route: '/(tourist)/home' as const },
             { label: 'Discover', route: '/category/homestay' as const },
             { label: 'My Trips', route: '/trips' as const },
+            { label: 'Saved', route: '/saved' as const },
+            { label: 'Refer & Earn', route: '/refer' as const },
             { label: 'Profile', route: '/profile' as const },
           ] as const).map(({ label, route }) => (
             <Pressable
@@ -186,12 +187,40 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
 
           <View style={styles.drawerDivider} />
 
+          {!isGuest ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuOpen(false);
+                signOut();
+              }}
+              style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
+            >
+              <Txt font="displayBold" size={20} color="#FF6B6B">
+                Log Out
+              </Txt>
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setMenuOpen(false);
+                router.push('/(onboarding)/login' as never);
+              }}
+              style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
+            >
+              <Txt font="displayBold" size={20} color="#00D6AF">
+                Log In
+              </Txt>
+            </Pressable>
+          )}
+
           {/* Join as provider */}
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               setMenuOpen(false);
-              router.push('/(onboarding)/login' as never);
+              router.push('/provider/join' as never);
             }}
             style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
           >
@@ -202,128 +231,71 @@ export function HomeHero({ height, children }: { height: number; children?: Reac
         </View>
       </Modal>
 
-      {isGuest ? (
-        /* ── GUEST HERO ── */
-        <View style={styles.body}>
-          {/* ── Centre: Wordmark + Search ── */}
-          <View style={styles.heroCentre}>
-            <Wordmark height={46} color="#FFFFFF" />
+      {/* ── UNIFIED HERO BODY (Both Guest and Logged-In) ── */}
+      <View style={styles.body}>
+        {/* ── Centre: Wordmark + Search ── */}
+        <View style={styles.heroCentre}>
+          <Wordmark height={46} color="#FFFFFF" />
+          {children ?? <HeroSearch />}
+        </View>
 
-            {/* Search bar with gradient border */}
-            <LinearGradient
-              colors={['#00D6AF', '#9CFF85']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.searchBorderWrap}
+        {/* ── Bottom: CTAs + Provider link ── */}
+        <View style={[styles.heroBottom, { paddingBottom: insets.bottom + 115 }]}>
+          <View style={styles.ctaRow}>
+            {/* Login or My Trips — gradient fill */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isGuest ? 'Log in' : 'My Trips'}
+              onPress={() => router.push(isGuest ? '/(onboarding)/login' : '/trips')}
+              style={({ pressed }) => [styles.ctaLoginWrap, pressed && { opacity: 0.85 }]}
             >
-              <View style={styles.searchWrap}>
-                <Txt font="bodySemi" size={15} color="rgba(255,255,255,0.72)">
-                  Explore{' '}
-                </Txt>
-                <TextInput
-                  value={searchText}
-                  onChangeText={setSearchText}
-                  placeholder={SEARCH_HINTS[hintIndex]}
-                  placeholderTextColor="#5EAF7A"
-                  style={styles.searchInput}
-                  returnKeyType="search"
-                  onSubmitEditing={() => {
-                    const q = searchText.trim();
-                    if (q) router.push(`/category/homestay?q=${encodeURIComponent(q)}` as never);
-                  }}
-                />
-                {/* Gradient circle submit button */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Search"
-                  onPress={() => {
-                    const q = searchText.trim();
-                    router.push((q ? `/category/homestay?q=${encodeURIComponent(q)}` : '/category/homestay') as never);
-                  }}
-                  style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
-                >
-                  <LinearGradient
-                    colors={['#00D6AF', '#9CFF85']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.searchBtn}
-                  >
-                    <Txt font="bodyBold" size={16} color="#0D2010">↗</Txt>
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            </LinearGradient>
-          </View>
-
-          {/* ── Bottom: CTAs + Provider link ── */}
-          <View style={[styles.heroBottom, { paddingBottom: insets.bottom + 115 }]}>
-            <View style={styles.ctaRow}>
-              {/* Login — gradient fill */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Log in"
-                onPress={() => router.push('/(onboarding)/login')}
-                style={({ pressed }) => [styles.ctaLoginWrap, pressed && { opacity: 0.85 }]}
-              >
-                <LinearGradient
-                  colors={['#00D6AF', '#9CFF85']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.ctaLoginGradient}
-                >
-                  <Txt font="bodyBold" size={14} color="#0D1F14">
-                    Login →
-                  </Txt>
-                </LinearGradient>
-              </Pressable>
-
-              {/* Explore — gradient border */}
               <LinearGradient
                 colors={['#00D6AF', '#9CFF85']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.ctaExploreBorder}
+                style={styles.ctaLoginGradient}
               >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Explore"
-                  onPress={() => router.push('/category/homestay' as never)}
-                  style={({ pressed }) => [styles.ctaExploreInner, pressed && { opacity: 0.85 }]}
-                >
-                  <Txt font="bodyBold" size={14} color="#FFFFFF">
-                    Explore ↓
-                  </Txt>
-                </Pressable>
+                <Txt font="bodyBold" size={14} color="#0D1F14">
+                  {isGuest ? 'Log in →' : 'My Trips →'}
+                </Txt>
               </LinearGradient>
-            </View>
-
-            {/* Provider link */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Join as a Service Provider"
-              onPress={() => router.push('/(onboarding)/login')}
-              style={styles.providerLink}
-            >
-              <Txt size={13} color="rgba(255,255,255,0.55)" style={styles.providerText}>
-                Join as a Service Provider
-              </Txt>
             </Pressable>
+
+            {/* Explore — gradient border */}
+            <LinearGradient
+              colors={['#00D6AF', '#9CFF85']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.ctaExploreBorder}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Explore"
+                onPress={onExplore ?? (() => router.push('/category/all' as never))}
+                style={({ pressed }) => [styles.ctaExploreInner, pressed && { opacity: 0.85 }]}
+              >
+                <Txt font="bodyBold" size={14} color="#FFFFFF">
+                  Explore ↓
+                </Txt>
+              </Pressable>
+            </LinearGradient>
           </View>
+
+          {/* Provider link */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Join as a Service Provider"
+            // Straight to "What do you run?". Sign-in is asked for later, at the plan step
+            // (app/provider/plan.tsx), which brings the host back to where they left off.
+            onPress={() => router.push('/provider/join' as never)}
+            style={styles.providerLink}
+          >
+            <Txt size={13} color="rgba(255,255,255,0.55)" style={styles.providerText}>
+              Join as a Service Provider
+            </Txt>
+          </Pressable>
         </View>
-      ) : (
-        /* ── LOGGED-IN HERO: original title + injected search widget ── */
-        <View style={[styles.bodyAuth, { paddingTop: insets.top + 56 }]}>
-          <Txt font="displayBlack" size={38} lineHeight={41} color="#FFFFFF" style={styles.title}>
-            {t('heroTitle1')}
-            {'\n'}
-            {t('heroTitle2')}
-          </Txt>
-          <Txt size={15} lineHeight={22} color="rgba(255,255,255,0.9)" style={styles.sub}>
-            {t('heroSubtitle')}
-          </Txt>
-          <View style={styles.panel}>{children}</View>
-        </View>
-      )}
+      </View>
 
       {/* Scroll-down indicator */}
       <View style={[styles.scrollArrow, { paddingBottom: Math.max(insets.bottom + 6, 14) }]}>
@@ -377,34 +349,6 @@ const styles = StyleSheet.create({
     gap: 20,
   },
 
-  // Search bar: gradient shell → dark inner
-  searchBorderWrap: {
-    borderRadius: 34,
-    padding: 1.5,
-  },
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 32,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    backgroundColor: 'rgba(5,20,10,0.82)',
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 15,
-    color: '#FFFFFF',
-    padding: 0,
-  },
-  searchBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
   ctaRow: {
     flexDirection: 'row',
     gap: 10,
@@ -444,17 +388,6 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
     textDecorationColor: 'rgba(255,255,255,0.35)',
   },
-
-  // ── Logged-in body ──
-  bodyAuth: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: gutter,
-    paddingBottom: 34,
-  },
-  title: { letterSpacing: -0.8 },
-  sub: { marginTop: 14, maxWidth: 420 },
-  panel: { marginTop: 26 },
 
   // ── Scroll arrow ──
   scrollArrow: {

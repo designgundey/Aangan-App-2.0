@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { Compass } from 'phosphor-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ListingDTO } from '@/api/types';
 import { Body, ConnectionBanner, Screen, Txt } from '@/components';
@@ -58,6 +59,9 @@ export default function HomeScreen() {
   const [feedType, setFeedType] = useState('all');
   const [feedPage, setFeedPage] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  const insets = useSafeAreaInsets();
+  const scrollYRef = useRef(0);
+  const feedHeadRef = useRef<View>(null);
   const feedYRef = useRef(0);
 
   // Reset nav-hidden state when this screen mounts
@@ -104,11 +108,34 @@ export default function HomeScreen() {
   const page = Math.min(feedPage, pageCount - 1);
   const visible = filtered.slice(page * FEED_PAGE_SIZE, (page + 1) * FEED_PAGE_SIZE);
 
+  /**
+   * Brings the "Explore Darjeeling" heading to the top of the screen. The page runs under the
+   * status bar, so the heading is placed just below it rather than at y = 0, where the tail of the
+   * section above would show behind the clock.
+   */
+  const scrollToFeed = () => {
+    // Measured at the moment of the tap rather than from a stored layout offset: the sections
+    // above fill in as their listings arrive, so any offset captured earlier goes stale.
+    const statusBar = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0);
+    const head = feedHeadRef.current;
+    if (!head) {
+      scrollRef.current?.scrollTo({ y: feedYRef.current, animated: true });
+      return;
+    }
+    head.measureInWindow((_x, windowY) => {
+      const y = scrollYRef.current + windowY - (statusBar + 12);
+      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
+    });
+  };
+
+  // "Explore ↓" in the hero points at this feed.
+  const goToFeed = scrollToFeed;
+
   const goToPage = (next: number) => {
     setFeedPage(next);
     // Paging without this leaves you at the bottom of the old page, looking at
     // the last two cards of the new one.
-    scrollRef.current?.scrollTo({ y: feedYRef.current, animated: true });
+    scrollToFeed();
   };
 
   // On phones the hero fills the first screen exactly, so no strip of page background shows
@@ -124,11 +151,14 @@ export default function HomeScreen() {
         bottomPad={0}
         contentContainerStyle={styles.page}
         onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
-        onScroll={(e) => publish(e.nativeEvent.contentOffset.y)}
+        onScroll={(e) => {
+          scrollYRef.current = e.nativeEvent.contentOffset.y;
+          publish(e.nativeEvent.contentOffset.y);
+        }}
         scrollEventThrottle={16}
       >
         {/* The hero runs under the status bar, as the site's runs under its header. */}
-        <HomeHero height={heroH}>
+        <HomeHero height={heroH} onExplore={goToFeed}>
           <HeroSearch />
         </HomeHero>
 
@@ -165,7 +195,7 @@ export default function HomeScreen() {
             feedYRef.current = e.nativeEvent.layout.y;
           }}
         >
-          <View style={styles.feedHead}>
+          <View ref={feedHeadRef} style={styles.feedHead} collapsable={false}>
             <Compass size={20} color={colors.pine} />
             <Txt font="displayBlack" size={26} color={colors.ink}>
               {t('homeExploreDarjeeling')}

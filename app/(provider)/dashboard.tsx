@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, RequestCard, Screen, Slab, Txt } from '@/components';
 import { HOST_CALENDAR, SHOP_SCANS, SHOP_SCAN_DAYS } from '@/data/content';
+import { formatPassExpiry } from '@/api/support';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -323,20 +324,36 @@ function ShopDashboard() {
           </Txt>
         </Card>
 
-        <View style={styles.renewalNote}>
-          <Txt size={12} color={colors.orangeInk}>
-            <Txt font="bodyBold" size={12} color={colors.orangeInk}>
-              {t('renewal')}
-            </Txt>{' '}
-            {t('renewalBody')}
-          </Txt>
-        </View>
+        <PlanRenewalNote />
       </Body>
     </Screen>
   );
 }
 
 /* ── Stat tiles ──────────────────────────────────────────────────────────── */
+
+/**
+ * When the host's plan year ends, from the provider row. It used to be a hardcoded "renews
+ * 12 May" with a referral offer nothing paid out. Hidden when there is no plan year to show.
+ */
+function PlanRenewalNote() {
+  const { t } = useI18n();
+  const { state } = useStore();
+  const provider = state.provider;
+  if (!provider?.planExpiresAt) return null;
+  const date = formatPassExpiry(provider.planExpiresAt);
+  const lapsed = provider.planLive === false;
+  return (
+    <View style={styles.renewalNote}>
+      <Txt size={12} color={colors.orangeInk}>
+        <Txt font="bodyBold" size={12} color={colors.orangeInk}>
+          {t('renewal')}
+        </Txt>{' '}
+        {lapsed ? t('renewalLapsedBody') : t('renewalBody', { date: date ?? '' })}
+      </Txt>
+    </View>
+  );
+}
 
 function DarkStat({ value, label }: { value: string; label: string }) {
   return (

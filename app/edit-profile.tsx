@@ -1,27 +1,32 @@
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { updateProfile } from '@/api/endpoints';
-import { Card, PrimaryButton, Screen, ScreenHeader, Slab, Txt } from '@/components';
+import { Avatar, Card, PrimaryButton, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { hasRealName } from '@/lib/profile';
+import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { useStore } from '@/state/store';
 import { colors, formMax } from '@/theme';
 
 /**
  * 14B · EDIT PROFILE.
  *
- * Only the four fields PATCH /api/users/me will actually write — name, email, language, avatar.
+ * The fields PATCH /api/users/me will actually write: name, email and the profile photo. (It also
+ * takes `language`, which the app no longer sends — aangan is English-only.)
  * The phone number is the account's identity and is changed by signing in with a different one,
  * so it is shown and not editable rather than offered as a field the server would ignore.
  */
 export default function EditProfile() {
   const router = useRouter();
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { state, setUser, refreshUser, usingApi } = useStore();
+  const photo = useProfilePhoto();
 
-  const [name, setName] = useState(state.user.name);
-  const [email, setEmail] = useState('');
+  // The login placeholder is not a name to edit; start the field empty instead.
+  const [name, setName] = useState(hasRealName(state.user.name) ? state.user.name : '');
+  const [email, setEmail] = useState(state.user.email ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,12 +41,10 @@ export default function EditProfile() {
         await updateProfile({
           name: name.trim(),
           email: email.trim() || undefined,
-          // The app's language belongs on the account, so the website greets them the same way.
-          language: lang,
         });
         await refreshUser();
       } else {
-        setUser({ name: name.trim() });
+        setUser({ name: name.trim(), email: email.trim() || null });
       }
       router.back();
     } catch (err) {
@@ -59,6 +62,30 @@ export default function EditProfile() {
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={state.user.avatar ? t('profilePhotoChange') : t('profilePhotoAdd')}
+            onPress={photo.edit}
+            disabled={photo.busy}
+            style={styles.photo}
+          >
+            <View>
+              <Avatar
+                uri={state.user.avatar}
+                letter={hasRealName(state.user.name) ? state.user.monogram : undefined}
+                size={88}
+              />
+              {photo.busy ? (
+                <View style={styles.photoBusy}>
+                  <ActivityIndicator color={colors.cream} />
+                </View>
+              ) : null}
+            </View>
+            <Txt font="bodyBold" size={13} color={colors.green} style={{ marginTop: 10 }}>
+              {photo.busy ? t('photoUploading') : state.user.avatar ? t('profilePhotoChange') : t('profilePhotoAdd')}
+            </Txt>
+          </Touch>
+
           <Card style={styles.field}>
             <View style={{ flex: 1 }}>
               <Slab size={10}>{t('fieldName')}</Slab>
@@ -137,6 +164,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   readOnly: { backgroundColor: colors.bg },
+  photo: { alignItems: 'center', marginTop: 6, marginBottom: 10 },
+  photoBusy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 44,
+    backgroundColor: 'rgba(20,32,26,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   input: {
     fontFamily: 'DMSans_700Bold',
     fontSize: 14,

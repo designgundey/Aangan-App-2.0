@@ -140,7 +140,7 @@ export default function ListingEditor() {
       router.replace('/provider/listings');
     } catch (err) {
       if (err instanceof ApiError && err.isAuth) {
-        // 403 here almost always means the provider's ₹99 registration has not settled, so their
+        // 403 here almost always means the provider's ₹1 registration has not settled, so their
         // profile is still pending_payment and the server will not let them list anything.
         setError(t('listingNeedsActiveProvider'));
       } else {

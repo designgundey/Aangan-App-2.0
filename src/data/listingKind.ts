@@ -9,8 +9,8 @@ import type { StringKey } from '@/i18n';
  *
  * The three behaviours are the business, not a UI preference:
  *
- *   book     — a homestay or a driver. 1 Darjeeling records the booking and charges its ₹1 for
- *              the introduction. A driver's button still says "Talk to driver", because that is
+ *   book     — a homestay or a driver. 1 Darjeeling records the booking, free of charge, and
+ *              makes the introduction. A driver's button still says "Talk to driver", because that is
  *              what the traveller is buying.
  *   contact  — a shop, a café, an event. Never booked online. Call, message, walk in.
  *   explore  — a tourist spot or a species. Editorial content with nothing to transact.

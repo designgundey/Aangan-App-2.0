@@ -5,10 +5,6 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { DMSans_800ExtraBold } from '@expo-google-fonts/dm-sans/800ExtraBold';
-import { NotoSansBengali_500Medium } from '@expo-google-fonts/noto-sans-bengali/500Medium';
-import { NotoSansBengali_700Bold } from '@expo-google-fonts/noto-sans-bengali/700Bold';
-import { NotoSansDevanagari_500Medium } from '@expo-google-fonts/noto-sans-devanagari/500Medium';
-import { NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,7 +14,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, SiteHeader } from '@/components';
+import { BottomNav, CategorySheet, SiteHeader } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { ScrollBusProvider, useScrollBus } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
@@ -96,11 +92,17 @@ function PhoneNav() {
 
   const isGuest = !state.user.onboarded;
   const isHome = pathname === '/(tourist)/home' || pathname === '/home';
-  // Hide initially only when guest is on the home hero screen
-  const hideUntilScroll = isGuest && isHome;
+  // Hide initially on the home hero screen until user scrolls
+  const hideUntilScroll = isHome;
 
   const slideY = useRef(new Animated.Value(hideUntilScroll ? 120 : 0)).current;
   const [visible, setVisible] = useState(!hideUntilScroll);
+  const [typeOpen, setTypeOpen] = useState(false);
+
+  // An open category sheet belongs to the route it was opened from; leaving closes it.
+  useEffect(() => {
+    setTypeOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!hideUntilScroll) {
@@ -144,10 +146,16 @@ function PhoneNav() {
   if (isWide || pathname === '/') return null;
   if (!visible) return null;
 
+  // The sheet is a sibling of the animated wrapper, not a child: its absolute
+  // fill has to resolve against the whole screen, and it is painted first so
+  // the bar stays on top and the Categories tab can close it.
   return (
-    <Animated.View style={{ transform: [{ translateY: slideY }] }}>
-      <BottomNav />
-    </Animated.View>
+    <>
+      <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
+      <Animated.View style={{ transform: [{ translateY: slideY }] }}>
+        <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
+      </Animated.View>
+    </>
   );
 }
 
@@ -158,10 +166,6 @@ export default function RootLayout() {
     DMSans_600SemiBold,
     DMSans_700Bold,
     DMSans_800ExtraBold,
-    Devanagari_500Medium: NotoSansDevanagari_500Medium,
-    Devanagari_700Bold: NotoSansDevanagari_700Bold,
-    Bengali_500Medium: NotoSansBengali_500Medium,
-    Bengali_700Bold: NotoSansBengali_700Bold,
   });
 
   useEffect(() => {

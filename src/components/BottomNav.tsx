@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
 import { CaretUp, House, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,6 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors } from '@/theme';
 
-import { CategorySheet } from './CategorySheet';
 import { Txt } from './Txt';
 
 /**
@@ -27,18 +26,23 @@ import { Txt } from './Txt';
  * The trade-off is that switching "tabs" is a stack push, so a screen's scroll
  * position is not preserved the way a native tab navigator would preserve it.
  * That matches the site, which has the same behaviour.
+ *
+ * The Categories sheet's open state is owned by the caller, which renders
+ * `CategorySheet` itself. The sheet fills the screen with absolute insets, so
+ * it must be a sibling of whatever wraps this bar (app/_layout.tsx animates it
+ * in a bar-sized view) — rendered in here, it would be clipped to the bar.
  */
-export function BottomNav() {
+export function BottomNav({
+  typeOpen,
+  setTypeOpen,
+}: {
+  typeOpen: boolean;
+  setTypeOpen: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
   const { t } = useI18n();
   const { state } = useStore();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const [typeOpen, setTypeOpen] = useState(false);
-
-  // An open sheet belongs to the route it was opened from; leaving closes it.
-  useEffect(() => {
-    setTypeOpen(false);
-  }, [pathname]);
 
   const isProvider = state.mode === 'provider';
   const signedIn = state.signedIn;
@@ -58,7 +62,8 @@ export function BottomNav() {
    * honest — it isn't one of the four places this bar goes.
    */
   const tripsTarget = isProvider ? '/provider/listings' : '/trips';
-  const accountTarget = isProvider ? '/(provider)/dashboard' : '/profile';
+  // Profile is one hub for both sides — its Traveller / Host switch reaches the dashboard.
+  const accountTarget = '/profile';
 
   // The sheet is the current context while it's open, so it owns the highlight
   // outright — otherwise Home and Categories would both read as selected.
@@ -66,7 +71,7 @@ export function BottomNav() {
 
   const homeActive = activeFor(['/(tourist)/home', '/home']);
   const tripsActive = activeFor([tripsTarget]);
-  const accountActive = activeFor(isProvider ? ['/(provider)/dashboard', '/dashboard'] : ['/profile']);
+  const accountActive = activeFor(['/profile', '/account', '/edit-profile']);
 
   const tint = (active: boolean) => (active ? colors.flag : colors.inkSoft);
 
@@ -80,8 +85,6 @@ export function BottomNav() {
 
   return (
     <>
-      <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
-
       <Container
         {...(containerProps as object)}
         style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}

@@ -17,7 +17,7 @@ import { colors, radius } from '@/theme';
  * Saving was already fully wired — the hearts worked, the ids synced from /favorites/ids, and
  * the profile row showed a live count — but there was nowhere to go and see them:
  * `listFavorites` was implemented and called from no screen, and the count had no tap handler.
- * Saving is one of the three things the ₹12 pass is sold on, so this is the screen that makes
+ * Saving is one of the three things the ₹1 pass is sold on, so this is the screen that makes
  * that claim true.
  */
 export default function SavedScreen() {

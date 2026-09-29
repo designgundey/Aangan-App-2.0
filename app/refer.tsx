@@ -1,41 +1,36 @@
 import * as Clipboard from 'expo-clipboard';
+import { Check, Gift, ShareNetwork, Star, Ticket, WhatsappLogo } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import {
-  Badge,
-  Monogram,
-  PrimaryButton,
-  Screen,
-  ScreenHeader,
-  Slab,
-  Tag,
-  Touch,
-  Txt,
-} from '@/components';
 import { isApiEnabled } from '@/api/client';
 import { getReferrals } from '@/api/endpoints';
-import { REFERRALS } from '@/data/content';
+import { Card, ProgressBar, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { REFERRAL_TIERS, tierFor, type ReferralTier } from '@/data/referralTiers';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
-/** 15 · REFER & EARN */
+/** WhatsApp's own green, for the one button that opens WhatsApp. */
+const WHATSAPP = '#1F8F6A';
+
+/**
+ * 15 · REFER AND EARN.
+ *
+ * The code and the friend count come from the server (`GET /api/users/me/referrals`), and the
+ * count decides which tier is shown as yours.
+ *
+ * The tiers and their rewards are display only for now (src/data/referralTiers.ts): the backend
+ * has no tiers, vouchers or redemption yet. "Ready to use" therefore shows its empty state rather
+ * than voucher cards whose "Use on a booking" button would do nothing.
+ */
 export default function ReferScreen() {
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, setReferrals } = useStore();
   const [copied, setCopied] = useState(false);
 
-  /**
-   * The code and the count both come from the server now.
-   *
-   * They used to be invented here: the code was `${firstName}-1D`, which two users named Asha
-   * share and which matched nothing server-side because referrals did not exist as a concept;
-   * the count came from client state that was always 0 against a backend; and the list below
-   * rendered two fictional people, one badged "+3 MO ✓" for a reward nobody had been paid.
-   */
   const live = isApiEnabled();
-  const [remote, setRemote] = useState<{ code: string; joined: number; rewardDays: number } | null>(null);
+  const [remote, setRemote] = useState<{ code: string; joined: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -44,22 +39,24 @@ export default function ReferScreen() {
     setFailed(false);
     getReferrals()
       .then((r) => {
-        if (!cancelled) setRemote({ code: r.code, joined: r.joined, rewardDays: r.reward_days });
+        if (cancelled) return;
+        setRemote({ code: r.code, joined: r.joined });
+        // Keep the profile's "N joined" in step with what this screen just read.
+        setReferrals(r.joined);
       })
-      // A failed fetch hides the code rather than showing one that would not work — which is
-      // exactly what happens against a server that predates the referrals endpoint.
+      // A failed fetch hides the code rather than showing one that would not work.
       .catch(() => {
         if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [live]);
+  }, [live, setReferrals]);
 
   const code = live ? remote?.code ?? '' : `${state.user.name.split(' ')[0].toUpperCase()}-1D`;
   const joined = live ? remote?.joined ?? 0 : state.referrals;
-  const months = Math.round((live ? remote?.rewardDays ?? 90 : 90) / 30);
-  const inviteText = `Join me on 1 Darjeeling — direct bookings with local homestays, jeeps and guides. Use my code ${code} and we both get +${months} months of pass free.`;
+  const { tier, next, progress } = tierFor(joined);
+  const inviteText = t('referInviteText', { code });
 
   const copy = async () => {
     if (!code) return;
@@ -69,6 +66,7 @@ export default function ReferScreen() {
   };
 
   const share = async (channel?: 'whatsapp') => {
+    if (!code) return;
     if (channel === 'whatsapp' && Platform.OS !== 'web') {
       const url = `whatsapp://send?text=${encodeURIComponent(inviteText)}`;
       const can = await Linking.canOpenURL(url).catch(() => false);
@@ -80,168 +78,355 @@ export default function ReferScreen() {
     try {
       await Share.share({ message: inviteText });
     } catch {
-      Alert.alert('Share', inviteText);
+      Alert.alert(t('referTitle'), inviteText);
     }
   };
 
+  const steps = [t('referStep1'), t('referStep2'), t('referStep3')];
+
   return (
-    <Screen tone="green">
-      <ScreenHeader tone="dark" />
+    <Screen>
+      <ScreenHeader title={t('referTitle')} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Tag label={t('referTag')} />
-
-        <Txt font="displayBlack" size={30} lineHeight={33} color={colors.cream} style={styles.title}>
-          {t('referTitle')}
-        </Txt>
-        <Txt size={13} lineHeight={20} color={colors.textOnDarkMuted} style={{ marginTop: 8 }}>
-          {t('referBodyPre')}{' '}
-          <Txt font="bodyBold" size={13} color={colors.lime}>
-            {t('referBodyBold')}
-          </Txt>{' '}
-          {t('referBodyPost')}
-        </Txt>
-
-        {code ? (
-          <View style={styles.codeBox}>
+        {/* Tier + code */}
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={[styles.heroBadge, { borderColor: tier.accent }]}>
+              <Star size={22} color={colors.gold} />
+            </View>
             <View style={{ flex: 1 }}>
-              <Slab size={10} color={colors.sage} letterSpacing={1.2}>
-                {t('yourCode')}
-              </Slab>
-              <Txt
-                font="displayBlack"
-                size={24}
-                color={colors.lime}
-                letterSpacing={1}
-                style={{ marginTop: 2 }}
-              >
-                {code}
+              <Txt font="bodyBold" size={10.5} color={colors.sage} style={{ letterSpacing: 1.4 }}>
+                {t('referYourTier')}
+              </Txt>
+              <Txt font="displayBlack" size={22} color={colors.cream} style={{ marginTop: 1 }}>
+                {tier.name}
               </Txt>
             </View>
-            <Touch accessibilityRole="button" onPress={copy} style={styles.copyBtn}>
-              <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
-                {copied ? t('copied') : t('copy')}
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt font="displayBlack" size={22} color={colors.cream}>
+                {joined}
               </Txt>
-            </Touch>
+              <Txt size={11} color={colors.textOnDarkFaint}>
+                {t('referRewardsUnlocked')}
+              </Txt>
+            </View>
           </View>
-        ) : (
-          /* No code means the server has not issued one — an older backend, or a failed fetch.
-             Saying so beats an empty box next to a Share button that would send "use my code ".*/
-          <View style={styles.codeBox}>
-            <Txt size={12.5} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
-              {failed ? t('referUnavailable') : t('referLoading')}
+
+          <View style={[styles.inlineBetween, { marginTop: 18 }]}>
+            <Txt size={12.5} color={colors.textOnDarkSoft}>
+              {next
+                ? t('referProgress', { joined, target: next.min })
+                : t('referProgressTop', { joined })}
+            </Txt>
+            <Txt size={12.5} color={colors.textOnDarkSoft}>
+              {next ? t('referNextTier', { name: next.name }) : t('referTopTier')}
             </Txt>
           </View>
-        )}
+          <View style={{ marginTop: 8 }}>
+            <ProgressBar value={progress} height={6} color={colors.gold} track="rgba(255,255,255,0.15)" />
+          </View>
 
-        <View style={styles.shareRow}>
-          {[
-            { key: 'wa', label: 'WhatsApp', action: () => share('whatsapp') },
-            { key: 'ig', label: 'Instagram', action: () => share() },
-            { key: 'more', label: t('more'), action: () => share() },
-          ].map((s) => (
-            <Touch
-              key={s.key}
-              accessibilityRole="button"
-              // Sharing without a code would send "use my code " with a hole in it. Every share
-              // path is gated on having one, not just the box that displays it.
-              disabled={!code}
-              onPress={s.action}
-              style={[styles.shareBtn, code ? null : styles.shareBtnDisabled]}
-            >
-              <Txt font="bodySemi" size={12} color={colors.cream} center>
-                {s.label}
+          <View style={styles.codeBox}>
+            {code ? (
+              <>
+                <Txt font="displayBold" size={17} color={colors.cream} style={{ flex: 1, letterSpacing: 1.6 }}>
+                  {code}
+                </Txt>
+                <Touch accessibilityRole="button" accessibilityLabel={t('copy')} onPress={copy} style={styles.copyBtn}>
+                  {copied ? <Check size={14} color={colors.cream} weight="bold" /> : null}
+                  <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                    {copied ? t('copied') : t('copy')}
+                  </Txt>
+                </Touch>
+              </>
+            ) : (
+              <Txt size={12.5} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
+                {failed ? t('referUnavailable') : t('referLoading')}
               </Txt>
-            </Touch>
+            )}
+          </View>
+        </View>
+
+        {/* Share */}
+        <View style={styles.shareRow}>
+          <Touch
+            accessibilityRole="button"
+            disabled={!code}
+            onPress={() => share('whatsapp')}
+            style={[styles.waBtn, !code && styles.disabled]}
+          >
+            <WhatsappLogo size={20} color={colors.cream} weight="bold" />
+            <Txt font="bodyBold" size={15} color={colors.cream}>
+              {t('referShareWhatsApp')}
+            </Txt>
+          </Touch>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('more')}
+            disabled={!code}
+            onPress={() => share()}
+            style={[styles.moreBtn, !code && styles.disabled]}
+          >
+            <ShareNetwork size={20} color={colors.ink} />
+          </Touch>
+        </View>
+
+        {/* Ready to use: no vouchers are issued yet, so this is always the empty state. */}
+        <SectionTitle>{t('referReadyTitle')}</SectionTitle>
+        <View style={styles.readyEmpty}>
+          <View style={styles.readyIcon}>
+            <Ticket size={20} color={colors.gold} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13.5}>
+              {t('referReadyEmptyTitle')}
+            </Txt>
+            <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+              {t('referReadyEmptyBody')}
+            </Txt>
+          </View>
+        </View>
+
+        {/* Tiers */}
+        <SectionTitle>{t('referTiersTitle')}</SectionTitle>
+        <View style={{ gap: 12 }}>
+          {REFERRAL_TIERS.map((item) => (
+            <TierCard
+              key={item.id}
+              tier={item}
+              current={item.id === tier.id}
+              reached={joined >= item.min}
+              hereLabel={t('referYouAreHere')}
+            />
           ))}
         </View>
 
-        <View style={styles.list}>
-          <Slab size={10}>
-            {t('yourReferrals')} · {joined} {t('joinedCount')}
-          </Slab>
-          {/* Who joined is not something the server exposes, and inventing two names to fill the
-              space is what this screen used to do. The count above is the honest version. */}
-          {(live ? [] : REFERRALS).map((r) => (
-            <View key={r.id} style={styles.listRow}>
-              <Monogram
-                letter={r.monogram}
-                size={32}
-                corner={12}
-                fontSize={12}
-                background={r.color}
-                color="#FFFFFF"
-              />
-              <Txt font="bodySemi" size={12.5} style={{ flex: 1 }}>
-                {r.name}
+        {/* How it works */}
+        <SectionTitle>{t('referHowTitle')}</SectionTitle>
+        <Card style={styles.steps}>
+          {steps.map((step, i) => (
+            <View key={step} style={styles.step}>
+              <View style={styles.stepNum}>
+                <Txt font="bodyBold" size={11.5} color={colors.green}>
+                  {i + 1}
+                </Txt>
+              </View>
+              <Txt size={13.5} lineHeight={19} style={{ flex: 1 }}>
+                {step}
               </Txt>
-              {r.status === 'rewarded' ? (
-                <Badge label="+3 MO ✓" />
-              ) : (
-                <Badge
-                  label="SIGNED UP ⏳"
-                  background={colors.orangeSoft}
-                  color={colors.orangeInk}
-                />
-              )}
             </View>
           ))}
+        </Card>
+
+        {/* Fine print */}
+        <View style={styles.fine}>
+          <Txt font="bodyBold" size={13.5}>
+            {t('referFineTitle')}
+          </Txt>
+          <Txt size={12} lineHeight={18} color={colors.textBody} style={{ marginTop: 6 }}>
+            {t('referFineBody')}
+          </Txt>
         </View>
-
-        <Txt size={11.5} lineHeight={17} color={colors.textOnDarkFaint} style={{ marginTop: 12 }}>
-          {t('referProviderNote')}
-        </Txt>
       </ScrollView>
-
-      <View style={styles.footer}>
-        <PrimaryButton
-          label={`${t('inviteWhatsApp')} →`}
-          background={colors.lime}
-          color={colors.limeInk}
-          disabled={!code}
-          onPress={() => share('whatsapp')}
-        />
-      </View>
     </Screen>
   );
 }
 
+function TierCard({
+  tier,
+  current,
+  reached,
+  hereLabel,
+}: {
+  tier: ReferralTier;
+  current: boolean;
+  reached: boolean;
+  hereLabel: string;
+}) {
+  return (
+    <View
+      style={[
+        styles.tier,
+        current && { backgroundColor: tier.tint, borderColor: `${tier.accent}55` },
+      ]}
+    >
+      <View style={styles.tierHead}>
+        <View style={[styles.tierIcon, { borderColor: tier.accent }]}>
+          <Star size={17} color={tier.accent} weight={reached ? 'fill' : 'regular'} />
+        </View>
+        <Txt font="displayBold" size={16} style={{ flexShrink: 1 }}>
+          {tier.name}
+        </Txt>
+        {current ? (
+          <View style={styles.herePill}>
+            <Txt font="bodyBold" size={10.5} color={colors.ink}>
+              {hereLabel}
+            </Txt>
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Txt size={12} color={colors.textMuted}>
+          {tier.range}
+        </Txt>
+      </View>
+
+      <View style={[styles.perFriend, { borderColor: `${tier.accent}88` }]}>
+        <Gift size={16} color={tier.accent} />
+        <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
+          {tier.perFriend}
+        </Txt>
+      </View>
+
+      <View style={{ marginTop: 10, gap: 5 }}>
+        {tier.perks.map((perk) => (
+          <View key={perk} style={styles.perk}>
+            <View style={[styles.dot, { backgroundColor: tier.accent }]} />
+            <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ flex: 1 }}>
+              {perk}
+            </Txt>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
+      {children}
+    </Txt>
+  );
+}
+
 const styles = StyleSheet.create({
-  shareBtnDisabled: { opacity: 0.4 },
-  content: { paddingHorizontal: 26, paddingTop: 16, paddingBottom: 16 },
-  title: { marginTop: 12, letterSpacing: -0.6 },
+  content: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 48 },
+  inlineBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+
+  hero: { backgroundColor: colors.ink, borderRadius: radius.panel, padding: 18 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   codeBox: {
-    marginTop: 18,
-    backgroundColor: 'rgba(244,241,231,0.1)',
+    marginTop: 16,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: 'rgba(198,232,107,0.5)',
-    borderRadius: radius.cardSm,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: radius.card,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    minHeight: 56,
   },
   copyBtn: {
-    backgroundColor: colors.lime,
-    borderRadius: radius.chip,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-  },
-  shareRow: { flexDirection: 'row', gap: 9, marginTop: 12 },
-  shareBtn: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.onDarkFillStrong,
-    borderRadius: radius.tile,
-    paddingVertical: 11,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  list: {
-    marginTop: 18,
-    backgroundColor: colors.bg,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+
+  shareRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  waBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: WHATSAPP,
+    borderRadius: radius.pill,
+    paddingVertical: 15,
   },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  footer: { paddingHorizontal: 26, paddingBottom: 30, paddingTop: 8 },
+  moreBtn: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: { opacity: 0.4 },
+
+  sectionTitle: { marginTop: 22, marginBottom: 8, marginLeft: 2 },
+
+  readyEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FDF8EC',
+    borderWidth: 1,
+    borderColor: '#F1E4C3',
+    borderRadius: radius.card,
+    padding: 14,
+  },
+  readyIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  tier: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: 16,
+  },
+  tierHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tierIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  herePill: {
+    backgroundColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  perFriend: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  perk: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  dot: { width: 5, height: 5, borderRadius: 3, marginTop: 7 },
+
+  steps: { paddingHorizontal: 14, paddingVertical: 6 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+  stepNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  fine: { marginTop: 22, backgroundColor: colors.mist, borderRadius: radius.card, padding: 16 },
 });
