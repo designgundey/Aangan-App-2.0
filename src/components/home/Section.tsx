@@ -1,0 +1,54 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { useI18n } from '@/i18n';
+import { colors } from '@/theme';
+
+import { Txt } from '../Txt';
+
+/**
+ * The site's section header: a red eyebrow over a heavy title, with a "See all"
+ * link pushed to the right.
+ */
+export function SectionHead({
+  eyebrow,
+  title,
+  seeAll,
+}: {
+  eyebrow: string;
+  title: string;
+  /** Route for the "See all" link. Omitted, the link is not rendered. */
+  seeAll?: string;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <View style={styles.row}>
+      <View style={{ flex: 1 }}>
+        <Txt font="displayBlack" size={11} color={colors.flag} style={styles.eyebrow}>
+          {eyebrow.toUpperCase()}
+        </Txt>
+        <Txt font="displayBlack" size={26} color={colors.ink} style={{ marginTop: 2 }}>
+          {title}
+        </Txt>
+      </View>
+      {seeAll ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push(seeAll as never)}
+          style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
+        >
+          <Txt font="bodyBold" size={14} color={colors.pine}>
+            {t('homeSeeAll')} →
+          </Txt>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginBottom: 16 },
+  eyebrow: { letterSpacing: 1.6 },
+});

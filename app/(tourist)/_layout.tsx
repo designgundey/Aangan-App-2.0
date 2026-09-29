@@ -1,46 +1,32 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 import React from 'react';
 
-import { AppTabBar, type TabItem } from '@/components';
-import { useI18n } from '@/i18n';
-import { colors, useLayout } from '@/theme';
+import { colors } from '@/theme';
 
 /**
- * Tourist navigation. On a phone this is the design's five-destination bottom
- * `.nav`; from the tablet breakpoint up the tab bar is dropped and the same
- * destinations are served by the persistent site header in the root layout.
+ * Tourist routes.
  *
- * Trips, Notifications and Profile are reached from the header row on Home
- * (the design swaps them into the nav per-screen, which a real tab bar can't
- * do) — and from the site header directly on wide screens.
+ * This was a five-destination `Tabs` navigator (Home / Stays / Rides / Nature /
+ * Culture). The site has no such tabs: below `lg` it navigates with a four-slot
+ * bar whose third slot opens a category sheet rather than going anywhere, and
+ * whose other slots point at routes outside this group. None of that fits a tab
+ * navigator, so the bar now lives beside the root `Stack` in app/_layout.tsx and
+ * this group is a plain stack.
+ *
+ * Stays, Rides, Nature and Culture are gone as destinations — the site reaches
+ * the same listings through one generic category screen, which the sheet links
+ * to.
  */
 export default function TouristLayout() {
-  const { t } = useI18n();
-  const { isWide } = useLayout();
-
-  const items: TabItem[] = [
-    { name: 'home', icon: '⌂', label: t('navHome') },
-    { name: 'stays', icon: '🏠', label: t('navStays') },
-    { name: 'rides', icon: '🚕', label: t('navRides') },
-    { name: 'nature', icon: '🌿', label: t('navNature') },
-    { name: 'culture', icon: '▦', label: t('navCulture') },
-  ];
-
   return (
-    <Tabs
+    <Stack
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: colors.bg },
-      }}
-      tabBar={(props) => {
-        if (isWide) return null;
-        const active = props.state.routes[props.state.index]?.name;
-        return <AppTabBar {...props} items={items} dark={active === 'nature'} />;
+        contentStyle: { backgroundColor: colors.bg },
+        animation: 'slide_from_right',
       }}
     >
-      {items.map((item) => (
-        <Tabs.Screen key={item.name} name={item.name} options={{ title: item.label }} />
-      ))}
-    </Tabs>
+      <Stack.Screen name="home" options={{ animation: 'fade' }} />
+    </Stack>
   );
 }

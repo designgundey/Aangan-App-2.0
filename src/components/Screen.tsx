@@ -3,7 +3,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, contentMax, useLayout } from '@/theme';
+import { bottomNavH, colors, contentMax, useLayout } from '@/theme';
 
 type Tone = 'light' | 'green' | 'ink';
 
@@ -75,18 +75,23 @@ export function Container({
  * Scrollable body with the design's gutter and tab-bar-safe padding. On wide
  * viewports the content column is centred and capped rather than stretched.
  */
-export function Body({
-  children,
-  style,
-  contentContainerStyle,
-  padded = true,
-  bottomPad = 24,
-  max = contentMax,
-  ...rest
-}: ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }) {
+export const Body = React.forwardRef<
+  ScrollView,
+  ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }
+>(function Body(
+  { children, style, contentContainerStyle, padded = true, bottomPad = 24, max = contentMax, ...rest },
+  ref,
+) {
   const { gutter, isWide } = useLayout();
+  const insets = useSafeAreaInsets();
+  // The bottom nav is an overlay, not a tab bar, so it insets nothing on its
+  // own — every scrolling body has to clear it itself. Wide screens use the
+  // site header instead and need no allowance, as the site's
+  // `pb-[var(--bottom-nav-h)] lg:pb-0` does.
+  const navPad = isWide ? 0 : bottomNavH + Math.max(insets.bottom, 10);
   return (
     <ScrollView
+      ref={ref}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       {...rest}
@@ -96,7 +101,7 @@ export function Body({
         // the window edge, the way a website behaves.
         isWide ? styles.wideContent : null,
         padded ? { paddingHorizontal: gutter } : null,
-        { paddingBottom: bottomPad },
+        { paddingBottom: bottomPad + navPad },
         isWide ? { maxWidth: max + (padded ? gutter * 2 : 0) } : null,
         contentContainerStyle,
       ]}
@@ -104,7 +109,7 @@ export function Body({
       {children}
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

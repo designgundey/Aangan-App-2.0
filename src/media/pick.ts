@@ -28,6 +28,21 @@ export class PickCancelled extends Error {
   }
 }
 
+/**
+ * The image type a base64 payload really is, from its leading bytes, or null if unrecognised.
+ * These are the same magic numbers the backend checks in lib/imageUpload.ts, read in their
+ * base64 spelling so nothing has to be decoded.
+ */
+export function sniffImageType(base64: string): string | null {
+  if (base64.startsWith('/9j/')) return 'image/jpeg'; // FF D8 FF
+  if (base64.startsWith('iVBORw0KGgo')) return 'image/png'; // 89 50 4E 47 0D 0A 1A 0A
+  if (base64.startsWith('R0lGODdh') || base64.startsWith('R0lGODlh')) return 'image/gif'; // GIF87a / GIF89a
+  // RIFF....WEBP. "W" shares a base64 group with a size byte, but bytes 9-11 ("EBP") are a whole
+  // group of their own: base64 characters 12-15, "RUJQ".
+  if (base64.startsWith('UklGR') && base64.slice(12, 16) === 'RUJQ') return 'image/webp';
+  return null;
+}
+
 /** Roughly how many bytes a base64 payload decodes to, without decoding it. */
 function decodedBytes(base64: string): number {
   const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
@@ -41,7 +56,7 @@ function decodedBytes(base64: string): number {
  * several times the server's limit, and base64 inflates it by another third. Shrinking before
  * encoding is what keeps a listing photo from failing on a 4G connection.
  */
-export async function pickImage(): Promise<PickedFile> {
+export async function pickImage(options: { aspect?: [number, number] } = {}): Promise<PickedFile> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     throw new Error('aangan needs access to your photos to upload one.');
@@ -52,6 +67,8 @@ export async function pickImage(): Promise<PickedFile> {
     quality: 0.7,
     base64: true,
     allowsEditing: true,
+    // Android's cropper is free-form unless told otherwise; a profile photo wants a square.
+    aspect: options.aspect,
     exif: false,
   });
 
@@ -62,9 +79,11 @@ export async function pickImage(): Promise<PickedFile> {
     throw new Error('That photo could not be read. Try another one.');
   }
 
-  // The picker reports the real type; trusting the extension is how a .png that is actually a
-  // .heic gets rejected by the server with a confusing message.
-  const mime = asset.mimeType || 'image/jpeg';
+  // The type comes from the bytes themselves. Neither the extension nor the picker's own report
+  // can be trusted: after the Android crop step the picker hands back a re-encoded JPEG while
+  // still reporting the source file's type, and the server — which checks the bytes against the
+  // declared type — rejects the mismatch as "not a valid image".
+  const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
   const bytes = decodedBytes(asset.base64);
   if (bytes > MAX_UPLOAD_BYTES) {
     throw new Error('That photo is over 5 MB. Choose a smaller one.');

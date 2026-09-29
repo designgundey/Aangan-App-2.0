@@ -81,7 +81,7 @@ export class ApiError extends Error {
     return this.status === 409;
   }
   /**
-   * The annual ₹12 support fee has not been paid, so this action is refused. The server keys it
+   * The ₹1 aangan pass has not been paid, so this action is refused. The server keys it
    * on `code`, not the sentence, because the sentence is user-facing copy and will change.
    */
   get isSupportRequired(): boolean {

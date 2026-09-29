@@ -1,0 +1,85 @@
+import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+
+import { updateProfile, uploadListingImage } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
+
+import { PickCancelled, pickImage } from './pick';
+
+/**
+ * Adding, changing and removing the profile photo.
+ *
+ * The image goes through the same authenticated upload as listing photos
+ * (`POST /api/listings/upload`, open to any signed-in user), which files it in the public bucket
+ * and answers with its URL; that URL is then written to the account with `PATCH /api/users/me`.
+ * On the no-server demo there is no account to write to, so the photo lives on the device.
+ */
+export function useProfilePhoto() {
+  const { t } = useI18n();
+  const { state, setUser, refreshUser, usingApi } = useStore();
+  const [busy, setBusy] = useState(false);
+
+  const live = usingApi && state.signedIn;
+  const hasPhoto = !!state.user.avatar;
+
+  const fail = useCallback((err: unknown) => {
+    Alert.alert(t('profilePhotoChange'), (err as Error)?.message || 'Something went wrong. Try again.');
+  }, [t]);
+
+  const choose = useCallback(async () => {
+    let picked;
+    try {
+      picked = await pickImage({ aspect: [1, 1] });
+    } catch (err) {
+      if (!(err instanceof PickCancelled)) fail(err);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (live) {
+        const url = await uploadListingImage(picked.dataUrl, picked.filename);
+        await updateProfile({ avatar: url });
+        await refreshUser();
+      } else {
+        setUser({ avatar: picked.dataUrl });
+      }
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  }, [live, refreshUser, setUser, fail]);
+
+  const remove = useCallback(async () => {
+    setBusy(true);
+    try {
+      if (live) {
+        await updateProfile({ avatar: null });
+        await refreshUser();
+      } else {
+        setUser({ avatar: null });
+      }
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  }, [live, refreshUser, setUser, fail]);
+
+  /** With no photo yet there is nothing to remove, so go straight to the library. */
+  const edit = useCallback(() => {
+    if (busy) return;
+    if (!hasPhoto) {
+      void choose();
+      return;
+    }
+    Alert.alert(t('profilePhotoChange'), undefined, [
+      { text: t('photoChoose'), onPress: () => void choose() },
+      { text: t('photoRemove'), style: 'destructive', onPress: () => void remove() },
+      { text: t('cancel'), style: 'cancel' },
+    ]);
+  }, [busy, hasPhoto, choose, remove, t]);
+
+  return { edit, choose, busy };
+}

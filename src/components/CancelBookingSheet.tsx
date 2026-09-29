@@ -14,11 +14,11 @@ import { PrimaryButton, SecondaryButton } from './ui';
  *
  * This used to open on an itemised refund quote — amount paid, cancellation charge, "you get
  * back ₹3,825", "refunded in 5–7 working days" — computed on the device from a fare the device
- * had invented. The platform never held that money. It takes a ₹1 convenience fee for the
- * introduction; everything else is settled between the traveller and the provider.
+ * had invented. The platform never held that money: booking is free, and everything else is
+ * settled between the traveller and the provider.
  *
- * So the sheet now says the true thing, which is shorter: the host will be told, the ₹1 is not
- * returned, and anything already agreed with the host is theirs to sort out. The cancellation is
+ * So the sheet now says the true thing, which is shorter: the host will be told, there is no
+ * booking fee to refund, and anything already agreed with the host is theirs to sort out. The cancellation is
  * awaited, and a server that refuses is reported rather than swallowed.
  */
 export function CancelBookingSheet({

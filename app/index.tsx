@@ -1,104 +1,86 @@
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useState } from 'react';
+import { ImageBackground, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Logo, Screen, Txt } from '@/components';
+import { SplashWordmark } from '@/components/SplashWordmark';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
 
-/** 0A · SPLASH — holds while state hydrates, then routes by onboarding status. */
+/** The website's splash green (frontend/index.html, #app-splash). */
+const SPLASH_GREEN = '#2C5E3B';
+/** A beat on the finished wordmark before moving on, so the drawing reads as complete. */
+const HOLD_MS = 250;
+
+/**
+ * 0A · SPLASH — the website's loading animation: the hand-drawn "aangan" wordmark writes itself
+ * across the tea-garden photo on the brand green (frontend/index.html, #app-splash).
+ *
+ * The native launch screen (app.json, expo-splash-screen) is plain brand green with no logo, so
+ * the hand-off from it to this screen is seamless: the photo and the drawing simply begin.
+ *
+ * It holds until the drawing has finished and the stored state has loaded, then routes by
+ * onboarding status, the same destinations as before.
+ */
 export default function Splash() {
   const router = useRouter();
-  const { t, ready } = useI18n();
+  const { ready } = useI18n();
   const { state } = useStore();
+  const { width, height } = useWindowDimensions();
+  const [drawn, setDrawn] = useState(false);
+  const [photoReady, setPhotoReady] = useState(false);
+  const [launchGone, setLaunchGone] = useState(false);
 
-  const fade = useRef(new Animated.Value(0)).current;
-  const rise = useRef(new Animated.Value(14)).current;
+  // The root layout hides the native launch screen once fonts load; asking again here is how this
+  // screen learns when it has actually gone, so the drawing starts where the user can see it. A
+  // second call rejects harmlessly if it had already been hidden.
+  useEffect(() => {
+    SplashScreen.hideAsync()
+      .catch(() => {})
+      .finally(() => setLaunchGone(true));
+  }, []);
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fade, {
-        toValue: 1,
-        duration: 520,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(rise, {
-        toValue: 0,
-        duration: 620,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fade, rise]);
-
-  useEffect(() => {
-    if (!ready || !state.hydrated) return;
+    if (!drawn || !ready || !state.hydrated) return;
+    // Straight on, with no fade of our own: the stack cross-fades this route (app/_layout.tsx),
+    // and it keeps the photo up until the next screen has drawn. Fading here first left a bare
+    // green screen for the second or two the home feed takes to build.
     const timer = setTimeout(() => {
       if (state.user.onboarded) {
         router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
       } else {
-        router.replace('/(onboarding)/language');
+        router.replace('/(onboarding)/login');
       }
-    }, 900);
+    }, HOLD_MS);
     return () => clearTimeout(timer);
-  }, [ready, state.hydrated, state.user.onboarded, state.mode, router]);
+  }, [drawn, ready, state.hydrated, state.user.onboarded, state.mode, router]);
+
+  // The site: `width: 55vw; max-width: 280px`, sitting 16vh from the top.
+  const wordmarkWidth = Math.min(width * 0.55, 280);
 
   return (
-    <Screen tone="ink" edges="none">
-      <View style={styles.center}>
-        <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
-          <Logo size={96} label="aangan" style={styles.mark} />
-          <Txt font="displayBlack" size={34} color={colors.cream} center style={styles.wordmark}>
-            aangan
-          </Txt>
-          <Txt size={11} color={colors.sage} center style={{ marginTop: 4, letterSpacing: 0.7 }}>
-            By studio 1947
-          </Txt>
-          <Txt size={14} color={colors.sage} center style={{ marginTop: 6 }}>
-            {t('tagline')}
-          </Txt>
-        </Animated.View>
-
-        <View style={styles.dots}>
-          <View style={[styles.dot, { backgroundColor: colors.lime }]} />
-          <View style={styles.dot} />
-          <View style={styles.dot} />
-        </View>
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <View style={StyleSheet.absoluteFill}>
+        <ImageBackground
+          source={require('../assets/splash-bg.webp')}
+          resizeMode="cover"
+          style={[styles.bg, { paddingTop: height * 0.16 }]}
+          onLoadEnd={() => setPhotoReady(true)}
+        >
+          <SplashWordmark
+            width={wordmarkWidth}
+            play={photoReady && launchGone}
+            onDrawn={() => setDrawn(true)}
+          />
+        </ImageBackground>
       </View>
-
-      <Txt mono size={10} color="#5D6B5F" letterSpacing={1.4} center style={styles.footer}>
-        {t('madeInHills')} 🏔
-      </Txt>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  mark: {
-    width: 84,
-    height: 84,
-    borderRadius: 28,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    transform: [{ rotate: '-4deg' }],
-    shadowColor: colors.lime,
-    shadowOpacity: 0.25,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
-  },
-  wordmark: { marginTop: 22, letterSpacing: -0.7 },
-  dots: { flexDirection: 'row', gap: 6, marginTop: 36 },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: 'rgba(244,241,231,0.3)',
-  },
-  footer: { paddingBottom: 40 },
+  root: { flex: 1, backgroundColor: SPLASH_GREEN },
+  bg: { flex: 1, alignItems: 'center', backgroundColor: SPLASH_GREEN },
 });

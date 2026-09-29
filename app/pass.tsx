@@ -8,7 +8,7 @@ import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
-/** 08 · TOURIST PASS — ₹12/YEAR */
+/** 08 · TOURIST PASS — ₹1, FOR LIFE */
 export default function PassScreen() {
   const router = useRouter();
   const { t } = useI18n();
@@ -26,6 +26,13 @@ export default function PassScreen() {
     else if (router.canGoBack()) router.back();
     else router.replace('/(tourist)/home');
   };
+
+  // Nothing to buy for someone who already has it for life, or who is exempt (an admin, or a
+  // host whose ₹1 registration settled). Free time from a referral is not the same thing: that
+  // guest can still buy the lifetime pass, so the button stays live for them.
+  const exempt =
+    state.user.role === 'admin' || (state.user.role === 'provider' && state.user.providerPaid);
+  const owned = state.passLifetime || exempt;
 
   const onBuy = async () => {
     setError(null);
@@ -75,9 +82,10 @@ export default function PassScreen() {
               {t('passName')}
             </Txt>
             <Txt font="displayBlack" size={26} color={colors.lime}>
-              ₹12
+              {t('passPrice')}
               <Txt font="bodySemi" size={12} color={colors.textOnDarkMuted}>
-                /year
+                {' '}
+                {t('passPriceUnit')}
               </Txt>
             </Txt>
           </View>
@@ -103,17 +111,19 @@ export default function PassScreen() {
           </Txt>
         ) : null}
         <PrimaryButton
-          label={state.hasPass ? t('passActiveCta') : busy ? t('passBuying') : t('passCta')}
+          label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passCta')}
           background={colors.lime}
           color={colors.limeInk}
           haptic="success"
-          disabled={state.hasPass || busy}
+          disabled={owned || busy}
           onPress={onBuy}
         />
         <Txt size={12} color={colors.textOnDarkFaint} center style={{ marginTop: 10 }}>
-          {state.hasPass && state.passUntil
-            ? `${t('passActiveUntil')} ${state.passUntil}`
-            : t('passBrowseFree')}
+          {state.passLifetime
+            ? t('passLifetimeFooter')
+            : state.hasPass && state.passUntil
+              ? t('passLimitedTitle', { date: state.passUntil })
+              : t('passBrowseFree')}
         </Txt>
       </View>
     </Screen>

@@ -1,11 +1,13 @@
 export { Txt, Slab } from './Txt';
 export type { TxtProps, FontToken } from './Txt';
 export { Logo } from './Logo';
+export { Wordmark } from './Wordmark';
 export { Placeholder } from './Placeholder';
 export { Photo } from './Photo';
+export { Avatar } from './Avatar';
 export { Screen, Body, Container } from './Screen';
-export { AppTabBar } from './TabBar';
-export type { TabItem } from './TabBar';
+export { BottomNav } from './BottomNav';
+export { CategorySheet } from './CategorySheet';
 export { TopNav, SiteHeader } from './TopNav';
 export type { NavLink } from './TopNav';
 export {

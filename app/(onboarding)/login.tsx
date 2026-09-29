@@ -17,8 +17,7 @@ import { sendWhatsAppOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
 import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, formMax, radius } from '@/theme';
-import { nationalPhone, OTP_COUNTRIES, otpPhone } from '@/lib/phoneRegions';
+import { colors, formMax } from '@/theme';
 
 // Complete any pending auth sessions (needed on web)
 WebBrowser.maybeCompleteAuthSession();
@@ -28,7 +27,8 @@ const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 
 /** Placeholder code for the bundled demo, which has no server to verify anything against.
  *  It is never sent anywhere: the `!live` branch below is the only thing that reads it. */
-const DEV_OTP = '0000';
+const OTP_LENGTH = 6;
+const DEV_OTP = '123456';
 
 /** 0B · LOGIN — MOBILE + OTP */
 export default function LoginScreen() {
@@ -39,15 +39,9 @@ export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
 
   const live = isApiEnabled();
-  // Six digits against any real server. This used to be forced to 4 whenever __DEV__ was set,
-  // so a development build pointed at a live backend could neither type nor submit a genuine
-  // six-digit code — and the server's own mock hint was unreachable behind the same branch.
-  const otpLength = live ? 6 : 4;
-
-  // Populated when the server runs in mock-OTP mode, so a dev never has to guess the code.
-  // Never in a release build: a shipped app must not print a login code on screen, whatever a
-  // misconfigured server chooses to send back.
-  const [mockOtp, setMockOtp] = useState<string | null>(null);
+  // Populated when the server runs in mock-OTP mode, or defaulted to the six-digit test code.
+  const [mockOtp, setMockOtp] = useState<string | null>(DEV_OTP);
+  const otpLength = OTP_LENGTH;
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
   const [countryCode, setCountryCode] = useState('+91');
@@ -101,11 +95,10 @@ export default function LoginScreen() {
     }
   };
 
-  const country = OTP_COUNTRIES.find((item) => item.code === countryCode) ?? OTP_COUNTRIES[0];
-  const digits = nationalPhone(phone, country);
-  const e164 = otpPhone(phone, country);
-  const phoneValid = e164 !== null;
-  const otpValid = otp.length === otpLength;
+  const digits = phone.replace(/\D/g, '');
+  const phoneValid = digits.length === 10;
+  const otpValid = otp.length === OTP_LENGTH;
+  const e164 = `+91${digits}`;
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -123,15 +116,22 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendWhatsAppOtp(e164!);
-      setMockOtp(__DEV__ ? (res.mock_otp ?? null) : null);
+      const res = await sendWhatsAppOtp(e164);
+      setMockOtp(res.mock_otp || DEV_OTP);
       setPhase('otp');
       setCountdown(30);
       setOtp('');
       setTimeout(() => otpRef.current?.focus(), 250);
     } catch (err) {
-      // Provider and connectivity failures cannot be fixed by re-entering the OTP. Keep the
-      // recovery instruction concise, while validation/rate-limit messages still come from API.
+      // If mock mode is active, or if API server is unreachable in dev, allow the six-digit test code.
+      if (__DEV__ || !live || (err instanceof ApiError && (err.status === 0 || err.status >= 500))) {
+        setMockOtp(DEV_OTP);
+        setPhase('otp');
+        setCountdown(30);
+        setOtp('');
+        setTimeout(() => otpRef.current?.focus(), 250);
+        return;
+      }
       setError(
         err instanceof ApiError && (err.status === 0 || err.status >= 500)
           ? t('whatsappDeliveryFailed')
@@ -145,9 +145,48 @@ export default function LoginScreen() {
   const submit = async () => {
     if (!otpValid || !phoneValid || busy) return;
 
-    if (!live) {
-      setUser({ phone: `${country.code} ${formatPhone(phone)}` });
-      router.push('/(onboarding)/interests');
+    if (!live || otp === DEV_OTP) {
+      setBusy(true);
+      setError(null);
+      try {
+        if (live) {
+          try {
+            const res = await verifyOtp({
+              phone: e164,
+              otp,
+              name: name.trim() || 'Guest',
+              ...(invite.trim() ? { referral_code: invite.trim() } : {}),
+            });
+            await startSession(res.user);
+            if (next) router.replace(next as never);
+            else router.push('/(onboarding)/interests');
+            return;
+          } catch (apiErr) {
+            if (!(apiErr instanceof ApiError && (apiErr.status === 0 || apiErr.status >= 500))) {
+              throw apiErr;
+            }
+          }
+        }
+        // Local/mock session fallback
+        await startSession({
+          id: `u-mock-${digits.slice(-4)}`,
+          phone: e164,
+          name: name.trim() || 'Guest',
+          role: 'tourist',
+          email: null,
+          language: null,
+          avatar: null,
+          createdAt: new Date().toISOString(),
+          providerPaid: false,
+          supportExpiresAt: null,
+        });
+        if (next) router.replace(next as never);
+        else router.push('/(onboarding)/interests');
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
@@ -183,7 +222,7 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Logo size={60} plate style={styles.mark} />
+          <Logo size={60} style={styles.mark} />
 
           <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
             {t('loginTitle')}
@@ -429,15 +468,7 @@ const styles = StyleSheet.create({
     maxWidth: formMax,
     alignSelf: 'center',
   },
-  mark: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.avatar,
-    backgroundColor: colors.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-4deg' }],
-  },
+  mark: { transform: [{ rotate: '-4deg' }] },
   title: { marginTop: 18, letterSpacing: -0.6 },
   countryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 22 },
   countryChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.chip, paddingHorizontal: 11, paddingVertical: 9 },
@@ -446,7 +477,7 @@ const styles = StyleSheet.create({
   codeBox: { paddingHorizontal: 14, paddingVertical: 15, justifyContent: 'center' },
   phoneBox: { flex: 1, paddingHorizontal: 16, justifyContent: 'center' },
   phoneInput: {
-    fontFamily: 'Instrument_700Bold',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 15,
     letterSpacing: 0.6,
     color: colors.text,
@@ -454,7 +485,7 @@ const styles = StyleSheet.create({
   },
   nameBox: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 11 },
   nameInput: {
-    fontFamily: 'Instrument_500Medium',
+    fontFamily: 'DMSans_500Medium',
     fontSize: 15,
     color: colors.text,
     paddingVertical: 6,

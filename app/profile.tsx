@@ -1,424 +1,752 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-
 import {
-  Body,
-  Card,
-  Monogram,
-  Placeholder,
-  Screen,
-  ScreenHeader,
-  Slab,
-  Touch,
-  Txt,
-} from '@/components';
-import { LANGUAGES, LANGUAGE_META, useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
-import { colors, fontFor, fonts, gutter, radius } from '@/theme';
+  ArrowRight,
+  Bell,
+  CalendarBlank,
+  Camera,
+  CaretRight,
+  ChartLineUp,
+  FileText,
+  Gift,
+  Heart,
+  Lock,
+  PencilSimple,
+  Plus,
+  Scroll,
+  ShieldCheck,
+  SignOut,
+  Storefront,
+  Ticket,
+  type IconProps,
+} from 'phosphor-react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-/** 14 · TOURIST PROFILE */
+import { Avatar, Body, Card, ProgressBar, Screen, Touch, Txt } from '@/components';
+import { useI18n } from '@/i18n';
+import { formatPassExpiry } from '@/api/support';
+import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
+import { PaymentCancelled } from '@/payments/razorpay';
+import { useProfilePhoto } from '@/media/useProfilePhoto';
+import { useStore } from '@/state/store';
+import { colors, radius } from '@/theme';
+
+/**
+ * 14 · PROFILE.
+ *
+ * One account hub for both sides of the app. A traveller sees their pass, saved places and
+ * settings; someone who has registered a business also gets a Traveller / Host switch, and the
+ * Host side gathers their listings, bookings and plan. The switch is the app's `mode`, so it also
+ * flips the bottom bar's second slot between My trips and My listings.
+ *
+ * Only rows with a working destination are shown. The design concept also has saved travellers,
+ * invoices, an emergency contact, WhatsApp support, earnings and reviews; none of those exist yet,
+ * and a row that opens nothing is worse than no row.
+ */
 export default function ProfileScreen() {
   const router = useRouter();
-  const { t, lang, setLang } = useI18n();
-  const { state, setMode, signOut, deleteAccount, usingApi } = useStore();
-  const [langOpen, setLangOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { t } = useI18n();
+  const { state, setMode, signOut, usingApi } = useStore();
+  const photo = useProfilePhoto();
+  const [signingOut, setSigningOut] = useState(false);
 
-  const confirmedTrips = state.bookings.filter(
-    (b) => b.status === 'confirmed' || b.status === 'ticket'
-  ).length;
-
-  const rows: { key: string; label: string; value: string; tone?: string }[] = [
-    {
-      key: 'refer',
-      label: t('rowRefer'),
-      value: `${state.referrals} ${t('joined')} ›`,
-      tone: colors.orange,
-    },
-    { key: 'lang', label: t('rowLanguage'), value: `${LANGUAGE_META[lang].nativeName} ›`, tone: colors.green },
-    // The count is the account's, not a number typed into the mock.
-    { key: 'saved', label: t('rowSaved'), value: `${state.savedIds.length} ›` },
-    { key: 'legal', label: t('legalTitle'), value: '›' },
-  ];
+  // On the no-server demo there is no account to sign into, so the demo persona stands in.
+  const identified = !usingApi || state.signedIn;
+  const isHost = !!state.provider && state.mode === 'provider';
 
   const onSignOut = async () => {
-    setBusy(true);
+    setSigningOut(true);
     try {
       await signOut();
       router.replace('/(tourist)/home');
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const onDelete = async () => {
-    setBusy(true);
-    try {
-      await deleteAccount();
-      setConfirmDelete(false);
-      router.replace('/(tourist)/home');
-    } finally {
-      setBusy(false);
+      setSigningOut(false);
     }
   };
 
   return (
     <Screen>
-      <ScreenHeader />
-      <Body bottomPad={34} contentContainerStyle={{ paddingTop: 6 }}>
-        {/*
-          Signed out, there is no identity to show — so the row offers the way in rather than
-          inventing a name. Editing is hidden for the same reason: there is nothing to edit yet.
-        */}
-        {usingApi && !state.signedIn ? (
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel={t('signIn')}
-            onPress={() => router.push('/(onboarding)/login?next=%2Fprofile')}
-          >
-            <View style={styles.identity}>
-              <Monogram letter="?" size={62} corner={22} fontSize={24} />
-              <View style={{ flex: 1 }}>
-                <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
-                  {t('notSignedIn')}
-                </Txt>
-                <Txt size={12} color={colors.textMuted}>
-                  {t('signInPrompt')}
-                </Txt>
-              </View>
-              <Txt font="bodyBold" size={13} color={colors.green}>
-                {t('signIn')}
-              </Txt>
-            </View>
-          </Touch>
-        ) : (
-          <View style={styles.identity}>
-            <Monogram letter={state.user.monogram} size={62} corner={22} fontSize={24} />
-            <View style={{ flex: 1 }}>
-              <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
-                {state.user.name}
-              </Txt>
-              <Txt size={12} color={colors.textMuted}>
-                {[state.user.phone, state.user.city].filter(Boolean).join(' · ')}
-              </Txt>
-            </View>
-            <Touch
-              accessibilityRole="button"
-              accessibilityLabel={t('editProfile')}
-              onPress={() => router.push('/edit-profile')}
-            >
-              <Txt size={16} color={colors.textFaint}>
-                ✎
-              </Txt>
-            </Touch>
-          </View>
-        )}
-
-        {/* Pass card */}
-        <Touch accessibilityRole="button" onPress={() => router.push('/pass')}>
-          <View style={styles.passCard}>
-            <View style={{ flex: 1 }}>
-              <Slab color={colors.sage} letterSpacing={1}>
-                {state.hasPass ? t('passActive') : t('passInactive')}
-              </Slab>
-              {state.hasPass ? (
-                <>
-                  <Txt font="displayBlack" size={16} color={colors.lime} style={{ marginTop: 4 }}>
-                    {t('memberTill')} {state.passUntil}
-                  </Txt>
-                  {/* "+3 months from referrals" used to sit here on every pass, for the same
-                      reason the literal "5" trips did below: nothing counts referrals. There is
-                      no referral logic in the backend at all, `state.referrals` is always 0
-                      against a server, and the expiry above is exactly one year out — so the
-                      bonus was announced on a pass that had never received one, two rows above
-                      a "Refer & earn · 0 joined" that said so. */}
-                  <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
-                    {t('passPerYear')}
-                  </Txt>
-                </>
-              ) : (
-                <>
-                  <Txt font="displayBlack" size={16} color={colors.lime} style={{ marginTop: 4 }}>
-                    {t('passGetIt')}
-                  </Txt>
-                  <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
-                    {t('passBrowseFree')}
-                  </Txt>
-                </>
-              )}
-            </View>
-            {state.hasPass ? <Placeholder label="QR" width={52} height={52} radius={12} /> : null}
-          </View>
-        </Touch>
-
-        <View style={styles.stats}>
-          {/* Trips is real. The other two were the literals "5" and "★ 5.0" on every profile,
-              sitting beside it and borrowing its credibility. Nothing counts reviews or rates a
-              traveller yet, so there is nothing honest to show. */}
-          <Stat
-            value={String(confirmedTrips)}
-            label={t('statTrips')}
-            onPress={() => router.push('/trips')}
-          />
-          <Stat
-            value={String(state.savedIds.length)}
-            label={t('rowSaved')}
-            onPress={() => router.push('/saved')}
-          />
+      <Body bottomPad={28} contentContainerStyle={{ paddingTop: 14 }}>
+        <View style={styles.titleRow}>
+          <Txt font="displayBlack" size={26} style={{ letterSpacing: -0.4 }}>
+            {t('profileTitle')}
+          </Txt>
+          {state.provider ? (
+            <ModeSwitch
+              value={isHost ? 'provider' : 'tourist'}
+              onChange={setMode}
+              labels={[t('profileTraveller'), t('profileHost')]}
+            />
+          ) : null}
         </View>
 
-        <Card style={styles.rows}>
-          {rows.map((row, i) => (
-            <Touch
-              key={row.key}
-              accessibilityRole="button"
-              accessibilityLabel={row.label}
-              onPress={() => {
-                if (row.key === 'refer') router.push('/refer');
-                else if (row.key === 'lang') setLangOpen(true);
-                else if (row.key === 'legal') router.push('/legal');
-                else if (row.key === 'saved') router.push('/saved');
-              }}
-              style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
-            >
-              <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
-                {row.label}
-              </Txt>
-              <Txt
-                font={row.tone ? 'bodyBold' : 'body'}
-                size={12.5}
-                color={row.tone ?? colors.textFaint}
-              >
-                {row.value}
-              </Txt>
-            </Touch>
-          ))}
-        </Card>
+        {identified ? (
+          <IdentityCard onPhoto={photo.edit} photoBusy={photo.busy} />
+        ) : (
+          <SignedOutCard onSignIn={() => router.push('/(onboarding)/login?next=%2Fprofile')} />
+        )}
 
-        {/* Provider entry point */}
-        <Touch
-          accessibilityRole="button"
-          onPress={() => {
-            if (state.provider?.planActive) {
-              setMode('provider');
-              router.replace('/(provider)/dashboard');
-            } else {
-              router.push('/provider/join');
-            }
-          }}
-        >
-          <View style={styles.providerPrompt}>
-            <Txt size={20}>🏔</Txt>
-            <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={13} color={colors.green}>
-                {state.provider?.planActive ? t('switchToProvider') : t('providerPromptTitle')}
-              </Txt>
-              <Txt size={11.5} color={colors.textBody}>
-                {state.provider?.planActive
-                  ? state.provider.businessName
-                  : t('providerPromptBody')}
-              </Txt>
-            </View>
-            <Txt font="displayBlack" size={15} color={colors.green}>
-              →
-            </Txt>
-          </View>
-        </Touch>
+        {identified && !isHost ? <CompletionCard onPhoto={photo.choose} /> : null}
 
-        {/* Account — only meaningful against a backend, so hidden on seed content. */}
+        {isHost ? <HostSide /> : <TravellerSide identified={identified} />}
+
         {usingApi && state.signedIn ? (
-          <View style={styles.account}>
-            <Touch accessibilityRole="button" onPress={onSignOut} disabled={busy}>
-              <Txt font="bodyBold" size={13} color={colors.green} center>
-                {t('signOut')}
-              </Txt>
-            </Touch>
-            <Touch
-              accessibilityRole="button"
-              onPress={() => setConfirmDelete(true)}
-              disabled={busy}
-            >
-              <Txt size={12} color={colors.textFaint} center>
-                {t('deleteAccount')}
-              </Txt>
-            </Touch>
-          </View>
+          <Touch
+            accessibilityRole="button"
+            onPress={onSignOut}
+            disabled={signingOut}
+            style={styles.signOut}
+          >
+            <SignOut size={18} color={colors.ink} />
+            <Txt font="bodyBold" size={14} color={colors.ink}>
+              {t('signOut')}
+            </Txt>
+          </Touch>
         ) : null}
       </Body>
-
-      {/* Deleting takes the account's listings, bookings and payments with it, so it asks. */}
-      <Modal
-        visible={confirmDelete}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setConfirmDelete(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setConfirmDelete(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Txt font="displayBold" size={17}>
-              {t('deleteAccountTitle')}
-            </Txt>
-            <Txt size={13} lineHeight={20} color={colors.textBody} style={{ marginTop: 8 }}>
-              {t('deleteAccountBody')}
-            </Txt>
-            <View style={{ marginTop: 18, gap: 10 }}>
-              <Touch
-                accessibilityRole="button"
-                onPress={onDelete}
-                disabled={busy}
-                style={styles.deleteBtn}
-              >
-                <Txt font="bodyBold" size={13.5} color={colors.surface} center>
-                  {busy ? t('deletingAccount') : t('deleteAccountConfirm')}
-                </Txt>
-              </Touch>
-              <Touch
-                accessibilityRole="button"
-                onPress={() => setConfirmDelete(false)}
-                disabled={busy}
-              >
-                <Txt font="bodySemi" size={13} color={colors.textMuted} center>
-                  {t('cancel')}
-                </Txt>
-              </Touch>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* Language picker */}
-      <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setLangOpen(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Txt font="displayBold" size={17}>
-              {t('rowLanguage')}
-            </Txt>
-            <View style={{ marginTop: 12, gap: 8 }}>
-              {LANGUAGES.map((code) => {
-                const meta = LANGUAGE_META[code];
-                const active = code === lang;
-                return (
-                  <Touch
-                    key={code}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => {
-                      setLang(code);
-                      setLangOpen(false);
-                    }}
-                    style={[styles.langRow, active && styles.langRowActive]}
-                  >
-                    <Txt
-                      size={15}
-                      style={{ fontFamily: fontFor(fonts.bodyBold, meta.script), flex: 1 }}
-                      color={active ? colors.green : colors.text}
-                    >
-                      {meta.nativeName}
-                    </Txt>
-                    {active ? (
-                      <Txt size={13} color={colors.green}>
-                        ✓
-                      </Txt>
-                    ) : null}
-                  </Touch>
-                );
-              })}
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </Screen>
   );
 }
 
-/**
- * Both tiles are cards sitting above a list of navigable rows, so they read as tappable and
- * were not — the destinations they summarise already exist as screens.
- */
-function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
-  const body = (
-    <Card style={styles.stat}>
-      <Txt font="displayBlack" size={17} color={colors.green}>
-        {value}
+/* ── Traveller ───────────────────────────────────────────────────────────── */
+
+function TravellerSide({ identified }: { identified: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state, setMode } = useStore();
+
+  const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
+  const provider = state.provider;
+
+  return (
+    <>
+      <PassCard />
+
+      {/* A registered host switches sides here; anyone else is invited to list. */}
+      <Touch
+        accessibilityRole="button"
+        onPress={() => {
+          if (provider) {
+            setMode('provider');
+          } else {
+            router.push('/provider/join');
+          }
+        }}
+        style={styles.hostPromo}
+      >
+        <View style={{ flex: 1 }}>
+          <View style={styles.inline}>
+            <Txt font="displayBold" size={15} color={colors.ink}>
+              {provider ? t('hostSwitchTitle') : t('hostPromoTitle')}
+            </Txt>
+            {provider ? null : <Pill label={t('hostPromoBadge')} tone="gold" />}
+          </View>
+          <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
+            {provider ? provider.businessName : t('hostPromoBody')}
+          </Txt>
+        </View>
+        <View style={styles.roundGo}>
+          <ArrowRight size={18} color={colors.cream} weight="bold" />
+        </View>
+      </Touch>
+
+      <SectionTitle>{t('sectionYourAangan')}</SectionTitle>
+      <RowGroup
+        rows={[
+          {
+            Icon: Heart,
+            title: t('rowSaved'),
+            sub: t('rowSavedSub'),
+            value: identified ? String(state.savedIds.length) : undefined,
+            go: '/saved',
+          },
+          {
+            Icon: Ticket,
+            title: t('rowTrips'),
+            sub: t('rowTripsSub'),
+            value: identified ? String(trips) : undefined,
+            go: '/trips',
+          },
+          {
+            Icon: Gift,
+            title: t('rowRefer'),
+            sub: t('rowReferSub'),
+            value: identified ? `${state.referrals} ${t('joined')}` : undefined,
+            go: '/refer',
+          },
+        ]}
+      />
+
+      <SectionTitle>{t('sectionSettings')}</SectionTitle>
+      <RowGroup
+        rows={[
+          { Icon: Bell, title: t('rowNotifications'), sub: t('rowNotificationsSub'), go: '/notifications' },
+          { Icon: FileText, title: t('rowLegal'), sub: t('rowLegalSub'), go: '/legal' },
+          ...(state.signedIn
+            ? [{ Icon: Lock, title: t('rowAccount'), sub: t('rowAccountSub'), go: '/account' }]
+            : []),
+        ]}
+      />
+    </>
+  );
+}
+
+function PassCard() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state } = useStore();
+
+  // Three states. Paid (or exempt, as a registered host or an admin): for life. Free time from a
+  // referral: active until a date, and the ₹1 is still worth buying. Neither: not active.
+  const exempt =
+    state.user.role === 'admin' || (state.user.role === 'provider' && state.user.providerPaid);
+  const forLife = state.passLifetime || exempt;
+  const limited = state.hasPass && !forLife;
+  const active = forLife || limited;
+
+  const title = forLife
+    ? t('passLifetimeTitle')
+    : limited
+      ? t('passLimitedTitle', { date: state.passUntil })
+      : t('passInactiveTitle');
+  const body = forLife ? t('passActiveBody') : limited ? t('passLimitedBody') : t('passInactiveBody');
+
+  return (
+    <View style={styles.darkCard}>
+      <View style={styles.inlineBetween}>
+        <Txt font="bodyBold" size={10.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.4 }}>
+          {t('passLabel')}
+        </Txt>
+        <Pill
+          label={active ? t('passBadgeActive') : t('passBadgeInactive')}
+          tone={active ? 'gold' : 'dim'}
+        />
+      </View>
+      <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
+        {title}
       </Txt>
-      <Txt size={10.5} color={colors.textMuted}>
-        {label}
+      <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
+        {body}
       </Txt>
+      <View style={[styles.inlineBetween, { marginTop: 16 }]}>
+        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
+          <Txt font="bodyBold" size={13.5} color={colors.ink}>
+            {forLife ? t('passCtaView') : t('passCtaGet')}
+          </Txt>
+        </Touch>
+        {forLife ? null : (
+          <View style={{ alignItems: 'flex-end' }}>
+            <Txt font="displayBlack" size={18} color={colors.cream}>
+              {t('passPrice')}
+            </Txt>
+            <Txt size={11} color={colors.textOnDarkFaint}>
+              {t('passPriceUnit')}
+            </Txt>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/* ── Host ────────────────────────────────────────────────────────────────── */
+
+function HostSide() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state, renewPlan } = useStore();
+  const provider = state.provider!;
+  const [renewing, setRenewing] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+
+  const suspended = provider.status === 'suspended';
+  const registered = provider.planActive && !suspended;
+  // A registered host whose year has ended: the server hides their listings until they renew.
+  const lapsed = registered && provider.planLive === false;
+  const live = registered && !lapsed;
+  const until = provider.planExpiresAt ? formatPassExpiry(provider.planExpiresAt) : null;
+
+  const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
+    { Icon: Storefront, title: t('tileListings'), sub: t('tileListingsSub'), go: '/provider/listings' },
+    { Icon: CalendarBlank, title: t('tileBookings'), sub: t('tileBookingsSub'), go: '/(provider)/bookings' },
+    { Icon: ChartLineUp, title: t('tileDashboard'), sub: t('tileDashboardSub'), go: '/(provider)/dashboard' },
+    { Icon: ShieldCheck, title: t('tileVerification'), sub: t('tileVerificationSub'), go: '/provider/kyc' },
+  ];
+
+  const onRenew = async () => {
+    setRenewError(null);
+    setRenewing(true);
+    try {
+      await renewPlan();
+    } catch (err) {
+      if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
+
+  const badge = live
+    ? t('passBadgeActive')
+    : lapsed
+      ? t('hostPlanBadgeLapsed')
+      : suspended
+        ? t('hostPlanBadgeSuspended')
+        : t('hostPlanBadgePending');
+  const title = live
+    ? until
+      ? t('hostPlanLiveTitle', { date: until })
+      : t('hostPlanActiveTitle')
+    : lapsed
+      ? t('hostPlanLapsedTitle')
+      : t('hostPlanPendingTitle');
+  const body = live
+    ? t('hostPlanRenewBody')
+    : lapsed
+      ? t('hostPlanLapsedBody')
+      : t('hostPlanPendingBody');
+
+  return (
+    <>
+      <View style={styles.darkCard}>
+        <View style={styles.inlineBetween}>
+          <Txt font="bodyBold" size={10.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.4 }}>
+            {t('hostPlanLabel')}
+          </Txt>
+          <Pill label={badge} tone={live ? 'green' : 'dim'} />
+        </View>
+        <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
+          {title}
+        </Txt>
+        <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
+          {body}
+        </Txt>
+        {renewError ? (
+          <Txt size={12} lineHeight={17} color={colors.gold} style={{ marginTop: 8 }}>
+            {renewError}
+          </Txt>
+        ) : null}
+        {registered ? (
+          <Touch
+            accessibilityRole="button"
+            onPress={onRenew}
+            disabled={renewing}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+          >
+            <Txt font="bodyBold" size={13.5} color={colors.ink}>
+              {renewing ? t('renewingPlan') : t('renewPlan')}
+            </Txt>
+          </Touch>
+        ) : suspended ? null : (
+          <Touch
+            accessibilityRole="button"
+            onPress={() => router.push('/provider/plan')}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+          >
+            <Txt font="bodyBold" size={13.5} color={colors.ink}>
+              {t('managePlan')}
+            </Txt>
+          </Touch>
+        )}
+      </View>
+
+      <View style={styles.grid}>
+        {tiles.map(({ Icon, title, sub, go }) => (
+          <Touch
+            key={go}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            onPress={() => router.push(go as never)}
+            style={styles.tile}
+          >
+            <IconBox Icon={Icon} />
+            <Txt font="bodyBold" size={14} style={{ marginTop: 12 }}>
+              {title}
+            </Txt>
+            <Txt size={11.5} lineHeight={16} color={colors.textMuted} style={{ marginTop: 2 }}>
+              {sub}
+            </Txt>
+          </Touch>
+        ))}
+      </View>
+
+      <SectionTitle>{t('sectionHostAccount')}</SectionTitle>
+      <RowGroup
+        rows={[
+          { Icon: Scroll, title: t('rowHostPolicies'), sub: t('rowHostPoliciesSub'), go: '/legal' },
+          { Icon: Gift, title: t('rowRefer'), sub: t('rowReferHostSub'), go: '/refer' },
+          ...(state.signedIn
+            ? [{ Icon: Lock, title: t('rowAccount'), sub: t('rowAccountSub'), go: '/account' }]
+            : []),
+        ]}
+      />
+    </>
+  );
+}
+
+/* ── Identity ────────────────────────────────────────────────────────────── */
+
+function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state } = useStore();
+  const user = state.user;
+  const named = hasRealName(user.name);
+
+  return (
+    <Card style={styles.identity}>
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={user.avatar ? t('profilePhotoChange') : t('profilePhotoAdd')}
+        onPress={onPhoto}
+        disabled={photoBusy}
+        style={styles.avatarWrap}
+      >
+        <Avatar uri={user.avatar} letter={named ? user.monogram : undefined} size={60} />
+        {photoBusy ? (
+          <View style={styles.avatarBusy}>
+            <ActivityIndicator color={colors.cream} />
+          </View>
+        ) : null}
+        <View style={styles.cameraBadge}>
+          <Camera size={12} color={colors.ink} weight="bold" />
+        </View>
+      </Touch>
+
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={t('editProfile')}
+        onPress={() => router.push('/edit-profile')}
+        style={{ flex: 1 }}
+      >
+        <View style={styles.inline}>
+          <Txt
+            font="displayBlack"
+            size={18}
+            numberOfLines={1}
+            color={named ? colors.ink : colors.textBody}
+            style={{ flexShrink: 1, letterSpacing: -0.2 }}
+          >
+            {named ? user.name : t('addYourName')}
+          </Txt>
+          <PencilSimple size={15} color={colors.textMuted} />
+        </View>
+        <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
+          {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </Txt>
+      </Touch>
     </Card>
   );
+}
 
-  if (!onPress) return body;
+function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
+  const { t } = useI18n();
   return (
-    <Touch
-      accessibilityRole="button"
-      accessibilityLabel={`${value} ${label}`}
-      onPress={onPress}
-      style={{ flex: 1 }}
-    >
-      {body}
-    </Touch>
+    <Card style={styles.identity}>
+      <Avatar size={60} />
+      <View style={{ flex: 1 }}>
+        <Txt font="displayBlack" size={18} style={{ letterSpacing: -0.2 }}>
+          {t('notSignedIn')}
+        </Txt>
+        <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
+          {t('signInPrompt')}
+        </Txt>
+      </View>
+      <Touch accessibilityRole="button" onPress={onSignIn} style={styles.signInBtn}>
+        <Txt font="bodyBold" size={13} color={colors.cream}>
+          {t('signIn')}
+        </Txt>
+      </Touch>
+    </Card>
+  );
+}
+
+/** Hidden once everything is filled in: a finished checklist is just noise. */
+function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state } = useStore();
+  const { done, total, missing } = profileCompletion(state.user);
+  if (missing.length === 0) return null;
+
+  const chips = {
+    name: { label: t('chipName'), onPress: () => router.push('/edit-profile') },
+    photo: { label: t('chipPhoto'), onPress: onPhoto },
+    email: { label: t('chipEmail'), onPress: () => router.push('/edit-profile') },
+  };
+
+  return (
+    <Card style={styles.completion}>
+      <View style={styles.inlineBetween}>
+        <Txt font="bodyBold" size={13.5}>
+          {t('finishProfile')}
+        </Txt>
+        <Txt size={12} color={colors.textMuted}>
+          {t('finishProfileProgress', { done, total })}
+        </Txt>
+      </View>
+      <View style={{ marginTop: 10 }}>
+        <ProgressBar value={done / total} height={5} />
+      </View>
+      <View style={styles.chips}>
+        {missing.map((key) => (
+          <Touch
+            key={key}
+            accessibilityRole="button"
+            onPress={chips[key].onPress}
+            style={styles.chip}
+          >
+            <Plus size={12} color={colors.green} weight="bold" />
+            <Txt font="bodySemi" size={12.5} color={colors.ink}>
+              {chips[key].label}
+            </Txt>
+          </Touch>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/* ── Pieces ──────────────────────────────────────────────────────────────── */
+
+type RowSpec = {
+  Icon: React.ComponentType<IconProps>;
+  title: string;
+  sub: string;
+  value?: string;
+  go: string;
+};
+
+function RowGroup({ rows }: { rows: RowSpec[] }) {
+  const router = useRouter();
+  return (
+    <Card style={styles.group}>
+      {rows.map(({ Icon, title, sub, value, go }, i) => (
+        <Touch
+          key={title}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          onPress={() => router.push(go as never)}
+          style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
+        >
+          <IconBox Icon={Icon} />
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13.5}>
+              {title}
+            </Txt>
+            <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }} numberOfLines={1}>
+              {sub}
+            </Txt>
+          </View>
+          {value ? (
+            <Txt size={12} color={colors.textMuted}>
+              {value}
+            </Txt>
+          ) : null}
+          <CaretRight size={14} color={colors.textFaint} />
+        </Touch>
+      ))}
+    </Card>
+  );
+}
+
+function IconBox({ Icon }: { Icon: React.ComponentType<IconProps> }) {
+  return (
+    <View style={styles.iconBox}>
+      <Icon size={17} color={colors.green} />
+    </View>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
+      {children}
+    </Txt>
+  );
+}
+
+function Pill({ label, tone }: { label: string; tone: 'gold' | 'green' | 'dim' }) {
+  const bg = tone === 'gold' ? colors.gold : tone === 'green' ? colors.pineLight : colors.onDarkFillStrong;
+  const fg = tone === 'dim' ? colors.textOnDarkMuted : tone === 'gold' ? colors.ink : colors.cream;
+  return (
+    <View style={[styles.pill, { backgroundColor: bg }]}>
+      <Txt font="bodyBold" size={10.5} color={fg}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+function ModeSwitch({
+  value,
+  onChange,
+  labels,
+}: {
+  value: 'tourist' | 'provider';
+  onChange: (mode: 'tourist' | 'provider') => void;
+  labels: [string, string];
+}) {
+  const options = [
+    { mode: 'tourist' as const, label: labels[0] },
+    { mode: 'provider' as const, label: labels[1] },
+  ];
+  return (
+    <View style={styles.switch} accessibilityRole="tablist">
+      {options.map(({ mode, label }) => {
+        const on = value === mode;
+        return (
+          <Touch
+            key={mode}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(mode)}
+            style={[styles.switchItem, on && styles.switchItemOn]}
+          >
+            <Txt font="bodyBold" size={12} color={on ? colors.cream : colors.textBody}>
+              {label}
+            </Txt>
+          </Touch>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 10 },
-  passCard: {
-    marginTop: 14,
-    backgroundColor: colors.ink,
-    borderRadius: radius.card,
-    paddingHorizontal: 17,
-    paddingVertical: 14,
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 11 },
-  stat: { flex: 1, padding: 11, alignItems: 'center' },
-  rows: { marginTop: 11, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  providerPrompt: {
-    marginTop: 11,
-    backgroundColor: colors.greenTint,
-    borderRadius: radius.cardSm,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inlineBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  avatarWrap: { width: 60, height: 60 },
+  avatarBusy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 30,
+    backgroundColor: 'rgba(20,32,26,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.gold,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signInBtn: {
+    backgroundColor: colors.green,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+
+  completion: { marginTop: 12, padding: 14 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+
+  darkCard: {
+    marginTop: 12,
+    backgroundColor: colors.ink,
+    borderRadius: radius.panel,
+    padding: 18,
+  },
+  goldBtn: {
+    backgroundColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+  },
+  pill: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
+
+  hostPromo: {
+    marginTop: 12,
+    backgroundColor: colors.mist,
+    borderWidth: 1,
+    borderColor: colors.greenTintBorder,
+    borderRadius: radius.card,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(23,33,27,0.5)',
+  roundGo: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: gutter,
   },
-  modalCard: {
-    width: '100%',
-    backgroundColor: colors.bg,
-    borderRadius: radius.card,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  langRow: {
-    flexDirection: 'row',
+
+  sectionTitle: { marginTop: 22, marginBottom: 8, marginLeft: 2 },
+  group: { overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.mist,
     alignItems: 'center',
-    borderRadius: radius.tile,
+    justifyContent: 'center',
+  },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  tile: {
+    width: '48.5%',
+    flexGrow: 1,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
+    borderRadius: radius.card,
+    padding: 14,
   },
-  langRowActive: { borderColor: colors.green, backgroundColor: colors.greenTint },
-  account: { marginTop: 22, gap: 14, paddingBottom: 6 },
-  deleteBtn: {
-    backgroundColor: colors.danger,
-    borderRadius: radius.tile,
+
+  switch: {
+    flexDirection: 'row',
+    backgroundColor: colors.mist,
+    borderRadius: radius.pill,
+    padding: 3,
+  },
+  switchItem: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  switchItemOn: { backgroundColor: colors.green },
+
+  signOut: {
+    marginTop: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.pill,
     paddingVertical: 13,
-    paddingHorizontal: 16,
+    backgroundColor: colors.surface,
   },
 });

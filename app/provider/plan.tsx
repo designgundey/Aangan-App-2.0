@@ -26,9 +26,9 @@ export default function ProviderPlan() {
   ];
 
   /**
-   * Registers the business and settles the ₹99 fee. Both matter: the row lands as
+   * Registers the business and settles the ₹1 first year. Both matter: the row lands as
    * `pending_payment` and only the settled payment makes it `active`, which is what puts the
-   * listing on the website and exempts the owner from the ₹12 support fee.
+   * listing on the website and exempts the owner from the pass. Each year after costs ₹499.
    */
   const join = async () => {
     setError(null);
@@ -87,15 +87,16 @@ export default function ProviderPlan() {
             <Txt font="displayBold" size={15} color={colors.cream}>
               {t('planName')}
             </Txt>
-            <View style={styles.priceRow}>
-              <Txt font="bodySemi" size={15} color={colors.textOnDarkFaint} style={styles.strike}>
-                ₹499
-              </Txt>
+            <View style={{ alignItems: 'flex-end' }}>
               <Txt font="displayBlack" size={28} color={colors.lime}>
-                ₹99
+                {t('planPriceFirst')}
                 <Txt font="bodySemi" size={12} color={colors.textOnDarkMuted}>
-                  /year
+                  {' '}
+                  {t('planPriceFirstUnit')}
                 </Txt>
+              </Txt>
+              <Txt font="bodySemi" size={12} color={colors.textOnDarkFaint}>
+                {t('planPriceThen')}
               </Txt>
             </View>
           </View>
@@ -156,8 +157,6 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  strike: { textDecorationLine: 'line-through' },
   perks: { gap: 9, marginTop: 14 },
   chips: { flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' },
   footer: { paddingHorizontal: 26, paddingBottom: 34, paddingTop: 8 },
