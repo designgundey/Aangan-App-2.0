@@ -133,7 +133,7 @@ export function HeroSearch() {
     <>
       {/* Resting pill: gradient shell → dark inner */}
       <LinearGradient
-        colors={['#00D6AF', '#9CFF85']}
+        colors={['#1F8F6A', '#34D399']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.searchBorderWrap}
@@ -146,11 +146,11 @@ export function HeroSearch() {
           style={styles.searchWrap}
         >
           <View style={styles.searchLeft} pointerEvents="none">
-            <Txt font="bodySemi" size={15} color="rgba(255,255,255,0.72)">
+            <Txt font="bodySemi" size={15} color="#FFFFFF">
               Explore{' '}
             </Txt>
             <View style={styles.searchInputWrap}>
-              <Txt font="bodyMedium" size={15} color={summary ? '#FFFFFF' : '#5EAF7A'} numberOfLines={1}>
+              <Txt font="bodySemi" size={15} color="#FFFFFF" numberOfLines={1}>
                 {summary || SEARCH_HINTS[hintIndex]}
               </Txt>
             </View>
@@ -170,7 +170,7 @@ export function HeroSearch() {
             style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
           >
             <LinearGradient
-              colors={['#00D6AF', '#9CFF85']}
+              colors={['#1F8F6A', '#34D399']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.searchBtn}
@@ -492,9 +492,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 32,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 11,
-    backgroundColor: 'rgba(5,20,10,0.82)',
+    backgroundColor: 'rgba(8,26,14,0.80)',
   },
   searchLeft: {
     flex: 1,

@@ -2,9 +2,10 @@ import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   ImageBackground,
   Modal,
   Pressable,
@@ -44,6 +45,70 @@ export function HomeHero({
 
   const [stillOnly, setStillOnly] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Animations
+  const drawerAnim = useRef(new Animated.Value(340)).current;
+  const arrowAnim = useRef(new Animated.Value(0)).current;
+  const borderPulse = useRef(new Animated.Value(0.7)).current;
+
+  const openDrawer = () => {
+    setMenuOpen(true);
+    Animated.timing(drawerAnim, {
+      toValue: 0,
+      duration: 260,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeDrawer = () => {
+    Animated.timing(drawerAnim, {
+      toValue: 340,
+      duration: 220,
+      useNativeDriver: true,
+    }).start(() => setMenuOpen(false));
+  };
+
+  // Up and down bouncing animation for arrow
+  useEffect(() => {
+    if (stillOnly) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(arrowAnim, {
+          toValue: 6,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(arrowAnim, {
+          toValue: 0,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [stillOnly, arrowAnim]);
+
+  // CTA border gradient pulse
+  useEffect(() => {
+    if (stillOnly) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(borderPulse, {
+          toValue: 1,
+          duration: 1400,
+          useNativeDriver: true,
+        }),
+        Animated.timing(borderPulse, {
+          toValue: 0.65,
+          duration: 1400,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [stillOnly, borderPulse]);
 
   // Honour reduce-motion preference
   useEffect(() => {
@@ -123,34 +188,43 @@ export function HomeHero({
           </Txt>
         </Pressable>
 
-        {/* Hamburger — right, opens nav drawer */}
+        {/* Hamburger — right, opens nav drawer (smaller footprint) */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open menu"
-          onPress={() => setMenuOpen(true)}
+          onPress={openDrawer}
           style={styles.menuBtn}
         >
           <View style={styles.menuLine} />
-          <View style={[styles.menuLine, { width: 20 }]} />
+          <View style={[styles.menuLine, { width: 14 }]} />
           <View style={styles.menuLine} />
         </Pressable>
       </View>
 
-      {/* ── SLIDE-IN NAV DRAWER ── */}
+      {/* ── SLIDE-IN NAV DRAWER (From Right) ── */}
       <Modal
         visible={menuOpen}
         transparent
-        animationType="slide"
-        onRequestClose={() => setMenuOpen(false)}
+        animationType="fade"
+        onRequestClose={closeDrawer}
         statusBarTranslucent
       >
-        <Pressable style={styles.drawerBackdrop} onPress={() => setMenuOpen(false)} />
-        <View style={[styles.drawer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+        <Pressable style={styles.drawerBackdrop} onPress={closeDrawer} />
+        <Animated.View
+          style={[
+            styles.drawer,
+            {
+              paddingTop: insets.top + 16,
+              paddingBottom: insets.bottom + 24,
+              transform: [{ translateX: drawerAnim }],
+            },
+          ]}
+        >
           {/* Close row */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close menu"
-            onPress={() => setMenuOpen(false)}
+            onPress={closeDrawer}
             style={styles.drawerClose}
           >
             <Txt size={22} color="rgba(255,255,255,0.7)">✕</Txt>
@@ -161,22 +235,49 @@ export function HomeHero({
             <Wordmark height={32} color="#FFFFFF" />
           </View>
 
-          {/* Nav links */}
-          {([
-            { label: 'Home', route: '/(tourist)/home' as const },
-            { label: 'Discover', route: '/category/homestay' as const },
-            { label: 'My Trips', route: '/trips' as const },
-            { label: 'Saved', route: '/saved' as const },
-            { label: 'Refer & Earn', route: '/refer' as const },
-            { label: 'Profile', route: '/profile' as const },
-          ] as const).map(({ label, route }) => (
+          {/* Nav links (Home removed, Discover triggers explore scroll) */}
+          {[
+            {
+              label: 'Discover',
+              action: () => {
+                closeDrawer();
+                if (onExplore) onExplore();
+                else router.push('/category/all' as never);
+              },
+            },
+            {
+              label: 'My Trips',
+              action: () => {
+                closeDrawer();
+                router.push('/trips' as never);
+              },
+            },
+            {
+              label: 'Saved',
+              action: () => {
+                closeDrawer();
+                router.push('/saved' as never);
+              },
+            },
+            {
+              label: 'Refer & Earn',
+              action: () => {
+                closeDrawer();
+                router.push('/refer' as never);
+              },
+            },
+            {
+              label: 'Profile',
+              action: () => {
+                closeDrawer();
+                router.push('/profile' as never);
+              },
+            },
+          ].map(({ label, action }) => (
             <Pressable
               key={label}
               accessibilityRole="button"
-              onPress={() => {
-                setMenuOpen(false);
-                router.push(route as never);
-              }}
+              onPress={action}
               style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
             >
               <Txt font="displayBlack" size={24} color="#FFFFFF">
@@ -187,39 +288,27 @@ export function HomeHero({
 
           <View style={styles.drawerDivider} />
 
-          {!isGuest ? (
+          {/* Login option when guest (Log Out removed from drawer per requirements) */}
+          {isGuest ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                setMenuOpen(false);
-                signOut();
-              }}
-              style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
-            >
-              <Txt font="displayBold" size={20} color="#FF6B6B">
-                Log Out
-              </Txt>
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setMenuOpen(false);
+                closeDrawer();
                 router.push('/(onboarding)/login' as never);
               }}
               style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
             >
-              <Txt font="displayBold" size={20} color="#00D6AF">
+              <Txt font="displayBold" size={20} color="#34D399">
                 Log In
               </Txt>
             </Pressable>
-          )}
+          ) : null}
 
           {/* Join as provider */}
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              setMenuOpen(false);
+              closeDrawer();
               router.push('/provider/join' as never);
             }}
             style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
@@ -228,21 +317,21 @@ export function HomeHero({
               Join as a Service Provider
             </Txt>
           </Pressable>
-        </View>
+        </Animated.View>
       </Modal>
 
       {/* ── UNIFIED HERO BODY (Both Guest and Logged-In) ── */}
       <View style={styles.body}>
-        {/* ── Centre: Wordmark + Search ── */}
+        {/* ── Centre: Wordmark + Search (Logo 15px bigger & 10px up) ── */}
         <View style={styles.heroCentre}>
-          <Wordmark height={46} color="#FFFFFF" />
+          <Wordmark height={61} color="#FFFFFF" />
           {children ?? <HeroSearch />}
         </View>
 
         {/* ── Bottom: CTAs + Provider link ── */}
         <View style={[styles.heroBottom, { paddingBottom: insets.bottom + 115 }]}>
           <View style={styles.ctaRow}>
-            {/* Login or My Trips — gradient fill */}
+            {/* Login or My Trips — Forest Emerald gradient fill */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={isGuest ? 'Log in' : 'My Trips'}
@@ -250,24 +339,25 @@ export function HomeHero({
               style={({ pressed }) => [styles.ctaLoginWrap, pressed && { opacity: 0.85 }]}
             >
               <LinearGradient
-                colors={['#00D6AF', '#9CFF85']}
+                colors={['#1F8F6A', '#34D399']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.ctaLoginGradient}
               >
-                <Txt font="bodyBold" size={14} color="#0D1F14">
+                <Txt font="bodyBold" size={14} color="#0D2010">
                   {isGuest ? 'Log in →' : 'My Trips →'}
                 </Txt>
               </LinearGradient>
             </Pressable>
 
-            {/* Explore — gradient border */}
-            <LinearGradient
-              colors={['#00D6AF', '#9CFF85']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.ctaExploreBorder}
-            >
+            {/* Explore — animated gradient border + 80% opacity fill */}
+            <Animated.View style={[styles.ctaExploreBorder, { opacity: borderPulse }]}>
+              <LinearGradient
+                colors={['#1F8F6A', '#34D399']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Explore"
@@ -278,29 +368,35 @@ export function HomeHero({
                   Explore ↓
                 </Txt>
               </Pressable>
-            </LinearGradient>
+            </Animated.View>
           </View>
 
-          {/* Provider link */}
+          {/* Provider link with breathing room */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Join as a Service Provider"
-            // Straight to "What do you run?". Sign-in is asked for later, at the plan step
-            // (app/provider/plan.tsx), which brings the host back to where they left off.
             onPress={() => router.push('/provider/join' as never)}
             style={styles.providerLink}
           >
-            <Txt size={13} color="rgba(255,255,255,0.55)" style={styles.providerText}>
+            <Txt size={13} color="rgba(255,255,255,0.65)" style={styles.providerText}>
               Join as a Service Provider
             </Txt>
           </Pressable>
         </View>
       </View>
 
-      {/* Scroll-down indicator */}
-      <View style={[styles.scrollArrow, { paddingBottom: Math.max(insets.bottom + 6, 14) }]}>
-        <Txt size={20} color="rgba(255,255,255,0.45)">↓</Txt>
-      </View>
+      {/* Scroll-down indicator with vertical bouncing animation */}
+      <Animated.View
+        style={[
+          styles.scrollArrow,
+          {
+            paddingBottom: Math.max(insets.bottom + 6, 14),
+            transform: [{ translateY: arrowAnim }],
+          },
+        ]}
+      >
+        <Txt font="bodyBold" size={24} color="#FFFFFF">↓</Txt>
+      </Animated.View>
     </View>
   );
 }
@@ -319,18 +415,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   menuBtn: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'flex-end',
-    gap: 5,
+    gap: 3.5,
   },
   menuLine: {
-    width: 26,
-    height: 2,
+    width: 20,
+    height: 1.5,
     borderRadius: 1,
     backgroundColor: 'rgba(255,255,255,0.85)',
-    marginVertical: 2,
   },
 
   // ── Guest body ──
@@ -343,10 +438,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     gap: 22,
-    paddingTop: 60, // clear the top bar
+    paddingTop: 50, // shifted 10px up
   },
   heroBottom: {
-    gap: 20,
+    gap: 24, // breathing space
   },
 
   ctaRow: {
@@ -375,14 +470,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 32,
-    backgroundColor: 'rgba(5,20,10,0.82)',
+    backgroundColor: 'rgba(8,26,14,0.80)', // 80% opacity
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   providerLink: {
     alignSelf: 'flex-start',
-    paddingVertical: 2,
+    paddingVertical: 6,
+    marginTop: 4,
   },
   providerText: {
     textDecorationLine: 'underline',
