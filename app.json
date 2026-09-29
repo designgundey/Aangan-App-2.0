@@ -22,7 +22,7 @@
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2C5E3B"
+        "backgroundColor": "#03637E"
       },
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -42,9 +42,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17211B",
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "backgroundColor": "#2C5E3B",
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 200,
           "resizeMode": "contain"
         }
       ],
@@ -57,7 +57,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

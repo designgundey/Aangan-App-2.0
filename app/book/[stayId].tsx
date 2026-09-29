@@ -83,14 +83,21 @@ export default function BookScreen() {
     );
   }
 
-  // What the host charges, for reference. The traveller settles it with them; the only money
-  // this screen moves is the ₹1 convenience fee.
-  const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
+  // `useStay` is the app's generic listing adapter despite its historical name.
+  // A driver reaches this checkout route too, but is a journey booking: it has
+  // passengers and a fare, never rooms or overnight dates.
+  const isDriver = stay.listingType === 'driver';
+
+  // What the host charges, for reference. The traveller settles it with them; booking itself is
+  // free, so this screen moves no money at all.
+  const hostTotal = isDriver
+    ? stay.pricePerNight
+    : stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
   // The website asks for dates, guests and a note — nothing else, because the account already
   // says who is booking. The name/phone/email form that used to sit here was validated on
   // every keystroke and then dropped on the floor: none of it was ever sent.
-  const valid = nights > 0 && query.adults >= 1;
+  const valid = (isDriver || nights > 0) && query.adults >= 1;
 
   const submit = async () => {
     setSubmitError(null);
@@ -98,7 +105,7 @@ export default function BookScreen() {
 
     // Browsing is free; booking is what the pass unlocks. That rule predates
     // this flow and still holds, so the CTA diverts rather than failing.
-    // `next` brings the guest straight back here once the ₹12 has settled.
+    // `next` brings the guest straight back here once the ₹1 pass has settled.
     if (!state.hasPass) {
       router.push(`/pass?next=${encodeURIComponent(here)}`);
       return;
@@ -111,7 +118,7 @@ export default function BookScreen() {
     }
 
     const shared = {
-      type: 'stay' as const,
+      type: isDriver ? ('ride' as const) : ('stay' as const),
       subjectId: stay.id,
       title: stay.name,
       subtitle: `${formatRange(query.checkIn, query.checkOut)} · ${nights} ${
@@ -121,19 +128,19 @@ export default function BookScreen() {
       providerFirstName: stay.hostFirstName,
       // The host's own price for the stay, recorded for reference. It is not collected here.
       amount: hostTotal,
-      room: stay.rooms,
+      room: isDriver ? undefined : stay.rooms,
       guests: query.adults + query.children,
-      dates: formatRange(query.checkIn, query.checkOut),
+      dates: isDriver ? undefined : formatRange(query.checkIn, query.checkOut),
       message: message.trim() || undefined,
-      checkIn: query.checkIn,
-      checkOut: query.checkOut,
-      nights,
+      checkIn: isDriver ? undefined : query.checkIn,
+      checkOut: isDriver ? undefined : query.checkOut,
+      nights: isDriver ? undefined : nights,
       listingType: stay.listingType ?? 'homestay',
-      // Every booking settles its ₹1 fee up front, the way the website does. There is no
+      // Every booking is confirmed at checkout, the way the website does. There is no
       // "instant" versus "on request" split: that belonged to a rate ladder, not to the model.
       instant: true,
-      // The introduction is what the fee buys, so the host's number and pin travel with the
-      // booking rather than being fetched again on the confirmation screen.
+      // The introduction is the point of the booking, so the host's number and pin travel with
+      // it rather than being fetched again on the confirmation screen.
       providerPhone: stay.providerPhone ?? null,
       latitude: stay.latitude ?? null,
       longitude: stay.longitude ?? null,
@@ -151,8 +158,8 @@ export default function BookScreen() {
             : `/request-sent/${booking.id}`
         );
       } catch (err) {
-        // The booking row exists by now; only its payment was abandoned. It stays pending and
-        // the guest can pay from Trips, so this is not an error state.
+        // Checkout moves no money, so a cancelled payment sheet can only come from the pass
+        // purchase. Nothing was charged.
         if (err instanceof PaymentCancelled) {
           setSubmitError(t('paymentCancelled'));
         } else if (err instanceof ApiError && err.isSupportRequired) {
@@ -179,16 +186,15 @@ export default function BookScreen() {
     router.replace(`/confirmed/${booking.id}`);
   };
 
-  // Says what is actually about to be charged. It used to read "Pay ₹4,500 & book" against a
-  // Razorpay sheet that debits ₹1 — the platform's fee for the introduction, and the only
-  // thing it ever collects.
+  // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
+  // Razorpay sheet; booking is free now, so the label just confirms.
   const ctaLabel = !state.hasPass ? `${t('passCta')} →` : `${t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
 
   const tripCard = (
     <Card style={styles.block}>
-      <Slab size={10}>{t('yourStay')}</Slab>
+      <Slab size={10}>{isDriver ? t('yourDriver') : t('yourStay')}</Slab>
       <Txt font="displayBold" size={16} style={{ marginTop: 6 }}>
         {stay.name}
       </Txt>
@@ -196,6 +202,22 @@ export default function BookScreen() {
         {stay.area}
       </Txt>
 
+      {isDriver ? (
+        <View style={styles.rideRow}>
+          <View style={{ flex: 1 }}>
+            <Slab size={9.5}>{t('privateCab')}</Slab>
+            <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
+              {query.adults} {t('guests').toLowerCase()}
+            </Txt>
+          </View>
+          <Txt font="bodyBold" size={14} color={colors.green}>
+            {inr(stay.pricePerNight)}
+            <Txt size={11} color={colors.textFaint}>
+              {t('perDay')}
+            </Txt>
+          </Txt>
+        </View>
+      ) : (
       <View style={styles.dateRow}>
         <View style={styles.dateCell}>
           <Slab size={9.5}>{t('checkIn')}</Slab>
@@ -217,8 +239,9 @@ export default function BookScreen() {
           </Txt>
         </View>
       </View>
+      )}
 
-      <View style={styles.roomRow}>
+      {!isDriver ? <View style={styles.roomRow}>
         <View style={{ flex: 1 }}>
           <Txt font="bodyBold" size={13}>
             {stay.rooms}
@@ -233,7 +256,7 @@ export default function BookScreen() {
             {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
           </Txt>
         </Txt>
-      </View>
+      </View> : null}
     </Card>
   );
 
@@ -275,7 +298,7 @@ export default function BookScreen() {
           </Txt>
         </View>
         <Txt font="displayBlack" size={20} color={colors.green}>
-          ₹1
+          {t('platformFeeFree')}
         </Txt>
       </View>
 
@@ -434,6 +457,15 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   dateCell: { flex: 1 },
+  rideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 13,
+    backgroundColor: colors.greenTint,
+    borderRadius: radius.cardXs,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
   dateDivider: { width: 1, backgroundColor: colors.greenTintBorder, marginHorizontal: 12 },
   roomRow: {
     flexDirection: 'row',
@@ -445,7 +477,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   input: {
-    fontFamily: 'Instrument_500Medium',
+    fontFamily: 'DMSans_500Medium',
     fontSize: 14,
     color: colors.text,
     marginTop: 5,

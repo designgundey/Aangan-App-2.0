@@ -17,7 +17,7 @@ import { colors, radius } from '@/theme';
  * Saving was already fully wired — the hearts worked, the ids synced from /favorites/ids, and
  * the profile row showed a live count — but there was nowhere to go and see them:
  * `listFavorites` was implemented and called from no screen, and the count had no tap handler.
- * Saving is one of the three things the ₹12 pass is sold on, so this is the screen that makes
+ * Saving is one of the three things the ₹1 pass is sold on, so this is the screen that makes
  * that claim true.
  */
 export default function SavedScreen() {
@@ -130,18 +130,12 @@ export default function SavedScreen() {
   );
 }
 
+/**
+ * Every type now goes to the one category screen, as on the site. The old
+ * Rides, Eat, Nature and Culture destinations were app-only groupings.
+ */
 function routeForType(type: string): string {
-  switch (type) {
-    case 'driver':
-      return '/(tourist)/rides';
-    case 'cafe':
-    case 'shop':
-      return '/eat';
-    case 'biodiversity':
-      return '/(tourist)/nature';
-    default:
-      return '/(tourist)/culture';
-  }
+  return `/category/${type}`;
 }
 
 const styles = StyleSheet.create({

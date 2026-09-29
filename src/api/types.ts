@@ -91,9 +91,9 @@ export type UserDTO = {
   language: string | null;
   avatar: string | null;
   createdAt: string;
-  /** True once the ₹99 provider registration has settled. Exempts them from the support fee. */
+  /** True once the ₹1 provider registration has settled. Exempts them from the pass. */
   providerPaid?: boolean;
-  /** ISO expiry of the ₹12 support fee. null = never paid. Active while it is in the future. */
+  /** ISO expiry of the pass. null = never had one; a paid pass is for life (year 9999). */
   supportExpiresAt?: string | null;
 };
 
@@ -139,6 +139,10 @@ export type ProviderDTO = {
   status: ProviderStatus;
   kyc_status?: string;
   created_at?: string;
+  /** End of the host's current paid year. Null before the first ₹1 payment settles. */
+  plan_expires_at?: string | null;
+  /** Active and inside the current year. False once it lapses: listings are hidden until renewal. */
+  plan_active?: boolean;
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */

@@ -57,7 +57,7 @@ export default function ProviderAccount() {
               {t('providerPlanLabel')}
             </Slab>
             <Txt font="displayBold" size={15} color={colors.lime} style={{ marginTop: 4 }}>
-              ₹99/year · {provider?.planActive ? 'active' : 'inactive'}
+              {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
             </Txt>
             <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
               {provider?.businessName}

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -16,20 +16,35 @@ import {
 import { inr } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, useLayout } from '@/theme';
 
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
   const { t } = useI18n();
   const { state } = useStore();
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
+  const { isWide } = useLayout();
 
-  const upcoming = state.bookings.filter(
-    (b) => b.status === 'confirmed' || b.status === 'pending' || b.status === 'ticket'
-  );
-  const past = state.bookings.filter(
-    (b) => b.status === 'declined' || b.status === 'cancelled'
-  );
+  const { upcoming, past, completed } = useMemo(() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const active = state.bookings.filter(
+      (booking) =>
+        (booking.status === 'confirmed' || booking.status === 'pending' || booking.status === 'ticket') &&
+        (!booking.checkIn || new Date(booking.checkIn) >= startOfToday),
+    );
+    const completedTrips = state.bookings.filter(
+      (booking) =>
+        booking.status !== 'cancelled' &&
+        booking.status !== 'declined' &&
+        !!booking.checkIn &&
+        new Date(booking.checkIn) < startOfToday,
+    );
+    const closed = state.bookings.filter(
+      (booking) => booking.status === 'cancelled' || booking.status === 'declined' || completedTrips.includes(booking),
+    );
+    return { upcoming: active, past: closed, completed: completedTrips };
+  }, [state.bookings]);
   const list = tab === 'upcoming' ? upcoming : past;
 
   return (
@@ -39,6 +54,11 @@ export default function TripsScreen() {
         <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5 }}>
           {t('tripsTitle')}
         </Txt>
+        <View style={[styles.summary, isWide && styles.summaryWide]}>
+          <TripStat value={state.bookings.length} label={t('statTrips')} />
+          <TripStat value={upcoming.length} label={t('tabUpcoming')} />
+          <TripStat value={completed.length} label={t('tabPast')} />
+        </View>
         <View style={styles.tabs}>
           <FilterPill
             label={t('tabUpcoming')}
@@ -207,8 +227,24 @@ function TripCard({ booking }: { booking: Booking }) {
   );
 }
 
+function TripStat({ value, label }: { value: number; label: string }) {
+  return (
+    <Card style={styles.summaryCard}>
+      <Txt font="displayBlack" size={18} color={colors.green}>
+        {value}
+      </Txt>
+      <Txt size={10.5} color={colors.textMuted} numberOfLines={1}>
+        {label}
+      </Txt>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: 6 },
+  summary: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  summaryWide: { maxWidth: 430 },
+  summaryCard: { flex: 1, minHeight: 64, paddingHorizontal: 11, paddingVertical: 10 },
   tabs: { flexDirection: 'row', gap: 8, marginTop: 12 },
   card: { paddingHorizontal: 17, paddingVertical: 15 },
   darkCard: {

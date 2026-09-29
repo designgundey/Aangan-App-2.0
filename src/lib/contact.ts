@@ -3,11 +3,11 @@ import { Alert, Linking, Platform } from 'react-native';
 /**
  * Reaching a provider.
  *
- * 1 Darjeeling introduces a traveller to a homestay, a driver, a café or a shop and charges a
- * convenience fee for the introduction. It is not a booking supplier and never holds the money
+ * 1 Darjeeling introduces a traveller to a homestay, a driver, a café or a shop. Booking is free;
+ * the ₹1 pass is what unlocks it. It is not a booking supplier and never holds the money
  * for a room or a ride. So these three actions — call, WhatsApp, directions — are not a
  * convenience bolted onto a booking funnel: they *are* the product, and they are what the
- * ₹1 fee and the ₹12 pass buy.
+ * ₹1 pass buys.
  *
  * The number always comes from `provider_phone` on GET /api/listings/:id. A listing whose
  * provider row has no contact line reports that plainly rather than offering a dead button.

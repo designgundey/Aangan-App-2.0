@@ -92,7 +92,8 @@ export async function updateProfile(patch: {
   name?: string;
   email?: string;
   language?: string;
-  avatar?: string;
+  /** A public image URL, or null to remove the photo. */
+  avatar?: string | null;
 }): Promise<UserDTO> {
   const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
   return res.user;
@@ -149,6 +150,18 @@ export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
   return res.items ?? [];
 }
 
+/**
+ * Confirms a booking. Bookings are free: this is the step the ₹1 commission payment used to be.
+ * The server confirms it under the listing lock and tells both sides. A 409 means the dates went
+ * to another guest first (the booking is then cancelled) or the host is not taking bookings.
+ */
+export async function checkoutBooking(id: string): Promise<BookingDTO> {
+  const res = await api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/checkout`, undefined, {
+    auth: true,
+  });
+  return res.booking;
+}
+
 export function cancelBooking(id: string) {
   return api.patch<CancelResponse>(`/api/bookings/${id}/cancel`, undefined, { auth: true });
 }
@@ -158,14 +171,16 @@ export function cancelBooking(id: string) {
 /**
  * The backend's fixed-price flows. Amounts live server-side in `config.AMOUNTS`
  * and are never sent by the client:
- *   booking_commission    ₹1   — settling it is what confirms a booking
- *   platform_support      ₹12  — the 1 Darjeeling tourist pass
- *   provider_registration ₹99  — the provider plan
+ *   platform_support      ₹1    — the aangan pass, once, for life
+ *   provider_registration ₹1    — a host's first year
+ *   provider_renewal      ₹499  — each year after that
+ *
+ * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
 export type PaymentFlow =
-  | 'booking_commission'
   | 'platform_support'
   | 'provider_registration'
+  | 'provider_renewal'
   | 'donation';
 
 export type OrderResponse = {
@@ -211,10 +226,10 @@ export function verifyPayment(input: {
 
 /** What each flow is called on the Razorpay sheet, so the payer knows what they are paying for. */
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
-  booking_commission: 'Booking confirmation',
-  platform_support: '1 Darjeeling pass · 1 year',
-  provider_registration: 'Provider registration · 1 year',
-  donation: 'Donation to 1 Darjeeling',
+  platform_support: 'aangan pass · lifetime',
+  provider_registration: 'aangan host plan · first year',
+  provider_renewal: 'aangan host plan · 1 year',
+  donation: 'Donation to aangan',
 };
 
 /**
@@ -222,8 +237,8 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
  *
  * A mock server settles through /payments/mock/complete. A real one returns a live gateway order,
  * which goes through the Razorpay sheet and then /payments/verify — and only that verify call,
- * which recomputes the HMAC server-side, actually settles anything. A client cannot confirm a
- * booking or activate a pass by claiming success.
+ * which recomputes the HMAC server-side, actually settles anything. A client cannot activate a
+ * pass or a host plan by claiming success.
  *
  * The amount is never sent from here. It lives in the server's own table and is baked into the
  * order before this function sees it.
@@ -251,7 +266,7 @@ export async function payFixedFlow(
 }
 
 /**
- * Buys the ₹12 annual platform support fee — the "tourist pass".
+ * Buys the ₹1 aangan pass — once, for life.
  *
  * Until this settles the server refuses bookings, favourites and reviews with a 402 carrying
  * `support_required`, so this is not an upsell: it is the gate on the whole tourist funnel. The
@@ -267,7 +282,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
 /**
  * Submits a provider profile.
  *
- * The row lands as `pending_payment`; it becomes `active` only once the ₹99 registration fee
+ * The row lands as `pending_payment`; it becomes `active` only once the ₹1 first-year fee
  * settles against it. Submitting again while still unpaid updates the existing draft rather than
  * failing, so an interrupted signup can be resumed.
  */
@@ -298,9 +313,17 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
   return res.provider ?? null;
 }
 
-/** The ₹99 registration fee. Settling it is what flips a provider to `active`. */
+/** The ₹1 first year. Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
+}
+
+/**
+ * ₹499 for another year of the host plan. Renewing early adds the year on top of what is left;
+ * renewing after the plan lapsed restarts it from today and puts the listings back in the feed.
+ */
+export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('provider_renewal', providerId, prefill);
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */

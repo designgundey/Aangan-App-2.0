@@ -517,11 +517,6 @@ export const SEED_HOST_REQUESTS = [
   },
 ];
 
-export const REFERRALS = [
-  { id: 'riya', name: 'Riya M.', monogram: 'R', color: '#E07B39', status: 'rewarded' as const },
-  { id: 'kabir', name: 'Kabir S.', monogram: 'K', color: '#17211B', status: 'pending' as const },
-];
-
 export const SHOP_SCANS = [40, 55, 35, 70, 60, 90, 100];
 export const SHOP_SCAN_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
