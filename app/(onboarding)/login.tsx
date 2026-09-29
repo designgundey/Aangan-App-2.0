@@ -44,6 +44,7 @@ export default function LoginScreen() {
   const otpLength = OTP_LENGTH;
   const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
   const [phone, setPhone] = useState(live ? '' : '98832 41067');
+  const [countryCode, setCountryCode] = useState('+91');
   const [name, setName] = useState('');
   // Only reaches the server on the request that creates the account; ignored on a returning
   // sign-in, and ignored server-side too, so a stale value here can never re-credit anyone.
@@ -106,7 +107,7 @@ export default function LoginScreen() {
   }, [countdown]);
 
   const formatPhone = (raw: string) => {
-    const d = raw.replace(/\D/g, '').slice(0, 10);
+    const d = raw.replace(/\D/g, '').slice(0, country.digits);
     return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
   };
 
@@ -193,7 +194,7 @@ export default function LoginScreen() {
     setError(null);
     try {
       const res = await verifyOtp({
-        phone: e164,
+        phone: e164!,
         otp,
         // Only consulted for a phone number the backend has never seen.
         name: name.trim() || 'Guest',
@@ -227,13 +228,30 @@ export default function LoginScreen() {
             {t('loginTitle')}
           </Txt>
           <Txt size={13} color={colors.textMuted} style={{ marginTop: 8 }}>
-            {askingForPhone ? t('loginSubtitle') : `${t('otpSentTo')} +91 ${formatPhone(phone)}`}
+            {askingForPhone ? t('loginSubtitle') : `${t('otpSentTo')} ${country.code} ${formatPhone(phone)}`}
           </Txt>
+
+          {askingForPhone && (
+            <View style={styles.countryRow} accessibilityRole="radiogroup">
+              {OTP_COUNTRIES.map((item) => (
+                <Pressable
+                  key={item.code}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: country.code === item.code }}
+                  accessibilityLabel={`${item.country} ${item.code}`}
+                  onPress={() => { setCountryCode(item.code); setPhone(''); }}
+                  style={[styles.countryChoice, country.code === item.code && styles.countryChoiceSelected]}
+                >
+                  <Txt font="bodyBold" size={12}>{item.flag} {item.code}</Txt>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           <View style={styles.phoneRow}>
             <Card style={styles.codeBox}>
               <Txt font="bodyBold" size={15}>
-                🇮🇳 +91
+                {country.flag} {country.code}
               </Txt>
             </Card>
             <Card style={styles.phoneBox}>
@@ -242,7 +260,7 @@ export default function LoginScreen() {
                 onChangeText={(v) => setPhone(formatPhone(v))}
                 keyboardType="number-pad"
                 textContentType="telephoneNumber"
-                maxLength={11}
+                maxLength={country.digits + 1}
                 editable={askingForPhone || !live}
                 placeholder="00000 00000"
                 placeholderTextColor={colors.textFaint}
@@ -452,7 +470,10 @@ const styles = StyleSheet.create({
   },
   mark: { transform: [{ rotate: '-4deg' }] },
   title: { marginTop: 18, letterSpacing: -0.6 },
-  phoneRow: { flexDirection: 'row', gap: 10, marginTop: 22 },
+  countryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 22 },
+  countryChoice: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.chip, paddingHorizontal: 11, paddingVertical: 9 },
+  countryChoiceSelected: { borderColor: colors.green, backgroundColor: colors.greenTint },
+  phoneRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   codeBox: { paddingHorizontal: 14, paddingVertical: 15, justifyContent: 'center' },
   phoneBox: { flex: 1, paddingHorizontal: 16, justifyContent: 'center' },
   phoneInput: {
