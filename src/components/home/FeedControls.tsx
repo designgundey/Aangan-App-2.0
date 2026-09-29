@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabOn: { backgroundColor: colors.pine, borderColor: colors.pine },
-  tabOff: { backgroundColor: colors.surface, borderColor: colors.line },
+  tabOff: { backgroundColor: 'rgba(255, 255, 255, 0.68)', borderColor: 'rgba(0, 0, 0, 0.08)' },
 
   pager: {
     marginTop: 28,

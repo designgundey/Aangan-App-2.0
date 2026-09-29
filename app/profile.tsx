@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import {
   ArrowRight,
+  ArrowUpRight,
   Bell,
   CalendarBlank,
   Camera,
@@ -358,7 +359,10 @@ function HostSide() {
             onPress={() => router.push(go as never)}
             style={styles.tile}
           >
-            <IconBox Icon={Icon} />
+            <View style={styles.tileHeader}>
+              <IconBox Icon={Icon} />
+              <ArrowUpRight size={17} color={colors.textMuted} />
+            </View>
             <Txt font="bodyBold" size={14} style={{ marginTop: 12 }}>
               {title}
             </Txt>
@@ -604,7 +608,7 @@ function ModeSwitch({
             onPress={() => onChange(mode)}
             style={[styles.switchItem, on && styles.switchItemOn]}
           >
-            <Txt font="bodyBold" size={12} color={on ? colors.cream : colors.textBody}>
+            <Txt font="bodyBold" size={13.5} color={on ? colors.cream : colors.textBody}>
               {label}
             </Txt>
           </Touch>
@@ -727,15 +731,36 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 14,
   },
+  tileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
 
   switch: {
     flexDirection: 'row',
     backgroundColor: colors.mist,
     borderRadius: radius.pill,
-    padding: 3,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  switchItem: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
-  switchItemOn: { backgroundColor: colors.green },
+  switchItem: {
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    minHeight: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  switchItemOn: {
+    backgroundColor: colors.green,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
 
   signOut: {
     marginTop: 22,

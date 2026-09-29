@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 9,
     borderRadius: radius.pill,
-    backgroundColor: colors.flag,
+    backgroundColor: colors.green,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

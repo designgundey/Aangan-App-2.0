@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
@@ -75,6 +75,23 @@ export default function LegalScreen() {
           </Touch>
         ))}
 
+        <Touch
+          accessibilityRole="link"
+          accessibilityLabel="aangan.in/policies"
+          onPress={() => void Linking.openURL('https://aangan.in/policies')}
+        >
+          <Card style={[styles.row, styles.officialCard]}>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={14} color={colors.green}>
+                aangan.in/policies ↗
+              </Txt>
+              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+                Browse full official guest & host policies online
+              </Txt>
+            </View>
+          </Card>
+        </Touch>
+
         <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 6 }}>
           {t('legalOpensWeb')}
         </Txt>
@@ -92,5 +109,9 @@ const styles = StyleSheet.create({
     // 60 tall: a comfortable target for a row people reach for rarely and need to hit.
     minHeight: 60,
     paddingVertical: 13,
+  },
+  officialCard: {
+    backgroundColor: 'rgba(31,143,106,0.06)',
+    borderColor: 'rgba(31,143,106,0.25)',
   },
 });

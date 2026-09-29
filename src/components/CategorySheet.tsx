@@ -3,14 +3,9 @@ import { router, usePathname } from 'expo-router';
 import {
   ArrowRight,
   ArrowUpRight,
-  Car,
-  Coffee,
-  Confetti,
-  House,
-  Leaf,
   MagnifyingGlass,
   SquaresFour,
-  Storefront,
+  X,
   type IconProps,
 } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
@@ -34,23 +29,6 @@ import { bottomNavH, colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
 
-/**
- * The full-screen category browser that rises from the Categories tab
- * (frontend/src/components/CategorySheet.tsx).
- *
- * Covers the whole screen rather than sitting in a bottom sheet, so it does not
- * use `Sheet`. It is also not a `Modal`: the site layers the sheet *under* the
- * bottom bar so the Categories tab stays tappable and keeps toggling it, and a
- * modal would cover the bar instead. Rendering it as an absolutely positioned
- * sibling painted before the bar reproduces that stacking. The tab and Android's
- * back gesture are how it closes.
- */
-
-/**
- * One photograph per category, all of real Darjeeling places, taken from the listings aangan
- * ships with (backend/src/seed_data.ts). Cloudinary resizes on delivery (`w_700,q_auto,f_auto`)
- * so the sheet does not pull full-resolution originals over a hill-station connection.
- */
 const CLOUDINARY = 'https://res.cloudinary.com/drgb8w8ak/image/upload/w_700,q_auto,f_auto';
 const PHOTOS: Record<string, string> = {
   spot: `${CLOUDINARY}/v1784109903/tigerhill_mcmhxp.webp`,
@@ -60,12 +38,9 @@ const PHOTOS: Record<string, string> = {
   cafe: `${CLOUDINARY}/v1784111263/keventers_zwibyf.webp`,
   event: `${CLOUDINARY}/v1784112327/losar_omcdmh.webp`,
   biodiversity: 'https://images.unsplash.com/photo-1542880941-1abfea46bba6?w=700&q=70&fit=crop&auto=format',
+  offbeat: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=70&fit=crop&auto=format',
 };
 
-/**
- * Each tile's colour, from the design: a wash over the photo that fades to a deep shade at the
- * bottom, so the white label reads on any picture and the grid keeps its warm-to-cool rhythm.
- */
 const TONES: Record<string, { top: string; bottom: string }> = {
   spot: { top: 'rgba(214,122,84,0.35)', bottom: 'rgba(38,24,40,0.9)' },
   homestay: { top: 'rgba(170,110,70,0.35)', bottom: 'rgba(40,28,20,0.9)' },
@@ -74,11 +49,10 @@ const TONES: Record<string, { top: string; bottom: string }> = {
   cafe: { top: 'rgba(196,90,70,0.35)', bottom: 'rgba(50,20,16,0.9)' },
   event: { top: 'rgba(140,90,170,0.35)', bottom: 'rgba(34,20,44,0.9)' },
   biodiversity: { top: 'rgba(90,140,80,0.35)', bottom: 'rgba(18,36,20,0.9)' },
+  offbeat: { top: 'rgba(50,110,80,0.35)', bottom: 'rgba(15,30,22,0.92)' },
 };
 
-/** Shown under a photo while it loads, and instead of it if it fails. */
 const PHOTO_BASE = '#2C3A2F';
-/** The public feed's own ceiling (MAX_PAGE_SIZE in backend/src/routes/listings.ts). */
 const COUNT_LIMIT = 200;
 
 type Category = {
@@ -86,19 +60,17 @@ type Category = {
   to: string;
   label: StringKey;
   sub: StringKey;
-  Icon: React.ComponentType<IconProps>;
 };
 
-const SPOTS: Category = { key: 'spot', to: '/category/spot', label: 'navSpots', sub: 'catSpotsSub', Icon: ArrowUpRight };
+const SPOTS: Category = { key: 'spot', to: '/category/spot', label: 'navSpots', sub: 'catSpotsSub' };
 
-/** The six categories under the hero, in the design's order. */
 const GRID: Category[] = [
-  { key: 'homestay', to: '/category/homestay', label: 'navHomestays', sub: 'catHomestaysSub', Icon: House },
-  { key: 'driver', to: '/category/driver', label: 'navDrivers', sub: 'catDriversSub', Icon: Car },
-  { key: 'shop', to: '/category/shop', label: 'navShops', sub: 'catShopsSub', Icon: Storefront },
-  { key: 'cafe', to: '/category/cafe', label: 'navCafes', sub: 'catCafesSub', Icon: Coffee },
-  { key: 'event', to: '/category/event', label: 'navEvents', sub: 'catEventsSub', Icon: Confetti },
-  { key: 'biodiversity', to: '/category/biodiversity', label: 'navBiodiversity', sub: 'catBiodiversitySub', Icon: Leaf },
+  { key: 'homestay', to: '/category/homestay', label: 'navHomestays', sub: 'catHomestaysSub' },
+  { key: 'driver', to: '/category/driver', label: 'navDrivers', sub: 'catDriversSub' },
+  { key: 'shop', to: '/category/shop', label: 'navShops', sub: 'catShopsSub' },
+  { key: 'cafe', to: '/category/cafe', label: 'navCafes', sub: 'catCafesSub' },
+  { key: 'event', to: '/category/event', label: 'navEvents', sub: 'catEventsSub' },
+  { key: 'biodiversity', to: '/category/biodiversity', label: 'navBiodiversity', sub: 'catBiodiversitySub' },
 ];
 
 /**
@@ -164,7 +136,8 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
   const homestays = counts?.byType.homestay;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, { paddingTop: insets.top }]} pointerEvents="box-none">
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -182,10 +155,20 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
               {t('navCategories')}
             </Txt>
           </View>
-          <View style={styles.region}>
-            <Txt font="bodySemi" size={11.5} color={colors.textBody}>
-              {t('catRegion')}
-            </Txt>
+          <View style={styles.headRight}>
+            <View style={styles.region}>
+              <Txt font="bodySemi" size={11.5} color={colors.textBody}>
+                {t('catRegion')}
+              </Txt>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={onClose}
+              style={styles.closeBtn}
+            >
+              <X size={17} color={colors.ink} />
+            </Pressable>
           </View>
         </View>
 
@@ -233,7 +216,6 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
         {/* Six categories, two per row */}
         <View style={styles.grid}>
           {GRID.map((category) => {
-            const { Icon } = category;
             const sub =
               category.key === 'homestay' && homestays != null
                 ? t('catHomestaysCount', { n: countText(homestays) })
@@ -247,7 +229,7 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
                 style={styles.tile}
               >
                 <View style={styles.badge}>
-                  <Icon size={15} color="#FFFFFF" />
+                  <ArrowUpRight size={15} color="#FFFFFF" weight="bold" />
                 </View>
                 <View>
                   <Txt font="displayBold" size={16} color="#FFFFFF" style={styles.shadow} numberOfLines={1}>
@@ -261,6 +243,41 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
             );
           })}
         </View>
+
+        {/* Offbeat & Hidden Gems section */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => open('/category/spot?q=offbeat')}
+          style={({ pressed }) => [styles.offbeatCard, pressed && styles.pressed]}
+        >
+          <Image
+            source={{ uri: PHOTOS.offbeat }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+          <LinearGradient
+            colors={['rgba(20,50,30,0.3)', 'rgba(10,24,16,0.88)']}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.offbeatTop}>
+            <View style={styles.offbeatPill}>
+              <Txt font="bodyBold" size={9.5} color="#FFFFFF" style={{ letterSpacing: 1 }}>
+                OFFBEAT & SECRET SPOTS ✦
+              </Txt>
+            </View>
+            <View style={styles.arrowCircle}>
+              <ArrowUpRight size={16} color="#FFFFFF" weight="bold" />
+            </View>
+          </View>
+          <View>
+            <Txt font="displayBlack" size={18} color="#FFFFFF" style={styles.shadow}>
+              Hidden Trails & Rural Escapes
+            </Txt>
+            <Txt size={12} color="rgba(255,255,255,0.85)" style={[styles.shadow, { marginTop: 2 }]}>
+              Chatakpur, Tinchuley, Lamahatta & quiet pine sanctuaries
+            </Txt>
+          </View>
+        </Pressable>
 
         {/* Browse all */}
         <Pressable
@@ -316,7 +333,7 @@ function PhotoTile({
       onPress={onPress}
       style={({ pressed }) => [style, pressed && styles.pressed]}
     >
-      <View style={[styles.photoTile, active && styles.tileActive]}>
+      <View style={styles.photoTile}>
         {uri && !failed ? (
           <Image
             source={{ uri }}
@@ -343,15 +360,25 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
 
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 14, paddingHorizontal: 2 },
+  headRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   eyebrow: { letterSpacing: 1.8, marginBottom: 2 },
   region: {
-    marginTop: 2,
     backgroundColor: colors.mist,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.mist,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   search: {
@@ -382,8 +409,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 14,
   },
-  // The category being browsed right now, when the sheet is opened from its page.
-  tileActive: { borderWidth: 2.5, borderColor: colors.gold },
 
   hero: { marginTop: 14, height: 190 },
   mostVisited: {
@@ -411,9 +436,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(12,20,15,0.38)',
+    backgroundColor: 'rgba(12,20,15,0.48)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -421,6 +446,37 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.35)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
+  },
+
+  offbeatCard: {
+    marginTop: 14,
+    height: 140,
+    borderRadius: radius.panel,
+    overflow: 'hidden',
+    padding: 14,
+    justifyContent: 'space-between',
+    backgroundColor: PHOTO_BASE,
+  },
+  offbeatTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  offbeatPill: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  arrowCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   browse: {

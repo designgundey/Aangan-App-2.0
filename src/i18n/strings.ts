@@ -74,7 +74,7 @@ const en = {
   paymentCancelled: 'Payment cancelled. Nothing was charged.',
   editProfile: 'Edit profile',
   saveChanges: 'Save changes',
-  fieldEmailOptional: 'Optional',
+  fieldEmailOptional: 'name@example.com',
   phoneNotEditable: 'sign in to change',
   kycStatusPending: 'not started',
   addListing: 'Add a listing',
@@ -471,7 +471,7 @@ const en = {
   usuallyConfirms: 'Usually confirms in ~10 min',
 
   // ── notifications ────────────────────────────────────────────────────────
-  activityTitle: 'Activity 🔔',
+  activityTitle: 'Notifications 🔔',
   markAllRead: 'Mark all read',
   notifEmpty: 'Nothing yet. Booking updates land here.',
 
