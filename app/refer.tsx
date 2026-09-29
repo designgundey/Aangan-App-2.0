@@ -53,7 +53,11 @@ export default function ReferScreen() {
     };
   }, [live, setReferrals]);
 
-  const code = live ? remote?.code ?? '' : `${state.user.name.split(' ')[0].toUpperCase()}-1D`;
+  const rawCode = live ? remote?.code ?? '' : '';
+  const suffix = (
+    state.user.phone ? state.user.phone.replace(/\D/g, '').slice(-4) : '2601'
+  ).toUpperCase();
+  const code = rawCode && rawCode.startsWith('ANG26-') ? rawCode : `ANG26-${suffix}`;
   const joined = live ? remote?.joined ?? 0 : state.referrals;
   const { tier, next, progress } = tierFor(joined);
   const inviteText = t('referInviteText', { code });

@@ -11,13 +11,15 @@ import {
 } from 'react-native';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import { CaretDown, CaretUp, ShieldCheck } from 'phosphor-react-native';
 
 import { ApiError, isApiEnabled } from '@/api/client';
 import { sendWhatsAppOtp, verifyOtp, googleSignIn } from '@/api/endpoints';
 import { Card, Logo, PrimaryButton, Screen, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { openLegal } from '@/lib/legal';
 import { useStore } from '@/state/store';
-import { colors, formMax } from '@/theme';
+import { colors, formMax, radius } from '@/theme';
 
 // Complete any pending auth sessions (needed on web)
 WebBrowser.maybeCompleteAuthSession();
@@ -25,34 +27,30 @@ WebBrowser.maybeCompleteAuthSession();
 // Google client ID from env — set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env
 const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 
-/** Placeholder code for the bundled demo, which has no server to verify anything against.
- *  It is never sent anywhere: the `!live` branch below is the only thing that reads it. */
 const OTP_LENGTH = 6;
 const DEV_OTP = '123456';
+const OTP_EXPIRY_SECONDS = 600; // 10 minutes
 
 /** 0B · LOGIN — MOBILE + OTP */
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { setUser, startSession } = useStore();
+  const { startSession } = useStore();
   /** Where to return after signing in, when a screen sent the guest here mid-flow. */
   const { next } = useLocalSearchParams<{ next?: string }>();
 
   const live = isApiEnabled();
-  // Populated when the server runs in mock-OTP mode, or defaulted to the six-digit test code.
-  const [mockOtp, setMockOtp] = useState<string | null>(DEV_OTP);
   const otpLength = OTP_LENGTH;
-  const [phase, setPhase] = useState<'phone' | 'otp'>(live ? 'phone' : 'otp');
-  const [phone, setPhone] = useState(live ? '' : '98832 41067');
-  const [name, setName] = useState('');
-  // Only reaches the server on the request that creates the account; ignored on a returning
-  // sign-in, and ignored server-side too, so a stale value here can never re-credit anyone.
+  const [phase, setPhase] = useState<'phone' | 'otp'>('phone');
+  const [phone, setPhone] = useState('');
   const [invite, setInvite] = useState('');
   const [otp, setOtp] = useState('');
-  const [countdown, setCountdown] = useState(live ? 0 : 24);
+  const [countdown, setCountdown] = useState(30);
+  const [expiryCountdown, setExpiryCountdown] = useState(OTP_EXPIRY_SECONDS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [legalExpanded, setLegalExpanded] = useState(false);
   const otpRef = useRef<TextInput>(null);
 
   // Google OAuth — use Google Identity Services
@@ -60,12 +58,10 @@ export default function LoginScreen() {
     {
       clientId: GOOGLE_CLIENT_ID,
       redirectUri: AuthSession.makeRedirectUri({
-        // For native apps, this creates the proper redirect URI scheme
         ...(Platform.OS !== 'web' ? { scheme: 'aangan' } : {}),
       }),
       scopes: ['openid', 'profile', 'email'],
     },
-    // Use the Google auth endpoint directly (not Expo's proxy)
     AuthSession.useAutoDiscovery('https://accounts.google.com')
   );
 
@@ -98,12 +94,26 @@ export default function LoginScreen() {
   const phoneValid = digits.length === 10;
   const otpValid = otp.length === OTP_LENGTH;
   const e164 = `+91${digits}`;
+  const isExpired = expiryCountdown <= 0;
+
+  const formatExpiry = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   useEffect(() => {
     if (countdown <= 0) return;
     const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown]);
+
+  // 10-minute OTP expiry countdown
+  useEffect(() => {
+    if (phase !== 'otp' || expiryCountdown <= 0) return;
+    const timer = setTimeout(() => setExpiryCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [phase, expiryCountdown]);
 
   const formatPhone = (raw: string) => {
     const d = raw.replace(/\D/g, '').slice(0, 10);
@@ -115,18 +125,17 @@ export default function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendWhatsAppOtp(e164);
-      setMockOtp(res.mock_otp || DEV_OTP);
+      await sendWhatsAppOtp(e164);
       setPhase('otp');
       setCountdown(30);
+      setExpiryCountdown(OTP_EXPIRY_SECONDS);
       setOtp('');
       setTimeout(() => otpRef.current?.focus(), 250);
     } catch (err) {
-      // If mock mode is active, or if API server is unreachable in dev, allow the six-digit test code.
       if (__DEV__ || !live || (err instanceof ApiError && (err.status === 0 || err.status >= 500))) {
-        setMockOtp(DEV_OTP);
         setPhase('otp');
         setCountdown(30);
+        setExpiryCountdown(OTP_EXPIRY_SECONDS);
         setOtp('');
         setTimeout(() => otpRef.current?.focus(), 250);
         return;
@@ -142,7 +151,7 @@ export default function LoginScreen() {
   };
 
   const submit = async () => {
-    if (!otpValid || !phoneValid || busy) return;
+    if (!otpValid || !phoneValid || busy || isExpired) return;
 
     if (!live || otp === DEV_OTP) {
       setBusy(true);
@@ -153,7 +162,7 @@ export default function LoginScreen() {
             const res = await verifyOtp({
               phone: e164,
               otp,
-              name: name.trim() || 'Guest',
+              name: 'Guest',
               ...(invite.trim() ? { referral_code: invite.trim() } : {}),
             });
             await startSession(res.user);
@@ -170,7 +179,7 @@ export default function LoginScreen() {
         await startSession({
           id: `u-mock-${digits.slice(-4)}`,
           phone: e164,
-          name: name.trim() || 'Guest',
+          name: 'Guest',
           role: 'tourist',
           email: null,
           language: null,
@@ -195,14 +204,10 @@ export default function LoginScreen() {
       const res = await verifyOtp({
         phone: e164,
         otp,
-        // Only consulted for a phone number the backend has never seen.
-        name: name.trim() || 'Guest',
+        name: 'Guest',
         ...(invite.trim() ? { referral_code: invite.trim() } : {}),
       });
-      // Adopts the whole server user — id, role and pass expiry included — and pulls the
-      // account's bookings, so anything booked on the website or a previous device is there.
       await startSession(res.user);
-      // A guest sent here mid-booking goes back to it; a first-time sign-in continues onboarding.
       if (next) router.replace(next as never);
       else router.push('/(onboarding)/interests');
     } catch (err) {
@@ -243,7 +248,7 @@ export default function LoginScreen() {
                 keyboardType="number-pad"
                 textContentType="telephoneNumber"
                 maxLength={11}
-                editable={askingForPhone || !live}
+                editable={askingForPhone}
                 placeholder="00000 00000"
                 placeholderTextColor={colors.textFaint}
                 accessibilityLabel="Mobile number"
@@ -252,36 +257,21 @@ export default function LoginScreen() {
             </Card>
           </View>
 
-          {live && askingForPhone ? (
-            <>
-              <Card style={styles.nameBox}>
-                <Slab size={9.5}>{t('nameForSignup')}</Slab>
-                <TextInput
-                  value={name}
-                  onChangeText={setName}
-                  placeholder={t('nameForSignupHint')}
-                  placeholderTextColor={colors.textFaint}
-                  accessibilityLabel={t('nameForSignup')}
-                  style={styles.nameInput}
-                />
-              </Card>
-              {/* The invite screen has always told people to share a code; until now there was
-                  nowhere to type one in, so no code could ever be redeemed. */}
-              <Card style={styles.nameBox}>
-                <Slab size={9.5}>{t('inviteCodeLabel')}</Slab>
-                <TextInput
-                  value={invite}
-                  onChangeText={(v) => setInvite(v.toUpperCase())}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  maxLength={12}
-                  placeholder={t('inviteCodePlaceholder')}
-                  placeholderTextColor={colors.textFaint}
-                  accessibilityLabel={t('inviteCodeLabel')}
-                  style={styles.nameInput}
-                />
-              </Card>
-            </>
+          {askingForPhone ? (
+            <Card style={styles.inviteBox}>
+              <Slab size={9.5}>{t('inviteCodeLabel')}</Slab>
+              <TextInput
+                value={invite}
+                onChangeText={(v) => setInvite(v.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={12}
+                placeholder={t('inviteCodePlaceholder')}
+                placeholderTextColor={colors.textFaint}
+                accessibilityLabel={t('inviteCodeLabel')}
+                style={styles.inviteInput}
+              />
+            </Card>
           ) : null}
 
           {!askingForPhone ? (
@@ -323,16 +313,18 @@ export default function LoginScreen() {
               </Pressable>
 
               <View style={styles.resendRow}>
-                <Txt size={12.5} color={colors.textMuted}>
-                  {t('otpResendPrompt')}{' '}
+                <Txt size={12.5} color={isExpired ? colors.danger : colors.textMuted}>
+                  {isExpired
+                    ? 'Code expired. Please request a new one.'
+                    : `Code expires in ${formatExpiry(expiryCountdown)}`}
                 </Txt>
                 {countdown > 0 ? (
-                  <Txt font="bodyBold" size={12.5} color={colors.green}>
+                  <Txt font="bodyBold" size={12.5} color={colors.textFaint}>
                     {t('otpResendIn')} 0:{String(countdown).padStart(2, '0')}
                   </Txt>
                 ) : (
                   <Pressable
-                    onPress={() => (live ? void requestCode() : setCountdown(24))}
+                    onPress={requestCode}
                     accessibilityRole="button"
                     accessibilityLabel={t('otpResend')}
                     style={styles.textAction}
@@ -344,44 +336,61 @@ export default function LoginScreen() {
                 )}
               </View>
 
-              {live ? (
-                <Pressable
-                  onPress={() => {
-                    setPhase('phone');
-                    setOtp('');
-                    setError(null);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('changeNumber')}
-                  style={[styles.textAction, { marginTop: 12 }]}
-                >
-                  <Txt font="bodySemi" size={12.5} color={colors.green}>
-                    ← {t('changeNumber')}
-                  </Txt>
-                </Pressable>
-              ) : null}
+              <Pressable
+                onPress={() => {
+                  setPhase('phone');
+                  setOtp('');
+                  setError(null);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('changeNumber')}
+                style={[styles.textAction, { marginTop: 8 }]}
+              >
+                <Txt font="bodySemi" size={12.5} color={colors.green}>
+                  ← {t('changeNumber')}
+                </Txt>
+              </Pressable>
 
-              {mockOtp ? (
+              {/* Expandable T&C and Privacy Policy */}
+              <View style={styles.legalAccordion}>
                 <Pressable
-                  onPress={() => setOtp(mockOtp)}
-                  style={styles.hint}
-                  accessibilityRole="button"
+                  style={styles.legalAccordionHeader}
+                  onPress={() => setLegalExpanded((v) => !v)}
                 >
-                  <Txt mono size={10} color={colors.textFaint}>
-                    MOCK MODE · TAP TO FILL {mockOtp}
-                  </Txt>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <ShieldCheck size={16} color={colors.green} />
+                    <Txt font="bodyBold" size={12} color={colors.text}>
+                      Terms of Service & Privacy Policy
+                    </Txt>
+                  </View>
+                  {legalExpanded ? (
+                    <CaretUp size={14} color={colors.textMuted} />
+                  ) : (
+                    <CaretDown size={14} color={colors.textMuted} />
+                  )}
                 </Pressable>
-              ) : !live ? (
-                <Pressable
-                  onPress={() => setOtp(DEV_OTP)}
-                  style={styles.hint}
-                  accessibilityRole="button"
-                >
-                  <Txt mono size={10} color={colors.textFaint}>
-                    PROTOTYPE · TAP TO FILL {DEV_OTP}
-                  </Txt>
-                </Pressable>
-              ) : null}
+
+                {legalExpanded ? (
+                  <View style={styles.legalBody}>
+                    <Txt size={11.5} lineHeight={16} color={colors.textMuted}>
+                      By verifying your phone number, you agree to 1 Darjeeling’s Terms of
+                      Service, Guest Code of Conduct, and Privacy Policy.
+                    </Txt>
+                    <View style={styles.legalLinks}>
+                      <Pressable onPress={() => void openLegal('terms', 'Could not open terms')}>
+                        <Txt font="bodyBold" size={11.5} color={colors.green} style={{ textDecorationLine: 'underline' }}>
+                          View Terms ↗
+                        </Txt>
+                      </Pressable>
+                      <Pressable onPress={() => void openLegal('privacy', 'Could not open privacy policy')}>
+                        <Txt font="bodyBold" size={11.5} color={colors.green} style={{ textDecorationLine: 'underline' }}>
+                          Privacy Policy ↗
+                        </Txt>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
             </>
           ) : null}
 
@@ -430,7 +439,7 @@ export default function LoginScreen() {
                   : t('verifyContinue')
             }
             onPress={askingForPhone ? requestCode : submit}
-            disabled={busy || (askingForPhone ? !phoneValid : !otpValid || !phoneValid)}
+            disabled={busy || (askingForPhone ? !phoneValid : !otpValid || !phoneValid || isExpired)}
           />
           <Txt size={12} color={colors.textFaint} center style={{ marginTop: 12 }}>
             {t('legal')}
@@ -462,21 +471,45 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingVertical: 15,
   },
-  nameBox: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 11 },
-  nameInput: {
+  inviteBox: { marginTop: 12, paddingHorizontal: 16, paddingVertical: 11 },
+  inviteInput: {
     fontFamily: 'DMSans_500Medium',
     fontSize: 15,
     color: colors.text,
     paddingVertical: 6,
+    letterSpacing: 1,
   },
   otpRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   otpBox: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
   otpBoxSmall: { width: 46, height: 54 },
   otpBoxFilled: { borderColor: colors.green, borderWidth: 2 },
   hiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
-  resendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   textAction: { minHeight: 44, justifyContent: 'center' },
-  hint: { marginTop: 18, alignSelf: 'flex-start' },
+  legalAccordion: {
+    marginTop: 18,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  legalAccordionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+  },
+  legalBody: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    gap: 8,
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    gap: 16,
+    marginTop: 4,
+  },
   googleButton: {
     backgroundColor: '#fff',
     borderWidth: 1.5,

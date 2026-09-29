@@ -20,6 +20,7 @@ import { colors, gutter } from '@/theme';
 
 import { Txt } from '../Txt';
 import { Wordmark } from '../Wordmark';
+import { LoginModal } from '../LoginModal';
 import { HeroSearch } from './HeroSearch';
 
 const HERO_VIDEO = require('../../../assets/video/hero.mp4');
@@ -45,6 +46,7 @@ export function HomeHero({
 
   const [stillOnly, setStillOnly] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
 
   // Animations
   const drawerAnim = useRef(new Animated.Value(340)).current;
@@ -294,7 +296,7 @@ export function HomeHero({
               accessibilityRole="button"
               onPress={() => {
                 closeDrawer();
-                router.push('/(onboarding)/login' as never);
+                setLoginModalOpen(true);
               }}
               style={({ pressed }) => [styles.drawerItem, pressed && { opacity: 0.65 }]}
             >
@@ -335,7 +337,10 @@ export function HomeHero({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={isGuest ? 'Log in' : 'My Trips'}
-              onPress={() => router.push(isGuest ? '/(onboarding)/login' : '/trips')}
+              onPress={() => {
+                if (isGuest) setLoginModalOpen(true);
+                else router.push('/trips');
+              }}
               style={({ pressed }) => [styles.ctaLoginWrap, pressed && { opacity: 0.85 }]}
             >
               <LinearGradient
@@ -397,6 +402,9 @@ export function HomeHero({
       >
         <Txt font="bodyBold" size={24} color="#FFFFFF">↓</Txt>
       </Animated.View>
+
+      {/* Login Popup Modal (Directly on Homescreen) */}
+      <LoginModal visible={loginModalOpen} onClose={() => setLoginModalOpen(false)} />
     </View>
   );
 }

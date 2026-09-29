@@ -63,9 +63,6 @@
     "experiments": {
       "typedRoutes": true
     },
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
     "updates": {
       "enabled": false
     },
