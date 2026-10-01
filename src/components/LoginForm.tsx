@@ -9,6 +9,7 @@ import { googleSignIn, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { openLegal } from '@/lib/legal';
+import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -42,13 +43,15 @@ export function LoginForm({
   onPhaseChange,
 }: {
   onSignedIn: (user: UserDTO) => void;
-  onPhaseChange?: (phase: LoginPhase, phone: string) => void;
+  /** `display` is the number as shown to the user, dial code included, e.g. `+91 98832 41067`. */
+  onPhaseChange?: (phase: LoginPhase, display: string) => void;
 }) {
   const { t } = useI18n();
   const { startSession } = useStore();
   const live = isApiEnabled();
 
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
+  const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
   const [phone, setPhone] = useState('');
   const [invite, setInvite] = useState('');
   const [isNew, setIsNew] = useState(false);
@@ -61,16 +64,15 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const otpRef = useRef<TextInput>(null);
 
-  const digits = phone.replace(/\D/g, '');
-  const phoneValid = digits.length === 10;
-  const e164 = `+91${digits}`;
+  const e164 = otpPhone(phone, country);
+  const phoneValid = e164 !== null;
   const expired = phase === 'otp' && expiresIn <= 0;
   const nameValid = !isNew || name.trim().length > 0;
   const canVerify = otp.length === OTP_LENGTH && phoneValid && nameValid && !expired && !busy;
 
   const setPhase = (next: LoginPhase) => {
     setPhaseState(next);
-    onPhaseChange?.(next, phone);
+    onPhaseChange?.(next, `${country.code} ${formatPhone(phone, country.digits)}`);
   };
 
   useEffect(() => {
@@ -113,7 +115,7 @@ export function LoginForm({
   }, [response]);
 
   const requestCode = async () => {
-    if (!phoneValid || busy || !live) return;
+    if (!e164 || busy || !live) return;
     setBusy(true);
     setError(null);
     try {
@@ -136,7 +138,7 @@ export function LoginForm({
   };
 
   const verify = async () => {
-    if (!canVerify) return;
+    if (!canVerify || !e164) return;
     setBusy(true);
     setError(null);
     try {
@@ -171,21 +173,40 @@ export function LoginForm({
   if (phase === 'phone') {
     return (
       <View>
+        <View style={styles.countryRow} accessibilityRole="radiogroup">
+          {OTP_COUNTRIES.map((item) => (
+            <Pressable
+              key={item.code}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: country.code === item.code }}
+              accessibilityLabel={`${item.country} ${item.code}`}
+              onPress={() => {
+                setCountry(item);
+                setPhone('');
+              }}
+              style={[styles.countryChoice, country.code === item.code && styles.countryChoiceSelected]}
+            >
+              <Txt font="bodyBold" size={12} color={colors.ink}>
+                {item.flag} {item.code}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.phoneRow}>
           <View style={styles.dialCode}>
             <Txt font="bodyBold" size={15} color={colors.ink}>
-              🇮🇳 +91
+              {country.flag} {country.code}
             </Txt>
           </View>
           <View style={styles.inputBox}>
             <TextInput
               value={phone}
-              onChangeText={(v) => setPhone(formatPhone(v))}
+              onChangeText={(v) => setPhone(formatPhone(v, country.digits))}
               onSubmitEditing={requestCode}
               keyboardType="number-pad"
               textContentType="telephoneNumber"
               autoComplete="tel"
-              maxLength={11}
+              maxLength={country.digits + 1}
               placeholder="Mobile number"
               placeholderTextColor={colors.textFaint}
               accessibilityLabel="Mobile number"
@@ -368,8 +389,8 @@ function ErrorText({ children }: { children: string }) {
   );
 }
 
-export function formatPhone(raw: string) {
-  const d = raw.replace(/\D/g, '').slice(0, 10);
+export function formatPhone(raw: string, maxDigits = 10) {
+  const d = raw.replace(/\D/g, '').slice(0, maxDigits);
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }
 
@@ -379,6 +400,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.mist,
   },
+  countryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  countryChoice: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.chip,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  countryChoiceSelected: { borderColor: colors.green, backgroundColor: colors.greenTint },
   phoneRow: { flexDirection: 'row', gap: 10 },
   dialCode: {
     height: 52,

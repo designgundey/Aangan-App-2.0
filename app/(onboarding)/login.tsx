@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { Screen, Txt, Wordmark } from '@/components';
-import { LoginForm, formatPhone } from '@/components/LoginForm';
+import { LoginForm } from '@/components/LoginForm';
 import { useI18n } from '@/i18n';
 import { colors, formMax } from '@/theme';
 
@@ -37,7 +37,7 @@ export default function LoginScreen() {
             {t('loginTitle')}
           </Txt>
           <Txt size={13} color={colors.textMuted} style={{ marginTop: 8, marginBottom: 22 }}>
-            {sentTo ? `${t('otpSentTo')} +91 ${formatPhone(sentTo)}` : t('loginSubtitle')}
+            {sentTo ? `${t('otpSentTo')} ${sentTo}` : t('loginSubtitle')}
           </Txt>
 
           <LoginForm

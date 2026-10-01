@@ -18,7 +18,7 @@ import type { UserDTO } from '@/api/types';
 import { hasRealName } from '@/lib/profile';
 import { colors, radius } from '@/theme';
 
-import { LoginForm, formatPhone, type LoginPhase } from './LoginForm';
+import { LoginForm, type LoginPhase } from './LoginForm';
 import { PrimaryButton } from './ui';
 import { Txt } from './Txt';
 
@@ -101,7 +101,7 @@ function LoginDialog({
     phase === 'done'
       ? 'Signed in with your number'
       : phase === 'otp'
-        ? `Sent to +91 ${formatPhone(phone)}`
+        ? `Sent to ${phone}`
         : "No password. We'll send a code on WhatsApp.";
   const firstName = user && hasRealName(user.name) ? user.name.trim().split(/\s+/)[0] : null;
 
