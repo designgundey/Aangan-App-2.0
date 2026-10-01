@@ -45,13 +45,13 @@ export function FeedTabs({
               pressed && styles.pressed,
             ]}
           >
-            <Txt font="bodyBold" size={14} color={on ? '#FFFFFF' : colors.ink}>
+            <Txt font="bodyBold" size={14} color={on ? colors.pine : colors.inkSoft}>
               {label}
             </Txt>
             <Txt
               font="displayBlack"
               size={11}
-              color={on ? 'rgba(255,255,255,0.7)' : colors.inkSoft}
+              color={on ? 'rgba(44,94,59,0.65)' : 'rgba(75,92,85,0.6)'}
             >
               {count}
             </Txt>
@@ -148,8 +148,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  tabOn: { backgroundColor: colors.pine, borderColor: colors.pine },
-  tabOff: { backgroundColor: 'rgba(255, 255, 255, 0.68)', borderColor: 'rgba(0, 0, 0, 0.08)' },
+  // Tints rather than solid fills: the selected pill is a light wash of pine, not a block of it.
+  tabOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
+  tabOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: 'rgba(20,32,26,0.07)' },
 
   pager: {
     marginTop: 28,

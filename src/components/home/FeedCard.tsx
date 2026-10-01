@@ -39,11 +39,11 @@ import { Txt } from '../Txt';
  */
 const CTA: Record<string, { Icon: React.ComponentType<IconProps>; bg: string; label: StringKey }> =
   {
-    homestay: { Icon: ArrowRight, bg: colors.flag, label: 'viewDetails' },
+    homestay: { Icon: ArrowRight, bg: colors.pine, label: 'viewDetails' },
     driver: { Icon: Phone, bg: colors.pine, label: 'viewDetails' },
     shop: { Icon: Storefront, bg: colors.ink, label: 'viewDetails' },
     cafe: { Icon: Coffee, bg: colors.ink, label: 'viewDetails' },
-    event: { Icon: Ticket, bg: colors.flag, label: 'viewDetails' },
+    event: { Icon: Ticket, bg: colors.pine, label: 'viewDetails' },
     biodiversity: { Icon: Leaf, bg: colors.pine, label: 'ctaLearnMore' },
     spot: { Icon: Mountains, bg: colors.pine, label: 'ctaExplore' },
   };
@@ -65,7 +65,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
   const open = () => router.push(href as never);
 
   const share = () => {
-    void Share.share({ title: item.title, message: `${item.title} — ${item.description}` });
+    void Share.share({ title: item.title, message: `${item.title}\n\n${item.description}` });
   };
 
   return (

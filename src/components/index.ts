@@ -40,4 +40,5 @@ export { SearchWidget, normalizeRange } from './SearchWidget';
 export { ScreenHeader } from './ScreenHeader';
 export { HomeHeaderActions } from './HomeHeaderActions';
 export { RequestCard } from './RequestCard';
-export { LoginModal } from './LoginModal';
+export { LoginProvider, useLogin } from './LoginModal';
+export { LoginForm } from './LoginForm';

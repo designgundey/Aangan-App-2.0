@@ -14,8 +14,9 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, CategorySheet, SiteHeader } from '@/components';
+import { BottomNav, CategorySheet, LoginProvider, SiteHeader } from '@/components';
 import { I18nProvider } from '@/i18n';
+import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider, useScrollBus } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
 import { useStore } from '@/state/store';
@@ -99,9 +100,19 @@ function PhoneNav() {
   const [visible, setVisible] = useState(!hideUntilScroll);
   const [typeOpen, setTypeOpen] = useState(false);
 
-  // An open category sheet belongs to the route it was opened from; leaving closes it.
+  // An open category sheet belongs to the route it was opened from; leaving closes it. The one
+  // exception is coming back from a category the sheet opened: that returns to the sheet.
+  const reopenSheet = useRef(false);
+  useEffect(
+    () =>
+      onReopenCategorySheet(() => {
+        reopenSheet.current = true;
+      }),
+    [],
+  );
   useEffect(() => {
-    setTypeOpen(false);
+    setTypeOpen(reopenSheet.current);
+    reopenSheet.current = false;
   }, [pathname]);
 
   useEffect(() => {
@@ -144,17 +155,20 @@ function PhoneNav() {
   }, [pathname, hideUntilScroll, isHome, slideY]);
 
   if (isWide || pathname === '/') return null;
-  if (!visible) return null;
 
   // The sheet is a sibling of the animated wrapper, not a child: its absolute
   // fill has to resolve against the whole screen, and it is painted first so
-  // the bar stays on top and the Categories tab can close it.
+  // the bar stays on top and the Categories tab can close it. It renders even
+  // while the bar is tucked away on the home hero, so going back from a
+  // category can land on it there too.
   return (
     <>
       <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
-      <Animated.View style={{ transform: [{ translateY: slideY }] }}>
-        <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
-      </Animated.View>
+      {visible || typeOpen ? (
+        <Animated.View style={{ transform: [{ translateY: typeOpen ? 0 : slideY }] }}>
+          <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
+        </Animated.View>
+      ) : null}
     </>
   );
 }
@@ -187,6 +201,7 @@ export default function RootLayout() {
         <I18nProvider>
           <StoreProvider>
             <ScrollBusProvider>
+              <LoginProvider>
               {/* The site header sits above the navigator so it persists across
                   pushed routes on web, and renders nothing on phone widths. */}
               <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -205,6 +220,7 @@ export default function RootLayout() {
                 </Stack>
                 <PhoneNav />
               </View>
+              </LoginProvider>
             </ScrollBusProvider>
           </StoreProvider>
         </I18nProvider>

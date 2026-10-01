@@ -9,8 +9,19 @@ import {
   Plus,
   X,
 } from 'phosphor-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Dimensions,
+  Easing,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -23,12 +34,13 @@ import { colors, radius } from '@/theme';
 
 import { DateRangePicker } from '../DateRangePicker';
 import { Txt } from '../Txt';
+import { GradientBorder } from './GradientBorder';
 
 /**
  * The site's hero booking widget at phone width
  * (frontend/src/components/BookingWidget.tsx, its `md:hidden` branch).
  *
- * A dark resting pill over the hero — a two-line summary and a red search
+ * A dark resting pill over the hero, a two-line summary and a round search
  * button — that opens a near-full-height dark sheet carrying the Stays/Drivers
  * tabs, the destination (or route) field with suggestions, dates and guests.
  */
@@ -47,17 +59,79 @@ type Tab = 'stay' | 'driver';
 
 const SEARCH_HINTS = ['Home Stays', 'Local Drivers', 'Hidden Spots', 'Cafés & Food'];
 
+/** Typewriter timing, in ms: per letter typed, per letter erased, and the pause on a full word. */
+const TYPE_MS = 75;
+const ERASE_MS = 35;
+const HOLD_MS = 1500;
+
+/**
+ * Types each hint out a letter at a time, holds it, erases it and moves to the next. Under reduce
+ * motion it shows the whole word and swaps words without typing.
+ */
+function useTypewriter(words: string[], paused: boolean) {
+  const [still, setStill] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [length, setLength] = useState(0);
+  const [erasing, setErasing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => !cancelled && setStill(reduce))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, []);
+
+  const word = words[index];
+
+  useEffect(() => {
+    if (paused) return;
+    if (still) {
+      const timer = setTimeout(() => setIndex((i) => (i + 1) % words.length), HOLD_MS * 2);
+      return () => clearTimeout(timer);
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    if (!erasing && length < word.length) {
+      timer = setTimeout(() => setLength((n) => n + 1), TYPE_MS);
+    } else if (!erasing) {
+      timer = setTimeout(() => setErasing(true), HOLD_MS);
+    } else if (length > 0) {
+      timer = setTimeout(() => setLength((n) => n - 1), ERASE_MS);
+    } else {
+      timer = setTimeout(() => {
+        setErasing(false);
+        setIndex((i) => (i + 1) % words.length);
+      }, TYPE_MS * 3);
+    }
+    return () => clearTimeout(timer);
+  }, [paused, still, erasing, length, word, words.length]);
+
+  return { text: still ? word : word.slice(0, length), still };
+}
+
+/** A thin caret that blinks after the typed text. */
+function Caret() {
+  const blink = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blink, { toValue: 0, duration: 450, useNativeDriver: true }),
+        Animated.timing(blink, { toValue: 1, duration: 450, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [blink]);
+  return <Animated.View style={[styles.caret, { opacity: blink }]} />;
+}
+
 export function HeroSearch() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-
-  const [hintIndex, setHintIndex] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHintIndex((i) => (i + 1) % SEARCH_HINTS.length);
-    }, 2200);
-    return () => clearInterval(timer);
-  }, []);
 
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('stay');
@@ -70,7 +144,28 @@ export function HeroSearch() {
   const [datesOpen, setDatesOpen] = useState(false);
   const [field, setField] = useState<'q' | 'from' | 'to'>('q');
   const [matches, setMatches] = useState<ListingDTO[]>([]);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const typed = useTypewriter(SEARCH_HINTS, open);
+
+  // The sheet slides on its own spring while the backdrop fades, instead of the whole modal,
+  // backdrop included, sliding up as one block.
+  const offscreen = Dimensions.get('window').height;
+  const sheetY = useRef(new Animated.Value(offscreen)).current;
+  const openSheet = () => {
+    sheetY.setValue(offscreen);
+    setOpen(true);
+    Animated.spring(sheetY, { toValue: 0, useNativeDriver: true, bounciness: 2, speed: 13 }).start();
+  };
+  const closeSheet = (then?: () => void) => {
+    Animated.timing(sheetY, {
+      toValue: offscreen,
+      duration: 220,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      setOpen(false);
+      then?.();
+    });
+  };
 
   const type = tab === 'stay' ? 'homestay' : 'driver';
   const term = field === 'from' ? from : field === 'to' ? to : q;
@@ -113,7 +208,6 @@ export function HeroSearch() {
       .join('  ·  ') || '';
 
   const submit = () => {
-    setOpen(false);
     const params = new URLSearchParams();
     if (checkIn) params.set('checkIn', checkIn);
     if (checkOut) params.set('checkOut', checkOut);
@@ -126,23 +220,18 @@ export function HeroSearch() {
       params.set('q', q.trim());
     }
     const qs = params.toString();
-    router.push(`/category/${type}${qs ? `?${qs}` : ''}` as never);
+    closeSheet(() => router.push(`/category/${type}${qs ? `?${qs}` : ''}` as never));
   };
 
   return (
     <>
-      {/* Resting pill: gradient shell → dark inner */}
-      <LinearGradient
-        colors={['#1F8F6A', '#34D399']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.searchBorderWrap}
-      >
+      {/* Resting pill: a travelling gradient border round an 80% dark fill. */}
+      <GradientBorder>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('widgetSearch')}
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(true)}
+          onPress={openSheet}
           style={styles.searchWrap}
         >
           <View style={styles.searchLeft} pointerEvents="none">
@@ -151,42 +240,50 @@ export function HeroSearch() {
             </Txt>
             <View style={styles.searchInputWrap}>
               <Txt font="bodySemi" size={15} color="#FFFFFF" numberOfLines={1}>
-                {summary || SEARCH_HINTS[hintIndex]}
+                {summary || typed.text}
               </Txt>
+              {summary || typed.still ? null : <Caret />}
             </View>
           </View>
-          {/* Gradient circle submit button */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Search"
             onPress={(e) => {
               e.stopPropagation();
-              if (summary) {
-                submit();
-              } else {
-                setOpen(true);
-              }
+              if (summary) submit();
+              else openSheet();
             }}
             style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
           >
             <LinearGradient
-              colors={['#1F8F6A', '#34D399']}
+              colors={[colors.ctaFrom, colors.ctaTo]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.searchBtn}
             >
-              <Txt font="bodyBold" size={16} color="#0D2010">↗</Txt>
+              <Txt font="bodyBold" size={16} color={colors.ctaInk}>↗</Txt>
             </LinearGradient>
           </Pressable>
         </Pressable>
-      </LinearGradient>
+      </GradientBorder>
 
       {/* Sheet */}
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => closeSheet()}
+      >
         <View style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => closeSheet()} />
 
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Animated.View
+            style={[
+              styles.sheet,
+              { paddingBottom: Math.max(insets.bottom, 12), transform: [{ translateY: sheetY }] },
+            ]}
+          >
             <View style={styles.sheetHead}>
               <View style={styles.tabs}>
                 <TabButton
@@ -205,7 +302,7 @@ export function HeroSearch() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close"
-                onPress={() => setOpen(false)}
+                onPress={() => closeSheet()}
                 style={styles.close}
               >
                 <X size={18} color="#FFFFFF" />
@@ -282,10 +379,7 @@ export function HeroSearch() {
                       <Pressable
                         key={m.id}
                         accessibilityRole="button"
-                        onPress={() => {
-                          setOpen(false);
-                          router.push(`/listing/${m.id}` as never);
-                        }}
+                        onPress={() => closeSheet(() => router.push(`/listing/${m.id}` as never))}
                         style={({ pressed }) => [styles.match, pressed && { opacity: 0.7 }]}
                       >
                         <MagnifyingGlass size={14} color="rgba(255,255,255,0.6)" />
@@ -369,18 +463,18 @@ export function HeroSearch() {
               style={({ pressed }) => [styles.submitWrap, pressed && { opacity: 0.9 }]}
             >
               <LinearGradient
-                colors={['#00D6AF', '#9CFF85']}
+                colors={[colors.ctaFrom, colors.ctaTo]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.submitGradient}
               >
-                <MagnifyingGlass size={18} color="#0D1F14" weight="bold" />
-                <Txt font="displayBlack" size={15} color="#0D1F14">
+                <MagnifyingGlass size={18} color={colors.ctaInk} weight="bold" />
+                <Txt font="displayBlack" size={15} color={colors.ctaInk}>
                   {t('widgetSearch')}
                 </Txt>
               </LinearGradient>
             </Pressable>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </>
@@ -405,8 +499,8 @@ function TabButton({
       onPress={onPress}
       style={[styles.tab, on && styles.tabOn]}
     >
-      <Icon size={14} color={on ? '#0D1F14' : 'rgba(255,255,255,0.7)'} />
-      <Txt font="bodyBold" size={12} color={on ? '#0D1F14' : 'rgba(255,255,255,0.7)'}>
+      <Icon size={14} color={on ? colors.ctaInk : 'rgba(255,255,255,0.7)'} />
+      <Txt font="bodyBold" size={12} color={on ? colors.ctaInk : 'rgba(255,255,255,0.7)'}>
         {label}
       </Txt>
     </Pressable>
@@ -483,18 +577,11 @@ function Step({
 const SHEET_BG = '#14201A';
 
 const styles = StyleSheet.create({
-  searchBorderWrap: {
-    borderRadius: 34,
-    padding: 1.5,
-    width: '100%',
-  },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 32,
     paddingHorizontal: 18,
     paddingVertical: 11,
-    backgroundColor: 'rgba(8,26,14,0.80)',
   },
   searchLeft: {
     flex: 1,
@@ -503,9 +590,11 @@ const styles = StyleSheet.create({
   },
   searchInputWrap: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 4,
-    justifyContent: 'center',
   },
+  caret: { width: 2, height: 18, marginLeft: 2, borderRadius: 1, backgroundColor: colors.ctaTo },
   searchBtn: {
     width: 36,
     height: 36,
@@ -549,7 +638,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: radius.pill,
   },
-  tabOn: { backgroundColor: '#00D6AF' },
+  tabOn: { backgroundColor: colors.ctaTo },
   close: {
     width: 32,
     height: 32,

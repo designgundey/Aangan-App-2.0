@@ -114,7 +114,7 @@ export default function ProfileScreen() {
 function TravellerSide({ identified }: { identified: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, setMode } = useStore();
+  const { state } = useStore();
 
   const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
   const provider = state.provider;
@@ -123,33 +123,30 @@ function TravellerSide({ identified }: { identified: boolean }) {
     <>
       <PassCard />
 
-      {/* A registered host switches sides here; anyone else is invited to list. */}
-      <Touch
-        accessibilityRole="button"
-        onPress={() => {
-          if (provider) {
-            setMode('provider');
-          } else {
-            router.push('/provider/join');
-          }
-        }}
-        style={styles.hostPromo}
-      >
-        <View style={{ flex: 1 }}>
-          <View style={styles.inline}>
-            <Txt font="displayBold" size={15} color={colors.ink}>
-              {provider ? t('hostSwitchTitle') : t('hostPromoTitle')}
+      {/* A registered host already has the Traveller / Host switch at the top of the screen, so
+          this card is only the invitation to list, for everyone else. */}
+      {provider ? null : (
+        <Touch
+          accessibilityRole="button"
+          onPress={() => router.push('/provider/join')}
+          style={styles.hostPromo}
+        >
+          <View style={{ flex: 1 }}>
+            <View style={styles.inline}>
+              <Txt font="displayBold" size={15} color={colors.ink}>
+                {t('hostPromoTitle')}
+              </Txt>
+              <Pill label={t('hostPromoBadge')} tone="gold" />
+            </View>
+            <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
+              {t('hostPromoBody')}
             </Txt>
-            {provider ? null : <Pill label={t('hostPromoBadge')} tone="gold" />}
           </View>
-          <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
-            {provider ? provider.businessName : t('hostPromoBody')}
-          </Txt>
-        </View>
-        <View style={styles.roundGo}>
-          <ArrowRight size={18} color={colors.cream} weight="bold" />
-        </View>
-      </Touch>
+          <View style={styles.roundGo}>
+            <ArrowRight size={18} color={colors.cream} weight="bold" />
+          </View>
+        </Touch>
+      )}
 
       <SectionTitle>{t('sectionYourAangan')}</SectionTitle>
       <RowGroup
@@ -608,7 +605,7 @@ function ModeSwitch({
             onPress={() => onChange(mode)}
             style={[styles.switchItem, on && styles.switchItemOn]}
           >
-            <Txt font="bodyBold" size={13.5} color={on ? colors.cream : colors.textBody}>
+            <Txt font="bodyBold" size={14.5} color={on ? colors.cream : colors.textBody}>
               {label}
             </Txt>
           </Touch>
@@ -747,9 +744,9 @@ const styles = StyleSheet.create({
   },
   switchItem: {
     borderRadius: radius.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    minHeight: 38,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },

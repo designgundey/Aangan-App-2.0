@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isApiEnabled } from '@/api/client';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
+import { FROM_CATEGORIES } from '@/state/categorySheet';
 import { bottomNavH, colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
@@ -41,15 +42,20 @@ const PHOTOS: Record<string, string> = {
   offbeat: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=70&fit=crop&auto=format',
 };
 
+/**
+ * Each tile's wash over its photo. All greens now, from moss to deep pine, so the sheet reads as
+ * one family instead of the red, purple and amber washes it had; the shade still varies a little
+ * so neighbouring tiles do not blur together.
+ */
 const TONES: Record<string, { top: string; bottom: string }> = {
-  spot: { top: 'rgba(214,122,84,0.35)', bottom: 'rgba(38,24,40,0.9)' },
-  homestay: { top: 'rgba(170,110,70,0.35)', bottom: 'rgba(40,28,20,0.9)' },
-  driver: { top: 'rgba(92,120,138,0.35)', bottom: 'rgba(22,34,40,0.9)' },
-  shop: { top: 'rgba(190,140,60,0.35)', bottom: 'rgba(48,34,14,0.9)' },
-  cafe: { top: 'rgba(196,90,70,0.35)', bottom: 'rgba(50,20,16,0.9)' },
-  event: { top: 'rgba(140,90,170,0.35)', bottom: 'rgba(34,20,44,0.9)' },
-  biodiversity: { top: 'rgba(90,140,80,0.35)', bottom: 'rgba(18,36,20,0.9)' },
-  offbeat: { top: 'rgba(50,110,80,0.35)', bottom: 'rgba(15,30,22,0.92)' },
+  spot: { top: 'rgba(78,130,97,0.30)', bottom: 'rgba(14,34,22,0.90)' },
+  homestay: { top: 'rgba(96,140,88,0.30)', bottom: 'rgba(18,38,22,0.90)' },
+  driver: { top: 'rgba(60,112,96,0.30)', bottom: 'rgba(12,32,28,0.90)' },
+  shop: { top: 'rgba(110,142,80,0.30)', bottom: 'rgba(22,38,18,0.90)' },
+  cafe: { top: 'rgba(84,128,86,0.30)', bottom: 'rgba(16,34,20,0.90)' },
+  event: { top: 'rgba(66,120,104,0.30)', bottom: 'rgba(12,30,26,0.90)' },
+  biodiversity: { top: 'rgba(90,140,80,0.30)', bottom: 'rgba(18,36,20,0.90)' },
+  offbeat: { top: 'rgba(50,110,80,0.30)', bottom: 'rgba(15,30,22,0.92)' },
 };
 
 const PHOTO_BASE = '#2C3A2F';
@@ -108,9 +114,10 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
   const [query, setQuery] = useState('');
   const counts = useListingCounts(visible);
 
+  // Tagged with where it came from, so the category's back button returns to this sheet.
   const open = (to: string) => {
     onClose();
-    router.push(to as never);
+    router.push(`${to}${to.includes('?') ? '&' : '?'}${FROM_CATEGORIES}` as never);
   };
 
   const search = () => {
@@ -247,7 +254,7 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
         {/* Offbeat & Hidden Gems section */}
         <Pressable
           accessibilityRole="button"
-          onPress={() => open('/category/spot?q=offbeat')}
+          onPress={() => open('/category/spot?section=offbeat')}
           style={({ pressed }) => [styles.offbeatCard, pressed && styles.pressed]}
         >
           <Image
@@ -262,7 +269,7 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
           <View style={styles.offbeatTop}>
             <View style={styles.offbeatPill}>
               <Txt font="bodyBold" size={9.5} color="#FFFFFF" style={{ letterSpacing: 1 }}>
-                OFFBEAT & SECRET SPOTS ✦
+                OFFBEAT
               </Txt>
             </View>
             <View style={styles.arrowCircle}>
@@ -271,10 +278,10 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
           </View>
           <View>
             <Txt font="displayBlack" size={18} color="#FFFFFF" style={styles.shadow}>
-              Hidden Trails & Rural Escapes
+              Quiet villages off the usual route
             </Txt>
             <Txt size={12} color="rgba(255,255,255,0.85)" style={[styles.shadow, { marginTop: 2 }]}>
-              Chatakpur, Tinchuley, Lamahatta & quiet pine sanctuaries
+              Lamahatta, Takdah, Sittong, Chatakpur and more
             </Txt>
           </View>
         </Pressable>

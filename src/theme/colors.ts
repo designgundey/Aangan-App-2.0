@@ -89,6 +89,14 @@ export const colors = {
   onDarkGlass: 'rgba(255,255,255,0.14)',
   limeGlow: 'rgba(240,185,11,0.30)',
 
+  /**
+   * Call-to-action gradient, left to right, and the ink that sits on it. Every primary CTA on
+   * the home screen and the search sheet uses this one pair, so retuning the CTAs is one edit.
+   */
+  ctaFrom: '#1F8F6A',
+  ctaTo: '#34D399',
+  ctaInk: '#0D2010',
+
   /* ---- Web-named aliases. Prefer these in new code. ---- */
   pine: PINE,
   pineDark: PINE_DARK,

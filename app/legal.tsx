@@ -1,9 +1,9 @@
 import React from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { openLegal, type LegalDocId } from '@/lib/legal';
+import { legalDisplayUrl, openLegal, type LegalDocId } from '@/lib/legal';
 import { colors } from '@/theme';
 
 /**
@@ -50,6 +50,27 @@ export default function LegalScreen() {
     <Screen>
       <ScreenHeader title={t('legalTitle')} />
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 8 }}>
+        {/* Every policy on one page of the site; the rows below open each document on its own. */}
+        <Touch
+          accessibilityRole="link"
+          accessibilityLabel={legalDisplayUrl('policies')}
+          onPress={() => void openLegal('policies', t('legalOpenFailed'))}
+        >
+          <Card style={[styles.row, styles.officialCard]}>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={14} color={colors.green}>
+                {legalDisplayUrl('policies')}
+              </Txt>
+              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+                All of aangan's policies for travellers and hosts, in one place
+              </Txt>
+            </View>
+            <Txt size={15} color={colors.green}>
+              ↗
+            </Txt>
+          </Card>
+        </Touch>
+
         <Slab>{t('legalSectionLabel')}</Slab>
 
         {DOCS.map((doc) => (
@@ -75,23 +96,6 @@ export default function LegalScreen() {
           </Touch>
         ))}
 
-        <Touch
-          accessibilityRole="link"
-          accessibilityLabel="aangan.in/policies"
-          onPress={() => void Linking.openURL('https://aangan.in/policies')}
-        >
-          <Card style={[styles.row, styles.officialCard]}>
-            <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={14} color={colors.green}>
-                aangan.in/policies ↗
-              </Txt>
-              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
-                Browse full official guest & host policies online
-              </Txt>
-            </View>
-          </Card>
-        </Touch>
-
         <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 6 }}>
           {t('legalOpensWeb')}
         </Txt>
@@ -111,7 +115,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   officialCard: {
-    backgroundColor: 'rgba(31,143,106,0.06)',
-    borderColor: 'rgba(31,143,106,0.25)',
+    backgroundColor: colors.mist,
+    borderColor: colors.greenTintBorder,
   },
 });
