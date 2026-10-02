@@ -156,10 +156,12 @@ export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
  * to another guest first (the booking is then cancelled) or the host is not taking bookings.
  */
 export async function checkoutBooking(id: string): Promise<BookingDTO> {
-  const res = await api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/checkout`, undefined, {
-    auth: true,
-  });
-  return res.booking;
+  // The backend confirms bookings only after its server-priced commission
+  // payment settles. Do not create a separate client-only checkout state.
+  await payFixedFlow('booking_commission', id);
+  const booking = (await myBookings()).find((item) => item.id === id);
+  if (!booking) throw new Error('Booking could not be refreshed after payment');
+  return booking;
 }
 
 export function cancelBooking(id: string) {
@@ -173,14 +175,13 @@ export function cancelBooking(id: string) {
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
  *   provider_registration ₹1    — a host's first year
- *   provider_renewal      ₹499  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
 export type PaymentFlow =
   | 'platform_support'
   | 'provider_registration'
-  | 'provider_renewal'
+  | 'booking_commission'
   | 'donation';
 
 export type OrderResponse = {
@@ -228,7 +229,7 @@ export function verifyPayment(input: {
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · lifetime',
   provider_registration: 'aangan host plan · first year',
-  provider_renewal: 'aangan host plan · 1 year',
+  booking_commission: 'aangan booking confirmation',
   donation: 'Donation to aangan',
 };
 
@@ -316,14 +317,6 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
 /** The ₹1 first year. Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
-}
-
-/**
- * ₹499 for another year of the host plan. Renewing early adds the year on top of what is left;
- * renewing after the plan lapsed restarts it from today and puts the listings back in the feed.
- */
-export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
-  return payFixedFlow('provider_renewal', providerId, prefill);
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */

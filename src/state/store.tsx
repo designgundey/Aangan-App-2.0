@@ -544,8 +544,6 @@ type StoreValue = {
   syncProvider: () => Promise<void>;
   /** Pulls bookings made against this provider's listings. */
   syncProviderInbox: () => Promise<void>;
-  /** Renews the host plan for ₹499 (another year), then re-reads the provider row. */
-  renewPlan: () => Promise<void>;
   /** Registers as a provider and settles the ₹1 first year, so the profile goes live. */
   registerProvider: (input: {
     role: ProviderRoleId;
@@ -986,8 +984,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The backend has no UPI column, so whatever the device collected is kept.
         upi: stateRef.current.provider?.upi ?? '',
         planActive: dto.status === 'active',
-        planExpiresAt: dto.plan_expires_at ?? null,
-        planLive: dto.plan_active ?? dto.status === 'active',
+        // The current backend has no expiring provider-plan model. An active
+        // provider remains live until the backend introduces one.
+        planExpiresAt: null,
+        planLive: dto.status === 'active',
         status: dto.status,
         kycStatus: dto.kyc_status,
       },
@@ -1037,20 +1037,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [syncProvider]
   );
-
-  const renewPlan = useCallback<StoreValue['renewPlan']>(async () => {
-    const provider = stateRef.current.provider;
-    if (!isApiEnabled() || !provider?.id) {
-      // Demo path: there is no server year to extend, so the plan simply stays live.
-      if (provider) dispatch({ type: 'setProvider', payload: { ...provider, planLive: true } });
-      return;
-    }
-    await apiEndpoints.renewProviderPlan(provider.id, {
-      name: provider.businessName,
-      contact: stateRef.current.user.phone,
-    });
-    await syncProvider();
-  }, [syncProvider]);
 
   /**
    * Restores a session from the token in secure storage.
@@ -1279,7 +1265,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       syncProvider,
       syncProviderInbox,
       registerProvider,
-      renewPlan,
       setMode: (mode) => dispatch({ type: 'setMode', payload: mode }),
       setProvider: (p) => dispatch({ type: 'setProvider', payload: p }),
       activatePlan: () => dispatch({ type: 'activatePlan' }),
@@ -1313,7 +1298,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     syncProvider,
     syncProviderInbox,
     registerProvider,
-    renewPlan,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
