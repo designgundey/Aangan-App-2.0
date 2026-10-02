@@ -27,7 +27,6 @@ import { Avatar, Body, Card, ProgressBar, Screen, Touch, Txt } from '@/component
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
-import { PaymentCancelled } from '@/payments/razorpay';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -252,10 +251,8 @@ function PassCard() {
 function HostSide() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, renewPlan } = useStore();
+  const { state } = useStore();
   const provider = state.provider!;
-  const [renewing, setRenewing] = useState(false);
-  const [renewError, setRenewError] = useState<string | null>(null);
 
   const suspended = provider.status === 'suspended';
   const registered = provider.planActive && !suspended;
@@ -271,17 +268,6 @@ function HostSide() {
     { Icon: ShieldCheck, title: t('tileVerification'), sub: t('tileVerificationSub'), go: '/provider/kyc' },
   ];
 
-  const onRenew = async () => {
-    setRenewError(null);
-    setRenewing(true);
-    try {
-      await renewPlan();
-    } catch (err) {
-      if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
-    } finally {
-      setRenewing(false);
-    }
-  };
 
   const badge = live
     ? t('passBadgeActive')
@@ -318,23 +304,7 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
           {body}
         </Txt>
-        {renewError ? (
-          <Txt size={12} lineHeight={17} color={colors.gold} style={{ marginTop: 8 }}>
-            {renewError}
-          </Txt>
-        ) : null}
-        {registered ? (
-          <Touch
-            accessibilityRole="button"
-            onPress={onRenew}
-            disabled={renewing}
-            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
-          >
-            <Txt font="bodyBold" size={13.5} color={colors.ink}>
-              {renewing ? t('renewingPlan') : t('renewPlan')}
-            </Txt>
-          </Touch>
-        ) : suspended ? null : (
+        {registered ? null : suspended ? null : (
           <Touch
             accessibilityRole="button"
             onPress={() => router.push('/provider/plan')}

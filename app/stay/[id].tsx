@@ -92,7 +92,7 @@ export default function StayDetail() {
           </Txt>
           <PrimaryButton
             label={t('navStays')}
-            onPress={() => router.replace('/category/homestay')}
+            onPress={() => router.replace('/category/homestay' as never)}
             style={{ marginTop: 16, paddingHorizontal: 26 }}
           />
         </View>
@@ -309,7 +309,7 @@ export default function StayDetail() {
           <Touch
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/category/homestay'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/category/homestay' as never))}
             style={[styles.heroBtn, { left: 18 }]}
           >
             <Txt size={16}>←</Txt>
