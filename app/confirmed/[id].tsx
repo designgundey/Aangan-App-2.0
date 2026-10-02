@@ -18,10 +18,12 @@ import { inr } from '@/data/search';
 import { useListingContact } from '@/data/useListingContact';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius, readingMax } from '@/theme';
 
 /** 11 · TOURIST GETS CONFIRMATION */
 export default function Confirmed() {
+  const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -177,7 +179,7 @@ export default function Confirmed() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
         <PrimaryButton label={t('planRest')} onPress={() => router.replace('/(tourist)/home')} />
       </View>
 

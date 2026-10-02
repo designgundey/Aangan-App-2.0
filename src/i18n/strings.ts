@@ -537,7 +537,7 @@ const en = {
   referFineBody:
     'A referral counts once, when the person you invited creates their account with your code. A code cannot be added after sign-up, and your own code does not count for you. The tier perks below are not being issued yet; we will tell you when they are.',
   referInviteText:
-    'Join me on aangan 🏔️\n\nHomestays, local drivers and places to see in Darjeeling, booked directly with the people who run them.\n\nSign up with my code *{code}* and we both get extra time on the aangan pass.\n\nhttps://aangan.in',
+    'Join me on aangan 🏔️\n\nHomestays, local drivers and places to see in Darjeeling, booked directly with the people who run them.\n\nSign up with my code *{code}* and we both get extra time on the aangan pass.\n\nhttps://aanganerp.in',
   copied: 'Code copied',
 
   // ── provider onboarding ──────────────────────────────────────────────────

@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
-import { ArrowRight } from 'phosphor-react-native';
-import React from 'react';
+import { Heart } from 'phosphor-react-native';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
@@ -20,7 +22,27 @@ import { Txt } from '../Txt';
 export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
   const { t } = useI18n();
   const { width } = useLayout();
+  const { state, toggleSaved, usingApi } = useStore();
+  // Hearts flip on the press and let go once the store catches up; see useOptimisticSaved.
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  useEffect(() => setFlipped({}), [state.savedIds]);
+  const isSaved = (id: string) => flipped[id] ?? state.savedIds.includes(id);
   const cardW = Math.floor((width - gutter * 2 - 12) / 2);
+
+  const toggleSave = (id: string) => {
+    const here = `/listing/${id}`;
+    if (usingApi && !state.signedIn) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
+      return;
+    }
+    setFlipped((f) => ({ ...f, [id]: !isSaved(id) }));
+    void toggleSaved(id).catch((err) => {
+      setFlipped((f) => ({ ...f, [id]: state.savedIds.includes(id) }));
+      if (err instanceof ApiError && err.isSupportRequired) {
+        router.push(`/pass?next=${encodeURIComponent(here)}`);
+      }
+    });
+  };
 
   if (!homestays.length) return null;
 
@@ -52,17 +74,31 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
               </Txt>
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('ctaBookNow')}
-              onPress={() => router.push(`/listing/${h.id}` as never)}
-              style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
-            >
-              <Txt font="bodyBold" size={12} color="#FFFFFF">
-                {t('ctaBookNow')}
-              </Txt>
-              <ArrowRight size={12} color="#FFFFFF" weight="bold" />
-            </Pressable>
+            <View style={styles.ctaRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('ctaBookNow')}
+                onPress={() => router.push(`/listing/${h.id}` as never)}
+                style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
+              >
+                <Txt font="bodyBold" size={12} color="#FFFFFF" numberOfLines={1}>
+                  {t('ctaBookNow')}
+                </Txt>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSaved(h.id) }}
+                accessibilityLabel={isSaved(h.id) ? t('unsaveStay') : t('saveStay')}
+                onPress={() => toggleSave(h.id)}
+                style={({ pressed }) => [styles.heartCta, pressed && styles.pressed]}
+              >
+                <Heart
+                  size={20}
+                  weight={isSaved(h.id) ? 'fill' : 'regular'}
+                  color={isSaved(h.id) ? '#ED4956' : colors.ink}
+                />
+              </Pressable>
+            </View>
           </View>
         </View>
       ))}
@@ -80,16 +116,28 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   body: { padding: 12 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 },
+  ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
   cta: {
-    marginTop: 12,
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.pine,
+  },
+  heartCta: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

@@ -26,9 +26,10 @@ export default function ProviderJoin() {
   const next = () => {
     setProvider({
       role,
-      businessName: state.provider?.businessName ?? defaultName(role),
-      location: state.provider?.location ?? 'Lebong Cart Rd, Darjeeling',
-      upi: state.provider?.upi ?? 'norbu@oksbi',
+      // Examples belong in field placeholders, never in a new provider's saved draft.
+      businessName: state.provider?.businessName ?? '',
+      location: state.provider?.location ?? '',
+      upi: state.provider?.upi ?? '',
       planActive: state.provider?.planActive ?? false,
     });
     router.push('/provider/setup');
@@ -89,21 +90,6 @@ export default function ProviderJoin() {
   );
 }
 
-function defaultName(role: ProviderRoleId): string {
-  switch (role) {
-    case 'homestay':
-      return "Norbu's Heritage Homestay";
-    case 'driver':
-      return 'Suraj Rai · Bolero';
-    case 'cafe':
-      return 'Himalayan Java, Chowrasta';
-    case 'shop':
-      return 'Tenzing Handlooms';
-    case 'guide':
-      return 'Dawa · Nature walks';
-  }
-}
-
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 },
   title: { marginTop: 12, letterSpacing: -0.6 },
@@ -125,5 +111,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footer: { paddingHorizontal: 24, paddingBottom: 30, paddingTop: 8 },
+  footer: { paddingHorizontal: 24, paddingBottom: 130, paddingTop: 8 },
 });

@@ -9,6 +9,7 @@ import { Card, ProgressBar, Screen, ScreenHeader, Touch, Txt } from '@/component
 import { REFERRAL_TIERS, tierFor, type ReferralTier } from '@/data/referralTiers';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius } from '@/theme';
 
 /** WhatsApp's own green, for the one button that opens WhatsApp. */
@@ -25,6 +26,7 @@ const WHATSAPP = '#1F8F6A';
  * than voucher cards whose "Use on a booking" button would do nothing.
  */
 export default function ReferScreen() {
+  const navClear = useNavClearance();
   const { t } = useI18n();
   const { state, setReferrals } = useStore();
   const [copied, setCopied] = useState(false);
@@ -89,7 +91,10 @@ export default function ReferScreen() {
   return (
     <Screen>
       <ScreenHeader title={t('referTitle')} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: navClear + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Tier + code */}
         <View style={styles.hero}>
           <View style={styles.heroTop}>

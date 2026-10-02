@@ -15,10 +15,12 @@ import {
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, gutter, radius } from '@/theme';
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
+  const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
@@ -52,7 +54,7 @@ export default function ProviderListing() {
 
   return (
     <Screen edges="none">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: navClear + 24 }}>
         <View>
           <Photo
             uri={listings[0]?.image}

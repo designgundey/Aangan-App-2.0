@@ -51,7 +51,7 @@ export function LoginForm({
   const live = isApiEnabled();
 
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
-  const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
+  const [country] = useState<OtpCountry>(OTP_COUNTRIES[0]);
   const [phone, setPhone] = useState('');
   const [invite, setInvite] = useState('');
   const [isNew, setIsNew] = useState(false);
@@ -173,25 +173,6 @@ export function LoginForm({
   if (phase === 'phone') {
     return (
       <View>
-        <View style={styles.countryRow} accessibilityRole="radiogroup">
-          {OTP_COUNTRIES.map((item) => (
-            <Pressable
-              key={item.code}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: country.code === item.code }}
-              accessibilityLabel={`${item.country} ${item.code}`}
-              onPress={() => {
-                setCountry(item);
-                setPhone('');
-              }}
-              style={[styles.countryChoice, country.code === item.code && styles.countryChoiceSelected]}
-            >
-              <Txt font="bodyBold" size={12} color={colors.ink}>
-                {item.flag} {item.code}
-              </Txt>
-            </Pressable>
-          ))}
-        </View>
         <View style={styles.phoneRow}>
           <View style={styles.dialCode}>
             <Txt font="bodyBold" size={15} color={colors.ink}>
@@ -201,12 +182,11 @@ export function LoginForm({
           <View style={styles.inputBox}>
             <TextInput
               value={phone}
-              onChangeText={(v) => setPhone(formatPhone(v, country.digits))}
+              onChangeText={(v) => setPhone(formatPhone(v, country.digits, country.code))}
               onSubmitEditing={requestCode}
-              keyboardType="number-pad"
+              keyboardType="phone-pad"
               textContentType="telephoneNumber"
               autoComplete="tel"
-              maxLength={country.digits + 1}
               placeholder="Mobile number"
               placeholderTextColor={colors.textFaint}
               accessibilityLabel="Mobile number"
@@ -389,8 +369,17 @@ function ErrorText({ children }: { children: string }) {
   );
 }
 
-export function formatPhone(raw: string, maxDigits = 10) {
-  const d = raw.replace(/\D/g, '').slice(0, maxDigits);
+/**
+ * Groups a national number as `98765 43210`. Autofill and paste deliver the whole international
+ * number (`+91 98765 43210`), so when `dialCode` is given a leading country code is dropped first.
+ */
+export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
+  let d = raw.replace(/\D/g, '');
+  const dial = dialCode?.replace(/\D/g, '');
+  if (dial && d.startsWith(dial) && (raw.trim().startsWith('+') || d.length > maxDigits)) {
+    d = d.slice(dial.length);
+  }
+  d = d.slice(0, maxDigits);
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }
 
@@ -400,15 +389,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     backgroundColor: colors.mist,
   },
-  countryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  countryChoice: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.chip,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-  },
-  countryChoiceSelected: { borderColor: colors.green, backgroundColor: colors.greenTint },
   phoneRow: { flexDirection: 'row', gap: 10 },
   dialCode: {
     height: 52,

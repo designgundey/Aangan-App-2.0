@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Heart } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -28,6 +29,7 @@ import {
 } from '@/data/search';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
@@ -40,6 +42,7 @@ export default function StayDetail() {
   const { isDesktop } = useLayout();
   // Saving lives on the server now, so the heart reflects the account rather than this screen.
   const saved = state.savedIds.includes(params.id);
+  const [liked, setLiked] = useOptimisticSaved(saved);
   const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
   const [reviewOpen, setReviewOpen] = useState(false);
 
@@ -60,7 +63,9 @@ export default function StayDetail() {
       router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
       return;
     }
+    setLiked(!liked);
     void toggleSaved(params.id).catch((err) => {
+      setLiked(saved);
       if (err instanceof ApiError && err.isSupportRequired) {
         router.push(`/pass?next=${encodeURIComponent(here)}`);
       }
@@ -281,12 +286,23 @@ export default function StayDetail() {
                     </Txt>
                   </View>
 
-                  <PrimaryButton
-                    label={t('ctaBookNow')}
-                    onPress={goBook}
-                    style={{ marginTop: 14 }}
-                    haptic="medium"
-                  />
+                  <View style={styles.bookCtaRow}>
+                    <PrimaryButton
+                      label={t('ctaBookNow')}
+                      onPress={goBook}
+                      style={{ flex: 1 }}
+                      haptic="medium"
+                    />
+                    <Touch
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: liked }}
+                      accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
+                      onPress={onToggleSave}
+                      style={styles.bookHeart}
+                    >
+                      <Heart size={23} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
+                    </Touch>
+                  </View>
                   <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
                     {t('platformFeeNote')}
                   </Txt>
@@ -316,14 +332,12 @@ export default function StayDetail() {
           </Touch>
           <Touch
             accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
-            accessibilityLabel={saved ? t('unsaveStay') : t('saveStay')}
+            accessibilityState={{ selected: liked }}
+            accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
             onPress={onToggleSave}
-            style={[styles.heroBtn, { right: 18 }]}
+            style={[styles.heroBtn, styles.heroHeart, { right: 18 }]}
           >
-            <Txt size={15} color={saved ? colors.orange : colors.text}>
-              {saved ? '♥' : '♡'}
-            </Txt>
+            <Heart size={27} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
           </Touch>
           <View style={styles.counter}>
             <Txt font="bodySemi" size={11} color={colors.surface}>
@@ -351,6 +365,15 @@ export default function StayDetail() {
           </Txt>
         </View>
         <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} />
+        <Touch
+          accessibilityRole="button"
+          accessibilityState={{ selected: liked }}
+          accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
+          onPress={onToggleSave}
+          style={styles.footerHeart}
+        >
+          <Heart size={25} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
+        </Touch>
       </View>
     </Screen>
   );
@@ -367,6 +390,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  heroHeart: { width: 50, height: 50, borderRadius: 25 },
   counter: {
     position: 'absolute',
     bottom: 14,
@@ -415,13 +439,23 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 16,
     paddingHorizontal: gutter,
     paddingTop: 14,
     paddingBottom: 30,
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  footerHeart: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
 
   /* desktop */
@@ -433,6 +467,16 @@ const styles = StyleSheet.create({
   wideMain: { flex: 1, minWidth: 0 },
   bookCol: { width: 330 },
   bookCard: { padding: 20 },
+  bookCtaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  bookHeart: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+  },
   bookDivider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
   bookRow: {
     flexDirection: 'row',

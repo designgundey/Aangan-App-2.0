@@ -85,6 +85,17 @@ const boundary = StyleSheet.create({
  * is always visible. The hamburger inside HomeHero carries the nav links before
  * the nav becomes visible.
  */
+/**
+ * Screens that end in their own full-width button (Continue, Book now, Save). The bar floats over
+ * the screen, so on these it would sit on top of that button; they are single-purpose flows that
+ * have a back arrow, so the bar steps aside.
+ */
+const OWN_FOOTER_ROUTES = [
+  /^\/provider\/(join|setup|plan|kyc|listing-editor)/,
+  /^\/book\//,
+  /^\/stay\//,
+];
+
 function PhoneNav() {
   const { isWide } = useLayout();
   const pathname = usePathname();
@@ -97,7 +108,9 @@ function PhoneNav() {
   const hideUntilScroll = isHome;
 
   const slideY = useRef(new Animated.Value(hideUntilScroll ? 120 : 0)).current;
-  const [visible, setVisible] = useState(!hideUntilScroll);
+  // This is deliberately separate from render state: scroll events arrive every frame and the
+  // listener must not trigger a React render while the bar animates.
+  const visibleRef = useRef(!hideUntilScroll);
   const [typeOpen, setTypeOpen] = useState(false);
 
   // An open category sheet belongs to the route it was opened from; leaving closes it. The one
@@ -118,43 +131,47 @@ function PhoneNav() {
   useEffect(() => {
     if (!hideUntilScroll) {
       // Non-home routes: always visible, reset
-      setVisible(true);
+      visibleRef.current = true;
       Animated.spring(slideY, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
       return;
     }
     // Guest on home: subscribe to scroll events from home screen
     const unsub = subscribe((offset) => {
-      if (offset > 60 && !visible) {
-        setVisible(true);
+      // Hysteresis stops repeated animations when a gesture hovers at the hero boundary.
+      if (offset > 88 && !visibleRef.current) {
+        visibleRef.current = true;
+        slideY.stopAnimation();
         Animated.spring(slideY, {
           toValue: 0,
           useNativeDriver: true,
           bounciness: 4,
           speed: 14,
         }).start();
-      } else if (offset <= 60 && visible) {
+      } else if (offset < 28 && visibleRef.current) {
+        visibleRef.current = false;
+        slideY.stopAnimation();
         Animated.timing(slideY, {
           toValue: 120,
           duration: 220,
           useNativeDriver: true,
-        }).start(() => setVisible(false));
+        }).start();
       }
     });
     return unsub;
-  }, [hideUntilScroll, subscribe, slideY, visible]);
+  }, [hideUntilScroll, subscribe, slideY]);
 
   // Reset when navigating away from home
   useEffect(() => {
     if (!isHome) {
       slideY.setValue(0);
-      setVisible(true);
+      visibleRef.current = true;
     } else if (hideUntilScroll) {
       slideY.setValue(120);
-      setVisible(false);
+      visibleRef.current = false;
     }
   }, [pathname, hideUntilScroll, isHome, slideY]);
 
-  if (isWide || pathname === '/') return null;
+  if (isWide || pathname === '/' || OWN_FOOTER_ROUTES.some((re) => re.test(pathname))) return null;
 
   // The sheet is a sibling of the animated wrapper, not a child: its absolute
   // fill has to resolve against the whole screen, and it is painted first so
@@ -164,14 +181,30 @@ function PhoneNav() {
   return (
     <>
       <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
-      {visible || typeOpen ? (
-        <Animated.View style={{ transform: [{ translateY: typeOpen ? 0 : slideY }] }}>
-          <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
-        </Animated.View>
-      ) : null}
+      {/* This stays mounted and is absolutely positioned. Mounting it when scrolling previously
+          resized the Stack and created the perceptible jump just as the blurred bar appeared. */}
+      <Animated.View
+        style={[
+          styles.phoneNav,
+          { transform: [{ translateY: typeOpen ? 0 : slideY }] },
+        ]}
+      >
+        <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
+      </Animated.View>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  phoneNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    elevation: 20,
+  },
+});
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({

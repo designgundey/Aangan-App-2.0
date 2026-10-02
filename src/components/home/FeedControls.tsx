@@ -1,4 +1,16 @@
-import { CaretLeft, CaretRight } from 'phosphor-react-native';
+import {
+  CaretLeft,
+  CaretRight,
+  Car,
+  Coffee,
+  House,
+  Leaf,
+  Mountains,
+  SquaresFour,
+  Storefront,
+  Ticket,
+  type Icon,
+} from 'phosphor-react-native';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -7,6 +19,18 @@ import { colors, gutter, radius } from '@/theme';
 import { Txt } from '../Txt';
 
 export type FeedTab = { key: string; label: string; count: number };
+
+/** One glyph per feed type, so the pills read as app controls rather than plain text chips. */
+const TAB_ICON: Record<string, Icon> = {
+  all: SquaresFour,
+  homestay: House,
+  spot: Mountains,
+  cafe: Coffee,
+  biodiversity: Leaf,
+  driver: Car,
+  shop: Storefront,
+  event: Ticket,
+};
 
 /**
  * The feed's type filter. A horizontal scroller rather than a wrapping row, so
@@ -33,6 +57,7 @@ export function FeedTabs({
     >
       {tabs.map(({ key, label, count }) => {
         const on = key === active;
+        const TabIcon = TAB_ICON[key] ?? SquaresFour;
         return (
           <Pressable
             key={key}
@@ -45,16 +70,15 @@ export function FeedTabs({
               pressed && styles.pressed,
             ]}
           >
-            <Txt font="bodyBold" size={14} color={on ? colors.pine : colors.inkSoft}>
+            <TabIcon size={17} weight={on ? 'fill' : 'regular'} color={on ? '#FFFFFF' : colors.ink} />
+            <Txt font="bodyBold" size={14} color={on ? '#FFFFFF' : colors.ink}>
               {label}
             </Txt>
-            <Txt
-              font="displayBlack"
-              size={11}
-              color={on ? 'rgba(44,94,59,0.65)' : 'rgba(75,92,85,0.6)'}
-            >
-              {count}
-            </Txt>
+            <View style={[styles.count, on ? styles.countOn : styles.countOff]}>
+              <Txt font="displayBlack" size={11} color={on ? colors.ink : colors.inkSoft}>
+                {count}
+              </Txt>
+            </View>
           </Pressable>
         );
       })}
@@ -138,19 +162,44 @@ function Arrow({
 }
 
 const styles = StyleSheet.create({
-  tabs: { gap: 8, paddingHorizontal: gutter, paddingBottom: 4 },
+  // Vertical room so the pills' shadows are not clipped by the scroller.
+  tabs: { gap: 10, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingLeft: 14,
+    paddingRight: 8,
+    height: 42,
     borderRadius: radius.pill,
-    borderWidth: 1,
   },
-  // Tints rather than solid fills: the selected pill is a light wash of pine, not a block of it.
-  tabOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
-  tabOff: { backgroundColor: 'rgba(255,255,255,0.55)', borderColor: 'rgba(20,32,26,0.07)' },
+  // Selected is a solid pine pill with a lifted shadow; the rest are white chips with a soft one.
+  tabOn: {
+    backgroundColor: colors.pine,
+    shadowColor: colors.pine,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  tabOff: {
+    backgroundColor: colors.surface,
+    shadowColor: '#17211B',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  count: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countOn: { backgroundColor: colors.gold },
+  countOff: { backgroundColor: colors.mist },
 
   pager: {
     marginTop: 28,
@@ -170,5 +219,5 @@ const styles = StyleSheet.create({
   pageOn: { backgroundColor: colors.pine, borderColor: colors.pine },
   pageOff: { backgroundColor: colors.surface, borderColor: colors.line },
   gap: { width: 24, textAlign: 'center' },
-  pressed: { opacity: 0.85 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
 });

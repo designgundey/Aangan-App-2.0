@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { updateProfile } from '@/api/endpoints';
 import { Avatar, Card, PrimaryButton, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
@@ -58,10 +58,14 @@ export default function EditProfile() {
     <Screen>
       <ScreenHeader title={t('editProfile')} />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Touch
             accessibilityRole="button"
             accessibilityLabel={state.user.avatar ? t('profilePhotoChange') : t('profilePhotoAdd')}

@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Heart } from 'phosphor-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -24,7 +25,9 @@ import { inr } from '@/data/search';
 import { useReviews } from '@/data/useReviews';
 import { useI18n } from '@/i18n';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
+import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius, readingMax } from '@/theme';
 
 /**
@@ -43,6 +46,7 @@ import { colors, radius, readingMax } from '@/theme';
  * screen sends them there rather than growing a second, date-blind booking path.
  */
 export default function ListingDetail() {
+  const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -82,14 +86,17 @@ export default function ListingDetail() {
   }, [item, router]);
 
   const saved = state.savedIds.includes(id ?? '');
+  const [liked, setLiked] = useOptimisticSaved(saved);
   const onSave = useCallback(async () => {
+    setLiked(!liked);
     try {
       await toggleSaved(id ?? '');
     } catch (err) {
+      setLiked(saved);
       if (err instanceof ApiError && err.isSupportRequired) router.push('/pass');
       else if (err instanceof ApiError && err.isAuth) router.push('/(onboarding)/login');
     }
-  }, [id, toggleSaved, router]);
+  }, [id, toggleSaved, router, liked, saved, setLiked]);
 
   if (loading || (item && item.type === 'homestay')) {
     return (
@@ -132,11 +139,11 @@ export default function ListingDetail() {
         right={
           <Touch
             accessibilityRole="button"
-            accessibilityLabel={saved ? t('unsaveStay') : t('saveStay')}
+            accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
             onPress={() => void onSave()}
             style={styles.heart}
           >
-            <Txt size={16}>{saved ? '💚' : '🤍'}</Txt>
+            <Heart size={23} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
           </Touch>
         }
       />
@@ -283,7 +290,7 @@ export default function ListingDetail() {
       {/* A bookable listing gets a bar; the rest are already served by the actions above, and a
           second button that only scrolls somewhere is noise. */}
       {behaviour.kind === 'book' ? (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
           <PrimaryButton
             label={t(behaviour.ctaKey)}
             onPress={() => router.push(`/book/${item.id}` as never)}

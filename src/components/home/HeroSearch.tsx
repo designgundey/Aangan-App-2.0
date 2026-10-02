@@ -236,7 +236,7 @@ export function HeroSearch() {
         >
           <View style={styles.searchLeft} pointerEvents="none">
             <Txt font="bodySemi" size={15} color="#FFFFFF">
-              Explore{' '}
+              Explore
             </Txt>
             <View style={styles.searchInputWrap}>
               <Txt font="bodySemi" size={15} color="#FFFFFF" numberOfLines={1}>
@@ -592,7 +592,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    marginLeft: 4,
+    paddingHorizontal: 0,
   },
   caret: { width: 2, height: 18, marginLeft: 2, borderRadius: 1, backgroundColor: colors.ctaTo },
   searchBtn: {

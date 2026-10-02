@@ -3,7 +3,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   TextInput,
   View,
@@ -30,11 +29,13 @@ import {
 } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
+import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import { useStore } from '@/state/store';
 import { colors, radius, readingMax, useLayout } from '@/theme';
 
 /** REVIEW & BOOK — the checkout step between a rate and a confirmation. */
 export default function BookScreen() {
+  const keyboardOpen = useKeyboardOpen();
   const params = useLocalSearchParams<{ stayId: string; rate?: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -386,7 +387,7 @@ export default function BookScreen() {
       <ScreenHeader title={t('reviewTitle')} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <Body bottomPad={20} max={readingMax} contentContainerStyle={{ gap: 12, paddingTop: 8 }}>
           {tripCard}
@@ -394,7 +395,7 @@ export default function BookScreen() {
           {payCard}
           {policyCard}
         </Body>
-        <View style={styles.footer}>{cta}</View>
+        <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>{cta}</View>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -522,6 +523,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  footerTyping: { paddingBottom: 12 },
   split: { flexDirection: 'row', gap: 30, alignItems: 'flex-start', marginTop: 10 },
   formCol: { flex: 1, minWidth: 0, gap: 12 },
   sumCol: { width: 340 },

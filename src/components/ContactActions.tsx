@@ -88,7 +88,7 @@ export function ContactActions({
           onPress={() => void openDirections(place, labels)}
           style={[styles.btn, styles.directions]}
         >
-          <Txt font="bodyBold" size={13.5} color={colors.text} center>
+          <Txt font="bodyBold" size={13.5} color="#174EA6" center>
             {t('getDirections')}
           </Txt>
         </Touch>
@@ -111,8 +111,8 @@ const styles = StyleSheet.create({
   call: { backgroundColor: colors.green },
   whatsapp: { backgroundColor: '#25D366' },
   directions: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: '#E8F0FF',
+    borderWidth: 1.5,
+    borderColor: '#1D4ED8',
   },
 });
