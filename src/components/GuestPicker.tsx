@@ -35,7 +35,7 @@ export function GuestPicker({
 
   const rows: { key: keyof Party; label: string; meta: string }[] = [
     { key: 'adults', label: 'Adults', meta: '13 years and above' },
-    { key: 'children', label: 'Children', meta: 'Under 13 — stay free at most homestays' },
+    { key: 'children', label: 'Children', meta: 'Under 13' },
     { key: 'rooms', label: 'Rooms', meta: 'Up to 4 adults per room' },
   ];
 

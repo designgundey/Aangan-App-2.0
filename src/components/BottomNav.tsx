@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
-import { CaretUp, House, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
+import { House, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -73,7 +73,7 @@ export function BottomNav({
   const tripsActive = activeFor([tripsTarget]);
   const accountActive = activeFor(['/profile', '/account', '/edit-profile']);
 
-  const tint = (active: boolean) => (active ? colors.flag : colors.inkSoft);
+  const tint = (active: boolean) => (active ? colors.green : colors.inkSoft);
 
   const tap = (fn: () => void) => () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -118,19 +118,7 @@ export function BottomNav({
           onPress={tap(() => setTypeOpen((v) => !v))}
           accessibilityRole="button"
           expanded={typeOpen}
-          icon={
-            <View>
-              <SquaresFour size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />
-              <View style={styles.caret}>
-                <CaretUp
-                  size={11}
-                  weight="bold"
-                  color={tint(typeOpen)}
-                  style={typeOpen ? styles.caretOpen : undefined}
-                />
-              </View>
-            </View>
-          }
+          icon={<SquaresFour size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
         />
 
         <Tab
@@ -171,7 +159,7 @@ function Tab({
       <Txt
         font={active ? 'displayBlack' : 'bodyBold'}
         size={10}
-        color={active ? colors.flag : colors.inkSoft}
+        color={active ? colors.green : colors.inkSoft}
         center
         numberOfLines={1}
       >

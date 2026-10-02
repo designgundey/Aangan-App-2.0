@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { openLegal, type LegalDocId } from '@/lib/legal';
+import { legalDisplayUrl, openLegal, type LegalDocId } from '@/lib/legal';
 import { colors } from '@/theme';
 
 /**
@@ -50,6 +50,27 @@ export default function LegalScreen() {
     <Screen>
       <ScreenHeader title={t('legalTitle')} />
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 8 }}>
+        {/* Every policy on one page of the site; the rows below open each document on its own. */}
+        <Touch
+          accessibilityRole="link"
+          accessibilityLabel={legalDisplayUrl('policies')}
+          onPress={() => void openLegal('policies', t('legalOpenFailed'))}
+        >
+          <Card style={[styles.row, styles.officialCard]}>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={14} color={colors.green}>
+                {legalDisplayUrl('policies')}
+              </Txt>
+              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+                All of aangan's policies for travellers and hosts, in one place
+              </Txt>
+            </View>
+            <Txt size={15} color={colors.green}>
+              ↗
+            </Txt>
+          </Card>
+        </Touch>
+
         <Slab>{t('legalSectionLabel')}</Slab>
 
         {DOCS.map((doc) => (
@@ -92,5 +113,9 @@ const styles = StyleSheet.create({
     // 60 tall: a comfortable target for a row people reach for rarely and need to hit.
     minHeight: 60,
     paddingVertical: 13,
+  },
+  officialCard: {
+    backgroundColor: colors.mist,
+    borderColor: colors.greenTintBorder,
   },
 });

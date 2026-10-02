@@ -7,7 +7,6 @@ import {
   Body,
   Card,
   Monogram,
-  PrimaryButton,
   Screen,
   Slab,
   Touch,
@@ -87,16 +86,6 @@ export default function ProviderAccount() {
             </Touch>
           ))}
         </Card>
-
-        <View style={{ marginTop: 16 }}>
-          <PrimaryButton
-            label={t('switchToTourist')}
-            onPress={() => {
-              setMode('tourist');
-              router.replace('/(tourist)/home');
-            }}
-          />
-        </View>
       </Body>
     </Screen>
   );

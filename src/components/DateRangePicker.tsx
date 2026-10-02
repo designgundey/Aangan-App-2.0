@@ -102,7 +102,7 @@ export function DateRangePicker({
         <Txt font="displayBold" size={15} center style={{ flex: 1 }}>
           {MONTH_NAMES[cursor.getMonth()]} {cursor.getFullYear()}
           {visibleMonths > 1
-            ? ` — ${MONTH_NAMES[new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1).getMonth()]}`
+            ? ` – ${MONTH_NAMES[new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1).getMonth()]}`
             : ''}
         </Txt>
         <Touch

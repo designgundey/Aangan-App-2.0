@@ -109,15 +109,6 @@ function HomestayDashboard() {
           </View>
         </Card>
 
-        <View style={styles.reviewNote}>
-          <Txt size={16}>⭐</Txt>
-          <Txt size={12} color={colors.green} style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={12} color={colors.green}>
-              ★ 4.9
-            </Txt>{' '}
-            · &ldquo;Pema&rsquo;s momos were the trip highlight&rdquo; — Riya, last week
-          </Txt>
-        </View>
       </Body>
     </Screen>
   );
@@ -312,18 +303,6 @@ function ShopDashboard() {
           </View>
         </Card>
 
-        <Card style={styles.quoteCard}>
-          <View style={styles.quoteIcon}>
-            <Txt size={15}>⭐</Txt>
-          </View>
-          <Txt size={12} color={colors.textBody} style={{ flex: 1 }}>
-            &ldquo;Best coffee view in Darjeeling, and the pass discount worked instantly.&rdquo; —{' '}
-            <Txt font="bodyBold" size={12} color={colors.textBody}>
-              Kabir, Tuesday
-            </Txt>
-          </Txt>
-        </Card>
-
         <PlanRenewalNote />
       </Body>
     </Screen>
@@ -428,15 +407,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reviewNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.greenTint,
-    borderRadius: radius.cardXs,
-    paddingHorizontal: 15,
-    paddingVertical: 11,
-  },
   seatCard: { paddingHorizontal: 15, paddingVertical: 13 },
   seatTrack: {
     height: 8,
@@ -482,21 +452,6 @@ const styles = StyleSheet.create({
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 56, marginTop: 10 },
   bar: { flex: 1, borderRadius: 5 },
   chartLabels: { flexDirection: 'row', marginTop: 5 },
-  quoteCard: {
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  quoteIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: colors.greenTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   renewalNote: {
     backgroundColor: colors.orangeSoft,
     borderRadius: radius.cardXs,

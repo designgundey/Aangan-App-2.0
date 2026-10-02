@@ -47,14 +47,10 @@ export default function Splash() {
     // and it keeps the photo up until the next screen has drawn. Fading here first left a bare
     // green screen for the second or two the home feed takes to build.
     const timer = setTimeout(() => {
-      if (state.user.onboarded) {
-        router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
-      } else {
-        router.replace('/(onboarding)/login');
-      }
+      router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
     }, HOLD_MS);
     return () => clearTimeout(timer);
-  }, [drawn, ready, state.hydrated, state.user.onboarded, state.mode, router]);
+  }, [drawn, ready, state.hydrated, state.mode, router]);
 
   // The site: `width: 55vw; max-width: 280px`, sitting 16vh from the top.
   const wordmarkWidth = Math.min(width * 0.55, 280);

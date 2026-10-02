@@ -21,6 +21,7 @@ const WEB_BASE = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://aangan.in'
 );
 
 export type LegalDocId =
+  | 'policies'
   | 'terms'
   | 'privacy'
   | 'refunds'
@@ -30,6 +31,8 @@ export type LegalDocId =
 
 /** Route paths as they exist in `frontend/src/App.tsx`. */
 const PATHS: Record<LegalDocId, string> = {
+  /** The index page that lists every document below. */
+  policies: '/policies',
   terms: '/terms',
   privacy: '/privacy',
   refunds: '/refunds',
@@ -40,6 +43,11 @@ const PATHS: Record<LegalDocId, string> = {
 
 export function legalUrl(doc: LegalDocId): string {
   return `${WEB_BASE}${PATHS[doc]}`;
+}
+
+/** A URL as people read it: `aangan.in/policies`, without the scheme. */
+export function legalDisplayUrl(doc: LegalDocId): string {
+  return legalUrl(doc).replace(/^https?:\/\//, '');
 }
 
 /** The one the stores ask for by name. */

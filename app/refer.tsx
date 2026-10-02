@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Check, Gift, ShareNetwork, Star, Ticket, WhatsappLogo } from 'phosphor-react-native';
+import { Check, Gift, Lock, Medal, ShareNetwork, Ticket, WhatsappLogo } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
@@ -53,7 +53,9 @@ export default function ReferScreen() {
     };
   }, [live, setReferrals]);
 
-  const code = live ? remote?.code ?? '' : `${state.user.name.split(' ')[0].toUpperCase()}-1D`;
+  // Only ever the server's code. One made up on the phone would be shared, typed in by a friend,
+  // and matched to nobody, so while it loads or if it fails there is no code to copy or share.
+  const code = live ? remote?.code ?? '' : '';
   const joined = live ? remote?.joined ?? 0 : state.referrals;
   const { tier, next, progress } = tierFor(joined);
   const inviteText = t('referInviteText', { code });
@@ -91,8 +93,8 @@ export default function ReferScreen() {
         {/* Tier + code */}
         <View style={styles.hero}>
           <View style={styles.heroTop}>
-            <View style={[styles.heroBadge, { borderColor: tier.accent }]}>
-              <Star size={22} color={colors.gold} />
+            <View style={[styles.heroBadge, { backgroundColor: tier.accent }]}>
+              <Medal size={24} color="#FFFFFF" weight="fill" />
             </View>
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={10.5} color={colors.sage} style={{ letterSpacing: 1.4 }}>
@@ -251,21 +253,42 @@ function TierCard({
       ]}
     >
       <View style={styles.tierHead}>
-        <View style={[styles.tierIcon, { borderColor: tier.accent }]}>
-          <Star size={17} color={tier.accent} weight={reached ? 'fill' : 'regular'} />
+        {/* Reached: a filled medal in the tier's colour. Not yet: a quiet locked disc. */}
+        <View
+          style={[
+            styles.tierIcon,
+            reached
+              ? { backgroundColor: tier.accent, borderColor: `${tier.accent}33` }
+              : { backgroundColor: colors.mist, borderColor: colors.border },
+          ]}
+        >
+          {reached ? (
+            <Medal size={18} color="#FFFFFF" weight="fill" />
+          ) : (
+            <Lock size={15} color={colors.textFaint} weight="bold" />
+          )}
         </View>
-        <Txt font="displayBold" size={16} style={{ flexShrink: 1 }}>
-          {tier.name}
-        </Txt>
-        {current ? (
-          <View style={styles.herePill}>
-            <Txt font="bodyBold" size={10.5} color={colors.ink}>
-              {hereLabel}
+        <View style={styles.tierHeadContent}>
+          <View style={styles.tierTitleRow}>
+            <Txt
+              font="displayBold"
+              size={16}
+              color={reached ? colors.ink : colors.textBody}
+              numberOfLines={1}
+            >
+              {tier.name}
             </Txt>
+            {current ? (
+              <View style={[styles.herePill, { backgroundColor: tier.accent }]}>
+                <Txt font="bodyBold" size={10.5} color="#FFFFFF" numberOfLines={1}>
+                  {hereLabel}
+                </Txt>
+              </View>
+            ) : null}
           </View>
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <Txt size={12} color={colors.textMuted}>
+        </View>
+
+        <Txt size={12} color={colors.textMuted} style={styles.tierRange}>
           {tier.range}
         </Txt>
       </View>
@@ -306,10 +329,11 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.ink, borderRadius: radius.panel, padding: 18 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1.5,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -388,20 +412,22 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   tierHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tierHeadContent: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  tierTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, rowGap: 4 },
+  tierRange: { flexShrink: 0 },
   tierIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1.5,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
   herePill: {
-    backgroundColor: colors.gold,
     borderRadius: radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 3,
+    flexShrink: 0,
   },
   perFriend: {
     marginTop: 12,

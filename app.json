@@ -1,76 +1,73 @@
 {
-  "expo": {
-    "name": "aangan",
-    "slug": "aangan",
-    "scheme": "aangan",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "io.aangan.app",
-      "buildNumber": "1",
-      "infoPlist": {
-        "UIViewControllerBasedStatusBarAppearance": true,
-        "ITSAppUsesNonExemptEncryption": false
-      }
-    },
-    "android": {
-      "package": "io.aangan.app",
-      "versionCode": 1,
-      "predictiveBackGestureEnabled": false,
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#03637E"
-      },
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ]
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "single",
-      "favicon": "./assets/favicon.png"
-    },
-    "plugins": [
-      "expo-router",
-      "expo-font",
-      "expo-notifications",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#2C5E3B",
-          "image": "./assets/splash-blank.png",
-          "imageWidth": 200,
-          "resizeMode": "contain"
-        }
-      ],
-      "expo-secure-store",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "aangan uses your photos so you can add pictures to a listing you host.",
-          "cameraPermission": false,
-          "microphonePermission": false
-        }
-      ],
-      "expo-web-browser",
-      "expo-video"
-    ],
-    "experiments": {
-      "typedRoutes": true
-    },
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
-    "updates": {
-      "enabled": false
-    },
-    "extra": {
-      "privacyPolicyUrl": "https://aangan.in/privacy"
-    }
-  }
+    "expo":  {
+                 "name":  "aangan",
+                 "slug":  "aangan",
+                 "scheme":  "aangan",
+                 "version":  "1.0.0",
+                 "orientation":  "portrait",
+                 "icon":  "./assets/icon.png",
+                 "userInterfaceStyle":  "light",
+                 "ios":  {
+                             "supportsTablet":  false,
+                             "bundleIdentifier":  "io.aangan.app",
+                             "buildNumber":  "26092901",
+                             "infoPlist":  {
+                                               "UIViewControllerBasedStatusBarAppearance":  true,
+                                               "ITSAppUsesNonExemptEncryption":  false
+                                           }
+                         },
+                 "android":  {
+                                 "package":  "io.aangan.app",
+                                 "versionCode":  26092901,
+                                 "predictiveBackGestureEnabled":  false,
+                                 "adaptiveIcon":  {
+                                                      "foregroundImage":  "./assets/adaptive-icon.png",
+                                                      "backgroundColor":  "#03637E"
+                                                  },
+                                 "blockedPermissions":  [
+                                                            "android.permission.RECORD_AUDIO",
+                                                            "android.permission.CAMERA",
+                                                            "android.permission.SYSTEM_ALERT_WINDOW"
+                                                        ]
+                             },
+                 "web":  {
+                             "bundler":  "metro",
+                             "output":  "single",
+                             "favicon":  "./assets/favicon.png"
+                         },
+                 "plugins":  [
+                                 "expo-router",
+                                 "expo-font",
+                                 "expo-notifications",
+                                 [
+                                     "expo-splash-screen",
+                                     {
+                                         "backgroundColor":  "#2C5E3B",
+                                         "image":  "./assets/splash-blank.png",
+                                         "imageWidth":  200,
+                                         "resizeMode":  "contain"
+                                     }
+                                 ],
+                                 "expo-secure-store",
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "photosPermission":  "aangan uses your photos so you can add pictures to a listing you host.",
+                                         "cameraPermission":  false,
+                                         "microphonePermission":  false
+                                     }
+                                 ],
+                                 "expo-web-browser",
+                                 "expo-video"
+                             ],
+                 "experiments":  {
+                                     "typedRoutes":  true
+                                 },
+                 "updates":  {
+                                 "enabled":  false
+                             },
+                 "extra":  {
+                               "privacyPolicyUrl":  "https://aangan.in/privacy"
+                           }
+             }
 }
