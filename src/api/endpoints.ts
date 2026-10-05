@@ -181,6 +181,7 @@ export function cancelBooking(id: string) {
 export type PaymentFlow =
   | 'platform_support'
   | 'provider_registration'
+  | 'provider_renewal'
   | 'booking_commission'
   | 'donation';
 
@@ -229,6 +230,7 @@ export function verifyPayment(input: {
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · lifetime',
   provider_registration: 'aangan host plan · first year',
+  provider_renewal: 'aangan host plan · 1 year',
   booking_commission: 'aangan booking confirmation',
   donation: 'Donation to aangan',
 };
@@ -317,6 +319,10 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
 /** The ₹1 first year. Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
+}
+
+export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('provider_renewal', providerId, prefill);
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */

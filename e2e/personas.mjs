@@ -8,8 +8,8 @@
  * actually be made, because `provider_phone` on a listing comes from the provider's own
  * onboarding.
  *
- * Gates are asserted as loudly as happy paths. A booking that succeeds without the ₹12 pass, or
- * a listing created by a provider who never paid the ₹99, is a worse failure than a 500.
+ * Gates are asserted as loudly as happy paths. A booking that succeeds without the ₹1 pass, or
+ * a listing created by a provider who never paid the ₹1, is a worse failure than a 500.
  */
 
 import {
@@ -59,7 +59,7 @@ export async function homestayHost(t, ctx) {
   ).provider;
   t.eq('onboards as pending_payment, not active', provider.status, 'pending_payment');
 
-  // The ₹99 has not settled, so nothing may be listed yet.
+  // The ₹1 has not settled, so nothing may be listed yet.
   const early = await raw('POST', '/api/listings', {
     token: session.token,
     body: {
@@ -69,11 +69,11 @@ export async function homestayHost(t, ctx) {
       location: 'Lebong, Darjeeling',
     },
   });
-  t.eq('cannot list anything before paying the ₹99', early.status, 403);
+  t.eq('cannot list anything before paying the ₹1', early.status, 403);
 
   const fee = await payFlow(session.token, 'provider_registration', provider.id);
   ctx.mockPayments = fee.mock;
-  t.eq('registration fee is ₹99 (9900 paise)', fee.amount, 9900);
+  t.eq('registration fee is ₹1 (100 paise)', fee.amount, 100);
   if (!fee.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('registration settles', fee.settled);
 
@@ -81,7 +81,7 @@ export async function homestayHost(t, ctx) {
   t.eq('provider is now active', active.provider.status, 'active');
 
   const user = (await me(session.token)).user;
-  t.ok('paying the ₹99 also exempts them from the ₹12 pass', user.providerPaid === true);
+  t.ok('paying the ₹1 also exempts them from the ₹1 pass', user.providerPaid === true);
 
   const created = (
     await call('POST', '/api/listings', {
@@ -270,7 +270,7 @@ export async function traveller(t, ctx) {
   const fresh = (await me(session.token)).user;
   t.eq('a new account has no pass', fresh.supportExpiresAt, null);
 
-  // The ₹12 gates the three things it is sold on: booking, saving, reviewing.
+  // The ₹1 gates the three things it is sold on: booking, saving, reviewing.
   const dates = stayDates(ctx.seq);
   const gated = await raw('POST', '/api/bookings', {
     token: session.token,
@@ -292,7 +292,7 @@ export async function traveller(t, ctx) {
   t.eq('reviewing is refused without the pass', gatedReview.status, 402);
 
   const pass = await payFlow(session.token, 'platform_support', session.user.id);
-  t.eq('the pass is ₹12 (1200 paise)', pass.amount, 1200);
+  t.eq('the pass is ₹1 (100 paise)', pass.amount, 100);
   if (!pass.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('the pass settles', pass.settled);
 

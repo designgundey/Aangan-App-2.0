@@ -984,10 +984,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The backend has no UPI column, so whatever the device collected is kept.
         upi: stateRef.current.provider?.upi ?? '',
         planActive: dto.status === 'active',
-        // The current backend has no expiring provider-plan model. An active
-        // provider remains live until the backend introduces one.
-        planExpiresAt: null,
-        planLive: dto.status === 'active',
+        planExpiresAt: dto.plan_expires_at ?? null,
+        planLive: dto.plan_active ?? dto.status === 'active',
         status: dto.status,
         kycStatus: dto.kyc_status,
       },

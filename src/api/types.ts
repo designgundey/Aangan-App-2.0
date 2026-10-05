@@ -139,6 +139,8 @@ export type ProviderDTO = {
   status: ProviderStatus;
   kyc_status?: string;
   created_at?: string;
+  plan_expires_at?: string | null;
+  plan_active?: boolean;
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */
