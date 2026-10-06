@@ -25,7 +25,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { listListings } from '@/api/endpoints';
+import { isApiEnabled } from '@/api/client';
+import { geocodeSearch, listListings } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
 import { addDays, formatRange, startOfDay, toISODate } from '@/data/search';
 
@@ -173,11 +174,46 @@ export function HeroSearch() {
 
   // Places first: the typed term narrows the list, and an empty one shows the
   // popular six rather than nothing.
-  const places = useMemo(() => {
+  const localPlaces = useMemo(() => {
     const needle = term.trim().toLowerCase();
     if (!needle) return POPULAR;
     return PLACES.filter((p) => p.toLowerCase().includes(needle)).slice(0, 10);
   }, [term]);
+
+  // When the bundled list has little to offer, ask the server's geocoder. Biased to the region
+  // so "Mir" does not come back as somewhere in Rajasthan, and gated hard because the route is
+  // rate limited at 20 a minute and refuses anything under three characters.
+  const [remotePlaces, setRemotePlaces] = useState<string[]>([]);
+  useEffect(() => {
+    const needle = term.trim();
+    if (!open || !isApiEnabled() || needle.length < 3 || localPlaces.length >= 3) {
+      setRemotePlaces([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      geocodeSearch(`${needle}, Darjeeling`, controller.signal)
+        .then((results) =>
+          setRemotePlaces(results.map((r) => r.display_name.split(',')[0].trim()).filter(Boolean))
+        )
+        .catch(() => setRemotePlaces([]));
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, term, localPlaces.length]);
+
+  const places = useMemo(() => {
+    const seen = new Set(localPlaces.map((p) => p.toLowerCase()));
+    const extra = remotePlaces.filter((p) => {
+      const key = p.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return [...localPlaces, ...extra].slice(0, 10);
+  }, [localPlaces, remotePlaces]);
 
   // Live listing matches, debounced as the site does, and only past two
   // characters so a single letter does not query the whole catalogue.

@@ -95,6 +95,20 @@ export type UserDTO = {
   providerPaid?: boolean;
   /** ISO expiry of the pass. null = never had one; a paid pass is for life (year 9999). */
   supportExpiresAt?: string | null;
+  /** What the traveller picked on the vibe screen. Absent on a server that predates the column. */
+  interests?: string[];
+};
+
+/** One row of GET /api/notifications. */
+export type NotificationDTO = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  /** The booking this is about, when it is about one. */
+  ref_id: string | null;
+  unread: boolean;
+  created_at: string;
 };
 
 /** POST /api/auth/otp/send */

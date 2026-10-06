@@ -8,6 +8,7 @@ import type {
   OtpSendResponse,
   OtpVerifyResponse,
   KycDocDTO,
+  NotificationDTO,
   ProviderDTO,
   ProviderInboxDTO,
   ProviderProfileDTO,
@@ -87,13 +88,15 @@ export async function googleSignIn(
 
 /* ── Account ─────────────────────────────────────────────────────────────── */
 
-/** Only `name`, `email`, `language` and `avatar` are writable — the server ignores the rest. */
+/** Only `name`, `email`, `language`, `avatar` and `interests` are writable — the server ignores the rest. */
 export async function updateProfile(patch: {
   name?: string;
   email?: string;
   language?: string;
   /** A public image URL, or null to remove the photo. */
   avatar?: string | null;
+  /** Ids from the vibe screen; replaces the stored list. */
+  interests?: string[];
 }): Promise<UserDTO> {
   const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
   return res.user;
@@ -343,6 +346,24 @@ export async function acceptBooking(id: string): Promise<BookingDTO> {
   return res.booking;
 }
 
+/**
+ * Edits the caller's provider profile. Type and status are not writable. `upi` is stored with the
+ * profile ('' removes it), so a payout id no longer lives only on the device.
+ */
+export async function updateProvider(patch: {
+  business_name?: string;
+  description?: string;
+  location?: string;
+  contact_phone?: string;
+  price_from?: number;
+  upi?: string;
+}): Promise<ProviderDTO> {
+  const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', patch, {
+    auth: true,
+  });
+  return res.provider;
+}
+
 /** The onboarding checklist and KYC state the website's provider dashboard shows. */
 export function providerProfile(signal?: AbortSignal) {
   return api.get<ProviderProfileDTO>('/api/providers/me/profile', { auth: true, signal });
@@ -488,6 +509,55 @@ export function weather(location: string, signal?: AbortSignal) {
 export function routeEstimate(from: string, to: string, signal?: AbortSignal) {
   const qs = new URLSearchParams({ from, to });
   return api.get<RouteEstimateDTO>(`/api/routes/estimate?${qs}`, { signal });
+}
+
+/**
+ * Place suggestions beyond the bundled list. The server proxies Nominatim with a cache and a
+ * rate limit, and refuses queries under three characters.
+ */
+export async function geocodeSearch(
+  q: string,
+  signal?: AbortSignal
+): Promise<{ display_name: string; lat: number; lon: number }[]> {
+  const res = await api.get<{ results: { display_name: string; lat: number; lon: number }[] }>(
+    `/api/geocode/search?q=${encodeURIComponent(q)}`,
+    { signal }
+  );
+  return res.results ?? [];
+}
+
+/* ── Notifications ───────────────────────────────────────────────────────── */
+
+/** The account's activity feed, newest first. Written server-side, so it is complete even for
+ *  events that happened while the app was closed. */
+export async function listNotifications(signal?: AbortSignal): Promise<NotificationDTO[]> {
+  const res = await api.get<{ items: NotificationDTO[] }>('/api/notifications', {
+    auth: true,
+    signal,
+  });
+  return res.items ?? [];
+}
+
+export function markAllNotificationsRead() {
+  return api.post<{ ok: boolean; updated: number }>('/api/notifications/read-all', undefined, {
+    auth: true,
+  });
+}
+
+export function markNotificationRead(id: string) {
+  return api.patch<{ ok: boolean }>(`/api/notifications/${id}/read`, undefined, { auth: true });
+}
+
+/** Registers this device's push token so server-originated alerts can be added later. */
+export function registerPushToken(token: string, platform: 'ios' | 'android' | 'web') {
+  return api.post<{ ok: boolean }>('/api/users/me/push-token', { token, platform }, { auth: true });
+}
+
+export function unregisterPushToken(token: string) {
+  return api.delete<{ ok: boolean }>(
+    `/api/users/me/push-token?token=${encodeURIComponent(token)}`,
+    { auth: true }
+  );
 }
 
 /* ── Health ──────────────────────────────────────────────────────────────── */

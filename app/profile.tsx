@@ -28,6 +28,7 @@ import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -251,8 +252,23 @@ function PassCard() {
 function HostSide() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, renewProvider } = useStore();
   const provider = state.provider!;
+  const [renewing, setRenewing] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+
+  const renew = async () => {
+    setRenewError(null);
+    setRenewing(true);
+    try {
+      await renewProvider();
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   const suspended = provider.status === 'suspended';
   const registered = provider.planActive && !suspended;
@@ -304,7 +320,22 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
           {body}
         </Txt>
-        {registered ? null : suspended ? null : (
+        {registered ? (
+          <Touch
+            accessibilityRole="button"
+            disabled={renewing}
+            onPress={() => void renew()}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+          >
+            {renewing ? (
+              <ActivityIndicator color={colors.ink} />
+            ) : (
+              <Txt font="bodyBold" size={13.5} color={colors.ink}>
+                {t('renewPlan')}
+              </Txt>
+            )}
+          </Touch>
+        ) : suspended ? null : (
           <Touch
             accessibilityRole="button"
             onPress={() => router.push('/provider/plan')}
@@ -315,6 +346,11 @@ function HostSide() {
             </Txt>
           </Touch>
         )}
+        {renewError ? (
+          <Txt size={12} color={colors.orange} style={{ marginTop: 10 }}>
+            {renewError}
+          </Txt>
+        ) : null}
       </View>
 
       <View style={styles.grid}>

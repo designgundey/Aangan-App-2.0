@@ -25,6 +25,7 @@ export default function ProviderAccount() {
 
   const rows: { key: string; label: string; value: string; tone?: string; go?: string }[] = [
     { key: 'refer', label: t('rowReferProvider'), value: `${t('monthFree')} ›`, tone: colors.orange, go: '/refer' },
+    { key: 'edit', label: t('editBusiness'), value: '›', go: '/provider/edit' },
     { key: 'kyc', label: t('fieldVerification'), value: `${provider?.kycStatus ?? ''} ›`, go: '/provider/kyc' },
     { key: 'listings', label: t('myListings'), value: '›', go: '/provider/listings' },
     { key: 'legal', label: t('legalTitle'), value: '›', go: '/legal' },

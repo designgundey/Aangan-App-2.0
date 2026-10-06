@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -14,6 +14,7 @@ import {
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
 
@@ -21,9 +22,22 @@ import { colors, gutter, radius } from '@/theme';
 export default function ProviderListing() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, renewProvider } = useStore();
+  const [renewing, setRenewing] = useState(false);
   const { listings } = useMyListings();
   const provider = state.provider;
+
+  const renew = async () => {
+    setRenewing(true);
+    try {
+      await renewProvider();
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault. Anything else is shown.
+      if (!(err instanceof PaymentCancelled)) Alert.alert(t('renewPlan'), (err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   // Two of these now go somewhere real. The rest stay as they were — a calendar and a payout
   // account are features the backend has no model for yet, and a row that navigates nowhere is
@@ -116,11 +130,16 @@ export default function ProviderListing() {
                 {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
-            <View style={styles.ghostBtn}>
+            <Touch
+              accessibilityRole="button"
+              disabled={renewing || !provider?.planActive}
+              onPress={() => void renew()}
+              style={styles.ghostBtn}
+            >
               <Txt font="bodyBold" size={11.5} color={colors.cream}>
-                {t('manage')}
+                {renewing ? t('renewingPlan') : t('renewPlan')}
               </Txt>
-            </View>
+            </Touch>
           </View>
         </View>
       </ScrollView>

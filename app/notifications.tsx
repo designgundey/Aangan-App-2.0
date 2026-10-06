@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
@@ -9,7 +9,13 @@ import { colors, gutter } from '@/theme';
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
   const { t } = useI18n();
-  const { state, markAllRead } = useStore();
+  const { state, markAllRead, markRead, syncNotifications } = useStore();
+
+  // The feed is written server-side, so opening it is the moment to fetch what happened while
+  // the app was closed.
+  useEffect(() => {
+    void syncNotifications().catch(() => {});
+  }, [syncNotifications]);
 
   return (
     <Screen>
@@ -32,8 +38,13 @@ export default function NotificationsScreen() {
           </Txt>
         ) : (
           state.notifications.map((n) => (
-            <Card
+            <Touch
               key={n.id}
+              accessibilityRole="button"
+              disabled={!n.unread}
+              onPress={() => markRead(n.id)}
+            >
+            <Card
               style={[
                 styles.item,
                 n.accent && { borderLeftWidth: 3, borderLeftColor: colors.green },
@@ -63,6 +74,7 @@ export default function NotificationsScreen() {
               </View>
               {n.unread ? <View style={styles.unread} /> : null}
             </Card>
+            </Touch>
           ))
         )}
       </Body>

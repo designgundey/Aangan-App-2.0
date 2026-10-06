@@ -73,6 +73,7 @@ const en = {
   myListings: 'My listings',
   paymentCancelled: 'Payment cancelled. Nothing was charged.',
   editProfile: 'Edit profile',
+  editBusiness: 'Edit business',
   saveChanges: 'Save changes',
   fieldEmailOptional: 'name@example.com',
   phoneNotEditable: 'sign in to change',
