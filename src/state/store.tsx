@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -15,7 +15,7 @@ import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
-import { notifyBookingConfirmed } from '@/notifications/local';
+import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -1221,6 +1221,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback<StoreValue['signOut']>(async () => {
+    // Stop this phone receiving the account's alerts. Best effort, and before the token goes.
+    const pushToken = lastPushToken();
+    if (pushToken && isApiEnabled()) {
+      await apiEndpoints.unregisterPushToken(pushToken).catch(() => {});
+    }
     await apiEndpoints.signOut();
     dispatch({ type: 'signOut' });
   }, []);
@@ -1314,6 +1319,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * cancelled by the host — never showed up. Foreground is the right trigger: it costs one
    * request at the moment the guest is about to look at the screen.
    */
+  // Hand the server this phone's push token once signed in, when the guest has already allowed
+  // notifications. Nothing is sent to it yet; storing it is what makes server push possible later.
+  useEffect(() => {
+    if (!state.signedIn || !isApiEnabled() || Platform.OS === 'web') return;
+    void getPushToken()
+      .then((token) =>
+        token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
+      )
+      .catch(() => {});
+  }, [state.signedIn]);
+
   useEffect(() => {
     if (!state.signedIn) return;
     const sub = AppState.addEventListener('change', (next) => {

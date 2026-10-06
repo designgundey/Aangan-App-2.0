@@ -717,6 +717,7 @@ const en = {
   stayUnavailableBody: 'It may have been taken down. Try another from the search results.',
   booking: 'Booking…',
   bookDatesGoneBody: 'Those nights were just booked by someone else. Pick new dates to carry on.',
+  datesTakenShort: 'These nights are already booked',
   bookDatesGoneCta: 'Choose new dates →',
   sendCode: 'Send WhatsApp code',
   sending: 'Sending…',

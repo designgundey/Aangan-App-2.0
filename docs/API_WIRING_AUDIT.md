@@ -26,19 +26,35 @@ app-side screens (feed, edit business, checkout pre-check) have no UI tests.
 A real bug was caught by the new tests: `/availability` threw a 500 on an unparseable `from`.
 Fixed before this note was written.
 
-## Still to wire (feature work, not quick)
+## Third pass (leftovers)
 
-1. **Availability in the guest date picker** — the checkout now pre-checks the chosen nights, but
-   the search calendars (`HeroSearch`, `SearchWidget`) are not per listing, so they can't grey
-   out booked nights. A per-listing picker on the stay page would use the same endpoint.
-2. **Driver dashboard** — seats 7/10, ₹2,100, trip names are literals. Trips/seats are not modelled.
-3. **Shop/café dashboard** — scan bars, "34 pass scans", "★ 4.7 · 96 reviews" are literals.
-   Rating/review count can come from `reviews`; scans need a table or the tile should go.
-4. **Home "Trending" deals** and **Offbeat villages** are hardcoded with Unsplash URLs.
-5. **Referral rewards** are display only (`referralTiers.ts`); no vouchers or redemption.
-6. **Push delivery** — register the Expo token from the app (needs the EAS project id and a
-   permission-timing decision) and add a sender worker on the backend.
-7. **Show the `accepted` count** — it is in state now; no screen displays it yet.
+| What | App | Backend |
+| --- | --- | --- |
+| Trending cards editable without a release | `DealsStrip` reads the server, falls back to the built-in three | `promotions` table (seeded with those three), `GET /api/promotions`, admin `POST/PATCH/DELETE` with https-image and in-app-link validation |
+| Offbeat villages | Spots page builds the rail from spots tagged `offbeat`, falls back to the built-in six | none needed — an admin tags a spot |
+| Shop/café dashboard | real rating, review count, listing count; fake scans/views/deal removed | `GET /api/providers/me/stats` |
+| Driver dashboard | real pending and agreed bookings; fake seats/trips removed | none (uses `/bookings/provider`) |
+| Booked nights on the stay page | warning on the footer and booking card (`useDatesTaken`) | `GET /api/listings/:id/availability` |
+| Push token registration | registers on sign-in if notifications are already allowed; unregisters on sign-out | `push_tokens` |
+
+**Verified:** backend `tsc` clean, full suite 526 passing (new: promotions, stats). App `tsc` clean,
+41 Jest tests. **Not verified:** nothing run on a device or against a live server.
+
+**Deploy note:** the new backend needs `npm run db:migrate` (migrations 0016 and 0017) before the
+app talks to it.
+
+## Still open
+
+1. **Referral rewards / redemption** — deliberately not built. Tier perks (discounts, free nights,
+   free pass years) need a decision on who funds and delivers each one; `referralTiers.ts` already
+   says rewards must come from aangan's side, not hosts'. Today only the pass-extension
+   (`reward_days`) is real.
+2. **Push delivery** — tokens are stored, nothing sends. Needs a sender worker, plus an EAS
+   project id in the build (without it `getPushToken` returns null).
+3. **A calendar picker on the stay page** — the page now warns when the chosen nights are taken,
+   but it still has no way to pick other dates in place (the search calendars aren't per listing).
+4. **Show the `accepted` count** on a screen.
+5. **Promotions/offbeat admin UI** — the API exists; `frontend-admin` has no screen for it yet.
 
 ## New findings from this pass
 
@@ -73,7 +89,21 @@ Fixed before this note was written.
 
 ## Suggested order
 
-1. Decide on shop/driver dashboards: build the data or remove the fake tiles.
-2. Per-listing date picker on the stay page using the availability endpoint.
-3. Push registration + sender.
-4. Server-side listing search (offset, sort, price filter) before the catalogue outgrows the cap.
+1. Live test (see below), fix what it finds.
+2. Server-side listing search (offset, sort, price filter) before the catalogue outgrows the cap.
+3. Push sender + EAS project id.
+4. Admin screens for promotions and offbeat tagging.
+5. Decide referral reward mechanics.
+
+## Live test checklist
+
+Backend: `docker compose up -d postgres`, `cd backend && npm run db:migrate && npm run dev`
+with `MOCK_OTP=true MOCK_PAYMENTS=true`. App: `EXPO_PUBLIC_API_URL` pointing at it, `npx expo start --clear`.
+
+- Sign in (mock OTP), pick interests, reinstall/clear storage, sign in again → interests restored.
+- Book a homestay as guest A; as host, see the request, accept → guest's Activity shows "accepted".
+- Guest pays → both feeds show "confirmed"; host calendar strip marks those nights.
+- Guest B opens the same stay and dates → "already booked" on the stay page and at checkout.
+- Host: Edit business (name, UPI), Renew plan, shop dashboard shows real rating after a review.
+- Home: Trending cards come from the server; disable one with `PATCH /api/promotions/:id`.
+- Search: type "Lepch" → place chips from the geocoder if the built-in list has fewer than 3.

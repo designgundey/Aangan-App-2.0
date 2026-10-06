@@ -93,6 +93,39 @@ async function canNotify(Notifications: NotificationsModule): Promise<boolean> {
   );
 }
 
+let cachedPushToken: string | null = null;
+
+/**
+ * This device's Expo push token, or null wherever one can't or shouldn't be had.
+ *
+ * It never asks for permission: the booking-confirmed alert is where that prompt lives, in
+ * context. A device that has already allowed notifications registers; one that has not simply
+ * isn't registered yet. Also null in Expo Go, on web, and in a build with no EAS project id.
+ */
+export async function getPushToken(): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') return null;
+    const Notifications = await load();
+    if (!Notifications) return null;
+    const perms = await Notifications.getPermissionsAsync();
+    if (!perms.granted) return null;
+    const projectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+    if (!projectId) return null;
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    cachedPushToken = data;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** The token handed out by `getPushToken` this session, so sign-out can remove it. */
+export function lastPushToken(): string | null {
+  return cachedPushToken;
+}
+
 /** Show a privacy-preserving confirmation alert on the device. */
 export async function notifyBookingConfirmed(bookingId: string): Promise<void> {
   try {

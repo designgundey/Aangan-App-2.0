@@ -1,12 +1,13 @@
 import { Redirect } from 'expo-router';
-import React, { useEffect, useMemo } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Body, Card, RequestCard, Screen, Slab, Txt } from '@/components';
-import { SHOP_SCANS, SHOP_SCAN_DAYS } from '@/data/content';
+import { Body, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
 import { hostWeek, weekLabel } from '@/lib/hostCalendar';
 import { formatPassExpiry } from '@/api/support';
 import { useI18n } from '@/i18n';
+import { providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
 
@@ -118,13 +119,19 @@ function HomestayDashboard() {
 
 /* ── Driver (P5) ─────────────────────────────────────────────────────────── */
 
+/**
+ * A driver's day, from their real bookings. The seat count, fares and "TRIP 1 · 11:30 AM · NJP →
+ * DARJEELING" that used to be here were literals: the backend has no trips or seats, only
+ * bookings, so this lists those — what needs a yes, and what is already agreed.
+ */
 function DriverDashboard() {
   const { t } = useI18n();
   const { state, pendingRequests } = useStore();
   const stats = state.providerStats;
-  const firstName = state.provider?.businessName.split(' ')[0] ?? 'Suraj';
-  const seatsFilled = 7;
-  const seatsTotal = 10;
+  const firstName = state.provider?.businessName.split(' ')[0] ?? '';
+  const agreed = state.providerRequests
+    .filter((b) => b.status === 'accepted' || b.status === 'confirmed')
+    .sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <Screen>
@@ -138,50 +145,26 @@ function DriverDashboard() {
               {t('todaysTrips')}
             </Txt>
           </View>
-          <View style={styles.toggleChip}>
-            <Txt font="bodyBold" size={11} color={colors.lime}>
-              {t('accepting')}
+          <View style={styles.liveChip}>
+            <View style={styles.liveDot} />
+            <Txt font="bodyBold" size={11} color={colors.green}>
+              {t('live')}
             </Txt>
-            <View style={styles.toggleTrack}>
-              <View style={styles.toggleKnob} />
-            </View>
           </View>
         </View>
 
         <View style={styles.statRow}>
-          <DarkStat value={`₹${stats.revenue.toLocaleString('en-IN')}`} label={t('youEarn')} />
-          <LightStat value={String(stats.total)} label={t('tripsToday')} />
+          <DarkStat value={String(pendingRequests.length)} label={t('newRequests')} />
           <LightStat value={String(stats.confirmed)} label={t('statusConfirmed')} />
+          <LightStat value={`₹${stats.revenue.toLocaleString('en-IN')}`} label={t('youEarn')} />
         </View>
       </View>
 
       <Slab style={styles.sectionLabel} letterSpacing={0.88}>
-        TRIP 1 · 11:30 AM · NJP → DARJEELING
+        {t('needsAction')}
       </Slab>
 
       <Body bottomPad={24} contentContainerStyle={{ gap: 11 }}>
-        <Card style={styles.seatCard}>
-          <View style={styles.rowBetween}>
-            <Txt font="bodyBold" size={13.5}>
-              {t('seatsFilled')} · {seatsFilled} of {seatsTotal}
-            </Txt>
-            <Txt font="displayBold" size={14} color={colors.green}>
-              ₹2,100
-            </Txt>
-          </View>
-          <View style={styles.seatTrack}>
-            <View style={[styles.seatFill, { width: `${(seatsFilled / seatsTotal) * 100}%` }]} />
-          </View>
-          <View style={[styles.rowBetween, { marginTop: 8 }]}>
-            <Txt size={11} color={colors.textFaint} style={{ flex: 1 }} numberOfLines={1}>
-              Aanya +1 · Kabir · Riya +2 · Tenzin
-            </Txt>
-            <Txt font="bodyBold" size={11} color={colors.orange}>
-              {seatsTotal - seatsFilled} {t('seatsOpen')}
-            </Txt>
-          </View>
-        </Card>
-
         {pendingRequests.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Txt size={13} color={colors.textMuted} center>
@@ -192,22 +175,19 @@ function DriverDashboard() {
           pendingRequests.map((b) => <RequestCard key={b.id} booking={b} />)
         )}
 
-        <Slab style={{ paddingVertical: 2 }} letterSpacing={0.88}>
-          TRIP 2 · 4:00 PM · TIGER HILL SUNSET TOUR
-        </Slab>
-        <Card style={styles.reservedCard}>
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13.5}>
-              {t('reserved')} · Sharma family
-            </Txt>
-            <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
-              4 pax · hotel pickup · confirmed ✓
-            </Txt>
-          </View>
-          <Txt font="displayBold" size={14} color={colors.green}>
-            ₹1,500
-          </Txt>
-        </Card>
+        {agreed.map((b) => (
+          <Card key={b.id} style={styles.reservedCard}>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={13.5}>
+                {t('reserved')} · {b.guestName ?? b.providerName}
+              </Txt>
+              <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+                {b.guests ?? 1} pax · {b.title}
+                {b.status === 'confirmed' ? ' · confirmed ✓' : ''}
+              </Txt>
+            </View>
+          </Card>
+        ))}
 
         <View style={styles.tipNote}>
           <Txt size={12} color={colors.green}>
@@ -224,9 +204,27 @@ function DriverDashboard() {
 
 /* ── Café / shop (P6) ────────────────────────────────────────────────────── */
 
+/**
+ * A café or shop is found and contacted, never booked, so there is no request queue here. What the
+ * server can honestly say about one is how many listings it has and how guests have rated them —
+ * the pass-scan chart, view count and "live pass deal" that used to sit here had no source.
+ */
 function ShopDashboard() {
   const { t } = useI18n();
+  const router = useRouter();
   const { state } = useStore();
+  const [stats, setStats] = useState<ProviderStatsDTO | null>(null);
+
+  useEffect(() => {
+    if (!state.signedIn) return;
+    const controller = new AbortController();
+    providerStats(controller.signal)
+      .then(setStats)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [state.signedIn]);
+
+  const rating = stats && stats.review_count > 0 ? `★ ${stats.average_rating.toFixed(1)}` : '—';
 
   return (
     <Screen>
@@ -239,70 +237,22 @@ function ShopDashboard() {
         </Txt>
 
         <View style={styles.statRow}>
-          <DarkStat value="34" label={t('passScans')} />
-          <LightStat value="1.2k" label={t('profileViews')} />
-          <LightStat value="★ 4.7" label={`96 ${t('reviews')}`} />
+          <DarkStat value={rating} label={`${stats?.review_count ?? 0} ${t('reviews')}`} />
+          <LightStat value={String(stats?.listings ?? 0)} label={t('myListings')} />
         </View>
       </View>
 
       <Body bottomPad={24} contentContainerStyle={{ gap: 11, paddingTop: 14 }}>
-        <View style={styles.dealCard}>
-          <View style={styles.rowBetween}>
-            <Slab size={10} color={colors.sage} letterSpacing={1}>
-              {t('livePassDeal')}
-            </Slab>
-            <View style={styles.activeBadge}>
-              <Txt font="bodyBold" size={10} color={colors.limeInk}>
-                {t('active')}
-              </Txt>
-            </View>
-          </View>
-          <Txt font="displayBold" size={16} color={colors.cream} style={{ marginTop: 6 }}>
-            10% off first-flush pourovers
-          </Txt>
-          <View style={[styles.rowBetween, { marginTop: 9 }]}>
-            <Txt size={11.5} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
-              Redeemed 34× · brings ~₹4.1k/week
+        <Card style={styles.emptyCard}>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('myListings')}
+            onPress={() => router.push('/provider/listings' as never)}
+          >
+            <Txt font="bodyBold" size={13.5} color={colors.green} center>
+              {t('myListings')} ›
             </Txt>
-            <View style={styles.ghostBtn}>
-              <Txt font="bodyBold" size={11.5} color={colors.cream}>
-                {t('editDeal')}
-              </Txt>
-            </View>
-          </View>
-        </View>
-
-        <Card style={styles.chartCard}>
-          <View style={styles.rowBetween}>
-            <Txt font="bodySemi" size={12} color={colors.textMuted}>
-              {t('scansLast7')}
-            </Txt>
-            <Txt font="bodyBold" size={11} color={colors.green}>
-              {t('report')}
-            </Txt>
-          </View>
-          <View style={styles.chart}>
-            {SHOP_SCANS.map((v, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.bar,
-                  {
-                    height: `${v}%`,
-                    backgroundColor:
-                      v >= 85 ? colors.green : v >= 60 ? colors.sage : colors.sageSoft,
-                  },
-                ]}
-              />
-            ))}
-          </View>
-          <View style={styles.chartLabels}>
-            {SHOP_SCAN_DAYS.map((d) => (
-              <Txt key={d} size={9.5} color={colors.textFaint} style={{ flex: 1 }} center>
-                {d}
-              </Txt>
-            ))}
-          </View>
+          </Touch>
         </Card>
 
         <PlanRenewalNote />
@@ -310,8 +260,6 @@ function ShopDashboard() {
     </Screen>
   );
 }
-
-/* ── Stat tiles ──────────────────────────────────────────────────────────── */
 
 /**
  * When the host's plan year ends, from the provider row. It used to be a hardcoded "renews

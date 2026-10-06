@@ -191,6 +191,21 @@ export default function CategoryScreen() {
 
   const { items, loading } = useListings(isAll ? '' : type, { limit: 60 });
 
+  // Offbeat villages are spots an admin has tagged `offbeat`, so the rail changes without a
+  // release. The built-in list stands in until there is at least one such spot.
+  const offbeatPlaces = useMemo(() => {
+    if (type !== 'spot') return OFFBEAT_PLACES;
+    const fromServer = items
+      .filter((i) => (i.tags ?? []).some((tag) => tag.toLowerCase() === 'offbeat'))
+      .map((i) => ({
+        name: i.title,
+        line: (i.description || '').split('. ')[0].slice(0, 90),
+        tag: (i.tags ?? []).find((tag) => tag.toLowerCase() !== 'offbeat') ?? 'Offbeat',
+        image: i.image,
+      }));
+    return fromServer.length ? fromServer : OFFBEAT_PLACES;
+  }, [items, type]);
+
   /**
    * A driver search asks for a journey rather than a place. The site narrows on
    * the route here rather than in the query, because a driver's routes live in
@@ -324,7 +339,7 @@ export default function CategoryScreen() {
           style={{ marginHorizontal: -gutter }}
           contentContainerStyle={styles.offbeatRail}
         >
-          {OFFBEAT_PLACES.map((place) => (
+          {offbeatPlaces.map((place) => (
             <Pressable
               key={place.name}
               accessibilityRole="button"

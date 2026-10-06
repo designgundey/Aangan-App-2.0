@@ -543,6 +543,36 @@ export async function geocodeSearch(
   return res.results ?? [];
 }
 
+/* ── Promotions & host stats ─────────────────────────────────────────────── */
+
+export type PromotionDTO = {
+  id: string;
+  tag: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  /** An in-app path such as `/category/homestay`. */
+  link: string;
+};
+
+/** The home-screen "Trending" cards, admin-editable. Empty means "use the built-in set". */
+export async function listPromotions(signal?: AbortSignal): Promise<PromotionDTO[]> {
+  const res = await api.get<{ items: PromotionDTO[] }>('/api/promotions', { signal });
+  return res.items ?? [];
+}
+
+export type ProviderStatsDTO = {
+  listings: number;
+  review_count: number;
+  average_rating: number;
+  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number };
+};
+
+/** Headline numbers for the caller's own business, from their real listings and reviews. */
+export function providerStats(signal?: AbortSignal) {
+  return api.get<ProviderStatsDTO>('/api/providers/me/stats', { auth: true, signal });
+}
+
 /* ── Notifications ───────────────────────────────────────────────────────── */
 
 /** The account's activity feed, newest first. Written server-side, so it is complete even for

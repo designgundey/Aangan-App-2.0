@@ -17,6 +17,7 @@ import {
   Txt,
 } from '@/components';
 import { AMENITIES } from '@/data/content';
+import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
 import {
@@ -46,6 +47,12 @@ export default function StayDetail() {
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
   const nights = nightsBetween(query.checkIn, query.checkOut);
+  const datesTaken = useDatesTaken(
+    stay?.id,
+    query.checkIn,
+    query.checkOut,
+    stay != null && stay.listingType !== 'driver'
+  );
 
   // Null until the guest picks; the lead rate stands in meanwhile, so the
   // selection survives the listing arriving asynchronously.
@@ -255,6 +262,11 @@ export default function StayDetail() {
                     {t('nightsRooms', { nights, rooms: query.rooms })} · {query.adults}{' '}
                     {t('adults').toLowerCase()}
                   </Txt>
+                  {datesTaken ? (
+                    <Txt font="bodyBold" size={11.5} color={colors.danger} style={{ marginTop: 4 }}>
+                      {t('datesTakenShort')}
+                    </Txt>
+                  ) : null}
 
                   <View style={styles.bookDivider} />
 
@@ -346,9 +358,15 @@ export default function StayDetail() {
               {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
             </Txt>
           </Txt>
-          <Txt size={10.5} color={colors.textFaint}>
-            {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
-          </Txt>
+          {datesTaken ? (
+            <Txt font="bodyBold" size={10.5} color={colors.danger}>
+              {t('datesTakenShort')}
+            </Txt>
+          ) : (
+            <Txt size={10.5} color={colors.textFaint}>
+              {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
+            </Txt>
+          )}
         </View>
         <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} />
       </View>
