@@ -1,9 +1,10 @@
 import { Redirect } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, RequestCard, Screen, Slab, Txt } from '@/components';
-import { HOST_CALENDAR, SHOP_SCANS, SHOP_SCAN_DAYS } from '@/data/content';
+import { SHOP_SCANS, SHOP_SCAN_DAYS } from '@/data/content';
+import { hostWeek, weekLabel } from '@/lib/hostCalendar';
 import { formatPassExpiry } from '@/api/support';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -38,6 +39,7 @@ function HomestayDashboard() {
   const { state, pendingRequests } = useStore();
   const stats = state.providerStats;
   const firstName = state.provider?.businessName.split(/['’ ]/)[0] ?? 'Norbu';
+  const week = useMemo(() => hostWeek(state.providerRequests), [state.providerRequests]);
 
   return (
     <Screen>
@@ -84,14 +86,14 @@ function HomestayDashboard() {
         <Card style={styles.calendarCard}>
           <View style={styles.rowBetween}>
             <Txt font="bodySemi" size={12} color={colors.textMuted}>
-              APRIL
+              {weekLabel(week)}
             </Txt>
             <Txt font="bodyBold" size={11} color={colors.green}>
               {t('openCalendar')}
             </Txt>
           </View>
           <View style={styles.calendarRow}>
-            {HOST_CALENDAR.map((d) => {
+            {week.map((d) => {
               const tone =
                 d.state === 'booked'
                   ? { bg: colors.green, fg: colors.surface }
@@ -99,7 +101,7 @@ function HomestayDashboard() {
                     ? { bg: colors.orangeSoft, fg: colors.orangeInk }
                     : { bg: colors.greenTint, fg: colors.green };
               return (
-                <View key={d.day} style={[styles.calendarCell, { backgroundColor: tone.bg }]}>
+                <View key={d.iso} style={[styles.calendarCell, { backgroundColor: tone.bg }]}>
                   <Txt font="bodySemi" size={10} color={tone.fg}>
                     {d.day}
                   </Txt>

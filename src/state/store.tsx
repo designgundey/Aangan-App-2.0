@@ -105,6 +105,8 @@ export type ProviderProfile = {
   businessName: string;
   location: string;
   upi: string;
+  /** The public contact number, as the server holds it. Absent on the demo path. */
+  contactPhone?: string;
   /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
   planActive: boolean;
   /**
@@ -167,7 +169,8 @@ export type State = {
   savedIds: string[];
   /** Bookings against this provider's listings, from GET /api/bookings/provider. */
   providerRequests: Booking[];
-  providerStats: { total: number; confirmed: number; pending: number; revenue: number };
+  /** `accepted` is host-agreed but still waiting on the guest to pay. */
+  providerStats: { total: number; confirmed: number; pending: number; accepted: number; revenue: number };
   /** True once the provider inbox has been read from the server at least once. */
   providerLive: boolean;
 };
@@ -268,7 +271,7 @@ const INITIAL: State = {
   referrals: SEED_STATE ? 2 : 0,
   savedIds: [],
   providerRequests: [],
-  providerStats: { total: 0, confirmed: 0, pending: 0, revenue: 0 },
+  providerStats: { total: 0, confirmed: 0, pending: 0, accepted: 0, revenue: 0 },
   providerLive: false,
 };
 
@@ -1063,6 +1066,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         businessName: dto.business_name,
         location: dto.location,
         // The UPI id is stored in the provider row's extras; keep the device copy only for older rows.
+        contactPhone: dto.contact_phone,
         upi: typeof dto.extras?.upi === 'string' ? dto.extras.upi : (stateRef.current.provider?.upi ?? ''),
         planActive: dto.status === 'active',
         planExpiresAt: dto.plan_expires_at ?? null,

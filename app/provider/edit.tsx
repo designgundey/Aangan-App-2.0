@@ -22,7 +22,7 @@ export default function EditBusiness() {
 
   const [businessName, setBusinessName] = useState(provider?.businessName ?? '');
   const [location, setLocation] = useState(provider?.location ?? '');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(provider?.contactPhone ?? '');
   const [upi, setUpi] = useState(provider?.upi ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export default function EditBusiness() {
       await updateProviderProfile({
         businessName: businessName.trim(),
         location: location.trim(),
-        // Left blank, the number already on the profile stays — the server never returns it here.
+        // Left blank means unchanged; the field is prefilled from the profile when we have it.
         contactPhone: phone.trim() || undefined,
         upi: upi.trim(),
       });

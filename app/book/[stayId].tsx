@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -20,6 +20,7 @@ import {
   Txt,
 } from '@/components';
 import { ApiError } from '@/api/client';
+import { listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
 import {
   formatDateLong,
@@ -50,6 +51,26 @@ export default function BookScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
+
+  // Ask the server whether these nights are still free before the guest fills in the form, not
+  // after: the 409 on submit is the last line of defence, not the first. A failed check says
+  // nothing — the booking route still refuses a clash.
+  const stayId = stay?.id;
+  const stayIsDriver = stay?.listingType === 'driver';
+  useEffect(() => {
+    if (!usingApi || !stayId || stayIsDriver || nights <= 0) return;
+    const controller = new AbortController();
+    listingAvailability(stayId, query.checkIn, query.checkOut, controller.signal)
+      .then((ranges) => {
+        if (ranges.length === 0) return;
+        setSubmitError(t('bookDatesGoneBody'));
+        setDatesGone(true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+    // `t` is stable per language; the dates and the stay are what decide whether to re-check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usingApi, stayId, stayIsDriver, nights, query.checkIn, query.checkOut]);
 
   /**
    * This screen's own path, carried to /pass (and to login) so the guest lands back on the

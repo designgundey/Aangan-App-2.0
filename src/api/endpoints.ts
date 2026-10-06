@@ -134,6 +134,23 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
   return res.item;
 }
 
+/**
+ * Nights on a homestay that are already booked or held, for the window given. Dates and a coarse
+ * state only. Any range returned overlaps the window, so a non-empty list means "not free".
+ */
+export async function listingAvailability(
+  id: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal
+): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold' }[]> {
+  const qs = new URLSearchParams({ from, to });
+  const res = await api.get<{
+    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold' }[];
+  }>(`/api/listings/${id}/availability?${qs}`, { signal });
+  return res.ranges ?? [];
+}
+
 /* ── Bookings ────────────────────────────────────────────────────────────── */
 
 export async function createBooking(input: {
