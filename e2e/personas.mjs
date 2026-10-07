@@ -319,13 +319,14 @@ export async function traveller(t, ctx) {
   ctx.bookingId = booking.id;
   ctx.bookingDates = dates;
 
-  const commission = await payFlow(session.token, 'booking_commission', booking.id);
-  t.eq('the convenience fee is ₹1 (100 paise)', commission.amount, 100);
-  t.ok('the fee settles', commission.settled);
+  const checkout = await call('POST', `/api/bookings/${booking.id}/checkout`, {
+    token: session.token,
+  });
+  t.eq('checkout confirms the booking, free', checkout.booking?.status, 'confirmed');
 
   const mine = (await call('GET', '/api/bookings/me', { token: session.token })).items;
   const row = mine.find((b) => b.id === booking.id);
-  t.eq('the booking is confirmed once the fee settles', row?.status, 'confirmed');
+  t.eq('the booking is confirmed after checkout', row?.status, 'confirmed');
 
   await call('POST', '/api/favorites', { token: session.token, body: { listing_id: ctx.cafeId } });
   const saved = (await call('GET', '/api/favorites', { token: session.token })).items;
@@ -435,7 +436,7 @@ export async function accountLifecycle(t, ctx) {
       body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 1, ...dates },
     })
   ).booking;
-  await payFlow(session.token, 'booking_commission', booking.id);
+  await call('POST', `/api/bookings/${booking.id}/checkout`, { token: session.token });
 
   const cancelled = await call('PATCH', `/api/bookings/${booking.id}/cancel`, {
     token: session.token,

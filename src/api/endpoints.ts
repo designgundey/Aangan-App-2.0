@@ -171,17 +171,15 @@ export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
 }
 
 /**
- * Confirms a booking. Bookings are free: this is the step the ₹1 commission payment used to be.
- * The server confirms it under the listing lock and tells both sides. A 409 means the dates went
- * to another guest first (the booking is then cancelled) or the host is not taking bookings.
+ * Confirms a booking. Bookings are free: the server confirms it under the listing lock and tells
+ * both sides. A 409 means the dates went to another guest first (the booking is then cancelled)
+ * or the host is not taking bookings. A 402 `support_required` means the aangan pass is unpaid.
  */
 export async function checkoutBooking(id: string): Promise<BookingDTO> {
-  // The backend confirms bookings only after its server-priced commission
-  // payment settles. Do not create a separate client-only checkout state.
-  await payFixedFlow('booking_commission', id);
-  const booking = (await myBookings()).find((item) => item.id === id);
-  if (!booking) throw new Error('Booking could not be refreshed after payment');
-  return booking;
+  const res = await api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/checkout`, undefined, {
+    auth: true,
+  });
+  return res.booking;
 }
 
 export function cancelBooking(id: string) {
@@ -195,6 +193,7 @@ export function cancelBooking(id: string) {
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
  *   provider_registration ₹1    — a host's first year
+ *   provider_renewal      ₹499  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
@@ -202,7 +201,6 @@ export type PaymentFlow =
   | 'platform_support'
   | 'provider_registration'
   | 'provider_renewal'
-  | 'booking_commission'
   | 'donation';
 
 export type OrderResponse = {
@@ -251,7 +249,6 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · lifetime',
   provider_registration: 'aangan host plan · first year',
   provider_renewal: 'aangan host plan · 1 year',
-  booking_commission: 'aangan booking confirmation',
   donation: 'Donation to aangan',
 };
 
