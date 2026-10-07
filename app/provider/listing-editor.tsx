@@ -104,7 +104,11 @@ export default function ListingEditor() {
       setUploading(true);
       // Uploaded immediately rather than held until save: the listing field wants a URL, and a
       // provider who picks a photo and then loses the app has lost nothing but the upload.
-      const url = await uploadListingImage(file.dataUrl, file.filename);
+      let url = await uploadListingImage(file.dataUrl, file.filename);
+      if (image && image.startsWith(url)) {
+        const sep = url.includes('?') ? '&' : '?';
+        url = `${url}${sep}t=${Date.now()}`;
+      }
       setImage(url);
     } catch (err) {
       if (err instanceof PickCancelled) return;

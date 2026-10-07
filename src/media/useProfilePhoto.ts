@@ -38,7 +38,13 @@ export function useProfilePhoto() {
     setBusy(true);
     try {
       if (live) {
-        const url = await uploadListingImage(picked.dataUrl, picked.filename);
+        let url = await uploadListingImage(picked.dataUrl, picked.filename);
+        // The backend overwrites the existing file, returning the identical URL.
+        // React Native's Image aggressively caches by URL, so append a timestamp to force a reload.
+        if (state.user.avatar && state.user.avatar.startsWith(url)) {
+          const sep = url.includes('?') ? '&' : '?';
+          url = `${url}${sep}t=${Date.now()}`;
+        }
         await updateProfile({ avatar: url });
         await refreshUser();
       } else {
