@@ -75,6 +75,8 @@ export type BookingDTO = {
   accepted_at?: string | null;
   /** Only present on GET /api/bookings/me. */
   listing?: ListingDTO | null;
+  voucher_id?: string | null;
+  applied_discount?: number | null;
 };
 
 /**
@@ -97,6 +99,14 @@ export type UserDTO = {
   supportExpiresAt?: string | null;
   /** What the traveller picked on the vibe screen. Absent on a server that predates the column. */
   interests?: string[];
+};
+
+/** GET /api/users/me/vouchers */
+export type VoucherDTO = {
+  id: string;
+  discountPercentage: number;
+  tier: number;
+  createdAt: string;
 };
 
 /** One row of GET /api/notifications. */

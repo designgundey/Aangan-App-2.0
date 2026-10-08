@@ -19,6 +19,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { Ticket } from 'phosphor-react-native';
 import { ApiError } from '@/api/client';
 import { listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
@@ -51,6 +52,7 @@ export default function BookScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
+  const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
 
   // Ask the server whether these nights are still free before the guest fills in the form, not
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
@@ -115,6 +117,13 @@ export default function BookScreen() {
     ? stay.pricePerNight
     : stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
+  const selectedVoucher = useMemo(() => {
+    return state.vouchers.find((v) => v.id === selectedVoucherId);
+  }, [state.vouchers, selectedVoucherId]);
+
+  const discountAmount = selectedVoucher ? (hostTotal * selectedVoucher.discountPercentage) / 100 : 0;
+  const finalTotal = hostTotal - discountAmount;
+
   // The website asks for dates, guests and a note — nothing else, because the account already
   // says who is booking. The name/phone/email form that used to sit here was validated on
   // every keystroke and then dropped on the floor: none of it was ever sent.
@@ -165,6 +174,7 @@ export default function BookScreen() {
       providerPhone: stay.providerPhone ?? null,
       latitude: stay.latitude ?? null,
       longitude: stay.longitude ?? null,
+      voucherId: selectedVoucherId ?? undefined,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -334,12 +344,72 @@ export default function BookScreen() {
             {t('paidToHostNote')}
           </Txt>
         </View>
-        <Txt font="bodyBold" size={15} color={colors.textBody}>
+        <Txt font="bodyBold" size={15} color={colors.textBody} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: colors.textMuted } : undefined}>
           {inr(hostTotal)}
         </Txt>
       </View>
+      
+      {discountAmount > 0 && (
+        <View style={styles.feeRow}>
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13} color={colors.green}>
+              Voucher Discount
+            </Txt>
+            <Txt size={11.5} lineHeight={17} color={colors.green} style={{ marginTop: 2 }}>
+              {selectedVoucher?.discountPercentage}% OFF
+            </Txt>
+          </View>
+          <Txt font="displayBold" size={16} color={colors.green}>
+            - {inr(discountAmount)}
+          </Txt>
+        </View>
+      )}
+
+      {discountAmount > 0 && (
+        <View style={styles.feeRow}>
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13}>
+              Final Amount
+            </Txt>
+          </View>
+          <Txt font="displayBlack" size={17} color={colors.textBody}>
+            {inr(finalTotal)}
+          </Txt>
+        </View>
+      )}
     </Card>
   );
+
+  const voucherCard = state.vouchers.length > 0 ? (
+    <Card style={styles.block}>
+      <Slab size={10}>Apply Voucher</Slab>
+      <View style={{ marginTop: 12, gap: 10 }}>
+        {state.vouchers.map((v) => {
+          const isSelected = selectedVoucherId === v.id;
+          return (
+            <Touch
+              key={v.id}
+              style={[styles.payOption, isSelected && styles.payOptionOn]}
+              onPress={() => setSelectedVoucherId(isSelected ? null : v.id)}
+            >
+              <View style={[styles.radio, isSelected && styles.radioOn]}>
+                {isSelected ? <View style={styles.radioDot} /> : null}
+              </View>
+              <Ticket size={24} color={isSelected ? colors.green : colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Txt font="bodyBold" size={13.5} color={isSelected ? colors.green : colors.textBody}>
+                  {v.discountPercentage}% OFF
+                </Txt>
+                <Txt size={12} color={colors.textMuted}>
+                  Referral Reward
+                </Txt>
+              </View>
+            </Touch>
+          );
+        })}
+      </View>
+    </Card>
+  ) : null;
 
   const policyCard = (
     <Card style={styles.block}>
@@ -391,6 +461,7 @@ export default function BookScreen() {
               {policyCard}
             </View>
             <View style={styles.sumCol}>
+              {voucherCard}
               {payCard}
               <View style={{ marginTop: 14 }}>{cta}</View>
             </View>
@@ -412,6 +483,7 @@ export default function BookScreen() {
         <Body bottomPad={20} max={readingMax} contentContainerStyle={{ gap: 12, paddingTop: 8 }}>
           {tripCard}
           {guestCard}
+          {voucherCard}
           {payCard}
           {policyCard}
         </Body>

@@ -17,6 +17,7 @@ import type {
   ReviewSummaryDTO,
   RouteEstimateDTO,
   UserDTO,
+  VoucherDTO,
   WeatherDTO,
 } from './types';
 
@@ -59,8 +60,11 @@ export async function verifyOtp(input: {
 export function getReferrals() {
   return api.get<{ code: string; joined: number; reward_days: number }>(
     '/api/users/me/referrals',
-    { auth: true }
   );
+}
+
+export function getVouchers() {
+  return api.get<VoucherDTO[]>('/api/users/me/vouchers', { auth: true });
 }
 
 export function me() {
@@ -161,6 +165,7 @@ export async function createBooking(input: {
   check_out?: string;
   guests?: number;
   notes?: string;
+  voucher_id?: string;
 }): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>('/api/bookings', input, { auth: true });
   return res.booking;

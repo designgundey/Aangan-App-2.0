@@ -30,8 +30,12 @@ export function RequestCard({ booking }: { booking: Booking }) {
 
       <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
         {booking.dates ?? booking.subtitle} · {booking.guests ?? 2}{' '}
-        {t('guests').toLowerCase()} · {t('youEarn').toLowerCase()} ₹
-        {booking.amount.toLocaleString('en-IN')}
+        {t('guests').toLowerCase()}
+        {booking.appliedDiscount ? ` · ${booking.appliedDiscount}% Voucher` : ''}
+        {' · '}{t('youEarn').toLowerCase()} ₹
+        {booking.appliedDiscount
+          ? (booking.amount - (booking.amount * booking.appliedDiscount / 100)).toLocaleString('en-IN')
+          : booking.amount.toLocaleString('en-IN')}
       </Txt>
 
       <View style={styles.actions}>

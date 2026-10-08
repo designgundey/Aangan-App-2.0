@@ -78,6 +78,8 @@ export type Booking = {
   /** The guest, as GET /api/bookings/provider reports them. Absent on the guest's own rows. */
   guestName?: string;
   guestPhone?: string;
+  voucherId?: string;
+  appliedDiscount?: number;
 };
 
 export type AppNotification = {
@@ -166,6 +168,7 @@ export type State = {
   bookings: Booking[];
   notifications: AppNotification[];
   referrals: number;
+  vouchers: import('@/api/types').VoucherDTO[];
   /** Listing ids the signed-in guest has saved. Mirrors GET /api/favorites/ids. */
   savedIds: string[];
   /** Bookings against this provider's listings, from GET /api/bookings/provider. */
@@ -270,6 +273,7 @@ const INITIAL: State = {
       ]
     : [],
   referrals: SEED_STATE ? 2 : 0,
+  vouchers: [],
   savedIds: [],
   providerRequests: [],
   providerStats: { total: 0, confirmed: 0, pending: 0, accepted: 0, revenue: 0 },
@@ -289,6 +293,7 @@ type Action =
   | { type: 'signOut' }
   | { type: 'setMode'; payload: Mode }
   | { type: 'setReferrals'; payload: number }
+  | { type: 'setVouchers'; payload: import('@/api/types').VoucherDTO[] }
   | { type: 'setProvider'; payload: ProviderProfile | null }
   | { type: 'activatePlan' }
   | { type: 'addBooking'; payload: Booking }
@@ -416,6 +421,9 @@ function reducer(state: State, action: Action): State {
     case 'setReferrals':
       return { ...state, referrals: action.payload };
 
+    case 'setVouchers':
+      return { ...state, vouchers: action.payload };
+
     case 'setMode':
       return { ...state, mode: action.payload };
 
@@ -528,6 +536,8 @@ export type BookingInput = {
   listingType?: string;
   /** Whether this rate confirms instantly or waits on the host. */
   instant?: boolean;
+  /** Applied voucher id for checkout. */
+  voucherId?: string;
 };
 
 type StoreValue = {
@@ -583,6 +593,8 @@ type StoreValue = {
   syncFavorites: () => Promise<void>;
   /** Pulls how many accounts the user's invite code has brought in. */
   syncReferrals: () => Promise<void>;
+  /** Pulls the user's available vouchers. */
+  syncVouchers: () => Promise<void>;
   /** Adopts a referral count the caller already fetched (the Refer screen reads it itself). */
   setReferrals: (joined: number) => void;
   /** Permanently deletes the account server-side, then signs out. */
@@ -807,6 +819,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         check_out: input.checkOut,
         guests: input.guests,
         notes: input.message,
+        voucher_id: input.voucherId,
       });
 
       let status: BookingStatus = mapStatus(dto.status);
@@ -896,6 +909,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         checkIn: dto.check_in ?? local?.checkIn,
         checkOut: dto.check_out ?? local?.checkOut,
         message: dto.notes ?? local?.message,
+        voucherId: dto.voucher_id || local?.voucherId,
+        appliedDiscount: dto.applied_discount || local?.appliedDiscount,
       };
     });
 
@@ -915,6 +930,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!isApiEnabled() || !stateRef.current.signedIn) return;
     const res = await apiEndpoints.getReferrals();
     dispatch({ type: 'setReferrals', payload: res.joined });
+  }, []);
+
+  const syncVouchers = useCallback<StoreValue['syncVouchers']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const items = await apiEndpoints.getVouchers();
+    dispatch({ type: 'setVouchers', payload: items });
   }, []);
 
   /** Server `kind` → how the feed draws it. Unknown kinds still render, as a bell. */
@@ -1042,6 +1063,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dates: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || undefined,
         guestName: guest,
         guestPhone: dto.customer?.phone,
+        voucherId: dto.voucher_id || undefined,
+        appliedDiscount: dto.applied_discount || undefined,
       };
     });
 
@@ -1215,10 +1238,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         syncFavorites().catch(() => {}),
         syncProvider().catch(() => {}),
         syncReferrals().catch(() => {}),
+        syncVouchers().catch(() => {}),
         syncNotifications().catch(() => {}),
       ]);
     },
-    [syncBookings, syncFavorites, syncProvider, syncReferrals, syncNotifications]
+    [syncBookings, syncFavorites, syncProvider, syncReferrals, syncVouchers, syncNotifications]
   );
 
   const signOut = useCallback<StoreValue['signOut']>(async () => {
@@ -1342,6 +1366,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void refreshUser().catch(() => {});
       void syncFavorites().catch(() => {});
       void syncReferrals().catch(() => {});
+      void syncVouchers().catch(() => {});
       void syncNotifications().catch(() => {});
       // A token can appear after the person enables notifications in system settings. Do not ask
       // again here; this only re-registers a permission that already exists.
@@ -1352,7 +1377,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     });
     return () => sub.remove();
-  }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals, syncNotifications]);
+  }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals, syncVouchers, syncNotifications]);
 
   const value = useMemo<StoreValue>(() => {
     // A provider only sees requests for the kind of business they run, so a
@@ -1407,6 +1432,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleSaved,
       syncFavorites,
       syncReferrals,
+      syncVouchers,
       setReferrals,
       deleteAccount,
       syncProvider,
@@ -1444,6 +1470,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toggleSaved,
     syncFavorites,
     syncReferrals,
+    syncVouchers,
     setReferrals,
     deleteAccount,
     syncProvider,
