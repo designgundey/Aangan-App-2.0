@@ -98,21 +98,23 @@ let cachedPushToken: string | null = null;
 /**
  * This device's Expo push token, or null wherever one can't or shouldn't be had.
  *
- * It never asks for permission: the booking-confirmed alert is where that prompt lives, in
- * context. A device that has already allowed notifications registers; one that has not simply
- * isn't registered yet. Also null in Expo Go, on web, and in a build with no EAS project id.
+ * With `requestPermission`, it asks once in the sign-in flow; otherwise it only returns an
+ * already-authorised token. Also null in Expo Go, on web, and in a build with no EAS project id.
  */
-export async function getPushToken(): Promise<string | null> {
+export async function getPushToken({ requestPermission = false }: { requestPermission?: boolean } = {}): Promise<string | null> {
   try {
     if (Platform.OS === 'web') return null;
     const Notifications = await load();
     if (!Notifications) return null;
-    const perms = await Notifications.getPermissionsAsync();
-    if (!perms.granted) return null;
     const projectId =
       (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
       Constants.easConfig?.projectId;
     if (!projectId) return null;
+    let perms = await Notifications.getPermissionsAsync();
+    if (!perms.granted && requestPermission) {
+      perms = await Notifications.requestPermissionsAsync();
+    }
+    if (!perms.granted) return null;
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     cachedPushToken = data;
     return data;

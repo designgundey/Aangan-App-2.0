@@ -74,3 +74,15 @@ curl -i https://aanganerp.in/api/health
 - [ ] Configure Interakt templates and set `NOTIFY_BOOKINGS=true` when booking WhatsApp
       notifications are ready.
 - [ ] Add monitoring (for example, Sentry) so payment and webhook failures are visible promptly.
+
+## Remote push notifications
+
+- [ ] Link the Expo/EAS project, then set `EXPO_PUBLIC_EAS_PROJECT_ID` for the native build.
+- [ ] Build and install a native APK/AAB or iOS build; Expo Go cannot provide this app's push
+      notifications.
+- [ ] Confirm that sign-in asks for notification permission and that the backend receives the
+      Expo token at `POST /api/users/me/push-token`.
+- [ ] Implement and deploy the backend sender worker in `1darjeelingvv1`. It must send an Expo
+      push message when a booking/event notification is created and safely handle invalid tokens.
+- [ ] Test a closed-app booking update, notification tap handling, sign-out token removal, and a
+      second device on the same account.

@@ -1320,11 +1320,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * cancelled by the host — never showed up. Foreground is the right trigger: it costs one
    * request at the moment the guest is about to look at the screen.
    */
-  // Hand the server this phone's push token once signed in, when the guest has already allowed
-  // notifications. Nothing is sent to it yet; storing it is what makes server push possible later.
+  // Hand the server this phone's push token once signed in. Delivery still needs the backend push
+  // worker, but registration must happen first so the server knows which device to reach.
   useEffect(() => {
     if (!state.signedIn || !isApiEnabled() || Platform.OS === 'web') return;
-    void getPushToken()
+    // The first sign-in is the only intentional permission prompt. Once allowed, the token is
+    // saved server-side immediately; a guest does not have to wait for their first confirmation
+    // before this phone becomes reachable for a remote booking update.
+    void getPushToken({ requestPermission: true })
       .then((token) =>
         token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
       )
@@ -1340,6 +1343,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void syncFavorites().catch(() => {});
       void syncReferrals().catch(() => {});
       void syncNotifications().catch(() => {});
+      // A token can appear after the person enables notifications in system settings. Do not ask
+      // again here; this only re-registers a permission that already exists.
+      void getPushToken()
+        .then((token) =>
+          token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
+        )
+        .catch(() => {});
     });
     return () => sub.remove();
   }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals, syncNotifications]);
