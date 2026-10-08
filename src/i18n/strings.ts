@@ -84,7 +84,7 @@ const en = {
   saveListing: 'Save changes',
   publishListing: 'Publish listing',
   savingListing: 'Saving…',
-  noListingsYet: 'You have no listings yet. Add one and it appears on 1darjeeling.in.',
+  noListingsYet: 'You have no listings yet. Add one and it appears on aanganerp.in.',
   listingsNeedAccount: 'Sign in to manage your listings.',
   listingNeedsActiveProvider: 'Your provider registration is not active yet. Complete the ₹1 registration first.',
   noPriceSet: 'No price set',
@@ -177,7 +177,7 @@ const en = {
   savedNeedsAccount: 'Sign in to see the places you have saved.',
   savedNeedsPass: 'Saved places need the aangan pass. It is ₹1, once, for life.',
   legalSectionLabel: 'DOCUMENTS',
-  legalOpensWeb: 'These open 1darjeeling.in, so you always get the current version.',
+  legalOpensWeb: 'These open aanganerp.in, so you always get the current version.',
   legalOpenFailed: 'Could not open that page. The address is:',
   legalPrivacy: 'Privacy Policy',
   legalPrivacyNote: 'What we collect, why, and how to have it deleted.',
@@ -538,7 +538,7 @@ const en = {
   referFineBody:
     'A referral counts once, when the person you invited creates their account with your code. A code cannot be added after sign-up, and your own code does not count for you. The tier perks below are not being issued yet; we will tell you when they are.',
   referInviteText:
-    'Join me on aangan 🏔️\n\nHomestays, local drivers and places to see in Darjeeling, booked directly with the people who run them.\n\nSign up with my code *{code}* and we both get extra time on the aangan pass.\n\nhttps://aangan.in',
+    'Join me on aangan 🏔️\n\nHomestays, local drivers and places to see in Darjeeling, booked directly with the people who run them.\n\nSign up with my code *{code}* and we both get extra time on the aangan pass.\n\nhttps://aanganerp.in',
   copied: 'Code copied',
 
   // ── provider onboarding ──────────────────────────────────────────────────

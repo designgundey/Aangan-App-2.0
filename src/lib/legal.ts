@@ -15,7 +15,7 @@ import { Alert, Linking } from 'react-native';
  */
 
 /** Overridable so a staging build points at a staging site rather than the live policies. */
-const WEB_BASE = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://aangan.in').replace(
+const WEB_BASE = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://aanganerp.in').replace(
   /\/+$/,
   ''
 );
@@ -45,7 +45,7 @@ export function legalUrl(doc: LegalDocId): string {
   return `${WEB_BASE}${PATHS[doc]}`;
 }
 
-/** A URL as people read it: `aangan.in/policies`, without the scheme. */
+/** A URL as people read it: `aanganerp.in/policies`, without the scheme. */
 export function legalDisplayUrl(doc: LegalDocId): string {
   return legalUrl(doc).replace(/^https?:\/\//, '');
 }
