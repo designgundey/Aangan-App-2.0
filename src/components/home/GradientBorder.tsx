@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -107,7 +108,25 @@ export function GradientBorder({
             stroke="url(#cta-border)"
             strokeWidth={width}
           />
-          {still ? null : (
+          {still ? null : Platform.OS === 'web' ? (
+            // react-native-web forwards Animated's internal `collapsable={false}` to the SVG
+            // DOM node, producing a console error. Keep a static highlight on web; the native
+            // build retains the travelling animation.
+            <Rect
+              x={width / 2}
+              y={width / 2}
+              width={geometry.rw}
+              height={geometry.rh}
+              rx={geometry.r}
+              ry={geometry.r}
+              fill="none"
+              stroke="#E8F9EF"
+              strokeWidth={width + 0.5}
+              strokeLinecap="round"
+              strokeDasharray={[geometry.perimeter * GLOW_SHARE, geometry.perimeter * (1 - GLOW_SHARE)]}
+              strokeDashoffset={0}
+            />
+          ) : (
             <AnimatedRect
               x={width / 2}
               y={width / 2}

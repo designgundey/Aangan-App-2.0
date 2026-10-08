@@ -117,6 +117,11 @@ export async function homestayHost(t, ctx) {
     detail.item.provider_phone,
     `98${ctx.run}01`
   );
+  const publicHomestays = await listings('homestay');
+  t.ok(
+    'a homestay is discoverable in the public homestay category',
+    publicHomestays.items.some((i) => i.id === created.id)
+  );
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   t.ok('has a KYC checklist to work through', profile.checklist.length > 0);
@@ -191,11 +196,14 @@ export async function driver(t, ctx) {
     detail.item.provider_phone,
     `98${ctx.run}02`
   );
+  const publicDrivers = await listings('driver');
+  t.ok('a driver is discoverable in the public driver category', publicDrivers.items.some((i) => i.id === created.id));
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   const needsLicence = profile.checklist.some((c) => c.key === 'driving_license');
   t.ok('a driver is asked for a licence, not property proof', needsLicence);
 
+  ctx.driver = session;
   return session;
 }
 
@@ -240,12 +248,64 @@ export async function cafeOwner(t, ctx) {
   // thing the app can offer is a way to reach them.
   t.eq('a café publishes a number to call', detail.item.provider_phone, `98${ctx.run}03`);
   t.ok('a café carries no bookable price model beyond its own', typeof detail.item.price === 'number');
+  const publicCafes = await listings('cafe');
+  t.ok('a café is discoverable in the public café category', publicCafes.items.some((i) => i.id === created.id));
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   t.ok(
     'a café is asked for an FSSAI licence',
     profile.checklist.some((c) => c.key === 'fssai_license')
   );
+
+  return session;
+}
+
+/* ── Persona E · Pema, a local shop owner ────────────────────────────────── */
+
+export async function shopOwner(t, ctx) {
+  if (!ctx.mockPayments) return t.skip('live gateway — shop persona needs mock payments');
+
+  const phone = `+9192${ctx.run}04`;
+  const session = await signIn(phone, 'Pema Tamang');
+  const provider = (
+    await call('POST', '/api/providers/onboard', {
+      token: session.token,
+      body: {
+        business_name: `Pema Tea & Crafts ${ctx.run}`,
+        business_type: 'shop',
+        description: 'Estate tea, hand-knit woollens and locally made souvenirs near Chowrasta.',
+        location: 'Chowrasta, Darjeeling',
+        contact_phone: `98${ctx.run}04`,
+        price_from: 180,
+      },
+    })
+  ).provider;
+
+  const fee = await payFlow(session.token, 'provider_registration', provider.id);
+  t.ok('a shop registration settles', fee.settled);
+
+  const created = (
+    await call('POST', '/api/listings', {
+      token: session.token,
+      body: {
+        title: `Pema Tea & Crafts ${ctx.run}`,
+        type: 'shop',
+        description: 'First-flush tea, hand-knit woollens and small Darjeeling souvenirs.',
+        location: 'Chowrasta, Darjeeling',
+        price: 180,
+      },
+    })
+  ).item;
+  ctx.shopId = created.id;
+
+  const detail = await listing(created.id);
+  t.eq('a shop publishes a number to call', detail.item.provider_phone, `98${ctx.run}04`);
+
+  const publicShops = await listings('shop');
+  t.ok('a shop is discoverable in the public shop category', publicShops.items.some((i) => i.id === created.id));
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  t.ok('a shop receives a KYC checklist', profile.checklist.length > 0);
 
   return session;
 }
@@ -303,6 +363,18 @@ export async function traveller(t, ctx) {
   const detail = await listing(ctx.homestayId);
   t.ok('the listing detail carries the host’s number', Boolean(detail.item.provider_phone));
 
+  const cafeBooking = await raw('POST', '/api/bookings', {
+    token: session.token,
+    body: { listing_id: ctx.cafeId, listing_type: 'cafe', guests: 2 },
+  });
+  t.ok('a café cannot be booked like a room or ride', cafeBooking.status >= 400, `got ${cafeBooking.status}`);
+
+  const shopBooking = await raw('POST', '/api/bookings', {
+    token: session.token,
+    body: { listing_id: ctx.shopId, listing_type: 'shop', guests: 2 },
+  });
+  t.ok('a shop cannot be booked like a room or ride', shopBooking.status >= 400, `got ${shopBooking.status}`);
+
   const booking = (
     await call('POST', '/api/bookings', {
       token: session.token,
@@ -327,6 +399,25 @@ export async function traveller(t, ctx) {
   const mine = (await call('GET', '/api/bookings/me', { token: session.token })).items;
   const row = mine.find((b) => b.id === booking.id);
   t.eq('the booking is confirmed after checkout', row?.status, 'confirmed');
+
+  const ride = (
+    await call('POST', '/api/bookings', {
+      token: session.token,
+      body: {
+        listing_id: ctx.driverId,
+        listing_type: 'driver',
+        guests: 2,
+        notes: 'Need an NJP pickup after the morning train.',
+      },
+    })
+  ).booking;
+  t.eq('a driver booking starts unpaid', ride.status, 'pending_payment');
+  ctx.rideId = ride.id;
+
+  const rideCheckout = await call('POST', `/api/bookings/${ride.id}/checkout`, {
+    token: session.token,
+  });
+  t.eq('a driver booking is confirmed after checkout', rideCheckout.booking?.status, 'confirmed');
 
   await call('POST', '/api/favorites', { token: session.token, body: { listing_id: ctx.cafeId } });
   const saved = (await call('GET', '/api/favorites', { token: session.token })).items;
@@ -367,6 +458,23 @@ export async function hostReceivesBooking(t, ctx) {
     ['accepted', 'confirmed'].includes(accepted.status),
     accepted.status
   );
+}
+
+/* ── The driver receives the ride request ─────────────────────────────────── */
+
+export async function driverReceivesRide(t, ctx) {
+  if (!ctx.driver || !ctx.rideId) return t.skip('needs the driver and traveller personas');
+
+  const inbox = await call('GET', '/api/bookings/provider', { token: ctx.driver.token });
+  const row = inbox.items.find((b) => b.id === ctx.rideId);
+  t.ok('the ride reaches the driver’s inbox', Boolean(row));
+  t.eq('the driver sees who is travelling', row?.customer?.name, 'Aanya Sharma');
+  t.ok('the driver receives the pickup note', row?.notes?.includes('NJP'));
+
+  const accepted = (
+    await call('PATCH', `/api/bookings/${ctx.rideId}/confirm`, { token: ctx.driver.token })
+  ).booking;
+  t.ok('the driver can accept the ride', ['accepted', 'confirmed'].includes(accepted.status), accepted.status);
 }
 
 /* ── Persona E · the adversarial pass ─────────────────────────────────────── */

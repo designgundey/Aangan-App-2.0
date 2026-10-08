@@ -72,12 +72,17 @@ export function DateRangePicker({
     if (anchor) {
       if (fromISODate(iso) <= fromISODate(anchor)) {
         setAnchor(iso);
+        onChange({ checkIn: iso, checkOut: toISODate(addDays(fromISODate(iso), 1)) });
         return;
       }
       onChange({ checkIn: anchor, checkOut: iso });
       setAnchor(null);
       return;
     }
+    // Reflect the first tap in the owning screen immediately. Previously the selected start
+    // lived only in this component until a second tap, so the home search continued to say
+    // "Any dates" and a search submitted at that point silently lost the selection.
+    onChange({ checkIn: iso, checkOut: toISODate(addDays(fromISODate(iso), 1)) });
     setAnchor(iso);
   };
 

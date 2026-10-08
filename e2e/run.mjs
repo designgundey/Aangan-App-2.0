@@ -20,9 +20,11 @@ import {
   boundaries,
   cafeOwner,
   driver,
+  driverReceivesRide,
   homestayHost,
   hostReceivesBooking,
   otpDoor,
+  shopOwner,
   traveller,
 } from './personas.mjs';
 
@@ -90,16 +92,28 @@ async function persona(name, fn, ctx) {
   // A degraded stack is not a dead one, and the difference matters: a backend with no object
   // storage answers 503 while every flow except the KYC upload works perfectly. Only a database
   // that is down is grounds for refusing to run at all.
-  const health = await raw('GET', '/api/health');
+  let health;
+  try {
+    health = await raw('GET', '/api/health');
+  } catch (err) {
+    console.error(
+      `\n${C.r}Cannot reach ${BASE}/api/health — ${err.message}.${C.x}\n` +
+        `${C.d}Start a mock-enabled backend and run: E2E_BASE_URL=http://localhost:8000 npm run e2e${C.x}\n`
+    );
+    process.exit(2);
+  }
   const dbOk = health.body?.checks?.database?.ok;
   const storageOk = health.body?.checks?.storage?.ok;
 
-  if (!dbOk) {
-    console.error(`\n${C.r}The database is down (/api/health ${health.status}) — nothing here can run.${C.x}\n`);
+  if (health.status !== 200 && health.status !== 503) {
+    console.error(
+      `\n${C.r}${BASE}/api/health answered ${health.status}; the E2E environment is unavailable.${C.x}\n` +
+        `${C.d}Start a mock-enabled backend and run: E2E_BASE_URL=http://localhost:8000 npm run e2e${C.x}\n`
+    );
     process.exit(2);
   }
-  if (health.status !== 200 && health.status !== 503) {
-    console.error(`\n${C.r}/api/health answered ${health.status}.${C.x}\n`);
+  if (!dbOk) {
+    console.error(`\n${C.r}The database is down (/api/health ${health.status}) — nothing here can run.${C.x}\n`);
     process.exit(2);
   }
   console.log(`${C.d}health: ${health.body?.status} · db ${dbOk} · storage ${storageOk}${C.x}`);
@@ -112,8 +126,10 @@ async function persona(name, fn, ctx) {
   await persona('Norbu · homestay host', homestayHost, ctx);
   await persona('Suraj · shared-jeep driver', driver, ctx);
   await persona('Dechen · café owner', cafeOwner, ctx);
+  await persona('Pema · local shop owner', shopOwner, ctx);
   await persona('Aanya · first-time traveller', traveller, ctx);
   await persona('Norbu · receives the booking', hostReceivesBooking, ctx);
+  await persona('Suraj · receives the ride', driverReceivesRide, ctx);
   await persona('Riya · account lifecycle', accountLifecycle, ctx);
   await persona('Boundaries · authorisation and conflicts', boundaries, ctx);
   await persona('The OTP door', otpDoor, ctx);

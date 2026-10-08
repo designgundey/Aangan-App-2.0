@@ -147,6 +147,12 @@ export default function CategoryScreen() {
   const params = useLocalSearchParams<{
     type: string;
     q?: string;
+    dest?: string;
+    in?: string;
+    out?: string;
+    adults?: string;
+    children?: string;
+    rooms?: string;
     from?: string;
     to?: string;
     cab?: string;
@@ -165,7 +171,7 @@ export default function CategoryScreen() {
     ...emptyFilters,
     // The hero widget and the fare card both arrive with something already
     // asked for, so the screen opens showing it rather than ignoring it.
-    search: params.q ?? '',
+    search: params.q ?? params.dest ?? '',
     cab: params.cab ?? 'all',
   }));
   const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
@@ -190,6 +196,16 @@ export default function CategoryScreen() {
   );
 
   const { items, loading } = useListings(isAll ? '' : type, { limit: 60 });
+  // Preserve the guest's original stay search when moving from results to a homestay. Without
+  // this, the detail screen regenerated default dates and appeared to ignore the calendar.
+  const staySearch = useMemo(() => {
+    const search = new URLSearchParams();
+    for (const key of ['dest', 'in', 'out', 'adults', 'children', 'rooms'] as const) {
+      const value = params[key];
+      if (typeof value === 'string' && value) search.set(key, value);
+    }
+    return search.toString();
+  }, [params]);
 
   // Offbeat villages are spots an admin has tagged `offbeat`, so the rail changes without a
   // release. The built-in list stands in until there is at least one such spot.
@@ -459,7 +475,7 @@ export default function CategoryScreen() {
                 </Txt>
                 <View style={styles.grid}>
                   {elsewhere.map((item) => (
-                    <GridTile key={item.id} item={item} width={tileW} />
+                    <GridTile key={item.id} item={item} width={tileW} searchParams={staySearch} />
                   ))}
                 </View>
               </View>
@@ -474,7 +490,7 @@ export default function CategoryScreen() {
         ) : (
           <View style={styles.grid}>
             {results.map((item: ListingDTO) => (
-              <GridTile key={item.id} item={item} width={tileW} />
+              <GridTile key={item.id} item={item} width={tileW} searchParams={staySearch} />
             ))}
           </View>
         )}

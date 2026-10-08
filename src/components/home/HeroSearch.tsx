@@ -245,15 +245,18 @@ export function HeroSearch() {
 
   const submit = () => {
     const params = new URLSearchParams();
-    if (checkIn) params.set('checkIn', checkIn);
-    if (checkOut) params.set('checkOut', checkOut);
+    // Keep this schema identical to `queryFromParams` / `toSearchParams`. The category and stay
+    // screens intentionally use the short URL names, so `checkIn` here used to be silently
+    // discarded and every result fell back to its default dates.
+    if (checkIn) params.set('in', checkIn);
+    if (checkOut) params.set('out', checkOut);
     if (guests > 1) params.set('adults', String(guests));
 
     if (tab === 'driver') {
       if (from.trim()) params.set('from', from.trim());
       if (to.trim()) params.set('to', to.trim());
     } else if (q.trim()) {
-      params.set('q', q.trim());
+      params.set('dest', q.trim());
     }
     const qs = params.toString();
     closeSheet(() => router.push(`/category/${type}${qs ? `?${qs}` : ''}` as never));
@@ -263,14 +266,14 @@ export function HeroSearch() {
     <>
       {/* Resting pill: a travelling gradient border round an 80% dark fill. */}
       <GradientBorder>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('widgetSearch')}
-          accessibilityState={{ expanded: open }}
-          onPress={openSheet}
-          style={styles.searchWrap}
-        >
-          <View style={styles.searchLeft} pointerEvents="none">
+        <View style={styles.searchWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('widgetSearch')}
+            accessibilityState={{ expanded: open }}
+            onPress={openSheet}
+            style={styles.searchLeft}
+          >
             <Txt font="bodySemi" size={15} color="#FFFFFF">
               Explore{' '}
             </Txt>
@@ -280,12 +283,11 @@ export function HeroSearch() {
               </Txt>
               {summary || typed.still ? null : <Caret />}
             </View>
-          </View>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Search"
-            onPress={(e) => {
-              e.stopPropagation();
+            onPress={() => {
               if (summary) submit();
               else openSheet();
             }}
@@ -300,7 +302,7 @@ export function HeroSearch() {
               <Txt font="bodyBold" size={16} color={colors.ctaInk}>↗</Txt>
             </LinearGradient>
           </Pressable>
-        </Pressable>
+        </View>
       </GradientBorder>
 
       {/* Sheet */}

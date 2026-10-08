@@ -195,7 +195,12 @@ export default function HomeScreen() {
             feedYRef.current = e.nativeEvent.layout.y;
           }}
         >
-          <View ref={feedHeadRef} style={styles.feedHead} collapsable={false}>
+          <View
+            ref={feedHeadRef}
+            style={styles.feedHead}
+            // This native view-retention hint must not become an HTML attribute on web.
+            {...(Platform.OS === 'web' ? {} : { collapsable: false })}
+          >
             <Compass size={20} color={colors.pine} />
             <Txt font="displayBlack" size={26} color={colors.ink}>
               {t('homeExploreDarjeeling')}
