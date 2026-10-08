@@ -270,3 +270,11 @@ cold that is most of the build time. It caches, so later builds are far quicker.
 npm ci # only if node_modules is suspect
 npm run build:apk -- -ApiUrl https://aanganerp.in # signed tester APK, pinned to production
 npm run build:aab -- -ApiUrl https://aanganerp.in # Play bundle (needs the upload key env vars)
+
+
+docker compose -f docker-compose.in.yml up -d --force-recreate backend
+sleep 10
+docker compose -f docker-compose.in.yml ps
+docker compose -f docker-compose.in.yml logs --tail 80 backend
+curl -i http://127.0.0.1:8092/api/health
+curl -i https://aanganerp.in/api/health

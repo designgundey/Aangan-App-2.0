@@ -10,22 +10,17 @@ import {
 } from 'react-native';
 
 import {
-  Badge,
   Card,
-  Placeholder,
   PrimaryButton,
   ProgressBar,
   Screen,
   ScreenHeader,
   Slab,
-  Touch,
   Txt,
 } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
-
-const MIN_PHOTOS = 4;
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
 export default function ProviderSetup() {
@@ -39,8 +34,6 @@ export default function ProviderSetup() {
   const [upi, setUpi] = useState(provider?.upi ?? '');
   // Required by POST /api/providers/onboard, and the first thing a guest reads about a place.
   const [description, setDescription] = useState('');
-  const [photos, setPhotos] = useState(3);
-  const [registrationDone, setRegistrationDone] = useState(false);
 
   const next = () => {
     if (!provider) return;
@@ -84,51 +77,18 @@ export default function ProviderSetup() {
           />
 
           <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
-          <View style={styles.photoRow}>
-            {Array.from({ length: photos }).map((_, i) => (
-              <Placeholder key={i} label={String(i + 1)} width={74} height={60} radius={12} />
-            ))}
-            <Touch
-              accessibilityRole="button"
-              accessibilityLabel="Add photo"
-              onPress={() => setPhotos((p) => Math.min(8, p + 1))}
-              style={styles.addPhoto}
-            >
-              <Txt size={20} color={colors.textFaint}>
-                +
-              </Txt>
-            </Touch>
-          </View>
-          {photos < MIN_PHOTOS ? (
-            <Txt size={11} color={colors.orangeInk} style={{ marginTop: 6 }}>
-              {MIN_PHOTOS - photos} more photo{MIN_PHOTOS - photos === 1 ? '' : 's'} to meet the
-              minimum
+          <Card style={styles.nextStepCard}>
+            <Txt size={12} lineHeight={18} color={colors.textMuted}>
+              {t('setupPhotosLater')}
             </Txt>
-          ) : null}
+          </Card>
 
           <Slab style={{ marginTop: 13 }}>{t('fieldVerification')}</Slab>
-          <Card style={styles.docRow}>
-            <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
-              {t('docAadhaar')}
+          <Card style={styles.nextStepCard}>
+            <Txt size={12} lineHeight={18} color={colors.textMuted}>
+              {t('setupVerificationLater')}
             </Txt>
-            <Badge label={t('statusUploaded')} />
           </Card>
-          <Touch accessibilityRole="button" onPress={() => setRegistrationDone(true)}>
-            <Card style={styles.docRow}>
-              <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
-                {t('docRegistration')}
-              </Txt>
-              {registrationDone ? (
-                <Badge label={t('statusUploaded')} />
-              ) : (
-                <Badge
-                  label={t('statusAdd')}
-                  background={colors.orangeSoft}
-                  color={colors.orangeInk}
-                />
-              )}
-            </Card>
-          </Touch>
 
           <Field label={t('fieldUpi')} value={upi} onChange={setUpi} keyboard="email-address" />
 
@@ -199,25 +159,6 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   inputMulti: { minHeight: 58, textAlignVertical: 'top' },
-  photoRow: { flexDirection: 'row', gap: 9, marginTop: 7 },
-  addPhoto: {
-    width: 74,
-    height: 60,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.borderDashed,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  docRow: {
-    marginTop: 7,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: radius.card,
-  },
+  nextStepCard: { marginTop: 7, paddingHorizontal: 14, paddingVertical: 11 },
   footer: { paddingHorizontal: 24, paddingBottom: 28, paddingTop: 8 },
 });

@@ -63,7 +63,13 @@ export default function ProviderListing() {
       value: `${provider?.kycStatus ?? t('kycStatusPending')} ›`,
       route: '/provider/kyc',
     },
-    { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
+    {
+      key: 'refer',
+      label: t('rowReferProvider'),
+      value: t('monthFree'),
+      tone: colors.orange,
+      route: '/refer',
+    },
   ];
 
   return (

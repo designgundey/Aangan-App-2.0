@@ -40,6 +40,10 @@ param(
   [switch]$SkipPrebuild,
   # Produce an .aab for Play instead of an .apk. Refuses to run on the throwaway test key.
   [switch]$Bundle,
+  # CPU architectures to compile native code for. The default is all four, which is what Play wants
+  # but is also what exhausts RAM and kills clang on a tight machine. Phones are arm64-v8a, so a
+  # tester APK only needs: -Abis arm64-v8a  (about a quarter of the C++ work).
+  [string]$Abis,
   # The source commit, for builds run from a copy of the tree with no .git.
   [string]$Sha
 
@@ -412,7 +416,9 @@ $ext      = if ($Bundle) { 'aab' } else { 'apk' }
 
 Write-Host "Building the $kind (the C++ across four ABIs is the slow part; expect a while from cold)..." -ForegroundColor Cyan
 Set-Location (Join-Path $root 'android')
-.\gradlew.bat $task --no-daemon
+$gradleArgs = @($task, '--no-daemon', '--max-workers=4')
+if ($Abis) { $gradleArgs += "-PreactNativeArchitectures=$Abis" }
+.\gradlew.bat @gradleArgs
 Set-Location $root
 
 $out = Join-Path $root $artifact
