@@ -60,6 +60,7 @@ export async function verifyOtp(input: {
 export function getReferrals() {
   return api.get<{ code: string; joined: number; reward_days: number }>(
     '/api/users/me/referrals',
+    { auth: true }
   );
 }
 
