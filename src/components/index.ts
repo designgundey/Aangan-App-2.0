@@ -40,5 +40,7 @@ export { SearchWidget, normalizeRange } from './SearchWidget';
 export { ScreenHeader } from './ScreenHeader';
 export { HomeHeaderActions } from './HomeHeaderActions';
 export { RequestCard } from './RequestCard';
+export { ToastProvider, useToast } from './Toast';
+export type { ToastKind } from './Toast';
 export { LoginProvider, useLogin } from './LoginModal';
 export { LoginForm } from './LoginForm';

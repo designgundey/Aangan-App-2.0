@@ -15,6 +15,7 @@ import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
@@ -371,7 +372,7 @@ function reducer(state: State, action: Action): State {
           name,
           phone: dto.phone || state.user.phone,
           email: dto.email ?? null,
-          avatar: dto.avatar ?? null,
+          avatar: fixMediaUrl(dto.avatar) ?? null,
           monogram: name.trim().charAt(0).toUpperCase() || 'A',
           role: dto.role ?? 'tourist',
           providerPaid: dto.providerPaid === true,

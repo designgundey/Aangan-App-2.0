@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -11,6 +11,7 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
@@ -22,6 +23,7 @@ import { colors, gutter, radius } from '@/theme';
 export default function ProviderListing() {
   const router = useRouter();
   const { t } = useI18n();
+  const toast = useToast();
   const { state, renewProvider } = useStore();
   const [renewing, setRenewing] = useState(false);
   const { listings } = useMyListings();
@@ -33,7 +35,7 @@ export default function ProviderListing() {
       await renewProvider();
     } catch (err) {
       // Dismissing the checkout sheet is a decision, not a fault. Anything else is shown.
-      if (!(err instanceof PaymentCancelled)) Alert.alert(t('renewPlan'), (err as Error).message);
+      if (!(err instanceof PaymentCancelled)) toast.error((err as Error).message || t('renewPlan'));
     } finally {
       setRenewing(false);
     }

@@ -13,6 +13,7 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
@@ -23,6 +24,7 @@ import { colors, gutter, radius } from '@/theme';
 export default function ProviderListings() {
   const router = useRouter();
   const { t } = useI18n();
+  const toast = useToast();
   const { state, usingApi } = useStore();
   const { listings, loading, error, reload } = useMyListings();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -40,8 +42,9 @@ export default function ProviderListings() {
           try {
             await deleteListing(id);
             reload();
+            toast.success('Listing deleted');
           } catch (err) {
-            Alert.alert(t('deleteListingFailed'), (err as Error).message);
+            toast.error((err as Error).message || t('deleteListingFailed'));
           } finally {
             setBusyId(null);
           }

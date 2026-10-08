@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { updateProfile } from '@/api/endpoints';
-import { Avatar, Card, PrimaryButton, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
+import { Avatar, Card, PrimaryButton, Screen, ScreenHeader, Slab, Touch, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { hasRealName } from '@/lib/profile';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
@@ -23,6 +23,7 @@ export default function EditProfile() {
   const { t } = useI18n();
   const { state, setUser, refreshUser, usingApi } = useStore();
   const photo = useProfilePhoto();
+  const toast = useToast();
 
   // The login placeholder is not a name to edit; start the field empty instead.
   const [name, setName] = useState(hasRealName(state.user.name) ? state.user.name : '');
@@ -46,9 +47,11 @@ export default function EditProfile() {
       } else {
         setUser({ name: name.trim(), email: email.trim() || null });
       }
+      toast.success('Profile saved');
       router.back();
     } catch (err) {
       setError((err as Error).message);
+      toast.error((err as Error).message);
     } finally {
       setSaving(false);
     }

@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Image } from 'react-native';
 
 import { updateProfile, uploadListingImage } from '@/api/endpoints';
+import { useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 
@@ -17,6 +18,7 @@ import { PickCancelled, pickImage } from './pick';
  */
 export function useProfilePhoto() {
   const { t } = useI18n();
+  const toast = useToast();
   const { state, setUser, refreshUser, usingApi } = useStore();
   const [busy, setBusy] = useState(false);
 
@@ -24,8 +26,8 @@ export function useProfilePhoto() {
   const hasPhoto = !!state.user.avatar;
 
   const fail = useCallback((err: unknown) => {
-    Alert.alert(t('profilePhotoChange'), (err as Error)?.message || 'Something went wrong. Try again.');
-  }, [t]);
+    toast.error((err as Error)?.message || 'Something went wrong. Try again.');
+  }, [toast]);
 
   const choose = useCallback(async () => {
     let picked;
@@ -38,24 +40,23 @@ export function useProfilePhoto() {
     setBusy(true);
     try {
       if (live) {
-        let url = await uploadListingImage(picked.dataUrl, picked.filename);
-        // The backend overwrites the existing file, returning the identical URL.
-        // React Native's Image aggressively caches by URL, so append a timestamp to force a reload.
-        if (state.user.avatar && state.user.avatar.startsWith(url)) {
-          const sep = url.includes('?') ? '&' : '?';
-          url = `${url}${sep}t=${Date.now()}`;
-        }
+        const url = await uploadListingImage(picked.dataUrl, picked.filename);
+        // Don't save an address the phone can't load: that is a photo that "uploads" and never
+        // appears. Prefetching also warms the cache, so the new picture shows instantly.
+        const loadable = await Image.prefetch(url).catch(() => false);
+        if (!loadable) throw new Error('The photo uploaded but could not be loaded. Please try again.');
         await updateProfile({ avatar: url });
         await refreshUser();
       } else {
         setUser({ avatar: picked.dataUrl });
       }
+      toast.success('Profile photo updated');
     } catch (err) {
       fail(err);
     } finally {
       setBusy(false);
     }
-  }, [live, refreshUser, setUser, fail]);
+  }, [live, refreshUser, setUser, fail, toast]);
 
   const remove = useCallback(async () => {
     setBusy(true);
@@ -66,12 +67,13 @@ export function useProfilePhoto() {
       } else {
         setUser({ avatar: null });
       }
+      toast.success('Profile photo removed');
     } catch (err) {
       fail(err);
     } finally {
       setBusy(false);
     }
-  }, [live, refreshUser, setUser, fail]);
+  }, [live, refreshUser, setUser, fail, toast]);
 
   /** With no photo yet there is nothing to remove, so go straight to the library. */
   const edit = useCallback(() => {

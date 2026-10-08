@@ -1,5 +1,6 @@
 import { api, setToken } from './client';
 import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import type {
   BookingDTO,
   BusinessType,
@@ -465,7 +466,7 @@ export async function uploadListingImage(file: string, filename: string): Promis
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
     auth: true,
   });
-  return res.url;
+  return fixMediaUrl(res.url);
 }
 
 /* ── Favorites ───────────────────────────────────────────────────────────── */

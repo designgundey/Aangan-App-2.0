@@ -7,6 +7,7 @@ import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { isApiEnabled } from '@/api/client';
 import { listPromotions } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { colors, radius } from '@/theme';
 
 import { Txt } from '../Txt';
@@ -71,7 +72,7 @@ export function DealsStrip() {
             ? items.map((p) => ({
                 key: p.id,
                 to: p.link,
-                image: p.image,
+                image: fixMediaUrl(p.image),
                 tag: p.tag,
                 title: p.title,
                 sub: p.subtitle,

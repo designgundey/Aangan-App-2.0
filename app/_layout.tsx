@@ -14,7 +14,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, CategorySheet, LoginProvider, SiteHeader } from '@/components';
+import { BottomNav, CategorySheet, LoginProvider, SiteHeader, ToastProvider } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider, useScrollBus } from '@/state/scrollContext';
@@ -201,6 +201,7 @@ export default function RootLayout() {
         <I18nProvider>
           <StoreProvider>
             <ScrollBusProvider>
+              <ToastProvider>
               <LoginProvider>
               {/* The site header sits above the navigator so it persists across
                   pushed routes on web, and renders nothing on phone widths. */}
@@ -221,6 +222,7 @@ export default function RootLayout() {
                 <PhoneNav />
               </View>
               </LoginProvider>
+              </ToastProvider>
             </ScrollBusProvider>
           </StoreProvider>
         </I18nProvider>

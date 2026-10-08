@@ -28,9 +28,11 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { useI18n } from '@/i18n';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -57,6 +59,7 @@ export default function ListingEditor() {
 
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,7 +85,7 @@ export default function ListingEditor() {
         setDescription(dto.description ?? '');
         setLocation(dto.location ?? '');
         setPrice(dto.price ? String(dto.price) : '');
-        setImage(dto.image ?? '');
+        setImage(fixMediaUrl(dto.image) ?? '');
       })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
@@ -104,15 +107,13 @@ export default function ListingEditor() {
       setUploading(true);
       // Uploaded immediately rather than held until save: the listing field wants a URL, and a
       // provider who picks a photo and then loses the app has lost nothing but the upload.
-      let url = await uploadListingImage(file.dataUrl, file.filename);
-      if (image && image.startsWith(url)) {
-        const sep = url.includes('?') ? '&' : '?';
-        url = `${url}${sep}t=${Date.now()}`;
-      }
+      const url = await uploadListingImage(file.dataUrl, file.filename);
       setImage(url);
+      toast.success('Photo uploaded');
     } catch (err) {
       if (err instanceof PickCancelled) return;
       setError((err as Error).message);
+      toast.error((err as Error).message);
     } finally {
       setUploading(false);
     }
