@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Alert, Image } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
-import { updateProfile, uploadListingImage } from '@/api/endpoints';
+import { updateProfile, uploadListingImage as uploadAvatarImage } from '@/api/endpoints';
 import { useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -26,6 +27,7 @@ export function useProfilePhoto() {
   const hasPhoto = !!state.user.avatar;
 
   const fail = useCallback((err: unknown) => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     toast.error((err as Error)?.message || 'Something went wrong. Try again.');
   }, [toast]);
 
@@ -40,7 +42,7 @@ export function useProfilePhoto() {
     setBusy(true);
     try {
       if (live) {
-        const url = await uploadListingImage(picked.dataUrl, picked.filename);
+        const url = await uploadAvatarImage(picked.dataUrl, picked.filename);
         // Don't save an address the phone can't load: that is a photo that "uploads" and never
         // appears. Prefetching also warms the cache, so the new picture shows instantly.
         const loadable = await Image.prefetch(url).catch(() => false);
@@ -50,6 +52,7 @@ export function useProfilePhoto() {
       } else {
         setUser({ avatar: picked.dataUrl });
       }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       toast.success('Profile photo updated');
     } catch (err) {
       fail(err);
@@ -67,6 +70,7 @@ export function useProfilePhoto() {
       } else {
         setUser({ avatar: null });
       }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       toast.success('Profile photo removed');
     } catch (err) {
       fail(err);
@@ -82,6 +86,7 @@ export function useProfilePhoto() {
       void choose();
       return;
     }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(t('profilePhotoChange'), undefined, [
       { text: t('photoChoose'), onPress: () => void choose() },
       { text: t('photoRemove'), style: 'destructive', onPress: () => void remove() },
