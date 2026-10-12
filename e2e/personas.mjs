@@ -80,6 +80,22 @@ export async function homestayHost(t, ctx) {
   const active = await call('GET', '/api/providers/me', { token: session.token });
   t.eq('provider is now active', active.provider.status, 'active');
 
+  // This is the form behind Profile → Edit business. A host must be able to correct their public
+  // contact line after onboarding, and that correction must reach the listing a traveller opens.
+  const updatedPhone = `97${ctx.run}01`;
+  const updated = await call('PATCH', '/api/providers/me', {
+    token: session.token,
+    body: {
+      business_name: `Norbu Hillside Homestay ${ctx.run}`,
+      location: 'Upper Lebong, Darjeeling',
+      contact_phone: updatedPhone,
+      upi: `norbu${ctx.run}@upi`,
+    },
+  });
+  t.eq('a host can update their business name', updated.provider.business_name, `Norbu Hillside Homestay ${ctx.run}`);
+  t.eq('a host can update their public contact number', updated.provider.contact_phone, updatedPhone);
+  t.eq('a host can save their payout UPI', updated.provider.upi, `norbu${ctx.run}@upi`);
+
   const user = (await me(session.token)).user;
   t.ok('paying the ₹1 also exempts them from the ₹1 pass', user.providerPaid === true);
 
@@ -87,7 +103,7 @@ export async function homestayHost(t, ctx) {
     await call('POST', '/api/listings', {
       token: session.token,
       body: {
-        title: `Norbu Homestay ${ctx.run}`,
+        title: `Norbu Hillside Homestay ${ctx.run}`,
         type: 'homestay',
         description: 'Three rooms, home-cooked meals, and the 4 a.m. walk up to Tiger Hill.',
         location: 'Lebong, Darjeeling',
@@ -115,7 +131,7 @@ export async function homestayHost(t, ctx) {
   t.eq(
     'the listing carries the contact line the traveller will use',
     detail.item.provider_phone,
-    `98${ctx.run}01`
+    updatedPhone
   );
   const publicHomestays = await listings('homestay');
   t.ok(
@@ -176,6 +192,18 @@ export async function driver(t, ctx) {
   ).provider;
   await payFlow(session.token, 'provider_registration', provider.id);
 
+  const updatedPhone = `97${ctx.run}02`;
+  const updatedProvider = await call('PATCH', '/api/providers/me', {
+    token: session.token,
+    body: {
+      business_name: `Suraj Mountain Jeeps ${ctx.run}`,
+      location: 'NJP Station, Siliguri',
+      contact_phone: updatedPhone,
+    },
+  });
+  t.eq('a driver can update their business profile', updatedProvider.provider.business_name, `Suraj Mountain Jeeps ${ctx.run}`);
+  t.eq('a driver can update their public contact number', updatedProvider.provider.contact_phone, updatedPhone);
+
   const created = (
     await call('POST', '/api/listings', {
       token: session.token,
@@ -190,12 +218,20 @@ export async function driver(t, ctx) {
   ).item;
   ctx.driverId = created.id;
 
+  const edited = await call('PATCH', `/api/listings/${created.id}`, {
+    token: session.token,
+    body: { title: `Suraj Rai — NJP transfer ${ctx.run}`, price: 450 },
+  });
+  t.eq('a driver can edit their own listing title', edited.item.title, `Suraj Rai — NJP transfer ${ctx.run}`);
+  t.eq('a driver can edit their own listing price', edited.item.price, 450);
+
   const detail = await listing(created.id);
   t.eq(
     'a driver publishes a reachable number — talking to them is the transaction',
     detail.item.provider_phone,
-    `98${ctx.run}02`
+    updatedPhone
   );
+  t.eq('the public driver detail reflects listing edits', detail.item.price, 450);
   const publicDrivers = await listings('driver');
   t.ok('a driver is discoverable in the public driver category', publicDrivers.items.some((i) => i.id === created.id));
 
@@ -493,6 +529,26 @@ export async function boundaries(t, ctx) {
     `got ${stolen.status}`
   );
 
+  const listingEdit = await raw('PATCH', `/api/listings/${ctx.homestayId}`, {
+    token: other.token,
+    body: { title: 'Not this traveller’s listing' },
+  });
+  t.ok(
+    'a traveller cannot edit a host’s listing',
+    listingEdit.status === 403 || listingEdit.status === 404,
+    `got ${listingEdit.status}`
+  );
+
+  const providerEdit = await raw('PATCH', '/api/providers/me', {
+    token: other.token,
+    body: { business_name: 'Forged provider profile' },
+  });
+  t.ok(
+    'a traveller cannot create or edit a provider profile by patching it',
+    providerEdit.status === 403 || providerEdit.status === 404,
+    `got ${providerEdit.status}`
+  );
+
   const clash = await raw('POST', '/api/bookings', {
     token: other.token,
     body: {
@@ -570,6 +626,35 @@ export async function accountLifecycle(t, ctx) {
     body: { name: 'Riya M', language: 'ne' },
   });
   t.eq('can rename themselves', renamed.user.name, 'Riya M');
+
+  const emailUpdated = await call('PATCH', '/api/users/me', {
+    token: session.token,
+    body: { email: 'riya.m@example.test' },
+  });
+  t.eq('can save their email from profile edit', emailUpdated.user.email, 'riya.m@example.test');
+  const refreshedProfile = (await me(session.token)).user;
+  t.eq('profile edits persist after refresh', refreshedProfile.email, 'riya.m@example.test');
+
+  // The mobile profile flow uploads an image, then writes the returned public URL to the user.
+  // Treat unavailable object storage as an environment skip, just as the KYC check does above.
+  const avatarUpload = await raw('POST', '/api/listings/upload', {
+    token: session.token,
+    body: { file: TINY_PNG, filename: 'avatar.png' },
+  });
+  if (avatarUpload.status === 503 || !ctx.storage?.ok) {
+    t.skip('profile photo upload — object storage is unavailable here');
+  } else {
+    t.eq('profile photo upload succeeds', avatarUpload.status, 200);
+    const avatarUrl = avatarUpload.body?.url;
+    t.ok('profile photo upload returns a public URL', typeof avatarUrl === 'string' && avatarUrl.length > 0);
+    if (avatarUrl) {
+      const withAvatar = await call('PATCH', '/api/users/me', {
+        token: session.token,
+        body: { avatar: avatarUrl },
+      });
+      t.eq('can save an uploaded profile photo', withAvatar.user.avatar, avatarUrl);
+    }
+  }
 
   const phoneAttempt = await call('PATCH', '/api/users/me', {
     token: session.token,

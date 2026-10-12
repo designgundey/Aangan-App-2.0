@@ -7,6 +7,7 @@ import {
   Camera,
   CaretRight,
   ChartLineUp,
+  Compass,
   FileText,
   Gift,
   Heart,
@@ -178,6 +179,12 @@ function TravellerSide({ identified }: { identified: boolean }) {
       <SectionTitle>{t('sectionSettings')}</SectionTitle>
       <RowGroup
         rows={[
+          {
+            Icon: Compass,
+            title: t('interestsTitle'),
+            sub: t('interestsSubtitle'),
+            go: '/(onboarding)/interests',
+          },
           { Icon: Bell, title: t('rowNotifications'), sub: t('rowNotificationsSub'), go: '/notifications' },
           { Icon: FileText, title: t('rowLegal'), sub: t('rowLegalSub'), go: '/legal' },
           ...(state.signedIn
@@ -379,6 +386,7 @@ function HostSide() {
       <SectionTitle>{t('sectionHostAccount')}</SectionTitle>
       <RowGroup
         rows={[
+          { Icon: PencilSimple, title: t('editBusiness'), sub: t('tileListingsSub'), go: '/provider/edit' },
           { Icon: Scroll, title: t('rowHostPolicies'), sub: t('rowHostPoliciesSub'), go: '/legal' },
           { Icon: Gift, title: t('rowRefer'), sub: t('rowReferHostSub'), go: '/refer' },
           ...(state.signedIn
@@ -437,6 +445,9 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
           </Txt>
           <PencilSimple size={15} color={colors.textMuted} />
         </View>
+        <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
+          {t('editProfile')} ›
+        </Txt>
         <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
           {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
             .filter(Boolean)

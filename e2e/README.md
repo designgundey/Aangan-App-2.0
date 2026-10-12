@@ -30,6 +30,11 @@ be made, because a listing's `provider_phone` comes from the provider's own onbo
 Drivers are checked in the public driver category too. The traveller flow asserts that cafés and
 shops remain contact-only and cannot be booked like rooms or rides.
 
+The host flow also guards business-profile editing: changing a host's business name, public
+contact number and UPI must persist, and the updated phone must appear on the public listing.
+The account lifecycle covers profile-photo upload and saving the resulting URL. Both upload
+checks report as skipped when object storage is unavailable.
+
 ## What it needs
 
 A server in **mock mode**. `mock_otp` is what lets it sign in unattended; `MOCK_PAYMENTS` is what

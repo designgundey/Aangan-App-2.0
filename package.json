@@ -72,6 +72,9 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.js"
+    ],
+    "modulePathIgnorePatterns": [
+      "<rootDir>/.kilo/"
     ]
   }
 }

@@ -560,7 +560,8 @@ type StoreValue = {
    * screen can say why rather than showing an acceptance that never happened.
    */
   confirmBooking: (id: string) => Promise<void>;
-  declineBooking: (id: string) => void;
+  /** Declines a request. Resolves only after the server has released it. */
+  declineBooking: (id: string) => Promise<void>;
   /** Cancels the booking. Rejects if the server refused, so the sheet can say why. */
   cancelBooking: (id: string) => Promise<void>;
   /**
@@ -845,8 +846,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const declineBooking = useCallback(
-    (id: string) => {
+  const declineBooking = useCallback<StoreValue['declineBooking']>(
+    async (id) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
@@ -855,9 +856,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Declining is a cancellation server-side — the route accepts the listing's owner as well
       // as the guest. There is no separate decline endpoint, and none is needed.
       if (isApiEnabled() && stateRef.current.signedIn && !id.startsWith('b-')) {
-        void apiEndpoints.cancelBooking(id).catch(() => {
-          /* the next provider-inbox fetch is the source of truth */
-        });
+        // Do not tell the host a request is gone until the server has released it.
+        await apiEndpoints.cancelBooking(id);
       }
       dispatch({ type: 'setBookingStatus', payload: { id, status: 'declined' } });
       notify({

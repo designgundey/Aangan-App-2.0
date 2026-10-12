@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Alert, Image } from 'react-native';
+import { Alert, Image, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 import { updateProfile, uploadListingImage as uploadAvatarImage } from '@/api/endpoints';
@@ -82,7 +82,9 @@ export function useProfilePhoto() {
   /** With no photo yet there is nothing to remove, so go straight to the library. */
   const edit = useCallback(() => {
     if (busy) return;
-    if (!hasPhoto) {
+    // React Native's Alert has no dependable action-sheet implementation on web. Going straight
+    // to the picker means an existing browser profile photo can still be replaced.
+    if (!hasPhoto || Platform.OS === 'web') {
       void choose();
       return;
     }

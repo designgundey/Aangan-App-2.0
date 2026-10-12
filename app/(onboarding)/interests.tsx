@@ -14,8 +14,12 @@ const MIN_PICKS = 3;
 export default function InterestsScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { setInterests, setUser } = useStore();
-  const [picked, setPicked] = useState<string[]>(['nature', 'food', 'culture']);
+  const { state, setInterests, setUser } = useStore();
+  // This route is also reachable from Profile to refine recommendations. Do not overwrite an
+  // existing person's choices with the onboarding defaults when they come back to edit them.
+  const [picked, setPicked] = useState<string[]>(() =>
+    state.user.interests.length ? state.user.interests : ['nature', 'food', 'culture']
+  );
 
   const toggle = (id: string) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
