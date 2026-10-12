@@ -7,10 +7,19 @@
  * this file fails rather than the app failing in someone's hands.
  */
 
-export const BASE = (process.env.E2E_BASE_URL || 'https://onedarjeeling.duckdns.org').replace(
-  /\/+$/,
-  ''
-);
+/**
+ * E2E is destructive: it creates accounts, listings and bookings.  Make the
+ * target explicit so a bare `npm run e2e` can never silently hit an old
+ * staging server (or, worse, a production server).
+ */
+const configuredBase = process.env.E2E_BASE_URL?.trim();
+export const BASE = configuredBase ? configuredBase.replace(/\/+$/, '') : null;
+
+export function e2eBaseError() {
+  return new Error(
+    'E2E_BASE_URL is required. Start the mock backend and run: E2E_BASE_URL=http://localhost:8000 npm run e2e'
+  );
+}
 
 /** Raised only when a call fails in a way no persona expects. Status assertions use `raw`. */
 export class HttpError extends Error {
@@ -23,6 +32,7 @@ export class HttpError extends Error {
 
 /** Returns { status, body } and never throws on a non-2xx — gates are assertions, not failures. */
 export async function raw(method, path, { body, token } = {}) {
+  if (!BASE) throw e2eBaseError();
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;

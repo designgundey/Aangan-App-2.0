@@ -33,7 +33,8 @@ listings, bookings, uploads, reviews, and then deletes some test accounts.
 2. Run Postgres and the API locally with `MOCK_OTP=true` and `MOCK_PAYMENTS=true`.
 3. Apply migrations, start the API on port 8000, and set `EXPO_PUBLIC_API_URL` accordingly.
 4. Restart Expo with `npx expo start --clear` and use a development build for photo/KYC uploads.
-5. Run `E2E_BASE_URL=http://localhost:8000 npm run e2e` before device testing.
+5. Run `E2E_BASE_URL=http://localhost:8000 npm run e2e` before device testing. The runner has no
+   remote default and refuses the known production/public origins.
 
 ## Automated API coverage
 
@@ -82,7 +83,7 @@ listings, bookings, uploads, reviews, and then deletes some test accounts.
 | Gate | Current mark | Reason |
 | --- | --- | --- |
 | Static checks | ✅ | TypeScript and 49 unit tests pass. |
-| API persona suite | ⛔ | The old default staging endpoint returns HTTP 502; no local mock backend is currently available in this workspace. |
+| API persona suite | ⛔ | Requires a running local mock backend; none is available in this workspace. The runner requires an explicit local URL and refuses known public origins. |
 | Device UI walkthrough | ⛔ | Requires a connected development build and the local/mock backend above. |
 | Production destructive E2E | Not permitted | Do not use production for the persona suite. |
 

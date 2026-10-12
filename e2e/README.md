@@ -3,8 +3,7 @@
 Runs the whole product against a live server, one persona at a time.
 
 ```sh
-npm run e2e                                     # staging (default)
-E2E_BASE_URL=http://localhost:8000 npm run e2e  # a local stack
+E2E_BASE_URL=http://localhost:8000 npm run e2e
 ```
 
 Exits non-zero if anything fails, so it works as a CI gate.
@@ -41,8 +40,9 @@ A server in **mock mode**. `mock_otp` is what lets it sign in unattended; `MOCK_
 lets the ₹1, ₹12 and ₹99 flows settle without the Razorpay sheet. Where the gateway is live the
 affected personas report as **skipped**, not failed — that path needs a person and a card.
 
-Point it at staging or a local stack. **Never at production**: every persona leaves real rows
-behind. Phone numbers and dates are salted with a per-run id, so reruns never collide.
+Point it at a local mock stack. **Never at production**: every persona leaves real rows behind.
+The runner requires `E2E_BASE_URL` and refuses the known public origins. Phone numbers and dates
+are salted with a per-run id, so reruns never collide.
 
 `/otp/send` is rate limited five a minute per IP and three a minute per phone. The suite signs in
 seven personas from one IP, so `signIn` backs off and waits the window out rather than reporting

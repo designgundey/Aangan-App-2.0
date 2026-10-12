@@ -75,6 +75,7 @@ npm run android    # Android emulator / connected device
 npm run ios        # iOS simulator (macOS only)
 npm run web        # browser, handy for quick layout checks
 npm run typecheck  # tsc --noEmit
+E2E_BASE_URL=http://localhost:8000 npm run e2e  # destructive API personas; mock backend only
 ```
 
 ## Ship it
