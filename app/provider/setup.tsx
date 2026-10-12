@@ -11,15 +11,19 @@ import {
 
 import {
   Card,
+  Photo,
   PrimaryButton,
   ProgressBar,
   Screen,
   ScreenHeader,
   Slab,
+  Touch,
   Txt,
 } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { PickCancelled, pickImage } from '@/media/pick';
+import { setOnboardingPhoto } from '@/provider/onboardingPhoto';
 import { colors, radius } from '@/theme';
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
@@ -29,15 +33,39 @@ export default function ProviderSetup() {
   const { state, setProvider } = useStore();
 
   const provider = state.provider;
-  const [name, setName] = useState(provider?.businessName ?? '');
+  // Prefer the signed-in person's name even when this device still has an old onboarding draft
+  // created by the previous build's demo placeholders.
+  const [name, setName] = useState(state.user.name.trim() || provider?.businessName || '');
   const [location, setLocation] = useState(provider?.location ?? '');
   const [upi, setUpi] = useState(provider?.upi ?? '');
   // Required by POST /api/providers/onboard, and the first thing a guest reads about a place.
   const [description, setDescription] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const choosePhoto = async () => {
+    setPhotoError(null);
+    setPickingPhoto(true);
+    try {
+      const file = await pickImage();
+      setPhoto(file.dataUrl);
+      setOnboardingPhoto(file);
+    } catch (err) {
+      if (!(err instanceof PickCancelled)) setPhotoError((err as Error).message);
+    } finally {
+      setPickingPhoto(false);
+    }
+  };
 
   const next = () => {
     if (!provider) return;
-    setProvider({ ...provider, businessName: name.trim(), location: location.trim(), upi: upi.trim() });
+    setProvider({
+      ...provider,
+      businessName: name.trim(),
+      location: location.trim(),
+      upi: upi.trim(),
+    });
     router.push(`/provider/plan?description=${encodeURIComponent(description.trim())}`);
   };
 
@@ -77,11 +105,20 @@ export default function ProviderSetup() {
           />
 
           <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
-          <Card style={styles.nextStepCard}>
-            <Txt size={12} lineHeight={18} color={colors.textMuted}>
-              {t('setupPhotosLater')}
-            </Txt>
-          </Card>
+          <Touch accessibilityRole="button" accessibilityLabel={t('addPhoto')} onPress={choosePhoto} disabled={pickingPhoto}>
+            <View>
+              <Photo uri={photo} label={t('addPhoto')} height={150} radius={radius.card} />
+              <View style={styles.photoOverlay}>
+                <Txt font="bodyBold" size={12} color={colors.cream}>
+                  {pickingPhoto ? t('uploadingPhoto') : photo ? t('changePhoto') : t('addPhoto')}
+                </Txt>
+              </View>
+            </View>
+          </Touch>
+          <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 7 }}>
+            Your photo will be uploaded and added to your first listing when your plan is active.
+          </Txt>
+          {photoError ? <Txt size={12} color={colors.danger} style={{ marginTop: 6 }}>{photoError}</Txt> : null}
 
           <Slab style={{ marginTop: 13 }}>{t('fieldVerification')}</Slab>
           <Card style={styles.nextStepCard}>
@@ -160,5 +197,9 @@ const styles = StyleSheet.create({
   },
   inputMulti: { minHeight: 58, textAlignVertical: 'top' },
   nextStepCard: { marginTop: 7, paddingHorizontal: 14, paddingVertical: 11 },
+  photoOverlay: {
+    position: 'absolute', bottom: 10, right: 10, backgroundColor: 'rgba(23,33,27,0.78)',
+    borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 7,
+  },
   footer: { paddingHorizontal: 24, paddingBottom: 28, paddingTop: 8 },
 });

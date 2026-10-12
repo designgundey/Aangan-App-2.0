@@ -498,7 +498,6 @@ export const PROVIDER_ROLES = [
   { id: 'driver', emoji: '🚕', kind: 'driver' },
   { id: 'cafe', emoji: '☕', kind: 'shop' },
   { id: 'shop', emoji: '🧶', kind: 'shop' },
-  { id: 'guide', emoji: '🌿', kind: 'guide' },
 ] as const;
 
 export type ProviderRoleId = (typeof PROVIDER_ROLES)[number]['id'];

@@ -5,6 +5,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
+import { createListing, uploadListingImage } from '@/api/endpoints';
+import { clearOnboardingPhoto, getOnboardingPhoto } from '@/provider/onboardingPhoto';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -62,6 +64,20 @@ export default function ProviderPlan() {
         description: (description as string) || profile.businessName,
         contactPhone: state.user.phone,
       });
+      // Publishing is permitted only after payment settlement, so retain the selected setup
+      // photo until now and make it part of the provider's first real listing.
+      const selectedPhoto = getOnboardingPhoto();
+      if (selectedPhoto) {
+        const image = await uploadListingImage(selectedPhoto.dataUrl, selectedPhoto.filename);
+        await createListing({
+          title: profile.businessName,
+          type: profile.role,
+          description: (description as string) || profile.businessName,
+          location: profile.location,
+          image,
+        });
+        clearOnboardingPhoto();
+      }
       setMode('provider');
       router.replace('/(provider)/dashboard');
     } catch (err) {

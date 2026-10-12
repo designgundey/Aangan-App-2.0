@@ -13,7 +13,6 @@ const ROLE_STRINGS: Record<ProviderRoleId, { title: StringKey; meta: StringKey }
   driver: { title: 'roleDriver', meta: 'roleDriverMeta' },
   cafe: { title: 'roleCafe', meta: 'roleCafeMeta' },
   shop: { title: 'roleShop', meta: 'roleShopMeta' },
-  guide: { title: 'roleGuide', meta: 'roleGuideMeta' },
 };
 
 /** P1 · JOIN AS A PROVIDER — PICK YOUR BUSINESS */
@@ -26,7 +25,8 @@ export default function ProviderJoin() {
   const next = () => {
     setProvider({
       role,
-      businessName: state.provider?.businessName ?? defaultName(role),
+      // Start with the real account name, never a fabricated demo business name.
+      businessName: state.provider?.businessName ?? state.user.name.trim(),
       location: state.provider?.location ?? 'Lebong Cart Rd, Darjeeling',
       upi: state.provider?.upi ?? 'norbu@oksbi',
       planActive: state.provider?.planActive ?? false,
@@ -89,7 +89,7 @@ export default function ProviderJoin() {
   );
 }
 
-function defaultName(role: ProviderRoleId): string {
+function defaultName(role: ProviderRoleId | 'guide'): string {
   switch (role) {
     case 'homestay':
       return "Norbu's Heritage Homestay";
