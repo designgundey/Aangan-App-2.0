@@ -281,7 +281,9 @@ function HostSide() {
   const registered = provider.planActive && !suspended;
   // A registered host whose year has ended: the server hides their listings until they renew.
   const lapsed = registered && provider.planLive === false;
-  const live = registered && !lapsed;
+  // Paid up but not yet verified by an admin: the server keeps the listings private.
+  const awaitingApproval = registered && !lapsed && provider.approvalPending === true;
+  const live = registered && !lapsed && !awaitingApproval;
   const until = provider.planExpiresAt ? formatPassExpiry(provider.planExpiresAt) : null;
 
   const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
@@ -294,7 +296,9 @@ function HostSide() {
 
   const badge = live
     ? t('passBadgeActive')
-    : lapsed
+    : awaitingApproval
+      ? t('approvalPendingBadge')
+      : lapsed
       ? t('hostPlanBadgeLapsed')
       : suspended
         ? t('hostPlanBadgeSuspended')
@@ -303,14 +307,18 @@ function HostSide() {
     ? until
       ? t('hostPlanLiveTitle', { date: until })
       : t('hostPlanActiveTitle')
-    : lapsed
-      ? t('hostPlanLapsedTitle')
-      : t('hostPlanPendingTitle');
+    : awaitingApproval
+      ? t('approvalPendingTitle')
+      : lapsed
+        ? t('hostPlanLapsedTitle')
+        : t('hostPlanPendingTitle');
   const body = live
     ? t('hostPlanRenewBody')
-    : lapsed
-      ? t('hostPlanLapsedBody')
-      : t('hostPlanPendingBody');
+    : awaitingApproval
+      ? t('approvalPendingBody')
+      : lapsed
+        ? t('hostPlanLapsedBody')
+        : t('hostPlanPendingBody');
 
   return (
     <>

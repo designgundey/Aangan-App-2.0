@@ -103,6 +103,8 @@ export default function ProviderListing() {
             </View>
             {provider?.status === 'active' && provider?.kycStatus === 'verified' ? (
               <Badge label={t('verified')} />
+            ) : provider?.approvalPending ? (
+              <Badge label={t('approvalPendingBadge')} />
             ) : null}
           </View>
 

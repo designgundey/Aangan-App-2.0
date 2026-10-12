@@ -126,6 +126,11 @@ export type ProviderProfile = {
   status?: string;
   /** Where the KYC checklist stands. The app shows it; uploading is still web-only. */
   kycStatus?: string;
+  /**
+   * Paid up but waiting on an admin to verify the KYC documents. The server keeps the listings
+   * out of the public feed and refuses bookings meanwhile; the app only reflects it.
+   */
+  approvalPending?: boolean;
 };
 
 export type User = {
@@ -1097,6 +1102,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         planLive: dto.plan_active ?? dto.status === 'active',
         status: dto.status,
         kycStatus: dto.kyc_status,
+        approvalPending: dto.approval_pending === true,
       },
     });
   }, []);

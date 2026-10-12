@@ -57,7 +57,7 @@ function HomestayDashboard() {
           <View style={styles.liveChip}>
             <View style={styles.liveDot} />
             <Txt font="bodyBold" size={11} color={colors.green}>
-              {t('live')}
+              {state.provider?.approvalPending ? t('approvalPendingBadge') : t('live')}
             </Txt>
           </View>
         </View>
@@ -148,7 +148,7 @@ function DriverDashboard() {
           <View style={styles.liveChip}>
             <View style={styles.liveDot} />
             <Txt font="bodyBold" size={11} color={colors.green}>
-              {t('live')}
+              {state.provider?.approvalPending ? t('approvalPendingBadge') : t('live')}
             </Txt>
           </View>
         </View>
