@@ -111,7 +111,13 @@ async function persona(name, fn, ctx) {
   }
 
   const run = runId();
-  const ctx = { run, seq: Number(run.slice(-3)), storage: { ok: true } };
+  const ctx = {
+    run,
+    seq: Number(run.slice(-3)),
+    storage: { ok: true },
+    // Needed to approve new hosts, who stay hidden from travellers until an admin verifies them.
+    adminPassword: process.env.E2E_ADMIN_PASSWORD || '',
+  };
 
   console.log(`\n${C.b}1 Darjeeling · end-to-end${C.x}`);
   console.log(`${C.d}${BASE} · run ${run}${C.x}`);

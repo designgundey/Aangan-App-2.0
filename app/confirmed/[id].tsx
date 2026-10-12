@@ -74,7 +74,7 @@ export default function Confirmed() {
           label={
             cancelled
               ? t('statusCancelled')
-              : booking.confirmedAt === booking.createdAt
+              : booking.confirmedAt != null && booking.confirmedAt - booking.createdAt < 60_000
                 ? `${t('instantlyConfirmed')} ⚡`
                 : `${t('confirmedIn')} ${minutes} ${t('minutes')} ⚡`
           }

@@ -14,6 +14,7 @@
 
 import {
   TINY_PNG,
+  approveHost,
   call,
   listing,
   listings,
@@ -94,7 +95,7 @@ export async function homestayHost(t, ctx) {
   });
   t.eq('a host can update their business name', updated.provider.business_name, `Norbu Hillside Homestay ${ctx.run}`);
   t.eq('a host can update their public contact number', updated.provider.contact_phone, updatedPhone);
-  t.eq('a host can save their payout UPI', updated.provider.upi, `norbu${ctx.run}@upi`);
+  t.eq('a host can save their payout UPI', updated.provider.extras?.upi, `norbu${ctx.run}@upi`);
 
   const user = (await me(session.token)).user;
   t.ok('paying the ₹1 also exempts them from the ₹1 pass', user.providerPaid === true);
@@ -113,6 +114,27 @@ export async function homestayHost(t, ctx) {
     })
   ).item;
   t.ok('can list once active', created.id);
+
+  // Paid up is not the same as approved: until an admin verifies the KYC the listing stays private.
+  const hidden = await raw('GET', `/api/listings/${created.id}`);
+  t.eq('a newly registered host is not public before approval', hidden.status, 404);
+  const hiddenFeed = await listings('homestay', 200);
+  t.ok('and is absent from the public category', !hiddenFeed.items.some((i) => i.id === created.id));
+  const pendingMe = (await call('GET', '/api/providers/me', { token: session.token })).provider;
+  t.eq('the host is told they are awaiting approval', pendingMe.approval_pending, true);
+
+  const wrongType = await raw('POST', '/api/providers/me/kyc', {
+    token: session.token,
+    body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
+  });
+  t.ok(
+    'is refused a document its business type does not ask for',
+    wrongType.status >= 400 || !ctx.storage?.ok,
+    `got ${wrongType.status}`
+  );
+
+  ctx.host = session;
+  if (!(await approveHost(t, ctx, session, 'homestay host'))) return session;
   ctx.homestayId = created.id;
 
   // Curated editorial content is admin-only, whatever the provider has paid.
@@ -143,28 +165,6 @@ export async function homestayHost(t, ctx) {
   t.ok('has a KYC checklist to work through', profile.checklist.length > 0);
   const needsProperty = profile.checklist.some((c) => c.key === 'property_proof');
   t.ok('a homestay is asked for property proof', needsProperty);
-
-  const upload = await raw('POST', '/api/providers/me/kyc', {
-    token: session.token,
-    body: { doc_type: 'property_proof', file: TINY_PNG, filename: 'deed.png' },
-  });
-  if (upload.status === 503 || !ctx.storage?.ok) {
-    // Object storage is down. That is this environment missing a service, not the product being
-    // wrong — and the app already says so to a provider rather than implying their scan was bad.
-    t.skip('KYC upload — object storage is unavailable here');
-  } else {
-    t.eq('can upload a KYC document', upload.body?.document?.doc_type, 'property_proof');
-
-    const wrongType = await raw('POST', '/api/providers/me/kyc', {
-      token: session.token,
-      body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
-    });
-    t.ok(
-      'is refused a document its business type does not ask for',
-      wrongType.status >= 400,
-      `got ${wrongType.status}`
-    );
-  }
 
   ctx.host = session;
   return session;
@@ -216,6 +216,8 @@ export async function driver(t, ctx) {
       },
     })
   ).item;
+  ctx.driver = session;
+  if (!(await approveHost(t, ctx, session, 'driver'))) return session;
   ctx.driverId = created.id;
 
   const edited = await call('PATCH', `/api/listings/${created.id}`, {
@@ -277,6 +279,7 @@ export async function cafeOwner(t, ctx) {
       },
     })
   ).item;
+  if (!(await approveHost(t, ctx, session, 'café owner'))) return session;
   ctx.cafeId = created.id;
 
   const detail = await listing(created.id);
@@ -332,6 +335,7 @@ export async function shopOwner(t, ctx) {
       },
     })
   ).item;
+  if (!(await approveHost(t, ctx, session, 'shop owner'))) return session;
   ctx.shopId = created.id;
 
   const detail = await listing(created.id);

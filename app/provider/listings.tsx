@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { PencilSimple, Trash } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
@@ -121,7 +122,7 @@ export default function ProviderListings() {
                 onPress={() => router.push(`/provider/listing-editor?id=${l.id}`)}
                 style={styles.iconBtn}
               >
-                <Txt size={14}>✎</Txt>
+                <PencilSimple size={16} color={colors.text} />
               </Touch>
               <Touch
                 accessibilityRole="button"
@@ -133,9 +134,7 @@ export default function ProviderListings() {
                 {busyId === l.id ? (
                   <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
-                  <Txt size={14} color={colors.danger}>
-                    🗑
-                  </Txt>
+                  <Trash size={16} color={colors.danger} />
                 )}
               </Touch>
             </View>

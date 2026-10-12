@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -40,6 +40,8 @@ export default function ProviderSetup() {
   const [upi, setUpi] = useState(provider?.upi ?? '');
   // Required by POST /api/providers/onboard, and the first thing a guest reads about a place.
   const [description, setDescription] = useState('');
+  // Without one the first listing goes live at ₹0, and a guest could book it.
+  const [price, setPrice] = useState('');
   const [photo, setPhoto] = useState('');
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -66,13 +68,21 @@ export default function ProviderSetup() {
       location: location.trim(),
       upi: upi.trim(),
     });
-    router.push(`/provider/plan?description=${encodeURIComponent(description.trim())}`);
+    router.push(
+      `/provider/plan?description=${encodeURIComponent(description.trim())}&price=${Number(price)}`
+    );
   };
+
+  // Reached without choosing a business type first (a restored or deep-linked screen): there is
+  // no draft to save into, so send them back to pick one rather than leave Save doing nothing.
+  if (!state.hydrated) return null;
+  if (!provider) return <Redirect href="/provider/join" />;
 
   const valid =
     name.trim().length > 1 &&
     location.trim().length > 1 &&
     description.trim().length > 9 &&
+    Number(price) > 0 &&
     upi.includes('@');
 
   return (
@@ -104,10 +114,17 @@ export default function ProviderSetup() {
             multiline
           />
 
+          <Field
+            label={t('fieldStartingPrice')}
+            value={price}
+            onChange={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
+            keyboard="numeric"
+          />
+
           <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
           <Touch accessibilityRole="button" accessibilityLabel={t('addPhoto')} onPress={choosePhoto} disabled={pickingPhoto}>
             <View>
-              <Photo uri={photo} label={t('addPhoto')} height={150} radius={radius.card} />
+              <Photo uri={photo} height={150} radius={radius.card} />
               <View style={styles.photoOverlay}>
                 <Txt font="bodyBold" size={12} color={colors.cream}>
                   {pickingPhoto ? t('uploadingPhoto') : photo ? t('changePhoto') : t('addPhoto')}
@@ -116,7 +133,7 @@ export default function ProviderSetup() {
             </View>
           </Touch>
           <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 7 }}>
-            Your photo will be uploaded and added to your first listing when your plan is active.
+            {t('setupPhotoNote')}
           </Txt>
           {photoError ? <Txt size={12} color={colors.danger} style={{ marginTop: 6 }}>{photoError}</Txt> : null}
 
@@ -154,7 +171,7 @@ function Field({
   value: string;
   onChange: (v: string) => void;
   trailing?: string;
-  keyboard?: 'default' | 'email-address';
+  keyboard?: 'default' | 'email-address' | 'numeric';
   multiline?: boolean;
 }) {
   return (

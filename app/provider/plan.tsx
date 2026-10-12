@@ -15,7 +15,7 @@ export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
-  const { description } = useLocalSearchParams<{ description?: string }>();
+  const { description, price } = useLocalSearchParams<{ description?: string; price?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,6 +63,7 @@ export default function ProviderPlan() {
         upi: profile.upi,
         description: (description as string) || profile.businessName,
         contactPhone: state.user.phone,
+        priceFrom: Number(price) > 0 ? Number(price) : undefined,
       });
       // Publishing is permitted only after payment settlement, so retain the selected setup
       // photo until now and make it part of the provider's first real listing.
@@ -74,6 +75,7 @@ export default function ProviderPlan() {
           type: profile.role,
           description: (description as string) || profile.businessName,
           location: profile.location,
+          price: Number(price) > 0 ? Number(price) : undefined,
           image,
         });
         clearOnboardingPhoto();

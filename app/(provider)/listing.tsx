@@ -15,6 +15,7 @@ import {
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
+import { kycStateLabel } from '@/lib/kycLabels';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -60,7 +61,7 @@ export default function ProviderListing() {
     {
       key: 'verification',
       label: t('fieldVerification'),
-      value: `${provider?.kycStatus ?? t('kycStatusPending')} ›`,
+      value: `${kycStateLabel(t, provider?.kycStatus)} ›`,
       route: '/provider/kyc',
     },
     {

@@ -111,6 +111,8 @@ export default function StayDetail() {
   // something the platform will collect — it is settled with the host directly.
   const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
+  // A host who has not set a price yet. Booking it would reserve nights at ₹0.
+  const unpriced = stay.pricePerNight <= 0;
   const goBook = () => router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
 
   const amenityRows = AMENITIES.filter((a) => stay.amenities.includes(a.id));
@@ -352,13 +354,24 @@ export default function StayDetail() {
 
       <View style={styles.footer}>
         <View style={{ flex: 1 }}>
-          <Txt font="displayBlack" size={19}>
-            {inr(stay.pricePerNight)}
-            <Txt size={11} color={colors.textFaint}>
-              {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+          {unpriced ? (
+            <>
+              <Txt font="displayBlack" size={16}>
+                {t('noPriceSet')}
+              </Txt>
+              <Txt size={10.5} color={colors.textFaint}>
+                {t('askHostPrice')}
+              </Txt>
+            </>
+          ) : (
+            <Txt font="displayBlack" size={19}>
+              {inr(stay.pricePerNight)}
+              <Txt size={11} color={colors.textFaint}>
+                {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+              </Txt>
             </Txt>
-          </Txt>
-          {datesTaken ? (
+          )}
+          {unpriced ? null : datesTaken ? (
             <Txt font="bodyBold" size={10.5} color={colors.danger}>
               {t('datesTakenShort')}
             </Txt>
@@ -368,7 +381,7 @@ export default function StayDetail() {
             </Txt>
           )}
         </View>
-        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} />
+        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} disabled={unpriced} />
       </View>
     </Screen>
   );

@@ -27,8 +27,10 @@ export default function ProviderJoin() {
       role,
       // Start with the real account name, never a fabricated demo business name.
       businessName: state.provider?.businessName ?? state.user.name.trim(),
-      location: state.provider?.location ?? 'Lebong Cart Rd, Darjeeling',
-      upi: state.provider?.upi ?? 'norbu@oksbi',
+      // Left empty rather than pre-filled: a made-up UPI id would pass the setup check and send
+      // someone else's payouts there, and a made-up street is a wrong address nobody asked for.
+      location: state.provider?.location ?? '',
+      upi: state.provider?.upi ?? '',
       planActive: state.provider?.planActive ?? false,
     });
     router.push('/provider/setup');
@@ -87,21 +89,6 @@ export default function ProviderJoin() {
       </View>
     </Screen>
   );
-}
-
-function defaultName(role: ProviderRoleId | 'guide'): string {
-  switch (role) {
-    case 'homestay':
-      return "Norbu's Heritage Homestay";
-    case 'driver':
-      return 'Suraj Rai · Bolero';
-    case 'cafe':
-      return 'Himalayan Java, Chowrasta';
-    case 'shop':
-      return 'Tenzing Handlooms';
-    case 'guide':
-      return 'Dawa · Nature walks';
-  }
 }
 
 const styles = StyleSheet.create({

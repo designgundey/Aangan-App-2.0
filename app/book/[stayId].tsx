@@ -89,6 +89,12 @@ export default function BookScreen() {
     return `/book/${params.stayId}${suffix ? `?${suffix}` : ''}`;
   }, [params]);
 
+  // Declared before the early return below: a hook that only runs once the stay has loaded makes
+  // the second render call more hooks than the first, which React treats as a crash.
+  const selectedVoucher = useMemo(() => {
+    return state.vouchers.find((v) => v.id === selectedVoucherId);
+  }, [state.vouchers, selectedVoucherId]);
+
   if (!stay) {
     return (
       <Screen>
@@ -116,10 +122,6 @@ export default function BookScreen() {
   const hostTotal = isDriver
     ? stay.pricePerNight
     : stay.pricePerNight * Math.max(1, nights) * query.rooms;
-
-  const selectedVoucher = useMemo(() => {
-    return state.vouchers.find((v) => v.id === selectedVoucherId);
-  }, [state.vouchers, selectedVoucherId]);
 
   const discountAmount = selectedVoucher ? (hostTotal * selectedVoucher.discountPercentage) / 100 : 0;
   const finalTotal = hostTotal - discountAmount;

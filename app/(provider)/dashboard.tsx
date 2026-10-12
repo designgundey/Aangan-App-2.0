@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Body, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
+import { ApprovalNotice, Body, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
 import { hostWeek, weekLabel } from '@/lib/hostCalendar';
 import { formatPassExpiry } from '@/api/support';
 import { useI18n } from '@/i18n';
@@ -26,6 +26,9 @@ export default function ProviderDashboard() {
     if (usingApi && state.signedIn) void syncProviderInbox().catch(() => {});
   }, [usingApi, state.signedIn, syncProviderInbox]);
 
+  // Saved state is read asynchronously. Redirecting before it lands sent a registered host to
+  // "What do you run?" on every cold start, because the provider is still empty on first render.
+  if (!state.hydrated) return null;
   if (!provider?.planActive) return <Redirect href="/provider/join" />;
 
   if (provider.role === 'driver') return <DriverDashboard />;
@@ -39,7 +42,7 @@ function HomestayDashboard() {
   const { t } = useI18n();
   const { state, pendingRequests } = useStore();
   const stats = state.providerStats;
-  const firstName = state.provider?.businessName.split(/['’ ]/)[0] ?? 'Norbu';
+  const firstName = state.provider?.businessName.split(/['’ ]/)[0] ?? '';
   const week = useMemo(() => hostWeek(state.providerRequests), [state.providerRequests]);
 
   return (
@@ -55,12 +58,15 @@ function HomestayDashboard() {
             </Txt>
           </View>
           <View style={styles.liveChip}>
-            <View style={styles.liveDot} />
+            <View style={[styles.liveDot, state.provider?.approvalPending && styles.pendingDot]} />
             <Txt font="bodyBold" size={11} color={colors.green}>
               {state.provider?.approvalPending ? t('approvalPendingBadge') : t('live')}
             </Txt>
           </View>
         </View>
+
+        <ApprovalNotice />
+
 
         <View style={styles.statRow}>
           <DarkStat value={String(pendingRequests.length)} label={t('newRequests')} />
@@ -146,12 +152,15 @@ function DriverDashboard() {
             </Txt>
           </View>
           <View style={styles.liveChip}>
-            <View style={styles.liveDot} />
+            <View style={[styles.liveDot, state.provider?.approvalPending && styles.pendingDot]} />
             <Txt font="bodyBold" size={11} color={colors.green}>
               {state.provider?.approvalPending ? t('approvalPendingBadge') : t('live')}
             </Txt>
           </View>
         </View>
+
+        <ApprovalNotice />
+
 
         <View style={styles.statRow}>
           <DarkStat value={String(pendingRequests.length)} label={t('newRequests')} />
@@ -235,6 +244,9 @@ function ShopDashboard() {
         <Txt font="displayBlack" size={22} style={{ letterSpacing: -0.5 }}>
           {t('shopPerformance')}
         </Txt>
+
+        <ApprovalNotice />
+
 
         <View style={styles.statRow}>
           <DarkStat value={rating} label={`${stats?.review_count ?? 0} ${t('reviews')}`} />
@@ -323,6 +335,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green },
+  pendingDot: { backgroundColor: colors.gold },
   toggleChip: {
     flexDirection: 'row',
     alignItems: 'center',

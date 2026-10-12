@@ -25,6 +25,7 @@ export {
   Tag,
   Touch,
 } from './ui';
+export { ApprovalNotice } from './ApprovalNotice';
 export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';

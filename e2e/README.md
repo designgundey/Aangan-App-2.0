@@ -8,6 +8,16 @@ E2E_BASE_URL=http://localhost:8000 npm run e2e
 
 Exits non-zero if anything fails, so it works as a CI gate.
 
+New hosts are not public until an admin verifies their KYC, so the host personas approve themselves
+through the admin API. Give the run the admin password of the stack under test:
+
+```sh
+E2E_ADMIN_PASSWORD=... E2E_BASE_URL=http://localhost:8000 npm run e2e
+```
+
+Without it, or without object storage to upload documents to, that step reports as **skipped** and
+the personas that need a public listing stop there.
+
 ## What it covers
 
 The order is the point. The providers run first and publish the inventory; the traveller then
