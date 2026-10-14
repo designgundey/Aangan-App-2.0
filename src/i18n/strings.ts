@@ -582,6 +582,12 @@ const en = {
   verifyNote48:
     "Our local team checks every new listing and will call you from a Darjeeling number.",
   saveContinue: 'Save & continue',
+  setupMissingPrefix: 'Please complete:',
+  setupMissingName: 'business name',
+  setupMissingLocation: 'location',
+  setupMissingDescription: 'description (at least 10 characters)',
+  setupMissingPrice: 'starting price',
+  setupMissingUpi: 'a valid UPI ID (like name@bank)',
 
   planTag: 'LAUNCH OFFER · ₹1 FIRST YEAR',
   planTitle: 'Get your homestay, taxi or shop on 1 Darjeeling',

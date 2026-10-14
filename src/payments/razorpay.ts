@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
 import type { OrderResponse } from '@/api/endpoints';
 import type { RazorpaySuccess } from 'react-native-razorpay';
@@ -41,10 +41,16 @@ export class CheckoutUnavailable extends Error {
  */
 export function isCheckoutAvailable(): boolean {
   if (Platform.OS === 'web') return false;
-  // The new architecture registers native modules through TurboModuleRegistry rather than
-  // NativeModules, so both are checked before concluding the SDK is absent.
-  const turbo = (globalThis as { TurboModuleRegistry?: unknown }).TurboModuleRegistry;
-  return NativeModules.RNRazorpayCheckout != null || turbo != null;
+  // This app runs on the new architecture, where the SDK registers as a TurboModule. The old
+  // check looked for a `TurboModuleRegistry` *global* — which does not exist (it is an import) —
+  // so it only ever passed by accident. Ask the registry for the module itself instead, and fall
+  // back to the legacy bridge for old-architecture builds.
+  try {
+    if (TurboModuleRegistry.get('RNRazorpayCheckout') != null) return true;
+  } catch {
+    // get() can throw when the registry is unavailable; the legacy lookup below still applies.
+  }
+  return NativeModules.RNRazorpayCheckout != null;
 }
 
 export type CheckoutPrefill = {

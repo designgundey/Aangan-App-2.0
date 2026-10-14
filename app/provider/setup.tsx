@@ -19,8 +19,10 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n/strings';
 import { useStore } from '@/state/store';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { setOnboardingPhoto } from '@/provider/onboardingPhoto';
@@ -45,6 +47,16 @@ export default function ProviderSetup() {
   const [photo, setPhoto] = useState('');
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const toast = useToast();
+
+  const missing: StringKey[] = [];
+  if (name.trim().length <= 1) missing.push('setupMissingName');
+  if (location.trim().length <= 1) missing.push('setupMissingLocation');
+  if (description.trim().length <= 9) missing.push('setupMissingDescription');
+  if (!(Number(price) > 0)) missing.push('setupMissingPrice');
+  if (!upi.includes('@')) missing.push('setupMissingUpi');
+  const err = (k: StringKey) => showErrors && missing.includes(k);
 
   const choosePhoto = async () => {
     setPhotoError(null);
@@ -62,6 +74,11 @@ export default function ProviderSetup() {
 
   const next = () => {
     if (!provider) return;
+    if (missing.length > 0) {
+      setShowErrors(true);
+      toast.error(`${t('setupMissingPrefix')} ${missing.map((k) => t(k)).join(', ')}`);
+      return;
+    }
     setProvider({
       ...provider,
       businessName: name.trim(),
@@ -78,12 +95,6 @@ export default function ProviderSetup() {
   if (!state.hydrated) return null;
   if (!provider) return <Redirect href="/provider/join" />;
 
-  const valid =
-    name.trim().length > 1 &&
-    location.trim().length > 1 &&
-    description.trim().length > 9 &&
-    Number(price) > 0 &&
-    upi.includes('@');
 
   return (
     <Screen>
@@ -105,13 +116,14 @@ export default function ProviderSetup() {
             <ProgressBar value={0.66} />
           </View>
 
-          <Field label={t('fieldBusinessName')} value={name} onChange={setName} />
-          <Field label={t('fieldLocation')} value={location} onChange={setLocation} trailing="📍" />
+          <Field label={t('fieldBusinessName')} value={name} onChange={setName} invalid={err('setupMissingName')} />
+          <Field label={t('fieldLocation')} value={location} onChange={setLocation} trailing="📍" invalid={err('setupMissingLocation')} />
           <Field
             label={t('fieldDescription')}
             value={description}
             onChange={setDescription}
             multiline
+            invalid={err('setupMissingDescription')}
           />
 
           <Field
@@ -119,6 +131,7 @@ export default function ProviderSetup() {
             value={price}
             onChange={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
             keyboard="numeric"
+            invalid={err('setupMissingPrice')}
           />
 
           <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
@@ -144,7 +157,7 @@ export default function ProviderSetup() {
             </Txt>
           </Card>
 
-          <Field label={t('fieldUpi')} value={upi} onChange={setUpi} keyboard="email-address" />
+          <Field label={t('fieldUpi')} value={upi} onChange={setUpi} keyboard="email-address" invalid={err('setupMissingUpi')} />
 
           <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
             {t('verifyNote48')}
@@ -152,7 +165,7 @@ export default function ProviderSetup() {
         </ScrollView>
 
         <View style={styles.footer}>
-          <PrimaryButton label={`${t('saveContinue')} →`} onPress={next} disabled={!valid} />
+          <PrimaryButton label={`${t('saveContinue')} →`} onPress={next} />
         </View>
       </KeyboardAvoidingView>
     </Screen>
@@ -166,6 +179,7 @@ function Field({
   trailing,
   keyboard,
   multiline,
+  invalid,
 }: {
   label: string;
   value: string;
@@ -173,9 +187,10 @@ function Field({
   trailing?: string;
   keyboard?: 'default' | 'email-address' | 'numeric';
   multiline?: boolean;
+  invalid?: boolean;
 }) {
   return (
-    <Card style={styles.field}>
+    <Card style={[styles.field, invalid && styles.fieldInvalid]}>
       <View style={{ flex: 1 }}>
         <Slab size={10}>{label}</Slab>
         <TextInput
@@ -212,6 +227,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
     padding: 0,
   },
+  fieldInvalid: { borderColor: colors.danger, borderWidth: 1.5 },
   inputMulti: { minHeight: 58, textAlignVertical: 'top' },
   nextStepCard: { marginTop: 7, paddingHorizontal: 14, paddingVertical: 11 },
   photoOverlay: {
