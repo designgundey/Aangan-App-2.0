@@ -1138,10 +1138,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (dto.status !== 'active') {
-        await apiEndpoints.payProviderRegistration(dto.id, {
-          name: input.businessName,
-          contact: input.contactPhone,
-        });
+        try {
+          await apiEndpoints.payProviderRegistration(dto.id, {
+            name: input.businessName,
+            contact: input.contactPhone,
+          });
+        } catch (err) {
+          // The sheet succeeded but /verify was lost. The webhook settles the order on its own,
+          // so wait for the host to turn active instead of reporting a failure that would invite
+          // a second payment.
+          if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
+          let active = false;
+          for (let i = 0; i < 8 && !active; i += 1) {
+            await new Promise((r) => setTimeout(r, 2000));
+            try {
+              active = (await apiEndpoints.myProvider())?.status === 'active';
+            } catch {
+              // Still offline; keep waiting.
+            }
+          }
+          if (!active) {
+            throw new Error(
+              'Your payment went through but we could not confirm it yet. Do not pay again — ' +
+                'reopen the app in a minute and your plan will be active.'
+            );
+          }
+        }
       }
       // Read both back: the provider row for its new status, and the user row because paying
       // the registration also sets providerPaid, which is what exempts the support fee.

@@ -260,6 +260,18 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 };
 
 /**
+ * The Razorpay sheet reported success but /payments/verify did not answer cleanly. The payment
+ * is probably fine and the webhook will settle it, so callers should check the server's state
+ * rather than invite the payer to pay again.
+ */
+export class PaymentUnconfirmed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PaymentUnconfirmed';
+  }
+}
+
+/**
  * Takes a fixed-price flow all the way to settled, against either kind of server.
  *
  * A mock server settles through /payments/mock/complete. A real one returns a live gateway order,
@@ -283,13 +295,19 @@ export async function payFixedFlow(
   }
 
   const result = await openCheckout(order, FLOW_DESCRIPTION[flow], prefill);
-  await verifyPayment({
-    razorpay_order_id: result.razorpay_order_id,
-    razorpay_payment_id: result.razorpay_payment_id,
-    razorpay_signature: result.razorpay_signature,
-    flow,
-    reference_id: referenceId,
-  });
+  try {
+    await verifyPayment({
+      razorpay_order_id: result.razorpay_order_id,
+      razorpay_payment_id: result.razorpay_payment_id,
+      razorpay_signature: result.razorpay_signature,
+      flow,
+      reference_id: referenceId,
+    });
+  } catch (err) {
+    // The money has already moved. A dropped connection here does not mean the payment failed:
+    // Razorpay's webhook settles the same order server-side a moment later.
+    throw new PaymentUnconfirmed((err as Error).message);
+  }
 }
 
 /**

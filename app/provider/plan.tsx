@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
-import { createListing, uploadListingImage } from '@/api/endpoints';
+import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
 import { clearOnboardingPhoto, getOnboardingPhoto } from '@/provider/onboardingPhoto';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -70,14 +70,21 @@ export default function ProviderPlan() {
       const selectedPhoto = getOnboardingPhoto();
       if (selectedPhoto) {
         const image = await uploadListingImage(selectedPhoto.dataUrl, selectedPhoto.filename);
-        await createListing({
-          title: profile.businessName,
-          type: profile.role,
-          description: (description as string) || profile.businessName,
-          location: profile.location,
-          price: Number(price) > 0 ? Number(price) : undefined,
-          image,
-        });
+        // Settling the payment already published a listing from the profile, so put the photo on
+        // that one. Creating another would leave the host with a duplicate and a photo-less twin.
+        const existing = (await providerBookings()).listings?.[0];
+        if (existing?.id) {
+          await updateListing(existing.id, { image });
+        } else {
+          await createListing({
+            title: profile.businessName,
+            type: profile.role,
+            description: (description as string) || profile.businessName,
+            location: profile.location,
+            price: Number(price) > 0 ? Number(price) : undefined,
+            image,
+          });
+        }
         clearOnboardingPhoto();
       }
       setMode('provider');
