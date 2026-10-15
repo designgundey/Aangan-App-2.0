@@ -5,10 +5,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Screen, SecondaryButton, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, gutter, radius } from '@/theme';
 
 /** 09 · BOOKING REQUEST SENT — waits for the provider to confirm. */
 export default function RequestSent() {
+  const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -138,7 +140,7 @@ export default function RequestSent() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
         <SecondaryButton
           label={t('cancelRequest')}
           style={{ flex: 1 }}

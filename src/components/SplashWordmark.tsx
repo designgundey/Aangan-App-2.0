@@ -1,21 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
-import { WORDMARK_PATHS, WORDMARK_PATH_LENGTHS, WORDMARK_VIEWBOX } from './splashWordmarkPaths';
+import { Wordmark } from './Wordmark';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+/** Width / height of the wordmark artwork, the same one the hero uses. */
+const RATIO = 1109 / 268;
 
 /** The site's timing: `wordmark-reveal` and `wordmark-trace`, both 1.8s ease-out. */
 export const SPLASH_DRAW_MS = 1800;
 
 /**
- * The website's loading animation (frontend/index.html, #app-splash), redrawn natively.
- *
- * Two things happen together, exactly as on the site:
- *   - reveal: the wordmark is uncovered from left to right, like a pen moving across the page
- *     (the site's `clip-path: inset(0 100% 0 0)` → `inset(0)`); here a clipping view widens;
- *   - trace: a stroke runs along the outline as it appears (`stroke-dashoffset` 1 → 0).
+ * The loading animation: the current "aangan" wordmark (the one in the hero, `Wordmark`) is
+ * uncovered from left to right, like a pen moving across the page, by a clipping view that widens.
  *
  * With reduce-motion on, the finished wordmark is shown at once, as the site's
  * `prefers-reduced-motion` rule does.
@@ -37,7 +33,7 @@ export function SplashWordmark({
   /** Called once the drawing has finished (immediately with reduce-motion on). */
   onDrawn?: () => void;
 }) {
-  const height = (width * WORDMARK_VIEWBOX.height) / WORDMARK_VIEWBOX.width;
+  const height = width / RATIO;
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -52,7 +48,7 @@ export function SplashWordmark({
           onDrawn?.();
           return;
         }
-        // Width and stroke offset are layout/SVG props, which the native driver cannot animate.
+        // Width is a layout prop, which the native driver cannot animate.
         Animated.timing(progress, {
           toValue: 1,
           duration: SPLASH_DRAW_MS,
@@ -75,27 +71,10 @@ export function SplashWordmark({
   return (
     <View style={{ width, height }} accessibilityRole="image" accessibilityLabel="aangan">
       <Animated.View style={{ width: revealWidth, height, overflow: 'hidden' }}>
-        <Svg
-          width={width}
-          height={height}
-          viewBox={`0 0 ${WORDMARK_VIEWBOX.width} ${WORDMARK_VIEWBOX.height}`}
-          fill="none"
-        >
-          {WORDMARK_PATHS.map((d, i) => {
-            const length = WORDMARK_PATH_LENGTHS[i];
-            return (
-              <AnimatedPath
-                key={i}
-                d={d}
-                fill={color}
-                stroke={color}
-                strokeWidth={2}
-                strokeDasharray={[length, length]}
-                strokeDashoffset={progress.interpolate({ inputRange: [0, 1], outputRange: [length, 0] })}
-              />
-            );
-          })}
-        </Svg>
+        {/* Fixed full width inside the widening clip, so the art is uncovered, not squeezed. */}
+        <View style={{ width, height }}>
+          <Wordmark height={height} color={color} label="" />
+        </View>
       </Animated.View>
     </View>
   );

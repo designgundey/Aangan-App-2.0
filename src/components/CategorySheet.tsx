@@ -39,7 +39,6 @@ const PHOTOS: Record<string, string> = {
   cafe: `${CLOUDINARY}/v1784111263/keventers_zwibyf.webp`,
   event: `${CLOUDINARY}/v1784112327/losar_omcdmh.webp`,
   biodiversity: 'https://images.unsplash.com/photo-1542880941-1abfea46bba6?w=700&q=70&fit=crop&auto=format',
-  offbeat: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=70&fit=crop&auto=format',
 };
 
 /**
@@ -55,7 +54,6 @@ const TONES: Record<string, { top: string; bottom: string }> = {
   cafe: { top: 'rgba(84,128,86,0.30)', bottom: 'rgba(16,34,20,0.90)' },
   event: { top: 'rgba(66,120,104,0.30)', bottom: 'rgba(12,30,26,0.90)' },
   biodiversity: { top: 'rgba(90,140,80,0.30)', bottom: 'rgba(18,36,20,0.90)' },
-  offbeat: { top: 'rgba(50,110,80,0.30)', bottom: 'rgba(15,30,22,0.92)' },
 };
 
 const PHOTO_BASE = '#2C3A2F';
@@ -200,10 +198,17 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
           onPress={() => open(SPOTS.to)}
           style={styles.hero}
         >
-          <View style={styles.mostVisited}>
-            <Txt font="bodyBold" size={10} color="#FFFFFF" style={{ letterSpacing: 1 }}>
-              {t('catMostVisited')}
-            </Txt>
+          <View style={styles.heroTags}>
+            <View style={styles.mostVisited}>
+              <Txt font="bodyBold" size={10} color="#FFFFFF" style={{ letterSpacing: 1 }}>
+                {t('catMostVisited')}
+              </Txt>
+            </View>
+            <View style={styles.spotOffbeatPill}>
+              <Txt font="bodyBold" size={9} color="#FFFFFF" style={{ letterSpacing: 0.8 }}>
+                OFFBEAT
+              </Txt>
+            </View>
           </View>
           <View style={styles.heroBottom}>
             <View style={{ flex: 1 }}>
@@ -250,41 +255,6 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
             );
           })}
         </View>
-
-        {/* Offbeat & Hidden Gems section */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => open('/category/spot?section=offbeat')}
-          style={({ pressed }) => [styles.offbeatCard, pressed && styles.pressed]}
-        >
-          <Image
-            source={{ uri: PHOTOS.offbeat }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          />
-          <LinearGradient
-            colors={['rgba(20,50,30,0.3)', 'rgba(10,24,16,0.88)']}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.offbeatTop}>
-            <View style={styles.offbeatPill}>
-              <Txt font="bodyBold" size={9.5} color="#FFFFFF" style={{ letterSpacing: 1 }}>
-                OFFBEAT
-              </Txt>
-            </View>
-            <View style={styles.arrowCircle}>
-              <ArrowUpRight size={16} color="#FFFFFF" weight="bold" />
-            </View>
-          </View>
-          <View>
-            <Txt font="displayBlack" size={18} color="#FFFFFF" style={styles.shadow}>
-              Quiet villages off the usual route
-            </Txt>
-            <Txt size={12} color="rgba(255,255,255,0.85)" style={[styles.shadow, { marginTop: 2 }]}>
-              Lamahatta, Takdah, Sittong, Chatakpur and more
-            </Txt>
-          </View>
-        </Pressable>
 
         {/* Browse all */}
         <Pressable
@@ -418,6 +388,7 @@ const styles = StyleSheet.create({
   },
 
   hero: { marginTop: 14, height: 190 },
+  heroTags: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   mostVisited: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(255,255,255,0.22)',
@@ -425,6 +396,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.35)',
     borderRadius: radius.pill,
     paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  spotOffbeatPill: {
+    backgroundColor: 'rgba(29,78,216,0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
     paddingVertical: 4,
   },
   heroBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
@@ -453,37 +432,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.35)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
-  },
-
-  offbeatCard: {
-    marginTop: 14,
-    height: 140,
-    borderRadius: radius.panel,
-    overflow: 'hidden',
-    padding: 14,
-    justifyContent: 'space-between',
-    backgroundColor: PHOTO_BASE,
-  },
-  offbeatTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  offbeatPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  arrowCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 
   browse: {

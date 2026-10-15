@@ -25,8 +25,8 @@ export default function ProviderJoin() {
   const next = () => {
     setProvider({
       role,
-      // Start with the real account name, never a fabricated demo business name.
-      businessName: state.provider?.businessName ?? state.user.name.trim(),
+      // Examples belong in field placeholders, never in a new provider's saved draft.
+      businessName: state.provider?.businessName ?? '',
       // Left empty rather than pre-filled: a made-up UPI id would pass the setup check and send
       // someone else's payouts there, and a made-up street is a wrong address nobody asked for.
       location: state.provider?.location ?? '',
@@ -112,5 +112,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footer: { paddingHorizontal: 24, paddingBottom: 30, paddingTop: 8 },
+  footer: { paddingHorizontal: 24, paddingBottom: 130, paddingTop: 8 },
 });

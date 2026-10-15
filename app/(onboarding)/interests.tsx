@@ -6,12 +6,14 @@ import { Card, PrimaryButton, Screen, Tag, Touch, Txt } from '@/components';
 import { INTERESTS } from '@/data/content';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius } from '@/theme';
 
 const MIN_PICKS = 3;
 
 /** 0C · PICK YOUR VIBE (PERSONALIZATION) */
 export default function InterestsScreen() {
+  const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
   const { state, setInterests, setUser } = useStore();
@@ -77,7 +79,7 @@ export default function InterestsScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
         <Txt size={12.5} color={colors.textMuted}>
           {picked.length} {t('interestsPicked')}
         </Txt>

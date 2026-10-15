@@ -2,7 +2,6 @@ import { Redirect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -22,6 +21,7 @@ import {
   useToast,
 } from '@/components';
 import { useI18n } from '@/i18n';
+import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import type { StringKey } from '@/i18n/strings';
 import { useStore } from '@/state/store';
 import { PickCancelled, pickImage } from '@/media/pick';
@@ -30,6 +30,7 @@ import { colors, radius } from '@/theme';
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
 export default function ProviderSetup() {
+  const keyboardOpen = useKeyboardOpen();
   const router = useRouter();
   const { t } = useI18n();
   const { state, setProvider } = useStore();
@@ -100,10 +101,14 @@ export default function ProviderSetup() {
     <Screen>
       <ScreenHeader />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.titleRow}>
             <Txt font="displayBlack" size={23} style={{ flex: 1, letterSpacing: -0.5 }}>
               {t('setupTitle')}
@@ -116,11 +121,25 @@ export default function ProviderSetup() {
             <ProgressBar value={0.66} />
           </View>
 
-          <Field label={t('fieldBusinessName')} value={name} onChange={setName} invalid={err('setupMissingName')} />
-          <Field label={t('fieldLocation')} value={location} onChange={setLocation} trailing="📍" invalid={err('setupMissingLocation')} />
+          <Field
+            label={t('fieldBusinessName')}
+            value={name}
+            placeholder="e.g. Norbu's Heritage Homestay"
+            onChange={setName}
+            invalid={err('setupMissingName')}
+          />
+          <Field
+            label={t('fieldLocation')}
+            value={location}
+            placeholder="e.g. Lebong Cart Road, Darjeeling"
+            onChange={setLocation}
+            trailing="📍"
+            invalid={err('setupMissingLocation')}
+          />
           <Field
             label={t('fieldDescription')}
             value={description}
+            placeholder="Tell guests what makes your place special"
             onChange={setDescription}
             multiline
             invalid={err('setupMissingDescription')}
@@ -157,14 +176,21 @@ export default function ProviderSetup() {
             </Txt>
           </Card>
 
-          <Field label={t('fieldUpi')} value={upi} onChange={setUpi} keyboard="email-address" invalid={err('setupMissingUpi')} />
+          <Field
+            label={t('fieldUpi')}
+            value={upi}
+            placeholder="e.g. yourname@bank"
+            onChange={setUpi}
+            keyboard="email-address"
+            invalid={err('setupMissingUpi')}
+          />
 
           <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
             {t('verifyNote48')}
           </Txt>
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>
           <PrimaryButton label={`${t('saveContinue')} →`} onPress={next} />
         </View>
       </KeyboardAvoidingView>
@@ -175,6 +201,7 @@ export default function ProviderSetup() {
 function Field({
   label,
   value,
+  placeholder,
   onChange,
   trailing,
   keyboard,
@@ -183,6 +210,7 @@ function Field({
 }: {
   label: string;
   value: string;
+  placeholder?: string;
   onChange: (v: string) => void;
   trailing?: string;
   keyboard?: 'default' | 'email-address' | 'numeric';
@@ -195,6 +223,8 @@ function Field({
         <Slab size={10}>{label}</Slab>
         <TextInput
           value={value}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textFaint}
           onChangeText={onChange}
           accessibilityLabel={label}
           keyboardType={keyboard ?? 'default'}
@@ -234,5 +264,7 @@ const styles = StyleSheet.create({
     position: 'absolute', bottom: 10, right: 10, backgroundColor: 'rgba(23,33,27,0.78)',
     borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 7,
   },
-  footer: { paddingHorizontal: 24, paddingBottom: 28, paddingTop: 8 },
+  footer: { paddingHorizontal: 24, paddingBottom: 70, paddingTop: 8 },
+  // The lift is for the bottom of the screen; with the keyboard up it only hides the field.
+  footerTyping: { paddingBottom: 12 },
 });

@@ -6,10 +6,12 @@ import { PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, formMax, radius } from '@/theme';
 
 /** 08 · TOURIST PASS — ₹1, FOR LIFE */
 export default function PassScreen() {
+  const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
   const { state, buyPass, usingApi } = useStore();
@@ -104,7 +106,7 @@ export default function PassScreen() {
         </Txt>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
         {error ? (
           <Txt size={12.5} lineHeight={18} color={colors.orange} center style={{ marginBottom: 10 }}>
             {error}

@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -176,10 +175,14 @@ export default function ListingEditor() {
     <Screen>
       <ScreenHeader title={editing ? t('editListing') : t('addListing')} />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Touch accessibilityRole="button" onPress={onPickPhoto} disabled={uploading}>
             <View>
               <Photo uri={image} label={t('addPhoto')} height={160} radius={radius.card} />

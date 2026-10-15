@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Compass } from 'phosphor-react-native';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ListingDTO } from '@/api/types';
@@ -67,6 +67,25 @@ export default function HomeScreen() {
   const scrollYRef = useRef(0);
   const feedHeadRef = useRef<View>(null);
   const feedYRef = useRef(0);
+  // Drives the slide-in of the feed when the tab changes.
+  const slideX = useRef(new Animated.Value(0)).current;
+  const slideOpacity = useRef(new Animated.Value(1)).current;
+  const slideDir = useRef(0);
+
+  useLayoutEffect(() => {
+    if (!slideDir.current) return;
+    slideX.setValue(slideDir.current * 56);
+    slideDir.current = 0;
+    Animated.parallel([
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideOpacity, { toValue: 1, duration: 240, useNativeDriver: true }),
+    ]).start();
+  }, [feedType, slideX, slideOpacity]);
 
   // Reset nav-hidden state when this screen mounts
   useEffect(() => { publish(0); }, [publish]);
@@ -198,7 +217,7 @@ export default function HomeScreen() {
         </View>
 
         <View
-          style={styles.section}
+          style={[styles.section, styles.exploreSection]}
           onLayout={(e) => {
             feedYRef.current = e.nativeEvent.layout.y;
           }}
@@ -221,13 +240,23 @@ export default function HomeScreen() {
             tabs={tabs}
             active={feedType}
             onSelect={(key) => {
+              if (key === feedType) return;
+              // New tab to the right of the old one: content enters from the right, and the
+              // reverse for a tab to the left, so the motion matches the pill row's order.
+              const dir = tabs.findIndex((x) => x.key === key) > tabs.findIndex((x) => x.key === feedType) ? 1 : -1;
+              // Hide the old cards now; the slide-in starts once the new ones have rendered
+              // (the effect below), so the motion is of the new tab and not of the old one.
+              slideDir.current = dir;
+              slideOpacity.setValue(0);
               setFeedType(key);
               setFeedPage(0);
             }}
           />
         </View>
 
-        <View style={[styles.section, styles.feed]}>
+        <Animated.View
+          style={[styles.section, styles.feed, { opacity: slideOpacity, transform: [{ translateX: slideX }] }]}
+        >
           {visible.map((item) => (
             <FeedCard key={item.id} item={item} />
           ))}
@@ -243,7 +272,7 @@ export default function HomeScreen() {
               })}
             </Txt>
           ) : null}
-        </View>
+        </Animated.View>
 
         <View style={styles.section}>
           <ProviderBanner />
@@ -256,6 +285,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   page: { paddingTop: 0 },
   section: { paddingHorizontal: gutter, paddingTop: 28 },
+  exploreSection: { paddingTop: 80 },
   tabs: { paddingTop: 16 },
   feedHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   feed: { gap: 20, paddingTop: 20 },

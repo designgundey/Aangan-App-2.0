@@ -2,8 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import {
   ArrowRight,
-  Bookmark,
   Coffee,
+  Heart,
   Leaf,
   MapPin,
   Mountains,
@@ -14,11 +14,12 @@ import {
   Ticket,
   type IconProps,
 } from 'phosphor-react-native';
-import React from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
+import { WEB_BASE } from '@/lib/legal';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
@@ -48,11 +49,27 @@ const CTA: Record<string, { Icon: React.ComponentType<IconProps>; bg: string; la
     spot: { Icon: Mountains, bg: colors.pine, label: 'ctaExplore' },
   };
 
+
 export function FeedCard({ item }: { item: ListingDTO }) {
   const { t } = useI18n();
   const { state, toggleSaved } = useStore();
   const { width } = useLayout();
   const saved = state.savedIds.includes(item.id);
+  const heartScale = useRef(new Animated.Value(1)).current;
+  // The heart's own copy of `saved`, flipped on the press. The store update re-renders every
+  // screen that reads it, so waiting for it made the colour lag the tap; this repaints one card.
+  const [liked, setLiked] = useState(saved);
+  useEffect(() => setLiked(saved), [saved]);
+
+  // Instagram-style pop: jump to full swell on the press itself, then spring back. There is no
+  // ramp-up, so it reads as instant; the save runs after the animation has been handed off.
+  const toggleSave = () => {
+    heartScale.setValue(1.4);
+    Animated.spring(heartScale, { toValue: 1, friction: 4, tension: 200, useNativeDriver: true }).start();
+    setLiked(!liked);
+    // A refused save (signed out, no pass) is reverted by the store; `saved` then resyncs `liked`.
+    requestAnimationFrame(() => void toggleSaved(item.id).catch(() => setLiked(saved)));
+  };
   // The card spans the body's content width; its hero is square.
   const side = Math.max(160, width - gutter * 2);
 
@@ -65,7 +82,10 @@ export function FeedCard({ item }: { item: ListingDTO }) {
   const open = () => router.push(href as never);
 
   const share = () => {
-    void Share.share({ title: item.title, message: `${item.title}\n\n${item.description}` });
+    // Title and link only: WhatsApp builds the image and description card from the link's
+    // Open Graph tags, so repeating the description in the message would print it twice.
+    const link = `${WEB_BASE}/listing/${encodeURIComponent(item.id)}`;
+    void Share.share({ title: item.title, message: `${item.title}\n${link}` });
   };
 
   return (
@@ -147,15 +167,17 @@ export function FeedCard({ item }: { item: ListingDTO }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('save')}
-          accessibilityState={{ selected: saved }}
-          onPress={() => void toggleSaved(item.id)}
+          accessibilityState={{ selected: liked }}
+          onPress={toggleSave}
           style={styles.saveBtn}
         >
-          <Bookmark
-            size={22}
-            color={saved ? colors.pine : colors.ink}
-            weight={saved ? 'fill' : 'regular'}
-          />
+          <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+            <Heart
+              size={22}
+              color={liked ? '#ED4956' : colors.ink}
+              weight={liked ? 'fill' : 'regular'}
+            />
+          </Animated.View>
         </Pressable>
       </View>
 

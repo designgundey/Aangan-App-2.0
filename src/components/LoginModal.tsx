@@ -6,7 +6,6 @@ import {
   BackHandler,
   Easing,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -123,7 +122,7 @@ function LoginDialog({
       </Animated.View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={[styles.center, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}
         pointerEvents="box-none"
       >
