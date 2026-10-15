@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,7 +18,9 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { Ticket } from 'phosphor-react-native';
 import { ApiError } from '@/api/client';
+import { listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
 import {
   formatDateLong,
@@ -51,6 +53,27 @@ export default function BookScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
+  const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
+
+  // Ask the server whether these nights are still free before the guest fills in the form, not
+  // after: the 409 on submit is the last line of defence, not the first. A failed check says
+  // nothing — the booking route still refuses a clash.
+  const stayId = stay?.id;
+  const stayIsDriver = stay?.listingType === 'driver';
+  useEffect(() => {
+    if (!usingApi || !stayId || stayIsDriver || nights <= 0) return;
+    const controller = new AbortController();
+    listingAvailability(stayId, query.checkIn, query.checkOut, controller.signal)
+      .then((ranges) => {
+        if (ranges.length === 0) return;
+        setSubmitError(t('bookDatesGoneBody'));
+        setDatesGone(true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+    // `t` is stable per language; the dates and the stay are what decide whether to re-check.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usingApi, stayId, stayIsDriver, nights, query.checkIn, query.checkOut]);
 
   /**
    * This screen's own path, carried to /pass (and to login) so the guest lands back on the
@@ -66,6 +89,12 @@ export default function BookScreen() {
     const suffix = qs.toString();
     return `/book/${params.stayId}${suffix ? `?${suffix}` : ''}`;
   }, [params]);
+
+  // Declared before the early return below: a hook that only runs once the stay has loaded makes
+  // the second render call more hooks than the first, which React treats as a crash.
+  const selectedVoucher = useMemo(() => {
+    return state.vouchers.find((v) => v.id === selectedVoucherId);
+  }, [state.vouchers, selectedVoucherId]);
 
   if (!stay) {
     return (
@@ -94,6 +123,9 @@ export default function BookScreen() {
   const hostTotal = isDriver
     ? stay.pricePerNight
     : stay.pricePerNight * Math.max(1, nights) * query.rooms;
+
+  const discountAmount = selectedVoucher ? (hostTotal * selectedVoucher.discountPercentage) / 100 : 0;
+  const finalTotal = hostTotal - discountAmount;
 
   // The website asks for dates, guests and a note — nothing else, because the account already
   // says who is booking. The name/phone/email form that used to sit here was validated on
@@ -145,6 +177,7 @@ export default function BookScreen() {
       providerPhone: stay.providerPhone ?? null,
       latitude: stay.latitude ?? null,
       longitude: stay.longitude ?? null,
+      voucherId: selectedVoucherId ?? undefined,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -314,12 +347,72 @@ export default function BookScreen() {
             {t('paidToHostNote')}
           </Txt>
         </View>
-        <Txt font="bodyBold" size={15} color={colors.textBody}>
+        <Txt font="bodyBold" size={15} color={colors.textBody} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: colors.textMuted } : undefined}>
           {inr(hostTotal)}
         </Txt>
       </View>
+      
+      {discountAmount > 0 && (
+        <View style={styles.feeRow}>
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13} color={colors.green}>
+              Voucher Discount
+            </Txt>
+            <Txt size={11.5} lineHeight={17} color={colors.green} style={{ marginTop: 2 }}>
+              {selectedVoucher?.discountPercentage}% OFF
+            </Txt>
+          </View>
+          <Txt font="displayBold" size={16} color={colors.green}>
+            - {inr(discountAmount)}
+          </Txt>
+        </View>
+      )}
+
+      {discountAmount > 0 && (
+        <View style={styles.feeRow}>
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={13}>
+              Final Amount
+            </Txt>
+          </View>
+          <Txt font="displayBlack" size={17} color={colors.textBody}>
+            {inr(finalTotal)}
+          </Txt>
+        </View>
+      )}
     </Card>
   );
+
+  const voucherCard = state.vouchers.length > 0 ? (
+    <Card style={styles.block}>
+      <Slab size={10}>Apply Voucher</Slab>
+      <View style={{ marginTop: 12, gap: 10 }}>
+        {state.vouchers.map((v) => {
+          const isSelected = selectedVoucherId === v.id;
+          return (
+            <Touch
+              key={v.id}
+              style={[styles.payOption, isSelected && styles.payOptionOn]}
+              onPress={() => setSelectedVoucherId(isSelected ? null : v.id)}
+            >
+              <View style={[styles.radio, isSelected && styles.radioOn]}>
+                {isSelected ? <View style={styles.radioDot} /> : null}
+              </View>
+              <Ticket size={24} color={isSelected ? colors.green : colors.gold} />
+              <View style={{ flex: 1 }}>
+                <Txt font="bodyBold" size={13.5} color={isSelected ? colors.green : colors.textBody}>
+                  {v.discountPercentage}% OFF
+                </Txt>
+                <Txt size={12} color={colors.textMuted}>
+                  Referral Reward
+                </Txt>
+              </View>
+            </Touch>
+          );
+        })}
+      </View>
+    </Card>
+  ) : null;
 
   const policyCard = (
     <Card style={styles.block}>
@@ -371,6 +464,7 @@ export default function BookScreen() {
               {policyCard}
             </View>
             <View style={styles.sumCol}>
+              {voucherCard}
               {payCard}
               <View style={{ marginTop: 14 }}>{cta}</View>
             </View>
@@ -392,6 +486,7 @@ export default function BookScreen() {
         <Body bottomPad={20} max={readingMax} contentContainerStyle={{ gap: 12, paddingTop: 8 }}>
           {tripCard}
           {guestCard}
+          {voucherCard}
           {payCard}
           {policyCard}
         </Body>

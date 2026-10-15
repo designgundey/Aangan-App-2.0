@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -15,7 +15,9 @@ import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
-import { notifyBookingConfirmed } from '@/notifications/local';
+import { fixMediaUrl } from '@/lib/mediaUrl';
+import type { TripPlan } from '@/lib/tripPlanner';
+import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -77,10 +79,14 @@ export type Booking = {
   /** The guest, as GET /api/bookings/provider reports them. Absent on the guest's own rows. */
   guestName?: string;
   guestPhone?: string;
+  voucherId?: string;
+  appliedDiscount?: number;
 };
 
 export type AppNotification = {
   id: string;
+  /** The booking this is about, when the server said so. */
+  refId?: string | null;
   icon: string;
   iconTone: 'green' | 'orange';
   title: string;
@@ -103,6 +109,8 @@ export type ProviderProfile = {
   businessName: string;
   location: string;
   upi: string;
+  /** The public contact number, as the server holds it. Absent on the demo path. */
+  contactPhone?: string;
   /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
   planActive: boolean;
   /**
@@ -119,6 +127,11 @@ export type ProviderProfile = {
   status?: string;
   /** Where the KYC checklist stands. The app shows it; uploading is still web-only. */
   kycStatus?: string;
+  /**
+   * Paid up but waiting on an admin to verify the KYC documents. The server keeps the listings
+   * out of the public feed and refuses bookings meanwhile; the app only reflects it.
+   */
+  approvalPending?: boolean;
 };
 
 export type User = {
@@ -161,13 +174,20 @@ export type State = {
   bookings: Booking[];
   notifications: AppNotification[];
   referrals: number;
+  vouchers: import('@/api/types').VoucherDTO[];
   /** Listing ids the signed-in guest has saved. Mirrors GET /api/favorites/ids. */
   savedIds: string[];
   /** Bookings against this provider's listings, from GET /api/bookings/provider. */
   providerRequests: Booking[];
-  providerStats: { total: number; confirmed: number; pending: number; revenue: number };
+  /** `accepted` is host-agreed but still waiting on the guest to pay. */
+  providerStats: { total: number; confirmed: number; pending: number; accepted: number; revenue: number };
   /** True once the provider inbox has been read from the server at least once. */
   providerLive: boolean;
+  /**
+   * Itineraries the traveller saved from the trip planner. Device-owned: the backend has no
+   * model for them, so they survive sign-out like the rest of what is local to this phone.
+   */
+  plans: TripPlan[];
 };
 
 /* ── Initial state ───────────────────────────────────────────────────────── */
@@ -264,10 +284,12 @@ const INITIAL: State = {
       ]
     : [],
   referrals: SEED_STATE ? 2 : 0,
+  vouchers: [],
   savedIds: [],
   providerRequests: [],
-  providerStats: { total: 0, confirmed: 0, pending: 0, revenue: 0 },
+  providerStats: { total: 0, confirmed: 0, pending: 0, accepted: 0, revenue: 0 },
   providerLive: false,
+  plans: [],
 };
 
 /* ── Actions ─────────────────────────────────────────────────────────────── */
@@ -283,6 +305,7 @@ type Action =
   | { type: 'signOut' }
   | { type: 'setMode'; payload: Mode }
   | { type: 'setReferrals'; payload: number }
+  | { type: 'setVouchers'; payload: import('@/api/types').VoucherDTO[] }
   | { type: 'setProvider'; payload: ProviderProfile | null }
   | { type: 'activatePlan' }
   | { type: 'addBooking'; payload: Booking }
@@ -290,12 +313,16 @@ type Action =
   | { type: 'cancelBooking'; payload: { id: string } }
   | { type: 'notify'; payload: AppNotification }
   | { type: 'markAllRead' }
+  | { type: 'markRead'; payload: string }
+  | { type: 'setNotifications'; payload: AppNotification[] }
   | { type: 'setSaved'; payload: string[] }
   | {
       type: 'providerInbox';
       payload: { items: Booking[]; stats: State['providerStats'] };
     }
-  | { type: 'toggleSaved'; payload: { id: string; on: boolean } };
+  | { type: 'toggleSaved'; payload: { id: string; on: boolean } }
+  | { type: 'savePlan'; payload: TripPlan }
+  | { type: 'deletePlan'; payload: string };
 
 /**
  * A reference for a booking the device made on its own — the bundled demo, which has no server
@@ -364,11 +391,13 @@ function reducer(state: State, action: Action): State {
           name,
           phone: dto.phone || state.user.phone,
           email: dto.email ?? null,
-          avatar: dto.avatar ?? null,
+          avatar: fixMediaUrl(dto.avatar) ?? null,
           monogram: name.trim().charAt(0).toUpperCase() || 'A',
           role: dto.role ?? 'tourist',
           providerPaid: dto.providerPaid === true,
           supportExpiresAt: dto.supportExpiresAt ?? null,
+          // The account's own list wins; an empty one leaves whatever was picked before sign-in.
+          interests: dto.interests?.length ? dto.interests : state.user.interests,
         },
         // The server's answer replaces whatever the device believed. That is the whole fix for
         // a pass that used to be a local flag: it can now go false again if it lapsed.
@@ -396,6 +425,8 @@ function reducer(state: State, action: Action): State {
         providerRequests: [],
         providerStats: INITIAL.providerStats,
         providerLive: false,
+        // With a server the feed is the account's, so it leaves with them.
+        notifications: SEED_STATE ? state.notifications : [],
         // Server-side bookings belong to the account that just left. Local-only rows (the seeded
         // ticket, anything made before signing in) are the device's own and stay.
         bookings: state.bookings.filter((b) => b.id.startsWith('b-') || b.id.startsWith('seed-')),
@@ -403,6 +434,9 @@ function reducer(state: State, action: Action): State {
 
     case 'setReferrals':
       return { ...state, referrals: action.payload };
+
+    case 'setVouchers':
+      return { ...state, vouchers: action.payload };
 
     case 'setMode':
       return { ...state, mode: action.payload };
@@ -455,6 +489,17 @@ function reducer(state: State, action: Action): State {
         notifications: state.notifications.map((n) => ({ ...n, unread: false })),
       };
 
+    case 'markRead':
+      return {
+        ...state,
+        notifications: state.notifications.map((n) =>
+          n.id === action.payload ? { ...n, unread: false } : n
+        ),
+      };
+
+    case 'setNotifications':
+      return { ...state, notifications: action.payload };
+
     case 'setSaved':
       return { ...state, savedIds: action.payload };
 
@@ -473,6 +518,16 @@ function reducer(state: State, action: Action): State {
           ? [...new Set([...state.savedIds, action.payload.id])]
           : state.savedIds.filter((id) => id !== action.payload.id),
       };
+
+    // Saving the same plan id again replaces it, so editing a saved itinerary updates it in place.
+    case 'savePlan':
+      return {
+        ...state,
+        plans: [action.payload, ...(state.plans ?? []).filter((p) => p.id !== action.payload.id)],
+      };
+
+    case 'deletePlan':
+      return { ...state, plans: (state.plans ?? []).filter((p) => p.id !== action.payload) };
 
     default:
       return state;
@@ -505,6 +560,8 @@ export type BookingInput = {
   listingType?: string;
   /** Whether this rate confirms instantly or waits on the host. */
   instant?: boolean;
+  /** Applied voucher id for checkout. */
+  voucherId?: string;
 };
 
 type StoreValue = {
@@ -527,7 +584,8 @@ type StoreValue = {
    * screen can say why rather than showing an acceptance that never happened.
    */
   confirmBooking: (id: string) => Promise<void>;
-  declineBooking: (id: string) => void;
+  /** Declines a request. Resolves only after the server has released it. */
+  declineBooking: (id: string) => Promise<void>;
   /** Cancels the booking. Rejects if the server refused, so the sheet can say why. */
   cancelBooking: (id: string) => Promise<void>;
   /**
@@ -554,10 +612,14 @@ type StoreValue = {
     contactPhone: string;
     priceFrom?: number;
   }) => Promise<void>;
+  /** Pays the ₹499 renewal for the signed-in host's plan year, then re-reads the provider row. */
+  renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
   /** Pulls how many accounts the user's invite code has brought in. */
   syncReferrals: () => Promise<void>;
+  /** Pulls the user's available vouchers. */
+  syncVouchers: () => Promise<void>;
   /** Adopts a referral count the caller already fetched (the Refer screen reads it itself). */
   setReferrals: (joined: number) => void;
   /** Permanently deletes the account server-side, then signs out. */
@@ -566,12 +628,25 @@ type StoreValue = {
   startSession: (user: UserDTO) => Promise<void>;
   /** Ends the session, clears the stored token and drops server-owned state. */
   signOut: () => Promise<void>;
+  /** Saves (or replaces) a trip-planner itinerary on this device. */
+  savePlan: (plan: TripPlan) => void;
+  deletePlan: (id: string) => void;
   setMode: (mode: Mode) => void;
   setProvider: (p: ProviderProfile | null) => void;
   activatePlan: () => void;
   setUser: (u: Partial<User>) => void;
   setInterests: (ids: string[]) => void;
   markAllRead: () => void;
+  markRead: (id: string) => void;
+  /** Pulls the account's activity feed from the server. */
+  syncNotifications: () => Promise<void>;
+  /** Edits the host's business profile on the server, then re-reads it. */
+  updateProviderProfile: (patch: {
+    businessName?: string;
+    location?: string;
+    contactPhone?: string;
+    upi?: string;
+  }) => Promise<void>;
   /** Requests waiting on the provider, newest first. */
   pendingRequests: Booking[];
   unreadCount: number;
@@ -641,6 +716,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
   const notify = useCallback((n: Omit<AppNotification, 'id' | 'at' | 'unread'>) => {
+    // With a server the feed is the server's (see syncNotifications). A local copy of the same
+    // event would show up twice, so only the no-server demo writes its own.
+    if (isApiEnabled()) return;
     dispatch({
       type: 'notify',
       payload: { ...n, id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), unread: true },
@@ -769,6 +847,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         check_out: input.checkOut,
         guests: input.guests,
         notes: input.message,
+        voucher_id: input.voucherId,
       });
 
       let status: BookingStatus = mapStatus(dto.status);
@@ -794,8 +873,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const declineBooking = useCallback(
-    (id: string) => {
+  const declineBooking = useCallback<StoreValue['declineBooking']>(
+    async (id) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
@@ -804,9 +883,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Declining is a cancellation server-side — the route accepts the listing's owner as well
       // as the guest. There is no separate decline endpoint, and none is needed.
       if (isApiEnabled() && stateRef.current.signedIn && !id.startsWith('b-')) {
-        void apiEndpoints.cancelBooking(id).catch(() => {
-          /* the next provider-inbox fetch is the source of truth */
-        });
+        // Do not tell the host a request is gone until the server has released it.
+        await apiEndpoints.cancelBooking(id);
       }
       dispatch({ type: 'setBookingStatus', payload: { id, status: 'declined' } });
       notify({
@@ -858,6 +936,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         checkIn: dto.check_in ?? local?.checkIn,
         checkOut: dto.check_out ?? local?.checkOut,
         message: dto.notes ?? local?.message,
+        voucherId: dto.voucher_id || local?.voucherId,
+        appliedDiscount: dto.applied_discount || local?.appliedDiscount,
       };
     });
 
@@ -877,6 +957,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!isApiEnabled() || !stateRef.current.signedIn) return;
     const res = await apiEndpoints.getReferrals();
     dispatch({ type: 'setReferrals', payload: res.joined });
+  }, []);
+
+  const syncVouchers = useCallback<StoreValue['syncVouchers']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const items = await apiEndpoints.getVouchers();
+    dispatch({ type: 'setVouchers', payload: items });
+  }, []);
+
+  /** Server `kind` → how the feed draws it. Unknown kinds still render, as a bell. */
+  const syncNotifications = useCallback<StoreValue['syncNotifications']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    const items = await apiEndpoints.listNotifications();
+    const look: Record<string, { icon: string; iconTone: 'green' | 'orange'; accent?: boolean }> = {
+      booking_request: { icon: '📨', iconTone: 'orange' },
+      booking_accepted: { icon: '✅', iconTone: 'green', accent: true },
+      booking_confirmed: { icon: '✅', iconTone: 'green', accent: true },
+      booking_cancelled: { icon: '😔', iconTone: 'orange' },
+    };
+    dispatch({
+      type: 'setNotifications',
+      payload: items.map((n) => ({
+        id: n.id,
+        refId: n.ref_id,
+        title: n.title,
+        body: n.body,
+        at: Date.parse(n.created_at) || Date.now(),
+        unread: n.unread,
+        ...(look[n.kind] ?? { icon: '🔔', iconTone: 'green' as const }),
+      })),
+    });
+  }, []);
+
+  const markAllRead = useCallback<StoreValue['markAllRead']>(() => {
+    dispatch({ type: 'markAllRead' });
+    if (isApiEnabled() && stateRef.current.signedIn) {
+      // The next sync is the source of truth if this fails.
+      void apiEndpoints.markAllNotificationsRead().catch(() => {});
+    }
+  }, []);
+
+  const markRead = useCallback<StoreValue['markRead']>((id) => {
+    dispatch({ type: 'markRead', payload: id });
+    if (isApiEnabled() && stateRef.current.signedIn) {
+      void apiEndpoints.markNotificationRead(id).catch(() => {});
+    }
+  }, []);
+
+  /** Saves the vibe picks to the account too, so they follow the user to a new phone. */
+  const setInterests = useCallback<StoreValue['setInterests']>((ids) => {
+    dispatch({ type: 'setInterests', payload: ids });
+    if (isApiEnabled() && stateRef.current.signedIn) {
+      void apiEndpoints.updateProfile({ interests: ids }).catch(() => {});
+    }
   }, []);
 
   // Stable identity: the Refer screen lists it as an effect dependency.
@@ -957,6 +1090,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dates: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || undefined,
         guestName: guest,
         guestPhone: dto.customer?.phone,
+        voucherId: dto.voucher_id || undefined,
+        appliedDiscount: dto.applied_discount || undefined,
       };
     });
 
@@ -981,15 +1116,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         role: dto.business_type as ProviderRoleId,
         businessName: dto.business_name,
         location: dto.location,
-        // The backend has no UPI column, so whatever the device collected is kept.
-        upi: stateRef.current.provider?.upi ?? '',
+        // The UPI id is stored in the provider row's extras; keep the device copy only for older rows.
+        contactPhone: dto.contact_phone,
+        upi: typeof dto.extras?.upi === 'string' ? dto.extras.upi : (stateRef.current.provider?.upi ?? ''),
         planActive: dto.status === 'active',
-        // The current backend has no expiring provider-plan model. An active
-        // provider remains live until the backend introduces one.
-        planExpiresAt: null,
-        planLive: dto.status === 'active',
+        planExpiresAt: dto.plan_expires_at ?? null,
+        planLive: dto.plan_active ?? dto.status === 'active',
         status: dto.status,
         kycStatus: dto.kyc_status,
+        approvalPending: dto.approval_pending === true,
       },
     });
   }, []);
@@ -1025,15 +1160,71 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (dto.status !== 'active') {
-        await apiEndpoints.payProviderRegistration(dto.id, {
-          name: input.businessName,
-          contact: input.contactPhone,
-        });
+        try {
+          await apiEndpoints.payProviderRegistration(dto.id, {
+            name: input.businessName,
+            contact: input.contactPhone,
+          });
+        } catch (err) {
+          // The sheet succeeded but /verify was lost. The webhook settles the order on its own,
+          // so wait for the host to turn active instead of reporting a failure that would invite
+          // a second payment.
+          if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
+          let active = false;
+          for (let i = 0; i < 8 && !active; i += 1) {
+            await new Promise((r) => setTimeout(r, 2000));
+            try {
+              active = (await apiEndpoints.myProvider())?.status === 'active';
+            } catch {
+              // Still offline; keep waiting.
+            }
+          }
+          if (!active) {
+            throw new Error(
+              'Your payment went through but we could not confirm it yet. Do not pay again — ' +
+                'reopen the app in a minute and your plan will be active.'
+            );
+          }
+        }
       }
       // Read both back: the provider row for its new status, and the user row because paying
       // the registration also sets providerPaid, which is what exempts the support fee.
       const [, session] = await Promise.all([syncProvider(), apiEndpoints.me()]);
       dispatch({ type: 'session', payload: { user: session.user } });
+    },
+    [syncProvider]
+  );
+
+  /**
+   * Renews the host's plan year. The amount lives on the server; renewing early adds the year on
+   * top of the current expiry, so there is no reason to hide the button until it lapses.
+   */
+  const renewProvider = useCallback<StoreValue['renewProvider']>(async () => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) {
+      throw new Error('Sign in before renewing your plan.');
+    }
+    const provider = stateRef.current.provider;
+    if (!provider?.id) throw new Error('No host profile to renew.');
+    await apiEndpoints.renewProviderPlan(provider.id, {
+      name: provider.businessName,
+      contact: stateRef.current.user.phone,
+    });
+    await syncProvider();
+  }, [syncProvider]);
+
+  /** Edits the host's business details on the server and adopts the result. */
+  const updateProviderProfile = useCallback<StoreValue['updateProviderProfile']>(
+    async (patch) => {
+      if (!isApiEnabled() || !stateRef.current.signedIn) {
+        throw new Error('Sign in before editing your business.');
+      }
+      await apiEndpoints.updateProvider({
+        business_name: patch.businessName,
+        location: patch.location,
+        contact_phone: patch.contactPhone,
+        upi: patch.upi,
+      });
+      await syncProvider();
     },
     [syncProvider]
   );
@@ -1068,6 +1259,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         syncFavorites().catch(() => {}),
         syncProvider().catch(() => {}),
         syncReferrals().catch(() => {}),
+        syncNotifications().catch(() => {}),
       ]);
     } catch (err) {
       if (err instanceof ApiError && err.isAuth) {
@@ -1078,7 +1270,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'sessionChecked' });
       }
     }
-  }, [syncFavorites, syncProvider]);
+  }, [syncFavorites, syncProvider, syncReferrals, syncNotifications]);
 
   const refreshUser = useCallback<StoreValue['refreshUser']>(async () => {
     if (!isApiEnabled()) return;
@@ -1096,12 +1288,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         syncFavorites().catch(() => {}),
         syncProvider().catch(() => {}),
         syncReferrals().catch(() => {}),
+        syncVouchers().catch(() => {}),
+        syncNotifications().catch(() => {}),
       ]);
     },
-    [syncBookings, syncFavorites, syncProvider, syncReferrals]
+    [syncBookings, syncFavorites, syncProvider, syncReferrals, syncVouchers, syncNotifications]
   );
 
   const signOut = useCallback<StoreValue['signOut']>(async () => {
+    // Stop this phone receiving the account's alerts. Best effort, and before the token goes.
+    const pushToken = lastPushToken();
+    if (pushToken && isApiEnabled()) {
+      await apiEndpoints.unregisterPushToken(pushToken).catch(() => {});
+    }
     await apiEndpoints.signOut();
     dispatch({ type: 'signOut' });
   }, []);
@@ -1195,6 +1394,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * cancelled by the host — never showed up. Foreground is the right trigger: it costs one
    * request at the moment the guest is about to look at the screen.
    */
+  // Hand the server this phone's push token once signed in. Delivery still needs the backend push
+  // worker, but registration must happen first so the server knows which device to reach.
+  useEffect(() => {
+    if (!state.signedIn || !isApiEnabled() || Platform.OS === 'web') return;
+    // The first sign-in is the only intentional permission prompt. Once allowed, the token is
+    // saved server-side immediately; a guest does not have to wait for their first confirmation
+    // before this phone becomes reachable for a remote booking update.
+    void getPushToken({ requestPermission: true })
+      .then((token) =>
+        token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
+      )
+      .catch(() => {});
+  }, [state.signedIn]);
+
   useEffect(() => {
     if (!state.signedIn) return;
     const sub = AppState.addEventListener('change', (next) => {
@@ -1203,9 +1416,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void refreshUser().catch(() => {});
       void syncFavorites().catch(() => {});
       void syncReferrals().catch(() => {});
+      void syncVouchers().catch(() => {});
+      void syncNotifications().catch(() => {});
+      // A token can appear after the person enables notifications in system settings. Do not ask
+      // again here; this only re-registers a permission that already exists.
+      void getPushToken()
+        .then((token) =>
+          token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
+        )
+        .catch(() => {});
     });
     return () => sub.remove();
-  }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals]);
+  }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals, syncVouchers, syncNotifications]);
 
   const value = useMemo<StoreValue>(() => {
     // A provider only sees requests for the kind of business they run, so a
@@ -1260,17 +1482,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleSaved,
       syncFavorites,
       syncReferrals,
+      syncVouchers,
       setReferrals,
       deleteAccount,
       syncProvider,
       syncProviderInbox,
       registerProvider,
+      renewProvider,
+      savePlan: (plan) => dispatch({ type: 'savePlan', payload: plan }),
+      deletePlan: (id) => dispatch({ type: 'deletePlan', payload: id }),
       setMode: (mode) => dispatch({ type: 'setMode', payload: mode }),
       setProvider: (p) => dispatch({ type: 'setProvider', payload: p }),
       activatePlan: () => dispatch({ type: 'activatePlan' }),
       setUser: (u) => dispatch({ type: 'setUser', payload: u }),
-      setInterests: (ids) => dispatch({ type: 'setInterests', payload: ids }),
-      markAllRead: () => dispatch({ type: 'markAllRead' }),
+      setInterests,
+      markAllRead,
+      markRead,
+      syncNotifications,
+      updateProviderProfile,
       pendingRequests: (isApiEnabled()
         ? state.providerRequests.filter((b) => b.status === 'pending')
         : [...pendingFromUser, ...seeded]
@@ -1293,11 +1522,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toggleSaved,
     syncFavorites,
     syncReferrals,
+    syncVouchers,
     setReferrals,
     deleteAccount,
     syncProvider,
     syncProviderInbox,
     registerProvider,
+    renewProvider,
+    markRead,
+    markAllRead,
+    setInterests,
+    syncNotifications,
+    updateProviderProfile,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

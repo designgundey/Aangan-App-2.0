@@ -75,6 +75,7 @@ npm run android    # Android emulator / connected device
 npm run ios        # iOS simulator (macOS only)
 npm run web        # browser, handy for quick layout checks
 npm run typecheck  # tsc --noEmit
+E2E_BASE_URL=http://localhost:8000 npm run e2e  # destructive API personas; mock backend only
 ```
 
 ## Ship it
@@ -101,40 +102,40 @@ To build locally instead: `npx expo prebuild` then `npx expo run:android` / `run
 
 ### Tourist side
 
-| Design | Screen | Route |
-| --- | --- | --- |
-| 0A | Splash | `app/index.tsx` |
-| 00 | Choose language | `app/(onboarding)/language.tsx` |
-| 0B | Login — mobile + OTP | `app/(onboarding)/login.tsx` |
-| 0C | Pick your vibe | `app/(onboarding)/interests.tsx` |
-| 01 | Home / discover | `app/(tourist)/home.tsx` |
-| 03 | Stays — search results | `app/(tourist)/stays.tsx` |
-| 02 | Homestay detail | `app/stay/[id].tsx` |
-| 02B | Booking request sheet | `app/request/[stayId].tsx` |
-| 04 | Rides & local drivers | `app/(tourist)/rides.tsx` |
-| 05 | Eat & shop | `app/eat.tsx` |
-| 06 | Biodiversity / nature | `app/(tourist)/nature.tsx` |
-| 07 | Culture & highlights | `app/(tourist)/culture.tsx` |
-| 08 | Tourist pass — ₹12/year | `app/pass.tsx` |
-| 09 | Booking request sent | `app/request-sent/[id].tsx` |
-| 11 | Confirmation | `app/confirmed/[id].tsx` |
-| 12 | My trips | `app/trips.tsx` |
-| 13 | Notifications | `app/notifications.tsx` |
-| 14 | Tourist profile | `app/profile.tsx` |
-| 15 | Refer & earn | `app/refer.tsx` |
+| Design | Screen                  | Route                            |
+| ------ | ----------------------- | -------------------------------- |
+| 0A     | Splash                  | `app/index.tsx`                  |
+| 00     | Choose language         | `app/(onboarding)/language.tsx`  |
+| 0B     | Login — mobile + OTP    | `app/(onboarding)/login.tsx`     |
+| 0C     | Pick your vibe          | `app/(onboarding)/interests.tsx` |
+| 01     | Home / discover         | `app/(tourist)/home.tsx`         |
+| 03     | Stays — search results  | `app/(tourist)/stays.tsx`        |
+| 02     | Homestay detail         | `app/stay/[id].tsx`              |
+| 02B    | Booking request sheet   | `app/request/[stayId].tsx`       |
+| 04     | Rides & local drivers   | `app/(tourist)/rides.tsx`        |
+| 05     | Eat & shop              | `app/eat.tsx`                    |
+| 06     | Biodiversity / nature   | `app/(tourist)/nature.tsx`       |
+| 07     | Culture & highlights    | `app/(tourist)/culture.tsx`      |
+| 08     | Tourist pass — ₹12/year | `app/pass.tsx`                   |
+| 09     | Booking request sent    | `app/request-sent/[id].tsx`      |
+| 11     | Confirmation            | `app/confirmed/[id].tsx`         |
+| 12     | My trips                | `app/trips.tsx`                  |
+| 13     | Notifications           | `app/notifications.tsx`          |
+| 14     | Tourist profile         | `app/profile.tsx`                |
+| 15     | Refer & earn            | `app/refer.tsx`                  |
 
 ### Provider side
 
-| Design | Screen | Route |
-| --- | --- | --- |
-| P1 | Join as a provider | `app/provider/join.tsx` |
-| P2 | Listing setup & KYC | `app/provider/setup.tsx` |
-| P3 | Provider plan — ₹99/year | `app/provider/plan.tsx` |
+| Design   | Screen                             | Route                          |
+| -------- | ---------------------------------- | ------------------------------ |
+| P1       | Join as a provider                 | `app/provider/join.tsx`        |
+| P2       | Listing setup & KYC                | `app/provider/setup.tsx`       |
+| P3       | Provider plan — ₹99/year           | `app/provider/plan.tsx`        |
 | P4/P5/P6 | Homestay / driver / shop dashboard | `app/(provider)/dashboard.tsx` |
-| 10 | Push & confirm a request | `app/(provider)/bookings.tsx` |
-| P7 | Listing editor | `app/(provider)/listing.tsx` |
-| — | Chats inbox | `app/(provider)/chats.tsx` |
-| — | Provider account | `app/(provider)/account.tsx` |
+| 10       | Push & confirm a request           | `app/(provider)/bookings.tsx`  |
+| P7       | Listing editor                     | `app/(provider)/listing.tsx`   |
+| —        | Chats inbox                        | `app/(provider)/chats.tsx`     |
+| —        | Provider account                   | `app/(provider)/account.tsx`   |
 
 One app, two modes. A tourist becomes a provider from **Profile → Run a homestay, taxi
 or shop?**, and switches back from **Provider → Profile → Switch to tourist mode**.
@@ -266,3 +267,15 @@ script now clears both before it starts, but if you hit them running Gradle by h
 
 The C++ in `expo-modules-core` and `react-native-reanimated` is compiled for four ABIs, and from
 cold that is most of the build time. It caches, so later builds are far quicker.
+
+npm ci # only if node_modules is suspect
+npm run build:apk -- -ApiUrl https://aanganerp.in # signed tester APK, pinned to production
+npm run build:aab -- -ApiUrl https://aanganerp.in # Play bundle (needs the upload key env vars)
+
+
+docker compose -f docker-compose.in.yml up -d --force-recreate backend
+sleep 10
+docker compose -f docker-compose.in.yml ps
+docker compose -f docker-compose.in.yml logs --tail 80 backend
+curl -i http://127.0.0.1:8092/api/health
+curl -i https://aanganerp.in/api/health

@@ -36,10 +36,25 @@ function priceBadge(item: ListingDTO, t: (k: StringKey) => string): string {
   return '';
 }
 
-export function GridTile({ item, width }: { item: ListingDTO; width: number }) {
+export function GridTile({
+  item,
+  width,
+  searchParams,
+}: {
+  item: ListingDTO;
+  width: number;
+  /** Canonical stay-search query, retained when a result becomes a booking. */
+  searchParams?: string;
+}) {
   const { t } = useI18n();
   const badge = priceBadge(item, t);
-  const open = () => router.push(`/listing/${item.id}` as never);
+  const open = () => {
+    const suffix = searchParams ? `?${searchParams}` : '';
+    // Homestays own the date-aware detail route. Opening it directly avoids an intermediate
+    // redirect that would otherwise lose the selected check-in/check-out range.
+    const path = item.type === 'homestay' ? `/stay/${item.id}${suffix}` : `/listing/${item.id}`;
+    router.push(path as never);
+  };
 
   return (
     <View style={[styles.tile, { width }]}>

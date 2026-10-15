@@ -40,6 +40,10 @@ param(
   [switch]$SkipPrebuild,
   # Produce an .aab for Play instead of an .apk. Refuses to run on the throwaway test key.
   [switch]$Bundle,
+  # CPU architectures to compile native code for. The default is all four, which is what Play wants
+  # but is also what exhausts RAM and kills clang on a tight machine. Phones are arm64-v8a, so a
+  # tester APK only needs: -Abis arm64-v8a  (about a quarter of the C++ work).
+  [string]$Abis,
   # The source commit, for builds run from a copy of the tree with no .git.
   [string]$Sha
 
@@ -315,6 +319,18 @@ $propsText = [System.IO.File]::ReadAllText($props)
 $propsText = [regex]::Replace($propsText, '(?ms)^\r?\n?# 1 Darjeeling release signing.*?(?=\r?\n\r?\n|$)', '')
 $propsText = [regex]::Replace($propsText, '(?m)^ONEDARJEELING_[A-Z_]+=.*\r?\n?', '')
 
+# The generated android/gradle.properties caps the daemon at 2 GB heap and 512 MB metaspace. That is
+# enough for a debug build and not for a release one: four ABIs of native code plus lintVital across
+# every module exhaust Metaspace ("OutOfMemoryError: Metaspace"), after which the lintVitalAnalyze
+# tasks fail with errors that do not name the cause. Rewritten on every run for the same reason as the
+# signing keys: `prebuild --clean` regenerates the file, `-SkipPrebuild` does not.
+$jvmArgs = 'org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError'
+if ($propsText -match '(?m)^org\.gradle\.jvmargs=') {
+  $propsText = [regex]::Replace($propsText, '(?m)^org\.gradle\.jvmargs=.*$', $jvmArgs)
+} else {
+  $propsText += "`r`n$jvmArgs`r`n"
+}
+
 $storeForGradle = if ($usingUploadKey) { $keyStore -replace '\', '/' } else { 'release.keystore' }
 $keyNote = if ($usingUploadKey) { 'Upload key, supplied through the environment.' } else { 'Test-build signing. Throwaway credentials — a Play release uses a key you generate and keep.' }
 
@@ -366,9 +382,18 @@ Pop-Location
 
 # racing it — checking immediately reports a PID that is already on its way out.
 
+function Get-RunningGradleJava {
+
+  # Android Studio and Java language servers also run java.exe.  They do not hold
+  # Gradle's cache lock, so only treat Gradle wrapper/daemon processes as stale.
+  @(Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match '(?i)(org\.gradle\.|gradle-wrapper\.jar)' })
+
+}
+
 for ($i = 0; $i -lt 15; $i++) {
 
-  if (-not (Get-Process -Name java -ErrorAction SilentlyContinue)) { break }
+  if (-not (Get-RunningGradleJava)) { break }
 
   Start-Sleep -Milliseconds 400
 
@@ -376,11 +401,11 @@ for ($i = 0; $i -lt 15; $i++) {
 
 
 
-$stale = Get-Process -Name java -ErrorAction SilentlyContinue
+$stale = Get-RunningGradleJava
 
 if ($stale) {
 
-  Write-Warning "Java is still running after 'gradlew --stop' (PID $($stale.Id -join ', '))."
+  Write-Warning "Gradle is still running after 'gradlew --stop' (PID $($stale.ProcessId -join ', '))."
 
   Write-Warning "If that is another build, stop it: two cannot share ~/.gradle/caches, and the"
 
@@ -412,7 +437,9 @@ $ext      = if ($Bundle) { 'aab' } else { 'apk' }
 
 Write-Host "Building the $kind (the C++ across four ABIs is the slow part; expect a while from cold)..." -ForegroundColor Cyan
 Set-Location (Join-Path $root 'android')
-.\gradlew.bat $task --no-daemon
+$gradleArgs = @($task, '--no-daemon', '--max-workers=4')
+if ($Abis) { $gradleArgs += "-PreactNativeArchitectures=$Abis" }
+.\gradlew.bat @gradleArgs
 Set-Location $root
 
 $out = Join-Path $root $artifact

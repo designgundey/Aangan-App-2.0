@@ -104,19 +104,22 @@ export function SecondaryButton({
   color = '#3C443E',
   style,
   size = 13,
+  disabled,
 }: {
   label: string;
   onPress?: () => void;
   color?: string;
   style?: StyleProp<ViewStyle>;
   size?: number;
+  disabled?: boolean;
 }) {
   return (
     <Touch
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[styles.btn2, style]}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.btn2, disabled && styles.disabled, style]}
     >
       <Txt font="bodySemi" size={size} color={color} center>
         {label}

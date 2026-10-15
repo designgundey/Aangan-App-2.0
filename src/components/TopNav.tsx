@@ -36,7 +36,9 @@ export function SiteHeader() {
       { href: '/bookings', label: t('navBookings') },
       { href: '/listing', label: t('navListing') },
       { href: '/chats', label: t('navChats') },
-      { href: '/account', label: t('navProfile') },
+      // `/account` resolves to the traveller privacy screen when both route groups are present.
+      // The shared profile hub is the provider's actual account surface and keeps the mode switch.
+      { href: '/profile', label: t('navProfile') },
     ];
     return <TopNav links={links} showAccount={false} />;
   }

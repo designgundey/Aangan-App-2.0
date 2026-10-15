@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -11,9 +11,12 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
+import { kycStateLabel } from '@/lib/kycLabels';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
 import { colors, gutter, radius } from '@/theme';
@@ -23,9 +26,23 @@ export default function ProviderListing() {
   const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const toast = useToast();
+  const { state, renewProvider } = useStore();
+  const [renewing, setRenewing] = useState(false);
   const { listings } = useMyListings();
   const provider = state.provider;
+
+  const renew = async () => {
+    setRenewing(true);
+    try {
+      await renewProvider();
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault. Anything else is shown.
+      if (!(err instanceof PaymentCancelled)) toast.error((err as Error).message || t('renewPlan'));
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   // Two of these now go somewhere real. The rest stay as they were — a calendar and a payout
   // account are features the backend has no model for yet, and a row that navigates nowhere is
@@ -46,10 +63,16 @@ export default function ProviderListing() {
     {
       key: 'verification',
       label: t('fieldVerification'),
-      value: `${provider?.kycStatus ?? t('kycStatusPending')} ›`,
+      value: `${kycStateLabel(t, provider?.kycStatus)} ›`,
       route: '/provider/kyc',
     },
-    { key: 'refer', label: t('rowReferProvider'), value: t('monthFree'), tone: colors.orange },
+    {
+      key: 'refer',
+      label: t('rowReferProvider'),
+      value: t('monthFree'),
+      tone: colors.orange,
+      route: '/refer',
+    },
   ];
 
   return (
@@ -83,6 +106,8 @@ export default function ProviderListing() {
             </View>
             {provider?.status === 'active' && provider?.kycStatus === 'verified' ? (
               <Badge label={t('verified')} />
+            ) : provider?.approvalPending ? (
+              <Badge label={t('approvalPendingBadge')} />
             ) : null}
           </View>
 
@@ -118,11 +143,16 @@ export default function ProviderListing() {
                 {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
-            <View style={styles.ghostBtn}>
+            <Touch
+              accessibilityRole="button"
+              disabled={renewing || !provider?.planActive}
+              onPress={() => void renew()}
+              style={styles.ghostBtn}
+            >
               <Txt font="bodyBold" size={11.5} color={colors.cream}>
-                {t('manage')}
+                {renewing ? t('renewingPlan') : t('renewPlan')}
               </Txt>
-            </View>
+            </Touch>
           </View>
         </View>
       </ScrollView>

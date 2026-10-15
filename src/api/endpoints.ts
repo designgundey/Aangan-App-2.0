@@ -1,5 +1,6 @@
 import { api, setToken } from './client';
 import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import type {
   BookingDTO,
   BusinessType,
@@ -8,6 +9,7 @@ import type {
   OtpSendResponse,
   OtpVerifyResponse,
   KycDocDTO,
+  NotificationDTO,
   ProviderDTO,
   ProviderInboxDTO,
   ProviderProfileDTO,
@@ -15,6 +17,7 @@ import type {
   ReviewSummaryDTO,
   RouteEstimateDTO,
   UserDTO,
+  VoucherDTO,
   WeatherDTO,
 } from './types';
 
@@ -61,6 +64,10 @@ export function getReferrals() {
   );
 }
 
+export function getVouchers() {
+  return api.get<VoucherDTO[]>('/api/users/me/vouchers', { auth: true });
+}
+
 export function me() {
   return api.get<{ user: UserDTO }>('/api/auth/me', { auth: true });
 }
@@ -87,13 +94,15 @@ export async function googleSignIn(
 
 /* ── Account ─────────────────────────────────────────────────────────────── */
 
-/** Only `name`, `email`, `language` and `avatar` are writable — the server ignores the rest. */
+/** Only `name`, `email`, `language`, `avatar` and `interests` are writable — the server ignores the rest. */
 export async function updateProfile(patch: {
   name?: string;
   email?: string;
   language?: string;
   /** A public image URL, or null to remove the photo. */
   avatar?: string | null;
+  /** Ids from the vibe screen; replaces the stored list. */
+  interests?: string[];
 }): Promise<UserDTO> {
   const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
   return res.user;
@@ -131,6 +140,23 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
   return res.item;
 }
 
+/**
+ * Nights on a homestay that are already booked or held, for the window given. Dates and a coarse
+ * state only. Any range returned overlaps the window, so a non-empty list means "not free".
+ */
+export async function listingAvailability(
+  id: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal
+): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold' }[]> {
+  const qs = new URLSearchParams({ from, to });
+  const res = await api.get<{
+    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold' }[];
+  }>(`/api/listings/${id}/availability?${qs}`, { signal });
+  return res.ranges ?? [];
+}
+
 /* ── Bookings ────────────────────────────────────────────────────────────── */
 
 export async function createBooking(input: {
@@ -140,6 +166,7 @@ export async function createBooking(input: {
   check_out?: string;
   guests?: number;
   notes?: string;
+  voucher_id?: string;
 }): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>('/api/bookings', input, { auth: true });
   return res.booking;
@@ -151,17 +178,15 @@ export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
 }
 
 /**
- * Confirms a booking. Bookings are free: this is the step the ₹1 commission payment used to be.
- * The server confirms it under the listing lock and tells both sides. A 409 means the dates went
- * to another guest first (the booking is then cancelled) or the host is not taking bookings.
+ * Confirms a booking. Bookings are free: the server confirms it under the listing lock and tells
+ * both sides. A 409 means the dates went to another guest first (the booking is then cancelled)
+ * or the host is not taking bookings. A 402 `support_required` means the aangan pass is unpaid.
  */
 export async function checkoutBooking(id: string): Promise<BookingDTO> {
-  // The backend confirms bookings only after its server-priced commission
-  // payment settles. Do not create a separate client-only checkout state.
-  await payFixedFlow('booking_commission', id);
-  const booking = (await myBookings()).find((item) => item.id === id);
-  if (!booking) throw new Error('Booking could not be refreshed after payment');
-  return booking;
+  const res = await api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/checkout`, undefined, {
+    auth: true,
+  });
+  return res.booking;
 }
 
 export function cancelBooking(id: string) {
@@ -175,13 +200,14 @@ export function cancelBooking(id: string) {
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
  *   provider_registration ₹1    — a host's first year
+ *   provider_renewal      ₹499  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
 export type PaymentFlow =
   | 'platform_support'
   | 'provider_registration'
-  | 'booking_commission'
+  | 'provider_renewal'
   | 'donation';
 
 export type OrderResponse = {
@@ -229,9 +255,21 @@ export function verifyPayment(input: {
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · lifetime',
   provider_registration: 'aangan host plan · first year',
-  booking_commission: 'aangan booking confirmation',
+  provider_renewal: 'aangan host plan · 1 year',
   donation: 'Donation to aangan',
 };
+
+/**
+ * The Razorpay sheet reported success but /payments/verify did not answer cleanly. The payment
+ * is probably fine and the webhook will settle it, so callers should check the server's state
+ * rather than invite the payer to pay again.
+ */
+export class PaymentUnconfirmed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PaymentUnconfirmed';
+  }
+}
 
 /**
  * Takes a fixed-price flow all the way to settled, against either kind of server.
@@ -257,13 +295,19 @@ export async function payFixedFlow(
   }
 
   const result = await openCheckout(order, FLOW_DESCRIPTION[flow], prefill);
-  await verifyPayment({
-    razorpay_order_id: result.razorpay_order_id,
-    razorpay_payment_id: result.razorpay_payment_id,
-    razorpay_signature: result.razorpay_signature,
-    flow,
-    reference_id: referenceId,
-  });
+  try {
+    await verifyPayment({
+      razorpay_order_id: result.razorpay_order_id,
+      razorpay_payment_id: result.razorpay_payment_id,
+      razorpay_signature: result.razorpay_signature,
+      flow,
+      reference_id: referenceId,
+    });
+  } catch (err) {
+    // The money has already moved. A dropped connection here does not mean the payment failed:
+    // Razorpay's webhook settles the same order server-side a moment later.
+    throw new PaymentUnconfirmed((err as Error).message);
+  }
 }
 
 /**
@@ -319,6 +363,10 @@ export function payProviderRegistration(providerId: string, prefill?: CheckoutPr
   return payFixedFlow('provider_registration', providerId, prefill);
 }
 
+export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('provider_renewal', providerId, prefill);
+}
+
 /** Bookings against every listing this provider owns, with the guest's contact details. */
 export function providerBookings(signal?: AbortSignal) {
   return api.get<ProviderInboxDTO>('/api/bookings/provider', { auth: true, signal });
@@ -335,6 +383,24 @@ export async function acceptBooking(id: string): Promise<BookingDTO> {
     auth: true,
   });
   return res.booking;
+}
+
+/**
+ * Edits the caller's provider profile. Type and status are not writable. `upi` is stored with the
+ * profile ('' removes it), so a payout id no longer lives only on the device.
+ */
+export async function updateProvider(patch: {
+  business_name?: string;
+  description?: string;
+  location?: string;
+  contact_phone?: string;
+  price_from?: number;
+  upi?: string;
+}): Promise<ProviderDTO> {
+  const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', patch, {
+    auth: true,
+  });
+  return res.provider;
 }
 
 /** The onboarding checklist and KYC state the website's provider dashboard shows. */
@@ -424,7 +490,7 @@ export async function uploadListingImage(file: string, filename: string): Promis
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
     auth: true,
   });
-  return res.url;
+  return fixMediaUrl(res.url);
 }
 
 /* ── Favorites ───────────────────────────────────────────────────────────── */
@@ -482,6 +548,85 @@ export function weather(location: string, signal?: AbortSignal) {
 export function routeEstimate(from: string, to: string, signal?: AbortSignal) {
   const qs = new URLSearchParams({ from, to });
   return api.get<RouteEstimateDTO>(`/api/routes/estimate?${qs}`, { signal });
+}
+
+/**
+ * Place suggestions beyond the bundled list. The server proxies Nominatim with a cache and a
+ * rate limit, and refuses queries under three characters.
+ */
+export async function geocodeSearch(
+  q: string,
+  signal?: AbortSignal
+): Promise<{ display_name: string; lat: number; lon: number }[]> {
+  const res = await api.get<{ results: { display_name: string; lat: number; lon: number }[] }>(
+    `/api/geocode/search?q=${encodeURIComponent(q)}`,
+    { signal }
+  );
+  return res.results ?? [];
+}
+
+/* ── Promotions & host stats ─────────────────────────────────────────────── */
+
+export type PromotionDTO = {
+  id: string;
+  tag: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  /** An in-app path such as `/category/homestay`. */
+  link: string;
+};
+
+/** The home-screen "Trending" cards, admin-editable. Empty means "use the built-in set". */
+export async function listPromotions(signal?: AbortSignal): Promise<PromotionDTO[]> {
+  const res = await api.get<{ items: PromotionDTO[] }>('/api/promotions', { signal });
+  return res.items ?? [];
+}
+
+export type ProviderStatsDTO = {
+  listings: number;
+  review_count: number;
+  average_rating: number;
+  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number };
+};
+
+/** Headline numbers for the caller's own business, from their real listings and reviews. */
+export function providerStats(signal?: AbortSignal) {
+  return api.get<ProviderStatsDTO>('/api/providers/me/stats', { auth: true, signal });
+}
+
+/* ── Notifications ───────────────────────────────────────────────────────── */
+
+/** The account's activity feed, newest first. Written server-side, so it is complete even for
+ *  events that happened while the app was closed. */
+export async function listNotifications(signal?: AbortSignal): Promise<NotificationDTO[]> {
+  const res = await api.get<{ items: NotificationDTO[] }>('/api/notifications', {
+    auth: true,
+    signal,
+  });
+  return res.items ?? [];
+}
+
+export function markAllNotificationsRead() {
+  return api.post<{ ok: boolean; updated: number }>('/api/notifications/read-all', undefined, {
+    auth: true,
+  });
+}
+
+export function markNotificationRead(id: string) {
+  return api.patch<{ ok: boolean }>(`/api/notifications/${id}/read`, undefined, { auth: true });
+}
+
+/** Registers this device's push token so server-originated alerts can be added later. */
+export function registerPushToken(token: string, platform: 'ios' | 'android' | 'web') {
+  return api.post<{ ok: boolean }>('/api/users/me/push-token', { token, platform }, { auth: true });
+}
+
+export function unregisterPushToken(token: string) {
+  return api.delete<{ ok: boolean }>(
+    `/api/users/me/push-token?token=${encodeURIComponent(token)}`,
+    { auth: true }
+  );
 }
 
 /* ── Health ──────────────────────────────────────────────────────────────── */

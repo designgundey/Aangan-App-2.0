@@ -14,14 +14,17 @@ import {
   HeroSearch,
   HomeHero,
   HomestayGrid,
+  PlanBanner,
   ProviderBanner,
   SectionHead,
   SpotRail,
   type FeedTab,
 } from '@/components/home';
 import { useListings } from '@/data/useListings';
+import { rankRecommendations } from '@/data/recommendations';
 import { useI18n } from '@/i18n';
 import { useScrollBus } from '@/state/scrollContext';
+import { useStore } from '@/state/store';
 import { colors, gutter, useLayout } from '@/theme';
 
 /**
@@ -53,6 +56,7 @@ const TYPE_LABEL: Record<string, string> = {
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useI18n();
+  const { state } = useStore();
   const { height, isWide } = useLayout();
   const { publish } = useScrollBus();
   const [viewportH, setViewportH] = useState(0);
@@ -91,10 +95,10 @@ export default function HomeScreen() {
   const { items: homestays } = useListings('homestay', { limit: 8 });
 
   // Interleave for variety, as the site does: homestay, spot, cafe, …
-  const feed = useMemo(
-    () => TYPE_ORDER.flatMap((type) => all.filter((x) => x.type === type)),
-    [all],
-  );
+  const feed = useMemo(() => {
+    const varied = TYPE_ORDER.flatMap((type) => all.filter((x) => x.type === type));
+    return rankRecommendations(varied, state.user.interests, state.savedIds);
+  }, [all, state.user.interests, state.savedIds]);
 
   /**
    * Only offer a pill for a type the feed actually contains, in the canonical
@@ -191,6 +195,10 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
+          <PlanBanner />
+        </View>
+
+        <View style={styles.section}>
           <SectionHead
             eyebrow={t('homeMustVisit')}
             title={t('categorySpotTitle')}
@@ -214,7 +222,12 @@ export default function HomeScreen() {
             feedYRef.current = e.nativeEvent.layout.y;
           }}
         >
-          <View ref={feedHeadRef} style={styles.feedHead} collapsable={false}>
+          <View
+            ref={feedHeadRef}
+            style={styles.feedHead}
+            // This native view-retention hint must not become an HTML attribute on web.
+            {...(Platform.OS === 'web' ? {} : { collapsable: false })}
+          >
             <Compass size={20} color={colors.pine} />
             <Txt font="displayBlack" size={26} color={colors.ink}>
               {t('homeExploreDarjeeling')}

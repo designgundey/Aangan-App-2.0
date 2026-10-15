@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { PencilSimple, Trash } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
@@ -13,6 +14,7 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
@@ -23,6 +25,7 @@ import { colors, gutter, radius } from '@/theme';
 export default function ProviderListings() {
   const router = useRouter();
   const { t } = useI18n();
+  const toast = useToast();
   const { state, usingApi } = useStore();
   const { listings, loading, error, reload } = useMyListings();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -40,8 +43,9 @@ export default function ProviderListings() {
           try {
             await deleteListing(id);
             reload();
+            toast.success('Listing deleted');
           } catch (err) {
-            Alert.alert(t('deleteListingFailed'), (err as Error).message);
+            toast.error((err as Error).message || t('deleteListingFailed'));
           } finally {
             setBusyId(null);
           }
@@ -118,7 +122,7 @@ export default function ProviderListings() {
                 onPress={() => router.push(`/provider/listing-editor?id=${l.id}`)}
                 style={styles.iconBtn}
               >
-                <Txt size={14}>✎</Txt>
+                <PencilSimple size={16} color={colors.text} />
               </Touch>
               <Touch
                 accessibilityRole="button"
@@ -130,9 +134,7 @@ export default function ProviderListings() {
                 {busyId === l.id ? (
                   <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
-                  <Txt size={14} color={colors.danger}>
-                    🗑
-                  </Txt>
+                  <Trash size={16} color={colors.danger} />
                 )}
               </Touch>
             </View>

@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
@@ -12,10 +12,26 @@ import { Card, SecondaryButton, Touch } from './ui';
 export function RequestCard({ booking }: { booking: Booking }) {
   const { t } = useI18n();
   const { confirmBooking, declineBooking } = useStore();
+  const [action, setAction] = useState<'confirm' | 'decline' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const guestLabel = booking.title.includes('·')
     ? booking.title
     : `${booking.providerFirstName === 'You' ? 'Guest' : 'Aanya S.'} · ${booking.room ?? booking.title}`;
+
+  const act = async (kind: 'confirm' | 'decline') => {
+    if (action) return;
+    setError(null);
+    setAction(kind);
+    try {
+      if (kind === 'confirm') await confirmBooking(booking.id);
+      else await declineBooking(booking.id);
+    } catch (err) {
+      setError((err as Error).message || t('contactFailed'));
+    } finally {
+      setAction(null);
+    }
+  };
 
   return (
     <Card style={styles.card}>
@@ -30,8 +46,12 @@ export function RequestCard({ booking }: { booking: Booking }) {
 
       <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
         {booking.dates ?? booking.subtitle} · {booking.guests ?? 2}{' '}
-        {t('guests').toLowerCase()} · {t('youEarn').toLowerCase()} ₹
-        {booking.amount.toLocaleString('en-IN')}
+        {t('guests').toLowerCase()}
+        {booking.appliedDiscount ? ` · ${booking.appliedDiscount}% Voucher` : ''}
+        {' · '}{t('youEarn').toLowerCase()} ₹
+        {booking.appliedDiscount
+          ? (booking.amount - (booking.amount * booking.appliedDiscount / 100)).toLocaleString('en-IN')
+          : booking.amount.toLocaleString('en-IN')}
       </Txt>
 
       <View style={styles.actions}>
@@ -39,20 +59,29 @@ export function RequestCard({ booking }: { booking: Booking }) {
           accessibilityRole="button"
           accessibilityLabel={t('confirm')}
           haptic="success"
-          onPress={() => confirmBooking(booking.id)}
+          disabled={action !== null}
+          onPress={() => void act('confirm')}
           style={styles.confirm}
         >
-          <Txt font="bodyBold" size={12} color={colors.cream} center>
-            {t('confirm')} ✓
-          </Txt>
+          {action === 'confirm' ? <ActivityIndicator size="small" color={colors.cream} /> : (
+            <Txt font="bodyBold" size={12} color={colors.cream} center>
+              {t('confirm')} ✓
+            </Txt>
+          )}
         </Touch>
         <SecondaryButton
-          label={t('decline')}
+          label={action === 'decline' ? '…' : t('decline')}
           size={12}
-          onPress={() => declineBooking(booking.id)}
+          disabled={action !== null}
+          onPress={() => void act('decline')}
           style={{ width: 86, paddingVertical: 9 }}
         />
       </View>
+      {error ? (
+        <Txt size={11.5} lineHeight={16} color={colors.danger} style={{ marginTop: 8 }}>
+          {error}
+        </Txt>
+      ) : null}
     </Card>
   );
 }

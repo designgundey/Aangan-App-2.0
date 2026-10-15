@@ -25,6 +25,7 @@ export {
   Tag,
   Touch,
 } from './ui';
+export { ApprovalNotice } from './ApprovalNotice';
 export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';
@@ -40,5 +41,7 @@ export { SearchWidget, normalizeRange } from './SearchWidget';
 export { ScreenHeader } from './ScreenHeader';
 export { HomeHeaderActions } from './HomeHeaderActions';
 export { RequestCard } from './RequestCard';
+export { ToastProvider, useToast } from './Toast';
+export type { ToastKind } from './Toast';
 export { LoginProvider, useLogin } from './LoginModal';
 export { LoginForm } from './LoginForm';

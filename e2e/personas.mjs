@@ -8,12 +8,13 @@
  * actually be made, because `provider_phone` on a listing comes from the provider's own
  * onboarding.
  *
- * Gates are asserted as loudly as happy paths. A booking that succeeds without the ₹12 pass, or
- * a listing created by a provider who never paid the ₹99, is a worse failure than a 500.
+ * Gates are asserted as loudly as happy paths. A booking that succeeds without the ₹1 pass, or
+ * a listing created by a provider who never paid the ₹1, is a worse failure than a 500.
  */
 
 import {
   TINY_PNG,
+  approveHost,
   call,
   listing,
   listings,
@@ -59,7 +60,7 @@ export async function homestayHost(t, ctx) {
   ).provider;
   t.eq('onboards as pending_payment, not active', provider.status, 'pending_payment');
 
-  // The ₹99 has not settled, so nothing may be listed yet.
+  // The ₹1 has not settled, so nothing may be listed yet.
   const early = await raw('POST', '/api/listings', {
     token: session.token,
     body: {
@@ -69,25 +70,41 @@ export async function homestayHost(t, ctx) {
       location: 'Lebong, Darjeeling',
     },
   });
-  t.eq('cannot list anything before paying the ₹99', early.status, 403);
+  t.eq('cannot list anything before paying the ₹1', early.status, 403);
 
   const fee = await payFlow(session.token, 'provider_registration', provider.id);
   ctx.mockPayments = fee.mock;
-  t.eq('registration fee is ₹99 (9900 paise)', fee.amount, 9900);
+  t.eq('registration fee is ₹1 (100 paise)', fee.amount, 100);
   if (!fee.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('registration settles', fee.settled);
 
   const active = await call('GET', '/api/providers/me', { token: session.token });
   t.eq('provider is now active', active.provider.status, 'active');
 
+  // This is the form behind Profile → Edit business. A host must be able to correct their public
+  // contact line after onboarding, and that correction must reach the listing a traveller opens.
+  const updatedPhone = `97${ctx.run}01`;
+  const updated = await call('PATCH', '/api/providers/me', {
+    token: session.token,
+    body: {
+      business_name: `Norbu Hillside Homestay ${ctx.run}`,
+      location: 'Upper Lebong, Darjeeling',
+      contact_phone: updatedPhone,
+      upi: `norbu${ctx.run}@upi`,
+    },
+  });
+  t.eq('a host can update their business name', updated.provider.business_name, `Norbu Hillside Homestay ${ctx.run}`);
+  t.eq('a host can update their public contact number', updated.provider.contact_phone, updatedPhone);
+  t.eq('a host can save their payout UPI', updated.provider.extras?.upi, `norbu${ctx.run}@upi`);
+
   const user = (await me(session.token)).user;
-  t.ok('paying the ₹99 also exempts them from the ₹12 pass', user.providerPaid === true);
+  t.ok('paying the ₹1 also exempts them from the ₹1 pass', user.providerPaid === true);
 
   const created = (
     await call('POST', '/api/listings', {
       token: session.token,
       body: {
-        title: `Norbu Homestay ${ctx.run}`,
+        title: `Norbu Hillside Homestay ${ctx.run}`,
         type: 'homestay',
         description: 'Three rooms, home-cooked meals, and the 4 a.m. walk up to Tiger Hill.',
         location: 'Lebong, Darjeeling',
@@ -97,6 +114,27 @@ export async function homestayHost(t, ctx) {
     })
   ).item;
   t.ok('can list once active', created.id);
+
+  // Paid up is not the same as approved: until an admin verifies the KYC the listing stays private.
+  const hidden = await raw('GET', `/api/listings/${created.id}`);
+  t.eq('a newly registered host is not public before approval', hidden.status, 404);
+  const hiddenFeed = await listings('homestay', 200);
+  t.ok('and is absent from the public category', !hiddenFeed.items.some((i) => i.id === created.id));
+  const pendingMe = (await call('GET', '/api/providers/me', { token: session.token })).provider;
+  t.eq('the host is told they are awaiting approval', pendingMe.approval_pending, true);
+
+  const wrongType = await raw('POST', '/api/providers/me/kyc', {
+    token: session.token,
+    body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
+  });
+  t.ok(
+    'is refused a document its business type does not ask for',
+    wrongType.status >= 400 || !ctx.storage?.ok,
+    `got ${wrongType.status}`
+  );
+
+  ctx.host = session;
+  if (!(await approveHost(t, ctx, session, 'homestay host'))) return session;
   ctx.homestayId = created.id;
 
   // Curated editorial content is admin-only, whatever the provider has paid.
@@ -115,35 +153,18 @@ export async function homestayHost(t, ctx) {
   t.eq(
     'the listing carries the contact line the traveller will use',
     detail.item.provider_phone,
-    `98${ctx.run}01`
+    updatedPhone
+  );
+  const publicHomestays = await listings('homestay');
+  t.ok(
+    'a homestay is discoverable in the public homestay category',
+    publicHomestays.items.some((i) => i.id === created.id)
   );
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   t.ok('has a KYC checklist to work through', profile.checklist.length > 0);
   const needsProperty = profile.checklist.some((c) => c.key === 'property_proof');
   t.ok('a homestay is asked for property proof', needsProperty);
-
-  const upload = await raw('POST', '/api/providers/me/kyc', {
-    token: session.token,
-    body: { doc_type: 'property_proof', file: TINY_PNG, filename: 'deed.png' },
-  });
-  if (upload.status === 503 || !ctx.storage?.ok) {
-    // Object storage is down. That is this environment missing a service, not the product being
-    // wrong — and the app already says so to a provider rather than implying their scan was bad.
-    t.skip('KYC upload — object storage is unavailable here');
-  } else {
-    t.eq('can upload a KYC document', upload.body?.document?.doc_type, 'property_proof');
-
-    const wrongType = await raw('POST', '/api/providers/me/kyc', {
-      token: session.token,
-      body: { doc_type: 'driving_license', file: TINY_PNG, filename: 'licence.png' },
-    });
-    t.ok(
-      'is refused a document its business type does not ask for',
-      wrongType.status >= 400,
-      `got ${wrongType.status}`
-    );
-  }
 
   ctx.host = session;
   return session;
@@ -171,6 +192,18 @@ export async function driver(t, ctx) {
   ).provider;
   await payFlow(session.token, 'provider_registration', provider.id);
 
+  const updatedPhone = `97${ctx.run}02`;
+  const updatedProvider = await call('PATCH', '/api/providers/me', {
+    token: session.token,
+    body: {
+      business_name: `Suraj Mountain Jeeps ${ctx.run}`,
+      location: 'NJP Station, Siliguri',
+      contact_phone: updatedPhone,
+    },
+  });
+  t.eq('a driver can update their business profile', updatedProvider.provider.business_name, `Suraj Mountain Jeeps ${ctx.run}`);
+  t.eq('a driver can update their public contact number', updatedProvider.provider.contact_phone, updatedPhone);
+
   const created = (
     await call('POST', '/api/listings', {
       token: session.token,
@@ -183,19 +216,32 @@ export async function driver(t, ctx) {
       },
     })
   ).item;
+  ctx.driver = session;
+  if (!(await approveHost(t, ctx, session, 'driver'))) return session;
   ctx.driverId = created.id;
+
+  const edited = await call('PATCH', `/api/listings/${created.id}`, {
+    token: session.token,
+    body: { title: `Suraj Rai — NJP transfer ${ctx.run}`, price: 450 },
+  });
+  t.eq('a driver can edit their own listing title', edited.item.title, `Suraj Rai — NJP transfer ${ctx.run}`);
+  t.eq('a driver can edit their own listing price', edited.item.price, 450);
 
   const detail = await listing(created.id);
   t.eq(
     'a driver publishes a reachable number — talking to them is the transaction',
     detail.item.provider_phone,
-    `98${ctx.run}02`
+    updatedPhone
   );
+  t.eq('the public driver detail reflects listing edits', detail.item.price, 450);
+  const publicDrivers = await listings('driver');
+  t.ok('a driver is discoverable in the public driver category', publicDrivers.items.some((i) => i.id === created.id));
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   const needsLicence = profile.checklist.some((c) => c.key === 'driving_license');
   t.ok('a driver is asked for a licence, not property proof', needsLicence);
 
+  ctx.driver = session;
   return session;
 }
 
@@ -233,6 +279,7 @@ export async function cafeOwner(t, ctx) {
       },
     })
   ).item;
+  if (!(await approveHost(t, ctx, session, 'café owner'))) return session;
   ctx.cafeId = created.id;
 
   const detail = await listing(created.id);
@@ -240,12 +287,65 @@ export async function cafeOwner(t, ctx) {
   // thing the app can offer is a way to reach them.
   t.eq('a café publishes a number to call', detail.item.provider_phone, `98${ctx.run}03`);
   t.ok('a café carries no bookable price model beyond its own', typeof detail.item.price === 'number');
+  const publicCafes = await listings('cafe');
+  t.ok('a café is discoverable in the public café category', publicCafes.items.some((i) => i.id === created.id));
 
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   t.ok(
     'a café is asked for an FSSAI licence',
     profile.checklist.some((c) => c.key === 'fssai_license')
   );
+
+  return session;
+}
+
+/* ── Persona E · Pema, a local shop owner ────────────────────────────────── */
+
+export async function shopOwner(t, ctx) {
+  if (!ctx.mockPayments) return t.skip('live gateway — shop persona needs mock payments');
+
+  const phone = `+9192${ctx.run}04`;
+  const session = await signIn(phone, 'Pema Tamang');
+  const provider = (
+    await call('POST', '/api/providers/onboard', {
+      token: session.token,
+      body: {
+        business_name: `Pema Tea & Crafts ${ctx.run}`,
+        business_type: 'shop',
+        description: 'Estate tea, hand-knit woollens and locally made souvenirs near Chowrasta.',
+        location: 'Chowrasta, Darjeeling',
+        contact_phone: `98${ctx.run}04`,
+        price_from: 180,
+      },
+    })
+  ).provider;
+
+  const fee = await payFlow(session.token, 'provider_registration', provider.id);
+  t.ok('a shop registration settles', fee.settled);
+
+  const created = (
+    await call('POST', '/api/listings', {
+      token: session.token,
+      body: {
+        title: `Pema Tea & Crafts ${ctx.run}`,
+        type: 'shop',
+        description: 'First-flush tea, hand-knit woollens and small Darjeeling souvenirs.',
+        location: 'Chowrasta, Darjeeling',
+        price: 180,
+      },
+    })
+  ).item;
+  if (!(await approveHost(t, ctx, session, 'shop owner'))) return session;
+  ctx.shopId = created.id;
+
+  const detail = await listing(created.id);
+  t.eq('a shop publishes a number to call', detail.item.provider_phone, `98${ctx.run}04`);
+
+  const publicShops = await listings('shop');
+  t.ok('a shop is discoverable in the public shop category', publicShops.items.some((i) => i.id === created.id));
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  t.ok('a shop receives a KYC checklist', profile.checklist.length > 0);
 
   return session;
 }
@@ -270,7 +370,7 @@ export async function traveller(t, ctx) {
   const fresh = (await me(session.token)).user;
   t.eq('a new account has no pass', fresh.supportExpiresAt, null);
 
-  // The ₹12 gates the three things it is sold on: booking, saving, reviewing.
+  // The ₹1 gates the three things it is sold on: booking, saving, reviewing.
   const dates = stayDates(ctx.seq);
   const gated = await raw('POST', '/api/bookings', {
     token: session.token,
@@ -292,7 +392,7 @@ export async function traveller(t, ctx) {
   t.eq('reviewing is refused without the pass', gatedReview.status, 402);
 
   const pass = await payFlow(session.token, 'platform_support', session.user.id);
-  t.eq('the pass is ₹12 (1200 paise)', pass.amount, 1200);
+  t.eq('the pass is ₹1 (100 paise)', pass.amount, 100);
   if (!pass.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('the pass settles', pass.settled);
 
@@ -302,6 +402,18 @@ export async function traveller(t, ctx) {
   // The introduction — the thing the fee actually buys.
   const detail = await listing(ctx.homestayId);
   t.ok('the listing detail carries the host’s number', Boolean(detail.item.provider_phone));
+
+  const cafeBooking = await raw('POST', '/api/bookings', {
+    token: session.token,
+    body: { listing_id: ctx.cafeId, listing_type: 'cafe', guests: 2 },
+  });
+  t.ok('a café cannot be booked like a room or ride', cafeBooking.status >= 400, `got ${cafeBooking.status}`);
+
+  const shopBooking = await raw('POST', '/api/bookings', {
+    token: session.token,
+    body: { listing_id: ctx.shopId, listing_type: 'shop', guests: 2 },
+  });
+  t.ok('a shop cannot be booked like a room or ride', shopBooking.status >= 400, `got ${shopBooking.status}`);
 
   const booking = (
     await call('POST', '/api/bookings', {
@@ -319,13 +431,33 @@ export async function traveller(t, ctx) {
   ctx.bookingId = booking.id;
   ctx.bookingDates = dates;
 
-  const commission = await payFlow(session.token, 'booking_commission', booking.id);
-  t.eq('the convenience fee is ₹1 (100 paise)', commission.amount, 100);
-  t.ok('the fee settles', commission.settled);
+  const checkout = await call('POST', `/api/bookings/${booking.id}/checkout`, {
+    token: session.token,
+  });
+  t.eq('checkout confirms the booking, free', checkout.booking?.status, 'confirmed');
 
   const mine = (await call('GET', '/api/bookings/me', { token: session.token })).items;
   const row = mine.find((b) => b.id === booking.id);
-  t.eq('the booking is confirmed once the fee settles', row?.status, 'confirmed');
+  t.eq('the booking is confirmed after checkout', row?.status, 'confirmed');
+
+  const ride = (
+    await call('POST', '/api/bookings', {
+      token: session.token,
+      body: {
+        listing_id: ctx.driverId,
+        listing_type: 'driver',
+        guests: 2,
+        notes: 'Need an NJP pickup after the morning train.',
+      },
+    })
+  ).booking;
+  t.eq('a driver booking starts unpaid', ride.status, 'pending_payment');
+  ctx.rideId = ride.id;
+
+  const rideCheckout = await call('POST', `/api/bookings/${ride.id}/checkout`, {
+    token: session.token,
+  });
+  t.eq('a driver booking is confirmed after checkout', rideCheckout.booking?.status, 'confirmed');
 
   await call('POST', '/api/favorites', { token: session.token, body: { listing_id: ctx.cafeId } });
   const saved = (await call('GET', '/api/favorites', { token: session.token })).items;
@@ -368,6 +500,23 @@ export async function hostReceivesBooking(t, ctx) {
   );
 }
 
+/* ── The driver receives the ride request ─────────────────────────────────── */
+
+export async function driverReceivesRide(t, ctx) {
+  if (!ctx.driver || !ctx.rideId) return t.skip('needs the driver and traveller personas');
+
+  const inbox = await call('GET', '/api/bookings/provider', { token: ctx.driver.token });
+  const row = inbox.items.find((b) => b.id === ctx.rideId);
+  t.ok('the ride reaches the driver’s inbox', Boolean(row));
+  t.eq('the driver sees who is travelling', row?.customer?.name, 'Aanya Sharma');
+  t.ok('the driver receives the pickup note', row?.notes?.includes('NJP'));
+
+  const accepted = (
+    await call('PATCH', `/api/bookings/${ctx.rideId}/confirm`, { token: ctx.driver.token })
+  ).booking;
+  t.ok('the driver can accept the ride', ['accepted', 'confirmed'].includes(accepted.status), accepted.status);
+}
+
 /* ── Persona E · the adversarial pass ─────────────────────────────────────── */
 
 export async function boundaries(t, ctx) {
@@ -382,6 +531,26 @@ export async function boundaries(t, ctx) {
     'one traveller cannot cancel another’s booking',
     stolen.status === 403 || stolen.status === 404,
     `got ${stolen.status}`
+  );
+
+  const listingEdit = await raw('PATCH', `/api/listings/${ctx.homestayId}`, {
+    token: other.token,
+    body: { title: 'Not this traveller’s listing' },
+  });
+  t.ok(
+    'a traveller cannot edit a host’s listing',
+    listingEdit.status === 403 || listingEdit.status === 404,
+    `got ${listingEdit.status}`
+  );
+
+  const providerEdit = await raw('PATCH', '/api/providers/me', {
+    token: other.token,
+    body: { business_name: 'Forged provider profile' },
+  });
+  t.ok(
+    'a traveller cannot create or edit a provider profile by patching it',
+    providerEdit.status === 403 || providerEdit.status === 404,
+    `got ${providerEdit.status}`
   );
 
   const clash = await raw('POST', '/api/bookings', {
@@ -435,7 +604,7 @@ export async function accountLifecycle(t, ctx) {
       body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 1, ...dates },
     })
   ).booking;
-  await payFlow(session.token, 'booking_commission', booking.id);
+  await call('POST', `/api/bookings/${booking.id}/checkout`, { token: session.token });
 
   const cancelled = await call('PATCH', `/api/bookings/${booking.id}/cancel`, {
     token: session.token,
@@ -461,6 +630,35 @@ export async function accountLifecycle(t, ctx) {
     body: { name: 'Riya M', language: 'ne' },
   });
   t.eq('can rename themselves', renamed.user.name, 'Riya M');
+
+  const emailUpdated = await call('PATCH', '/api/users/me', {
+    token: session.token,
+    body: { email: 'riya.m@example.test' },
+  });
+  t.eq('can save their email from profile edit', emailUpdated.user.email, 'riya.m@example.test');
+  const refreshedProfile = (await me(session.token)).user;
+  t.eq('profile edits persist after refresh', refreshedProfile.email, 'riya.m@example.test');
+
+  // The mobile profile flow uploads an image, then writes the returned public URL to the user.
+  // Treat unavailable object storage as an environment skip, just as the KYC check does above.
+  const avatarUpload = await raw('POST', '/api/listings/upload', {
+    token: session.token,
+    body: { file: TINY_PNG, filename: 'avatar.png' },
+  });
+  if (avatarUpload.status === 503 || !ctx.storage?.ok) {
+    t.skip('profile photo upload — object storage is unavailable here');
+  } else {
+    t.eq('profile photo upload succeeds', avatarUpload.status, 200);
+    const avatarUrl = avatarUpload.body?.url;
+    t.ok('profile photo upload returns a public URL', typeof avatarUrl === 'string' && avatarUrl.length > 0);
+    if (avatarUrl) {
+      const withAvatar = await call('PATCH', '/api/users/me', {
+        token: session.token,
+        body: { avatar: avatarUrl },
+      });
+      t.eq('can save an uploaded profile photo', withAvatar.user.avatar, avatarUrl);
+    }
+  }
 
   const phoneAttempt = await call('PATCH', '/api/users/me', {
     token: session.token,

@@ -7,10 +7,19 @@
  * this file fails rather than the app failing in someone's hands.
  */
 
-export const BASE = (process.env.E2E_BASE_URL || 'https://onedarjeeling.duckdns.org').replace(
-  /\/+$/,
-  ''
-);
+/**
+ * E2E is destructive: it creates accounts, listings and bookings.  Make the
+ * target explicit so a bare `npm run e2e` can never silently hit an old
+ * staging server (or, worse, a production server).
+ */
+const configuredBase = process.env.E2E_BASE_URL?.trim();
+export const BASE = configuredBase ? configuredBase.replace(/\/+$/, '') : null;
+
+export function e2eBaseError() {
+  return new Error(
+    'E2E_BASE_URL is required. Start the mock backend and run: E2E_BASE_URL=http://localhost:8000 npm run e2e'
+  );
+}
 
 /** Raised only when a call fails in a way no persona expects. Status assertions use `raw`. */
 export class HttpError extends Error {
@@ -23,6 +32,7 @@ export class HttpError extends Error {
 
 /** Returns { status, body } and never throws on a non-2xx — gates are assertions, not failures. */
 export async function raw(method, path, { body, token } = {}) {
+  if (!BASE) throw e2eBaseError();
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -118,4 +128,65 @@ export const TINY_PNG =
 /** A run-unique suffix, so a rerun never collides with the last one's phones or dates. */
 export function runId() {
   return String(Date.now()).slice(-7);
+}
+
+/**
+ * Gets a registered host through admin approval: uploads every required KYC document, has an
+ * admin approve each, and confirms the server now treats the host as verified.
+ *
+ * New hosts are not public until this happens, so any persona that publishes inventory for a
+ * traveller to book has to run it. Returns false (and reports a skip) where it cannot run —
+ * no object storage to upload to, or no `E2E_ADMIN_PASSWORD` for the admin login — so the caller
+ * can stop rather than assert against a listing the server is rightly hiding.
+ */
+export async function approveHost(t, ctx, session, label) {
+  if (!ctx.storage?.ok) {
+    t.skip(`${label} admin approval — object storage is unavailable here`);
+    return false;
+  }
+  if (!ctx.adminPassword) {
+    t.skip(`${label} admin approval — set E2E_ADMIN_PASSWORD to run it`);
+    return false;
+  }
+
+  const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
+  const required = profile.checklist.filter((c) => c.kind === 'kyc' && c.required);
+  for (const item of required) {
+    // Uploads are limited to 20 a minute per IP and four hosts share this run's, so a 429 is the
+    // limiter doing its job: wait the window out rather than reporting it as a failure.
+    let up;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      up = await raw('POST', '/api/providers/me/kyc', {
+        token: session.token,
+        body: { doc_type: item.key, file: TINY_PNG, filename: `${item.key}.png` },
+      });
+      if (up.status !== 429) break;
+      await wait(21_000);
+    }
+    if (up.status !== 200) {
+      t.ok(`${label} can upload ${item.key}`, false, `got ${up.status} ${JSON.stringify(up.body)}`);
+      return false;
+    }
+  }
+
+  if (!ctx.adminToken) {
+    const login = await call('POST', '/api/auth/admin/login', {
+      body: { phone: 'admin', password: ctx.adminPassword },
+    });
+    ctx.adminToken = login.token;
+  }
+  const providerId = (await call('GET', '/api/providers/me', { token: session.token })).provider.id;
+  const pending = await call('GET', '/api/admin/kyc?status=pending', { token: ctx.adminToken });
+  const mine = pending.documents.filter((d) => d.provider_id === providerId);
+  for (const doc of mine) {
+    await call('POST', `/api/admin/kyc/${doc.id}/review`, {
+      token: ctx.adminToken,
+      body: { decision: 'approve' },
+    });
+  }
+
+  const after = (await call('GET', '/api/providers/me', { token: session.token })).provider;
+  t.eq(`${label} is verified once an admin approves every required document`, after.kyc_status, 'verified');
+  t.eq(`${label} is no longer awaiting approval`, after.approval_pending, false);
+  return after.approval_pending === false;
 }

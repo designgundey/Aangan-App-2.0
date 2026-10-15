@@ -13,7 +13,6 @@ const ROLE_STRINGS: Record<ProviderRoleId, { title: StringKey; meta: StringKey }
   driver: { title: 'roleDriver', meta: 'roleDriverMeta' },
   cafe: { title: 'roleCafe', meta: 'roleCafeMeta' },
   shop: { title: 'roleShop', meta: 'roleShopMeta' },
-  guide: { title: 'roleGuide', meta: 'roleGuideMeta' },
 };
 
 /** P1 · JOIN AS A PROVIDER — PICK YOUR BUSINESS */
@@ -28,6 +27,8 @@ export default function ProviderJoin() {
       role,
       // Examples belong in field placeholders, never in a new provider's saved draft.
       businessName: state.provider?.businessName ?? '',
+      // Left empty rather than pre-filled: a made-up UPI id would pass the setup check and send
+      // someone else's payouts there, and a made-up street is a wrong address nobody asked for.
       location: state.provider?.location ?? '',
       upi: state.provider?.upi ?? '',
       planActive: state.provider?.planActive ?? false,

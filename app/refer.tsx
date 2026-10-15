@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { Check, Gift, Lock, Medal, ShareNetwork, Ticket, WhatsappLogo } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
@@ -28,7 +29,7 @@ const WHATSAPP = '#1F8F6A';
 export default function ReferScreen() {
   const navClear = useNavClearance();
   const { t } = useI18n();
-  const { state, setReferrals } = useStore();
+  const { state, setReferrals, syncVouchers } = useStore();
   const [copied, setCopied] = useState(false);
 
   const live = isApiEnabled();
@@ -46,10 +47,11 @@ export default function ReferScreen() {
         // Keep the profile's "N joined" in step with what this screen just read.
         setReferrals(r.joined);
       })
-      // A failed fetch hides the code rather than showing one that would not work.
       .catch(() => {
         if (!cancelled) setFailed(true);
       });
+      
+    syncVouchers().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -65,6 +67,7 @@ export default function ReferScreen() {
   const copy = async () => {
     if (!code) return;
     await Clipboard.setStringAsync(code);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -178,21 +181,46 @@ export default function ReferScreen() {
           </Touch>
         </View>
 
-        {/* Ready to use: no vouchers are issued yet, so this is always the empty state. */}
+        {/* Ready to use */}
         <SectionTitle>{t('referReadyTitle')}</SectionTitle>
-        <View style={styles.readyEmpty}>
-          <View style={styles.readyIcon}>
-            <Ticket size={20} color={colors.gold} />
+        {state.vouchers.length === 0 ? (
+          <View style={styles.readyEmpty}>
+            <View style={styles.readyIcon}>
+              <Ticket size={20} color={colors.gold} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={13.5}>
+                {t('referReadyEmptyTitle')}
+              </Txt>
+              <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+                {t('referReadyEmptyBody')}
+              </Txt>
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13.5}>
-              {t('referReadyEmptyTitle')}
-            </Txt>
-            <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
-              {t('referReadyEmptyBody')}
-            </Txt>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {state.vouchers.map((v) => (
+              <View key={v.id} style={styles.voucherCard}>
+                <View style={styles.voucherIcon}>
+                  <Ticket size={24} color={colors.gold} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt font="displayBold" size={16} color={colors.ink}>
+                    {v.discountPercentage}% OFF
+                  </Txt>
+                  <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
+                    Unlocked at {v.tier} referrals
+                  </Txt>
+                </View>
+                <View style={styles.voucherPill}>
+                  <Txt font="bodyBold" size={11} color={colors.green}>
+                    READY
+                  </Txt>
+                </View>
+              </View>
+            ))}
           </View>
-        </View>
+        )}
 
         {/* Tiers */}
         <SectionTitle>{t('referTiersTitle')}</SectionTitle>
@@ -407,6 +435,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  voucherCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FDF8EC',
+    borderWidth: 1,
+    borderColor: '#F1E4C3',
+    borderRadius: radius.card,
+    padding: 14,
+  },
+  voucherIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voucherPill: {
+    backgroundColor: '#E5F4ED',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
 
   tier: {

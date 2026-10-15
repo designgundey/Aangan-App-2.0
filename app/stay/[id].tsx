@@ -18,6 +18,7 @@ import {
   Txt,
 } from '@/components';
 import { AMENITIES } from '@/data/content';
+import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
 import {
@@ -49,6 +50,12 @@ export default function StayDetail() {
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
   const nights = nightsBetween(query.checkIn, query.checkOut);
+  const datesTaken = useDatesTaken(
+    stay?.id,
+    query.checkIn,
+    query.checkOut,
+    stay != null && stay.listingType !== 'driver'
+  );
 
   // Null until the guest picks; the lead rate stands in meanwhile, so the
   // selection survives the listing arriving asynchronously.
@@ -109,6 +116,8 @@ export default function StayDetail() {
   // something the platform will collect — it is settled with the host directly.
   const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
 
+  // A host who has not set a price yet. Booking it would reserve nights at ₹0.
+  const unpriced = stay.pricePerNight <= 0;
   const goBook = () => router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
 
   const amenityRows = AMENITIES.filter((a) => stay.amenities.includes(a.id));
@@ -260,6 +269,11 @@ export default function StayDetail() {
                     {t('nightsRooms', { nights, rooms: query.rooms })} · {query.adults}{' '}
                     {t('adults').toLowerCase()}
                   </Txt>
+                  {datesTaken ? (
+                    <Txt font="bodyBold" size={11.5} color={colors.danger} style={{ marginTop: 4 }}>
+                      {t('datesTakenShort')}
+                    </Txt>
+                  ) : null}
 
                   <View style={styles.bookDivider} />
 
@@ -354,17 +368,34 @@ export default function StayDetail() {
 
       <View style={styles.footer}>
         <View style={{ flex: 1 }}>
-          <Txt font="displayBlack" size={19}>
-            {inr(stay.pricePerNight)}
-            <Txt size={11} color={colors.textFaint}>
-              {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+          {unpriced ? (
+            <>
+              <Txt font="displayBlack" size={16}>
+                {t('noPriceSet')}
+              </Txt>
+              <Txt size={10.5} color={colors.textFaint}>
+                {t('askHostPrice')}
+              </Txt>
+            </>
+          ) : (
+            <Txt font="displayBlack" size={19}>
+              {inr(stay.pricePerNight)}
+              <Txt size={11} color={colors.textFaint}>
+                {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+              </Txt>
             </Txt>
-          </Txt>
-          <Txt size={10.5} color={colors.textFaint}>
-            {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
-          </Txt>
+          )}
+          {unpriced ? null : datesTaken ? (
+            <Txt font="bodyBold" size={10.5} color={colors.danger}>
+              {t('datesTakenShort')}
+            </Txt>
+          ) : (
+            <Txt size={10.5} color={colors.textFaint}>
+              {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
+            </Txt>
+          )}
         </View>
-        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} />
+        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} disabled={unpriced} />
         <Touch
           accessibilityRole="button"
           accessibilityState={{ selected: liked }}

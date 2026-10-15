@@ -1,10 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { ArrowRight, TrendUp } from 'phosphor-react-native';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 
+import { isApiEnabled } from '@/api/client';
+import { listPromotions } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { colors, radius } from '@/theme';
 
 import { Txt } from '../Txt';
@@ -51,8 +54,46 @@ const DEALS: {
   },
 ];
 
+type Deal = { key: string; to: string; image: string; tag: string; title: string; sub: string };
+
 export function DealsStrip() {
   const { t } = useI18n();
+
+  // The server's cards when it has any, so a promotion changes without an app release. The
+  // built-in three above stand in when there is no server, it is unreachable, or none are active.
+  const [remote, setRemote] = useState<Deal[] | null>(null);
+  useEffect(() => {
+    if (!isApiEnabled()) return;
+    const controller = new AbortController();
+    listPromotions(controller.signal)
+      .then((items) =>
+        setRemote(
+          items.length
+            ? items.map((p) => ({
+                key: p.id,
+                to: p.link,
+                image: fixMediaUrl(p.image),
+                tag: p.tag,
+                title: p.title,
+                sub: p.subtitle,
+              }))
+            : null
+        )
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const deals: Deal[] =
+    remote ??
+    DEALS.map((d) => ({
+      key: d.key,
+      to: d.to,
+      image: d.image,
+      tag: t(d.tag),
+      title: t(d.title),
+      sub: t(d.sub),
+    }));
 
   return (
     <View>
@@ -64,11 +105,11 @@ export function DealsStrip() {
       </View>
 
       <View style={styles.list}>
-        {DEALS.map((d) => (
+        {deals.map((d) => (
           <Pressable
             key={d.key}
             accessibilityRole="button"
-            accessibilityLabel={t(d.title)}
+            accessibilityLabel={d.title}
             onPress={() => router.push(d.to as never)}
             style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
           >
@@ -80,15 +121,15 @@ export function DealsStrip() {
               <View style={styles.inner}>
                 <View style={styles.tag}>
                   <Txt font="displayBlack" size={10} color="#FFFFFF" style={styles.tagText}>
-                    {t(d.tag)}
+                    {d.tag}
                   </Txt>
                 </View>
                 <View>
                   <Txt font="displayBlack" size={21} lineHeight={24} color="#FFFFFF">
-                    {t(d.title)}
+                    {d.title}
                   </Txt>
                   <Txt size={13} color="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>
-                    {t(d.sub)}
+                    {d.sub}
                   </Txt>
                 </View>
                 <ArrowRight size={18} color="rgba(255,255,255,0.8)" style={styles.arrow} />

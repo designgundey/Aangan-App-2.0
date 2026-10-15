@@ -8,12 +8,15 @@ import {
   CancelBookingSheet,
   Card,
   FilterPill,
+  PrimaryButton,
   Screen,
   ScreenHeader,
+  Slab,
   Touch,
   Txt,
 } from '@/components';
-import { inr } from '@/data/search';
+import { formatRange, inr } from '@/data/search';
+import { sightCount, type TripPlan } from '@/lib/tripPlanner';
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
@@ -21,7 +24,9 @@ import { colors, gutter, radius, useLayout } from '@/theme';
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const { state } = useStore();
+  const plans = state.plans ?? [];
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const { isWide } = useLayout();
 
@@ -83,8 +88,45 @@ export default function TripsScreen() {
             {t('addDeal')}
           </Txt>
         ) : null}
+
+        {tab === 'upcoming' ? (
+          <View style={{ gap: 10, marginTop: 6 }}>
+            <Slab>{t('planSavedHeading')}</Slab>
+            {plans.length === 0 ? (
+              <Txt size={12.5} color={colors.textFaint}>
+                {t('planSavedEmpty')}
+              </Txt>
+            ) : (
+              plans.map((p) => <PlanCard key={p.id} plan={p} />)
+            )}
+            <PrimaryButton label={t('planCtaTitle')} onPress={() => router.push('/plan' as never)} />
+          </View>
+        ) : null}
       </Body>
     </Screen>
+  );
+}
+
+/** A saved itinerary: tapping it reopens the planner on that plan. */
+function PlanCard({ plan }: { plan: TripPlan }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={`${t('planOpen')}: ${plan.title}`}
+      onPress={() => router.push(`/plan?id=${plan.id}` as never)}
+    >
+      <Card style={styles.card}>
+        <Txt font="displayBold" size={15}>
+          {plan.title}
+        </Txt>
+        <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+          {formatRange(plan.input.checkIn, plan.input.checkOut)} · {plan.days.length} days ·{' '}
+          {sightCount(plan)} places
+        </Txt>
+      </Card>
+    </Touch>
   );
 }
 

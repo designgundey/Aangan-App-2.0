@@ -7,6 +7,7 @@ import {
   Camera,
   CaretRight,
   ChartLineUp,
+  Compass,
   FileText,
   Gift,
   Heart,
@@ -28,6 +29,7 @@ import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -177,6 +179,12 @@ function TravellerSide({ identified }: { identified: boolean }) {
       <SectionTitle>{t('sectionSettings')}</SectionTitle>
       <RowGroup
         rows={[
+          {
+            Icon: Compass,
+            title: t('interestsTitle'),
+            sub: t('interestsSubtitle'),
+            go: '/(onboarding)/interests',
+          },
           { Icon: Bell, title: t('rowNotifications'), sub: t('rowNotificationsSub'), go: '/notifications' },
           { Icon: FileText, title: t('rowLegal'), sub: t('rowLegalSub'), go: '/legal' },
           ...(state.signedIn
@@ -251,14 +259,31 @@ function PassCard() {
 function HostSide() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, renewProvider } = useStore();
   const provider = state.provider!;
+  const [renewing, setRenewing] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+
+  const renew = async () => {
+    setRenewError(null);
+    setRenewing(true);
+    try {
+      await renewProvider();
+    } catch (err) {
+      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   const suspended = provider.status === 'suspended';
   const registered = provider.planActive && !suspended;
   // A registered host whose year has ended: the server hides their listings until they renew.
   const lapsed = registered && provider.planLive === false;
-  const live = registered && !lapsed;
+  // Paid up but not yet verified by an admin: the server keeps the listings private.
+  const awaitingApproval = registered && !lapsed && provider.approvalPending === true;
+  const live = registered && !lapsed && !awaitingApproval;
   const until = provider.planExpiresAt ? formatPassExpiry(provider.planExpiresAt) : null;
 
   const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
@@ -271,7 +296,9 @@ function HostSide() {
 
   const badge = live
     ? t('passBadgeActive')
-    : lapsed
+    : awaitingApproval
+      ? t('approvalPendingBadge')
+      : lapsed
       ? t('hostPlanBadgeLapsed')
       : suspended
         ? t('hostPlanBadgeSuspended')
@@ -280,14 +307,18 @@ function HostSide() {
     ? until
       ? t('hostPlanLiveTitle', { date: until })
       : t('hostPlanActiveTitle')
-    : lapsed
-      ? t('hostPlanLapsedTitle')
-      : t('hostPlanPendingTitle');
+    : awaitingApproval
+      ? t('approvalPendingTitle')
+      : lapsed
+        ? t('hostPlanLapsedTitle')
+        : t('hostPlanPendingTitle');
   const body = live
     ? t('hostPlanRenewBody')
-    : lapsed
-      ? t('hostPlanLapsedBody')
-      : t('hostPlanPendingBody');
+    : awaitingApproval
+      ? t('approvalPendingBody')
+      : lapsed
+        ? t('hostPlanLapsedBody')
+        : t('hostPlanPendingBody');
 
   return (
     <>
@@ -304,7 +335,22 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
           {body}
         </Txt>
-        {registered ? null : suspended ? null : (
+        {registered ? (
+          <Touch
+            accessibilityRole="button"
+            disabled={renewing}
+            onPress={() => void renew()}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+          >
+            {renewing ? (
+              <ActivityIndicator color={colors.ink} />
+            ) : (
+              <Txt font="bodyBold" size={13.5} color={colors.ink}>
+                {t('renewPlan')}
+              </Txt>
+            )}
+          </Touch>
+        ) : suspended ? null : (
           <Touch
             accessibilityRole="button"
             onPress={() => router.push('/provider/plan')}
@@ -315,6 +361,11 @@ function HostSide() {
             </Txt>
           </Touch>
         )}
+        {renewError ? (
+          <Txt size={12} color={colors.orange} style={{ marginTop: 10 }}>
+            {renewError}
+          </Txt>
+        ) : null}
       </View>
 
       <View style={styles.grid}>
@@ -343,6 +394,7 @@ function HostSide() {
       <SectionTitle>{t('sectionHostAccount')}</SectionTitle>
       <RowGroup
         rows={[
+          { Icon: PencilSimple, title: t('editBusiness'), sub: t('tileListingsSub'), go: '/provider/edit' },
           { Icon: Scroll, title: t('rowHostPolicies'), sub: t('rowHostPoliciesSub'), go: '/legal' },
           { Icon: Gift, title: t('rowRefer'), sub: t('rowReferHostSub'), go: '/refer' },
           ...(state.signedIn
@@ -401,6 +453,9 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
           </Txt>
           <PencilSimple size={15} color={colors.textMuted} />
         </View>
+        <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
+          {t('editProfile')} ›
+        </Txt>
         <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
           {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
             .filter(Boolean)

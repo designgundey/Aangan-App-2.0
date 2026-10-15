@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 import { ApiError } from '@/api/client';
 import {
@@ -27,9 +28,11 @@ import {
   Slab,
   Touch,
   Txt,
+  useToast,
 } from '@/components';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { useI18n } from '@/i18n';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -56,6 +59,7 @@ export default function ListingEditor() {
 
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,7 +85,7 @@ export default function ListingEditor() {
         setDescription(dto.description ?? '');
         setLocation(dto.location ?? '');
         setPrice(dto.price ? String(dto.price) : '');
-        setImage(dto.image ?? '');
+        setImage(fixMediaUrl(dto.image) ?? '');
       })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
@@ -92,7 +96,7 @@ export default function ListingEditor() {
     };
   }, [editing, id]);
 
-  const priceValue = price.trim() === '' ? 0 : Number(price.replace(/[^0-9]/g, ''));
+  const priceValue = price.trim() === '' ? 0 : Number(price.replace(/[^0-9.]/g, ''));
   const valid =
     title.trim().length > 1 && description.trim().length > 9 && location.trim().length > 1;
 
@@ -105,9 +109,13 @@ export default function ListingEditor() {
       // provider who picks a photo and then loses the app has lost nothing but the upload.
       const url = await uploadListingImage(file.dataUrl, file.filename);
       setImage(url);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      toast.success('Photo uploaded');
     } catch (err) {
       if (err instanceof PickCancelled) return;
       setError((err as Error).message);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      toast.error((err as Error).message);
     } finally {
       setUploading(false);
     }
@@ -136,8 +144,10 @@ export default function ListingEditor() {
           image: image || undefined,
         });
       }
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/provider/listings');
     } catch (err) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       if (err instanceof ApiError && err.isAuth) {
         // 403 here almost always means the provider's ₹1 registration has not settled, so their
         // profile is still pending_payment and the server will not let them list anything.

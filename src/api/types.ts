@@ -75,6 +75,8 @@ export type BookingDTO = {
   accepted_at?: string | null;
   /** Only present on GET /api/bookings/me. */
   listing?: ListingDTO | null;
+  voucher_id?: string | null;
+  applied_discount?: number | null;
 };
 
 /**
@@ -95,6 +97,28 @@ export type UserDTO = {
   providerPaid?: boolean;
   /** ISO expiry of the pass. null = never had one; a paid pass is for life (year 9999). */
   supportExpiresAt?: string | null;
+  /** What the traveller picked on the vibe screen. Absent on a server that predates the column. */
+  interests?: string[];
+};
+
+/** GET /api/users/me/vouchers */
+export type VoucherDTO = {
+  id: string;
+  discountPercentage: number;
+  tier: number;
+  createdAt: string;
+};
+
+/** One row of GET /api/notifications. */
+export type NotificationDTO = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  /** The booking this is about, when it is about one. */
+  ref_id: string | null;
+  unread: boolean;
+  created_at: string;
 };
 
 /** POST /api/auth/otp/send */
@@ -139,6 +163,10 @@ export type ProviderDTO = {
   status: ProviderStatus;
   kyc_status?: string;
   created_at?: string;
+  plan_expires_at?: string | null;
+  plan_active?: boolean;
+  /** Registered, but an admin has not yet verified the KYC documents: not public, no bookings. */
+  approval_pending?: boolean;
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */

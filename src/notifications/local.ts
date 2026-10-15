@@ -93,6 +93,41 @@ async function canNotify(Notifications: NotificationsModule): Promise<boolean> {
   );
 }
 
+let cachedPushToken: string | null = null;
+
+/**
+ * This device's Expo push token, or null wherever one can't or shouldn't be had.
+ *
+ * With `requestPermission`, it asks once in the sign-in flow; otherwise it only returns an
+ * already-authorised token. Also null in Expo Go, on web, and in a build with no EAS project id.
+ */
+export async function getPushToken({ requestPermission = false }: { requestPermission?: boolean } = {}): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') return null;
+    const Notifications = await load();
+    if (!Notifications) return null;
+    const projectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+    if (!projectId) return null;
+    let perms = await Notifications.getPermissionsAsync();
+    if (!perms.granted && requestPermission) {
+      perms = await Notifications.requestPermissionsAsync();
+    }
+    if (!perms.granted) return null;
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    cachedPushToken = data;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** The token handed out by `getPushToken` this session, so sign-out can remove it. */
+export function lastPushToken(): string | null {
+  return cachedPushToken;
+}
+
 /** Show a privacy-preserving confirmation alert on the device. */
 export async function notifyBookingConfirmed(bookingId: string): Promise<void> {
   try {

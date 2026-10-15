@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowsClockwise, Trash } from 'phosphor-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -15,6 +16,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import { kycDocLabel, kycStateLabel } from '@/lib/kycLabels';
 import { PickCancelled, pickDocument } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -118,6 +120,11 @@ export default function ProviderKyc() {
   // part this screen can act on, so they lead and the rest is shown as remaining work.
   const docsByType = new Map<string, KycDocDTO>(profile.documents.map((d) => [d.doc_type, d]));
   const outstanding = profile.checklist.filter((c) => c.state !== 'done');
+  // The server labels every document its checklist asks for ("PAN card", not "Pan"); the
+  // title-cased key is only for a stored type the checklist no longer mentions.
+  const labelByType = new Map(
+    profile.checklist.filter((c) => c.kind === 'kyc').map((c) => [c.key, c.label] as const)
+  );
 
   return (
     <Screen>
@@ -136,7 +143,7 @@ export default function ProviderKyc() {
             <ProgressBar value={profile.completion_percent / 100} />
           </View>
           <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 8 }}>
-            {t('kycStatusLabel')}: {profile.kyc_status}
+            {t('kycStatusLabel')}: {kycStateLabel(t, profile.kyc_status)}
           </Txt>
         </Card>
 
@@ -155,7 +162,7 @@ export default function ProviderKyc() {
           <Card key={doc.id} style={styles.docRow}>
             <View style={{ flex: 1 }}>
               <Txt font="bodySemi" size={13}>
-                {docLabel(doc.doc_type)}
+                {labelByType.get(doc.doc_type) ?? docLabel(doc.doc_type)}
               </Txt>
               {doc.rejection_reason ? (
                 <Txt size={11.5} lineHeight={17} color={colors.danger} style={{ marginTop: 3 }}>
@@ -163,7 +170,7 @@ export default function ProviderKyc() {
                 </Txt>
               ) : null}
             </View>
-            <Badge label={doc.status} />
+            <Badge label={kycDocLabel(t, doc.status)} />
             <Touch
               accessibilityRole="button"
               accessibilityLabel={t('replaceDocument')}
@@ -174,7 +181,7 @@ export default function ProviderKyc() {
               {busyDoc === doc.doc_type ? (
                 <ActivityIndicator size="small" color={colors.green} />
               ) : (
-                <Txt size={13}>↻</Txt>
+                <ArrowsClockwise size={15} color={colors.text} />
               )}
             </Touch>
             <Touch
@@ -184,9 +191,7 @@ export default function ProviderKyc() {
               onPress={() => remove(doc.doc_type)}
               style={styles.iconBtn}
             >
-              <Txt size={13} color={colors.danger}>
-                🗑
-              </Txt>
+              <Trash size={15} color={colors.danger} />
             </Touch>
           </Card>
         ))}

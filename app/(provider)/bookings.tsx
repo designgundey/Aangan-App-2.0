@@ -31,6 +31,7 @@ export default function ProviderBookings() {
 
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [declining, setDeclining] = useState(false);
 
   const top = pendingRequests[0];
   const confirmed = state.providerLive
@@ -201,12 +202,23 @@ export default function ProviderBookings() {
           )}
           <View style={styles.footerRow}>
             <SecondaryButton
-              label={t('decline')}
+              label={declining ? '…' : t('decline')}
               color={colors.danger}
+              disabled={accepting || declining}
               style={{ flex: 1 }}
               onPress={() => {
-                declineBooking(top.id);
-                if (state.providerLive) void syncProviderInbox().catch(() => {});
+                void (async () => {
+                  setAcceptError(null);
+                  setDeclining(true);
+                  try {
+                    await declineBooking(top.id);
+                    if (state.providerLive) await syncProviderInbox();
+                  } catch (err) {
+                    setAcceptError((err as Error).message);
+                  } finally {
+                    setDeclining(false);
+                  }
+                })();
               }}
             />
           </View>

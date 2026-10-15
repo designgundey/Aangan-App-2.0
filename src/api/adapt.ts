@@ -8,6 +8,7 @@ import {
 } from '@/data/content';
 
 import type { ListingDTO } from './types';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 
 /**
  * Translates a backend listing into the app's `Stay`.
@@ -120,7 +121,7 @@ export function listingToStay(dto: ListingDTO): Stay {
     propertyType: derivePropertyType(dto),
     amenities,
     distanceKm,
-    photo: dto.image || undefined,
+    photo: fixMediaUrl(dto.image) || undefined,
     listingType: dto.type,
     providerPhone: dto.provider_phone ?? null,
     latitude: dto.latitude,
@@ -208,7 +209,7 @@ export function listingToPlace(dto: ListingDTO): Place {
     meta: [area, dto.price ? `₹${dto.price} for two` : null].filter(Boolean).join(' · '),
     rating: dto.rating || 0,
     photoLabel: dto.title,
-    photo: dto.image || undefined,
+    photo: fixMediaUrl(dto.image) || undefined,
     chips: (dto.tags ?? []).slice(0, 3),
     category: placeCategory(dto),
     // `featured` and `deal` are curation, and curation for these types lives on the website.
