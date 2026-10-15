@@ -9,3 +9,4 @@ export { FeedCard } from './FeedCard';
 export { FeedTabs, FeedPagination, pageWindow } from './FeedControls';
 export type { FeedTab } from './FeedControls';
 export { ProviderBanner } from './ProviderBanner';
+export { PlanBanner } from './PlanBanner';

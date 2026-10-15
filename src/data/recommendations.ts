@@ -34,6 +34,17 @@ const INTEREST_SIGNALS: Record<string, { types: string[]; words: string[] }> = {
   },
 };
 
+/** The interest ids a listing speaks to, by its type and the words in its copy. */
+export function itemInterests(item: ListingDTO): string[] {
+  const text = `${item.title} ${item.description} ${(item.tags ?? []).join(' ')}`.toLowerCase();
+  return Object.entries(INTEREST_SIGNALS)
+    .filter(
+      ([, signal]) =>
+        signal.types.includes(item.type) || signal.words.some((word) => text.includes(word)),
+    )
+    .map(([id]) => id);
+}
+
 function score(item: ListingDTO, interests: string[], savedIds: ReadonlySet<string>): number {
   const text = `${item.title} ${item.description} ${(item.tags ?? []).join(' ')}`.toLowerCase();
   let total = savedIds.has(item.id) ? 1 : 0;

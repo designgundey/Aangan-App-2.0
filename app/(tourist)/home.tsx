@@ -14,6 +14,7 @@ import {
   HeroSearch,
   HomeHero,
   HomestayGrid,
+  PlanBanner,
   ProviderBanner,
   SectionHead,
   SpotRail,
@@ -172,6 +173,10 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <DealsStrip />
+        </View>
+
+        <View style={styles.section}>
+          <PlanBanner />
         </View>
 
         <View style={styles.section}>

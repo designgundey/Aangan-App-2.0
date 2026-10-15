@@ -16,6 +16,7 @@ import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import type { TripPlan } from '@/lib/tripPlanner';
 import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
@@ -182,6 +183,11 @@ export type State = {
   providerStats: { total: number; confirmed: number; pending: number; accepted: number; revenue: number };
   /** True once the provider inbox has been read from the server at least once. */
   providerLive: boolean;
+  /**
+   * Itineraries the traveller saved from the trip planner. Device-owned: the backend has no
+   * model for them, so they survive sign-out like the rest of what is local to this phone.
+   */
+  plans: TripPlan[];
 };
 
 /* ── Initial state ───────────────────────────────────────────────────────── */
@@ -283,6 +289,7 @@ const INITIAL: State = {
   providerRequests: [],
   providerStats: { total: 0, confirmed: 0, pending: 0, accepted: 0, revenue: 0 },
   providerLive: false,
+  plans: [],
 };
 
 /* ── Actions ─────────────────────────────────────────────────────────────── */
@@ -313,7 +320,9 @@ type Action =
       type: 'providerInbox';
       payload: { items: Booking[]; stats: State['providerStats'] };
     }
-  | { type: 'toggleSaved'; payload: { id: string; on: boolean } };
+  | { type: 'toggleSaved'; payload: { id: string; on: boolean } }
+  | { type: 'savePlan'; payload: TripPlan }
+  | { type: 'deletePlan'; payload: string };
 
 /**
  * A reference for a booking the device made on its own — the bundled demo, which has no server
@@ -510,6 +519,16 @@ function reducer(state: State, action: Action): State {
           : state.savedIds.filter((id) => id !== action.payload.id),
       };
 
+    // Saving the same plan id again replaces it, so editing a saved itinerary updates it in place.
+    case 'savePlan':
+      return {
+        ...state,
+        plans: [action.payload, ...(state.plans ?? []).filter((p) => p.id !== action.payload.id)],
+      };
+
+    case 'deletePlan':
+      return { ...state, plans: (state.plans ?? []).filter((p) => p.id !== action.payload) };
+
     default:
       return state;
   }
@@ -609,6 +628,9 @@ type StoreValue = {
   startSession: (user: UserDTO) => Promise<void>;
   /** Ends the session, clears the stored token and drops server-owned state. */
   signOut: () => Promise<void>;
+  /** Saves (or replaces) a trip-planner itinerary on this device. */
+  savePlan: (plan: TripPlan) => void;
+  deletePlan: (id: string) => void;
   setMode: (mode: Mode) => void;
   setProvider: (p: ProviderProfile | null) => void;
   activatePlan: () => void;
@@ -1467,6 +1489,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       syncProviderInbox,
       registerProvider,
       renewProvider,
+      savePlan: (plan) => dispatch({ type: 'savePlan', payload: plan }),
+      deletePlan: (id) => dispatch({ type: 'deletePlan', payload: id }),
       setMode: (mode) => dispatch({ type: 'setMode', payload: mode }),
       setProvider: (p) => dispatch({ type: 'setProvider', payload: p }),
       activatePlan: () => dispatch({ type: 'activatePlan' }),

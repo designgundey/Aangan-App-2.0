@@ -219,6 +219,19 @@ export default function ListingDetail() {
           />
         </View>
 
+        {item.type === 'homestay' ? (
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('planAroundStay')}
+            onPress={() => router.push(`/plan?stay=${item.id}` as never)}
+            style={styles.calendarBtn}
+          >
+            <Txt font="bodyBold" size={13.5} color={colors.text} center>
+              🗺 {t('planAroundStay')}
+            </Txt>
+          </Touch>
+        ) : null}
+
         {eventDate ? (
           <Touch
             accessibilityRole="button"

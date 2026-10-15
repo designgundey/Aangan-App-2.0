@@ -18,9 +18,12 @@ const LIMITS = {
 export function GuestPicker({
   value,
   onChange,
+  hideRooms,
 }: {
   value: Party;
   onChange: (next: Party) => void;
+  /** For screens that plan a party, not a booking — the number of rooms means nothing there. */
+  hideRooms?: boolean;
 }) {
   const set = (key: keyof Party, next: number) => {
     const { min, max } = LIMITS[key];
@@ -33,11 +36,12 @@ export function GuestPicker({
     onChange(draft);
   };
 
-  const rows: { key: keyof Party; label: string; meta: string }[] = [
+  const allRows: { key: keyof Party; label: string; meta: string }[] = [
     { key: 'adults', label: 'Adults', meta: '13 years and above' },
     { key: 'children', label: 'Children', meta: 'Under 13' },
     { key: 'rooms', label: 'Rooms', meta: 'Up to 4 adults per room' },
   ];
+  const rows = hideRooms ? allRows.filter((r) => r.key !== 'rooms') : allRows;
 
   return (
     <View style={{ gap: 10 }}>

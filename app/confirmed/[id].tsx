@@ -178,7 +178,24 @@ export default function Confirmed() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <PrimaryButton label={t('planRest')} onPress={() => router.replace('/(tourist)/home')} />
+        <PrimaryButton
+          label={t('planRest')}
+          onPress={() => {
+            // A confirmed stay carries everything the planner needs. A ride has no dates to plan
+            // around, so it goes home as before.
+            if (booking.type === 'stay' && booking.checkIn && booking.checkOut) {
+              const q = new URLSearchParams({
+                stay: booking.subjectId,
+                in: booking.checkIn.slice(0, 10),
+                out: booking.checkOut.slice(0, 10),
+                adults: String(booking.guests ?? 2),
+              });
+              router.replace(`/plan?${q.toString()}` as never);
+            } else {
+              router.replace('/(tourist)/home');
+            }
+          }}
+        />
       </View>
 
       <CancelBookingSheet
