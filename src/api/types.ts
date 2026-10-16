@@ -219,6 +219,14 @@ export type ProviderProfileDTO = {
   kyc_status: string;
   checklist: ChecklistItemDTO[];
   documents: KycDocDTO[];
+  verification?: {
+    status: 'not_ready' | 'submitted' | 'in_review' | 'changes_requested' | 'approved';
+    submitted_at: string | null;
+    review_started_at: string | null;
+    action_required: boolean;
+    action_message: string | null;
+    support_phone: string | null;
+  };
 };
 
 /** A row from GET /api/reviews/listing/:listingId */
