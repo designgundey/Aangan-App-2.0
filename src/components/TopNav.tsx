@@ -82,7 +82,7 @@ export function TopNav({
         <Touch
           accessibilityRole="link"
           accessibilityLabel="aangan — home"
-          onPress={() => router.push('/(tourist)/home')}
+          onPress={() => router.navigate('/(tourist)/home')}
           style={styles.brand}
         >
           <Logo size={30} />
@@ -98,7 +98,7 @@ export function TopNav({
                 accessibilityRole="link"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={link.label}
-                onPress={() => router.push(link.href as never)}
+                onPress={() => router.navigate(link.href as never)}
                 style={[styles.link, active && styles.linkActive]}
               >
                 <Txt

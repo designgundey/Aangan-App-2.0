@@ -49,7 +49,7 @@ export function BottomNav({
 
   const go = (target: string, next: string) => {
     setTypeOpen(false);
-    router.push((signedIn ? target : `/(onboarding)/login?next=${encodeURIComponent(next)}`) as never);
+    router.navigate((signedIn ? target : `/(onboarding)/login?next=${encodeURIComponent(next)}`) as never);
   };
 
   /**
@@ -94,7 +94,7 @@ export function BottomNav({
           active={homeActive}
           onPress={tap(() => {
             setTypeOpen(false);
-            router.push('/(tourist)/home' as never);
+            router.navigate('/(tourist)/home' as never);
           })}
           icon={<House size={20} weight={homeActive ? 'bold' : 'regular'} color={tint(homeActive)} />}
         />

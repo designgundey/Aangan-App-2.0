@@ -10,16 +10,15 @@ import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomNav, CategorySheet, LoginProvider, SiteHeader, ToastProvider } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { onReopenCategorySheet } from '@/state/categorySheet';
-import { ScrollBusProvider, useScrollBus } from '@/state/scrollContext';
+import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
-import { useStore } from '@/state/store';
 import { colors, useLayout } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -80,10 +79,8 @@ const boundary = StyleSheet.create({
  * site.
  */
 /**
- * On the tourist home screen (guest hero), the bottom nav starts hidden and
- * slides up once the user has scrolled past the hero. On every other screen it
- * is always visible. The hamburger inside HomeHero carries the nav links before
- * the nav becomes visible.
+ * The primary navigation remains visible on phone screens. Hiding it behind a scroll gesture on
+ * Home made the app look as if navigation had stopped working after a fresh launch.
  */
 /**
  * Screens that end in their own full-width button (Continue, Book now, Save). The bar floats over
@@ -99,18 +96,6 @@ const OWN_FOOTER_ROUTES = [
 function PhoneNav() {
   const { isWide } = useLayout();
   const pathname = usePathname();
-  const { state } = useStore();
-  const { subscribe } = useScrollBus();
-
-  const isGuest = !state.user.onboarded;
-  const isHome = pathname === '/(tourist)/home' || pathname === '/home';
-  // Hide initially on the home hero screen until user scrolls
-  const hideUntilScroll = isHome;
-
-  const slideY = useRef(new Animated.Value(hideUntilScroll ? 120 : 0)).current;
-  // This is deliberately separate from render state: scroll events arrive every frame and the
-  // listener must not trigger a React render while the bar animates.
-  const visibleRef = useRef(!hideUntilScroll);
   const [typeOpen, setTypeOpen] = useState(false);
 
   // An open category sheet belongs to the route it was opened from; leaving closes it. The one
@@ -128,52 +113,9 @@ function PhoneNav() {
     reopenSheet.current = false;
   }, [pathname]);
 
-  useEffect(() => {
-    if (!hideUntilScroll) {
-      // Non-home routes: always visible, reset
-      visibleRef.current = true;
-      Animated.spring(slideY, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
-      return;
-    }
-    // Guest on home: subscribe to scroll events from home screen
-    const unsub = subscribe((offset) => {
-      // Hysteresis stops repeated animations when a gesture hovers at the hero boundary.
-      if (offset > 88 && !visibleRef.current) {
-        visibleRef.current = true;
-        slideY.stopAnimation();
-        Animated.spring(slideY, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 4,
-          speed: 14,
-        }).start();
-      } else if (offset < 28 && visibleRef.current) {
-        visibleRef.current = false;
-        slideY.stopAnimation();
-        Animated.timing(slideY, {
-          toValue: 120,
-          duration: 220,
-          useNativeDriver: true,
-        }).start();
-      }
-    });
-    return unsub;
-  }, [hideUntilScroll, subscribe, slideY]);
-
-  // Reset when navigating away from home
-  useEffect(() => {
-    if (!isHome) {
-      slideY.setValue(0);
-      visibleRef.current = true;
-    } else if (hideUntilScroll) {
-      slideY.setValue(120);
-      visibleRef.current = false;
-    }
-  }, [pathname, hideUntilScroll, isHome, slideY]);
-
   if (isWide || pathname === '/' || OWN_FOOTER_ROUTES.some((re) => re.test(pathname))) return null;
 
-  // The sheet is a sibling of the animated wrapper, not a child: its absolute
+  // The sheet is a sibling of the nav bar, not a child: its absolute
   // fill has to resolve against the whole screen, and it is painted first so
   // the bar stays on top and the Categories tab can close it. It renders even
   // while the bar is tucked away on the home hero, so going back from a
@@ -181,16 +123,9 @@ function PhoneNav() {
   return (
     <>
       <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
-      {/* This stays mounted and is absolutely positioned. Mounting it when scrolling previously
-          resized the Stack and created the perceptible jump just as the blurred bar appeared. */}
-      <Animated.View
-        style={[
-          styles.phoneNav,
-          { transform: [{ translateY: typeOpen ? 0 : slideY }] },
-        ]}
-      >
+      <View style={styles.phoneNav}>
         <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
-      </Animated.View>
+      </View>
     </>
   );
 }
