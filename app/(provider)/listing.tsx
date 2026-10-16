@@ -143,16 +143,18 @@ export default function ProviderListing() {
                 {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
-            <Touch
-              accessibilityRole="button"
-              disabled={renewing || !provider?.planActive}
-              onPress={() => void renew()}
-              style={styles.ghostBtn}
-            >
-              <Txt font="bodyBold" size={11.5} color={colors.cream}>
-                {renewing ? t('renewingPlan') : t('renewPlan')}
-              </Txt>
-            </Touch>
+            {provider?.planLive === false ? (
+              <Touch
+                accessibilityRole="button"
+                disabled={renewing || !provider?.planActive}
+                onPress={() => void renew()}
+                style={styles.ghostBtn}
+              >
+                <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                  {renewing ? t('renewingPlan') : t('renewPlan')}
+                </Txt>
+              </Touch>
+            ) : null}
           </View>
         </View>
       </ScrollView>

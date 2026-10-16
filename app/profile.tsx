@@ -313,7 +313,7 @@ function HostSide() {
         ? t('hostPlanLapsedTitle')
         : t('hostPlanPendingTitle');
   const body = live
-    ? t('hostPlanRenewBody')
+    ? t('hostPlanActiveBody')
     : awaitingApproval
       ? t('approvalPendingBody')
       : lapsed
@@ -335,7 +335,7 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
           {body}
         </Txt>
-        {registered ? (
+        {lapsed ? (
           <Touch
             accessibilityRole="button"
             disabled={renewing}

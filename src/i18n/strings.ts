@@ -860,6 +860,7 @@ const en = {
   hostPlanLiveTitle: 'Live until {date}',
   hostPlanLapsedTitle: 'Your plan has ended',
   hostPlanLapsedBody: 'Your listings are hidden and not taking bookings. Renew for ₹499 to bring them back.',
+  hostPlanActiveBody: 'Your plan is active. We will let you know when it is time to renew.',
   hostPlanRenewBody: 'Renew for ₹499 a year. Renewing early adds the year on top.',
   hostPlanBadgeLapsed: 'Ended',
   renewPlan: 'Renew · ₹499',

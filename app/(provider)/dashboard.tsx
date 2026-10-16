@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { ApprovalNotice, Body, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
 import { hostWeek, weekLabel } from '@/lib/hostCalendar';
-import { formatPassExpiry } from '@/api/support';
 import { useI18n } from '@/i18n';
 import { providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import { useStore } from '@/state/store';
@@ -281,16 +280,14 @@ function PlanRenewalNote() {
   const { t } = useI18n();
   const { state } = useStore();
   const provider = state.provider;
-  if (!provider?.planExpiresAt) return null;
-  const date = formatPassExpiry(provider.planExpiresAt);
-  const lapsed = provider.planLive === false;
+  if (!provider?.planExpiresAt || provider.planLive !== false) return null;
   return (
     <View style={styles.renewalNote}>
       <Txt size={12} color={colors.orangeInk}>
         <Txt font="bodyBold" size={12} color={colors.orangeInk}>
           {t('renewal')}
         </Txt>{' '}
-        {lapsed ? t('renewalLapsedBody') : t('renewalBody', { date: date ?? '' })}
+        {t('renewalLapsedBody')}
       </Txt>
     </View>
   );
