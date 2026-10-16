@@ -6,7 +6,6 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Card,
   Chip,
-  ContactActions,
   ReviewSheet,
   Monogram,
   Photo,
@@ -224,18 +223,15 @@ export default function StayDetail() {
     </>
   );
 
-  const rateList = (
-    <>
-      <Slab style={{ marginBottom: 4 }}>{t('contactHost')}</Slab>
-      <Txt size={12} lineHeight={18} color={colors.textFaint} style={{ marginBottom: 12 }}>
-        {t('contactHostNote')}
+  // A public listing is enough to decide whether to book, but not an introduction to the host.
+  // Direct contact and the precise map pin unlock only from a confirmed booking.
+  const bookingPrivacyNotice = (
+    <Card style={styles.bookingPrivacy}>
+      <Slab size={10}>{t('bookingPrivacyTitle')}</Slab>
+      <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 5 }}>
+        {t('bookingPrivacyBody')}
       </Txt>
-      <ContactActions
-        phone={stay.providerPhone}
-        subject={stay.name}
-        place={{ latitude: stay.latitude, longitude: stay.longitude, label: stay.area }}
-      />
-    </>
+    </Card>
   );
 
   /* ── Desktop: gallery + content left, sticky booking card right ────────── */
@@ -256,7 +252,7 @@ export default function StayDetail() {
             <View style={styles.wideSplit}>
               <View style={styles.wideMain}>
                 {overview}
-                <View style={{ marginTop: 26 }}>{rateList}</View>
+                <View style={{ marginTop: 26 }}>{bookingPrivacyNotice}</View>
               </View>
 
               <View style={styles.bookCol}>
@@ -362,7 +358,7 @@ export default function StayDetail() {
 
         <View style={styles.body}>
           {overview}
-          <View style={{ marginTop: 24 }}>{rateList}</View>
+          <View style={{ marginTop: 24 }}>{bookingPrivacyNotice}</View>
         </View>
       </ScrollView>
 
@@ -452,6 +448,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  bookingPrivacy: { paddingHorizontal: 16, paddingVertical: 14 },
   hostCard: {
     marginTop: 18,
     flexDirection: 'row',

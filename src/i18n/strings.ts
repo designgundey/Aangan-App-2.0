@@ -154,6 +154,9 @@ const en = {
   cancelling: 'Cancelling…',
   payFeeAndBook: 'Confirm booking',
   contactHost: 'REACH THE HOST',
+  bookingPrivacyTitle: 'CONTACT AFTER CONFIRMATION',
+  bookingPrivacyBody:
+    "The host's phone number and exact directions are shared with you once this stay is confirmed. Until then, use the listing details to decide whether it is right for you.",
   ctaVisitCafe: 'Visit café',
   reviewsHeading: 'REVIEWS',
   writeReview: 'Write a review',
@@ -417,6 +420,7 @@ const en = {
   stepYouGetMeta: 'Booking code + host contact unlocked',
   cancelRequest: 'Cancel request',
   messageHost: 'Message host',
+  viewRequest: 'View request',
   confirmedIn: 'CONFIRMED IN',
   minutes: 'MIN',
   confirmedTitle: "You're going to the hills",

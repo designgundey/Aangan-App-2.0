@@ -172,11 +172,15 @@ export default function BookScreen() {
       // Every booking is confirmed at checkout, the way the website does. There is no
       // "instant" versus "on request" split: that belonged to a rate ladder, not to the model.
       instant: true,
-      // The introduction is the point of the booking, so the host's number and pin travel with
-      // it rather than being fetched again on the confirmation screen.
-      providerPhone: stay.providerPhone ?? null,
-      latitude: stay.latitude ?? null,
-      longitude: stay.longitude ?? null,
+      // An API request must not retain contact information while it is still pending. The
+      // confirmation screen resolves it after the server confirms the booking.
+      ...(usingApi
+        ? {}
+        : {
+            providerPhone: stay.providerPhone ?? null,
+            latitude: stay.latitude ?? null,
+            longitude: stay.longitude ?? null,
+          }),
       voucherId: selectedVoucherId ?? undefined,
     };
 

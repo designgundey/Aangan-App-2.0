@@ -150,7 +150,7 @@ export default function RequestSent() {
           }}
         />
         <SecondaryButton
-          label={t('messageHost')}
+          label={t('viewRequest')}
           style={{ flex: 1 }}
           onPress={() => router.replace('/trips')}
         />

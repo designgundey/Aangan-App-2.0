@@ -34,7 +34,7 @@ export default function Confirmed() {
   // Above the early return, because hooks cannot run conditionally. Seeded from what the
   // booking already carries and re-resolved from the listing when it carries nothing — which
   // is the case for any booking restored from the server.
-  const contact = useListingContact(booking?.subjectId, {
+  const contact = useListingContact(booking?.status === 'confirmed' ? booking.subjectId : undefined, {
     phone: booking?.providerPhone,
     latitude: booking?.latitude,
     longitude: booking?.longitude,
@@ -129,21 +129,23 @@ export default function Confirmed() {
           The point of the whole transaction. A confirmed booking is an introduction, so the
           host's real number — not a placeholder — is the first thing under the ticket.
         */}
-        <View style={styles.actions}>
-          <Slab size={10} style={{ marginBottom: 9 }}>
-            {isRide ? t('yourDriver') : t('yourHost')}
-          </Slab>
-          <ContactActions
-            phone={contact.phone}
-            subject={booking.title}
-            bookingId={booking.id}
-            place={{
-              latitude: contact.latitude,
-              longitude: contact.longitude,
-              label: `${booking.title}, ${booking.subtitle}`,
-            }}
-          />
-        </View>
+        {!cancelled ? (
+          <View style={styles.actions}>
+            <Slab size={10} style={{ marginBottom: 9 }}>
+              {isRide ? t('yourDriver') : t('yourHost')}
+            </Slab>
+            <ContactActions
+              phone={contact.phone}
+              subject={booking.title}
+              bookingId={booking.id}
+              place={{
+                latitude: contact.latitude,
+                longitude: contact.longitude,
+                label: `${booking.title}, ${booking.subtitle}`,
+              }}
+            />
+          </View>
+        ) : null}
 
         {cancelled ? (
           <View style={styles.cancelledNote}>
