@@ -15,6 +15,7 @@ import {
   PencilSimple,
   Plus,
   Scroll,
+  SealCheck,
   ShieldCheck,
   SignOut,
   Storefront,
@@ -225,6 +226,7 @@ function PassCard() {
         <Pill
           label={active ? t('passBadgeActive') : t('passBadgeInactive')}
           tone={active ? 'gold' : 'dim'}
+          icon={active ? <SealCheck size={13} weight="fill" color={colors.ink} /> : undefined}
         />
       </View>
       <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
@@ -327,7 +329,11 @@ function HostSide() {
           <Txt font="bodyBold" size={10.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.4 }}>
             {t('hostPlanLabel')}
           </Txt>
-          <Pill label={badge} tone={live ? 'green' : 'dim'} />
+          <Pill
+            label={badge}
+            tone={live ? 'green' : 'dim'}
+            icon={live ? <SealCheck size={13} weight="fill" color={colors.cream} /> : undefined}
+          />
         </View>
         <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
           {title}
@@ -593,11 +599,20 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-function Pill({ label, tone }: { label: string; tone: 'gold' | 'green' | 'dim' }) {
+function Pill({
+  label,
+  tone,
+  icon,
+}: {
+  label: string;
+  tone: 'gold' | 'green' | 'dim';
+  icon?: React.ReactNode;
+}) {
   const bg = tone === 'gold' ? colors.gold : tone === 'green' ? colors.pineLight : colors.onDarkFillStrong;
   const fg = tone === 'dim' ? colors.textOnDarkMuted : tone === 'gold' ? colors.ink : colors.cream;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
+      {icon}
       <Txt font="bodyBold" size={10.5} color={fg}>
         {label}
       </Txt>
@@ -708,7 +723,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 11,
   },
-  pill: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
 
   hostPromo: {
     marginTop: 12,
