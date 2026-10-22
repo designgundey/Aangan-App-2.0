@@ -435,6 +435,29 @@ export async function uploadKycDocument(input: {
   return res.document;
 }
 
+/**
+ * Uploads or replaces a verification video (the driver's vehicle clip). Sent as the raw file, not
+ * base64 in JSON, so a phone recording is not inflated by a third. The server accepts MP4, MOV
+ * and WebM up to 25 MB and checks the file's own header against the declared type.
+ */
+export async function uploadKycVideo(input: {
+  doc_type: string;
+  video: Blob;
+  contentType: string;
+  filename: string;
+}): Promise<KycDocDTO> {
+  const res = await api.uploadRaw<{ document: KycDocDTO }>(
+    `/api/providers/me/kyc/video?doc_type=${encodeURIComponent(input.doc_type)}`,
+    {
+      body: input.video,
+      contentType: input.contentType,
+      headers: { 'X-Filename': input.filename },
+    },
+    { auth: true }
+  );
+  return res.document;
+}
+
 export function deleteKycDocument(docType: string) {
   return api.delete<{ ok: boolean }>(`/api/providers/me/kyc/${docType}`, { auth: true });
 }

@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 /**
  * Picking a file and getting it into the shape the backend wants.
@@ -49,28 +50,53 @@ function decodedBytes(base64: string): number {
   return Math.floor((base64.length * 3) / 4) - padding;
 }
 
+export type CaptureSource = 'camera' | 'library';
+
+async function launchLibrary(options: ImagePicker.ImagePickerOptions) {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('aangan needs access to your photos to upload one.');
+  }
+  return ImagePicker.launchImageLibraryAsync(options);
+}
+
 /**
- * Photo from the library, already downscaled.
+ * Opens the camera. On Android the app deliberately declares no CAMERA permission, so this goes
+ * through the phone's own camera app, which needs none; iOS asks once, with the reason in
+ * Info.plist.
+ */
+async function launchCamera(options: ImagePicker.ImagePickerOptions) {
+  if (Platform.OS !== 'android') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      throw new Error('aangan needs the camera to take this. You can choose from your gallery instead.');
+    }
+  }
+  return ImagePicker.launchCameraAsync(options);
+}
+
+/**
+ * Photo from the library or the camera, already downscaled.
  *
  * `quality` and the edit step matter more than they look: a modern phone camera produces a file
  * several times the server's limit, and base64 inflates it by another third. Shrinking before
  * encoding is what keeps a listing photo from failing on a 4G connection.
  */
-export async function pickImage(options: { aspect?: [number, number] } = {}): Promise<PickedFile> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('aangan needs access to your photos to upload one.');
-  }
-
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    quality: 0.7,
-    base64: true,
-    allowsEditing: true,
-    // Android's cropper is free-form unless told otherwise; a profile photo wants a square.
-    aspect: options.aspect,
-    exif: false,
-  });
+export async function pickImage(
+  options: { aspect?: [number, number]; source?: CaptureSource } = {}
+): Promise<PickedFile> {
+  const result =
+    options.source === 'camera'
+      ? await launchCamera({ mediaTypes: ['images'], quality: 0.7, base64: true, exif: false, cameraType: ImagePicker.CameraType.front })
+      : await launchLibrary({
+          mediaTypes: ['images'],
+          quality: 0.7,
+          base64: true,
+          allowsEditing: true,
+          // Android's cropper is free-form unless told otherwise; a profile photo wants a square.
+          aspect: options.aspect,
+          exif: false,
+        });
 
   if (result.canceled) throw new PickCancelled();
 
@@ -147,4 +173,57 @@ async function readAsBase64(uri: string): Promise<string> {
     };
     reader.readAsDataURL(blob);
   });
+}
+
+/** Verification videos: the server accepts MP4, MOV and WebM up to this size. */
+export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+/** Long enough to walk round a car and show the plate; short enough to fit the cap at phone quality. */
+export const MAX_VIDEO_SECONDS = 30;
+
+export type PickedVideo = {
+  blob: Blob;
+  mime: string;
+  filename: string;
+  bytes: number;
+};
+
+function videoMime(reported: string | undefined | null, name: string): string {
+  const r = (reported ?? '').toLowerCase();
+  if (r === 'video/mp4' || r === 'video/quicktime' || r === 'video/webm') return r;
+  const ext = name.split('.').pop()?.toLowerCase();
+  if (ext === 'mov') return 'video/quicktime';
+  if (ext === 'webm') return 'video/webm';
+  return 'video/mp4';
+}
+
+/**
+ * A short video from the camera or the gallery, read as a Blob so it can go up as the raw body.
+ *
+ * Quality is held at medium and the length at 30 seconds on purpose: a full-quality phone clip is
+ * far past the 25 MB cap, and the cap is what the server (and the nginx in front of it) enforces.
+ */
+export async function pickVideo(source: CaptureSource): Promise<PickedVideo> {
+  const options: ImagePicker.ImagePickerOptions = {
+    mediaTypes: ['videos'],
+    videoMaxDuration: MAX_VIDEO_SECONDS,
+    videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+    videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
+    allowsEditing: false,
+  };
+  const result = source === 'camera' ? await launchCamera(options) : await launchLibrary(options);
+
+  if (result.canceled) throw new PickCancelled();
+  const asset = result.assets[0];
+  if (!asset) throw new PickCancelled();
+
+  if (asset.fileSize != null && asset.fileSize > MAX_VIDEO_BYTES) {
+    throw new Error('That video is over 25 MB. Record a shorter clip, up to 30 seconds.');
+  }
+
+  const blob = await (await fetch(asset.uri)).blob();
+  if (blob.size > MAX_VIDEO_BYTES) {
+    throw new Error('That video is over 25 MB. Record a shorter clip, up to 30 seconds.');
+  }
+  const filename = asset.fileName || `vehicle.${asset.uri.split('.').pop() || 'mp4'}`;
+  return { blob, mime: videoMime(asset.mimeType ?? blob.type, filename), filename, bytes: blob.size };
 }

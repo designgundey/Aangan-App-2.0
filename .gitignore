@@ -23,3 +23,9 @@ credentials/
 # Local proxy & runner scratch files
 .gradle-run/
 .metro-loopback-proxy*
+
+# IDE and local scratch
+.idea/
+screen.png
+.expo-go-qr.png
+.expo-qr.txt

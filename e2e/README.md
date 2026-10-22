@@ -27,7 +27,7 @@ be made, because a listing's `provider_phone` comes from the provider's own onbo
 | Persona | Covers |
 | --- | --- |
 | **Norbu** · homestay host | Signs up, onboards, is refused a listing before the ₹99 settles, pays, lists, is refused an admin-only tourist spot, works the KYC checklist, is refused a document his business type never asks for |
-| **Suraj** · shared-jeep driver | Onboards as a driver, appears in the public driver category, publishes a reachable number, gets the driver KYC matrix (licence, RC, permit) rather than the homestay one, then receives and accepts a traveller's ride request |
+| **Suraj** · shared-jeep driver | Onboards as a driver, appears in the public driver category, publishes a reachable number, gets the driver KYC matrix (Aadhaar, licence, RC, plate photo; PUC and insurance optional) rather than the homestay one, then receives and accepts a traveller's ride request |
 | **Dechen** · café / restaurant owner | Onboards as a café — a listing type that is never booked, only contacted — gets the FSSAI matrix, and appears in the public café category |
 | **Pema** · shop owner | Onboards, pays, publishes a local-shop listing with a reachable number, receives a KYC checklist, and appears in the public shop category |
 | **Aanya** · first-time traveller | Browses signed out, is refused a booking without an account, signs in, is refused booking *and* saving *and* reviewing without the ₹12 pass, buys it, reads the host's number off the listing, books, pays the ₹1, sees it confirmed, saves, reviews |

@@ -53,8 +53,8 @@
                                      "expo-image-picker",
                                      {
                                          "photosPermission":  "aangan uses your photos so you can add pictures to a listing you host.",
-                                         "cameraPermission":  false,
-                                         "microphonePermission":  false
+                                         "cameraPermission":  "aangan uses the camera so a driver can take a selfie with their vehicle and record a short verification video.",
+                                         "microphonePermission":  "aangan records sound with the verification video."
                                      }
                                  ],
                                  "expo-web-browser",

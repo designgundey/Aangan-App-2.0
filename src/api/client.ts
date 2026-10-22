@@ -132,15 +132,25 @@ type RequestOptions = {
   signal?: AbortSignal;
   /** Sending a file. Uses the upload timeout instead of the ordinary one. */
   upload?: boolean;
+  /**
+   * A binary body sent as-is instead of JSON — a video, which base64 would swell by a third and
+   * force the phone to hold twice. `body` is ignored when this is set.
+   */
+  raw?: { body: Blob; contentType: string; headers?: Record<string, string> };
 };
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_BASE) throw new ApiUnconfiguredError();
 
-  const { method = 'GET', body, auth = false, signal, upload = false } = options;
+  const { method = 'GET', body, auth = false, signal, upload = false, raw } = options;
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw) {
+    headers['Content-Type'] = raw.contentType;
+    Object.assign(headers, raw.headers);
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
   if (auth) {
     const token = await getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -158,7 +168,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? raw.body : body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (err) {
@@ -215,6 +225,9 @@ export const api = {
   /** POST carrying a file. Same shape, the upload timeout. */
   upload: <T>(path: string, body: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     request<T>(path, { ...opts, method: 'POST', body, upload: true }),
+  /** POST of a binary file as the raw body. Same shape, the upload timeout. */
+  uploadRaw: <T>(path: string, raw: NonNullable<RequestOptions['raw']>, opts?: Omit<RequestOptions, 'method' | 'body' | 'raw'>) =>
+    request<T>(path, { ...opts, method: 'POST', raw, upload: true }),
   patch: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
     request<T>(path, { ...opts, method: 'PATCH', body }),
   delete: <T>(path: string, opts?: Omit<RequestOptions, 'method' | 'body'>) =>

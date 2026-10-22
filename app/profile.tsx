@@ -25,7 +25,7 @@ import {
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Avatar, Body, Card, ProgressBar, Screen, Touch, Txt } from '@/components';
+import { Avatar, Body, Card, PassCard as MemberCard, ProgressBar, Screen, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
@@ -219,20 +219,16 @@ function PassCard() {
 
   return (
     <View style={styles.darkCard}>
-      <View style={styles.inlineBetween}>
-        <Txt font="bodyBold" size={10.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.4 }}>
-          {t('passLabel')}
-        </Txt>
-        <Pill
-          label={active ? t('passBadgeActive') : t('passBadgeInactive')}
-          tone={active ? 'gold' : 'dim'}
-          icon={active ? <SealCheck size={13} weight="fill" color={colors.ink} /> : undefined}
-        />
-      </View>
-      <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
+      <MemberCard
+        status={forLife ? 'lifetime' : limited ? 'limited' : 'inactive'}
+        name={state.user.name}
+        memberId={state.user.id}
+        until={state.passUntil}
+      />
+      <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
         {title}
       </Txt>
-      <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
+      <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
         {body}
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
@@ -325,20 +321,20 @@ function HostSide() {
   return (
     <>
       <View style={styles.darkCard}>
-        <View style={styles.inlineBetween}>
-          <Txt font="bodyBold" size={10.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.4 }}>
-            {t('hostPlanLabel')}
-          </Txt>
-          <Pill
-            label={badge}
-            tone={live ? 'green' : 'dim'}
-            icon={live ? <SealCheck size={13} weight="fill" color={colors.cream} /> : undefined}
-          />
-        </View>
-        <Txt font="displayBlack" size={21} color={colors.cream} style={{ marginTop: 10, letterSpacing: -0.3 }}>
+        <MemberCard
+          status={live ? 'limited' : 'inactive'}
+          name={provider.businessName}
+          memberId={provider.id}
+          until={until ?? t('passBadgeActive')}
+          kindLabel={t('hostCardKind')}
+          holderLabel={t('hostCardHolder')}
+          validityLabel={badge}
+          badgeLabel={badge}
+        />
+        <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
           {title}
         </Txt>
-        <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 6 }}>
+        <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
           {body}
         </Txt>
         {lapsed ? (

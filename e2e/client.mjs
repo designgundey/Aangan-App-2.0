@@ -31,16 +31,17 @@ export class HttpError extends Error {
 }
 
 /** Returns { status, body } and never throws on a non-2xx — gates are assertions, not failures. */
-export async function raw(method, path, { body, token } = {}) {
+export async function raw(method, path, { body, token, binary, contentType } = {}) {
   if (!BASE) throw e2eBaseError();
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (binary) headers['Content-Type'] = contentType;
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(BASE + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: binary ?? (body === undefined ? undefined : JSON.stringify(body)),
     signal: AbortSignal.timeout(30_000),
   });
 
@@ -122,6 +123,9 @@ export const listings = (type, limit = 20) =>
 export const listing = (id) => call('GET', `/api/listings/${id}`);
 
 /** A 1×1 PNG. Real magic bytes, because the KYC route checks them against the declared type. */
+/** The smallest thing the video route accepts as MP4: a box typed "ftyp" at offset 4. */
+export const TINY_MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(32)]);
+
 export const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
@@ -156,10 +160,17 @@ export async function approveHost(t, ctx, session, label) {
     // limiter doing its job: wait the window out rather than reporting it as a failure.
     let up;
     for (let attempt = 0; attempt < 4; attempt++) {
-      up = await raw('POST', '/api/providers/me/kyc', {
-        token: session.token,
-        body: { doc_type: item.key, file: TINY_PNG, filename: `${item.key}.png` },
-      });
+      up =
+        item.media === 'video'
+          ? await raw('POST', `/api/providers/me/kyc/video?doc_type=${item.key}`, {
+              token: session.token,
+              binary: TINY_MP4,
+              contentType: 'video/mp4',
+            })
+          : await raw('POST', '/api/providers/me/kyc', {
+              token: session.token,
+              body: { doc_type: item.key, file: TINY_PNG, filename: `${item.key}.png` },
+            });
       if (up.status !== 429) break;
       await wait(21_000);
     }

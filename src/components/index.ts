@@ -26,6 +26,8 @@ export {
   Touch,
 } from './ui';
 export { ApprovalNotice } from './ApprovalNotice';
+export { PassCard, memberCode } from './PassCard';
+export type { PassCardStatus } from './PassCard';
 export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { Chip, PassCard, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
@@ -106,6 +106,18 @@ export default function ProviderPlan() {
         <Txt font="displayBlack" size={32} lineHeight={35} color={colors.cream} style={styles.title}>
           {t('planTitle')}
         </Txt>
+
+        <View style={{ marginTop: 20 }}>
+          <PassCard
+            status="inactive"
+            name={state.provider?.businessName ?? ''}
+            memberId={state.provider?.id}
+            kindLabel={t('hostCardKind')}
+            holderLabel={t('hostCardHolder')}
+            validityLabel={t('planPriceFirstUnit')}
+            badgeLabel={t('planPriceFirst')}
+          />
+        </View>
 
         <View style={styles.card}>
           <View style={styles.cardTop}>

@@ -156,7 +156,6 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded || error) {
-      console.log('[RootLayout] Hiding splash screen');
       void SplashScreen.hideAsync();
     }
   }, [loaded, error]);

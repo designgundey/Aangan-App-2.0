@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { PassCard, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -77,6 +77,15 @@ export default function PassScreen() {
             {t('passTitlePrice')}
           </Txt>
         </Txt>
+
+        <View style={{ marginTop: 22 }}>
+          <PassCard
+            status={state.passLifetime || exempt ? 'lifetime' : state.hasPass ? 'limited' : 'inactive'}
+            name={state.user.name}
+            memberId={state.user.id}
+            until={state.passUntil}
+          />
+        </View>
 
         <View style={styles.card}>
           <View style={styles.cardTop}>

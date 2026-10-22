@@ -209,6 +209,8 @@ export type ChecklistItemDTO = {
   kind: 'profile' | 'kyc';
   required: boolean;
   state: 'missing' | 'in_review' | 'done' | 'rejected';
+  /** Present on a KYC row that is a video; absent for a photo or scan. */
+  media?: 'video';
 };
 
 /** GET /api/providers/me/profile — the onboarding checklist the website shows. */

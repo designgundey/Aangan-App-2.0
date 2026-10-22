@@ -3,7 +3,12 @@ import { ArrowsClockwise, Trash } from 'phosphor-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import { deleteKycDocument, providerProfile, uploadKycDocument } from '@/api/endpoints';
+import {
+  deleteKycDocument,
+  providerProfile,
+  uploadKycDocument,
+  uploadKycVideo,
+} from '@/api/endpoints';
 import type { KycDocDTO, ProviderProfileDTO } from '@/api/types';
 import {
   Badge,
@@ -12,12 +17,13 @@ import {
   ProgressBar,
   Screen,
   ScreenHeader,
+  Sheet,
   Slab,
   Touch,
   Txt,
 } from '@/components';
 import { kycDocLabel, kycStateLabel } from '@/lib/kycLabels';
-import { PickCancelled, pickDocument } from '@/media/pick';
+import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -27,9 +33,14 @@ import { colors, radius } from '@/theme';
  *
  * Which documents are required depends on the business type, and that matrix lives server-side
  * (KYC_REQUIREMENTS). The checklist is therefore read from /providers/me/profile rather than
- * hardcoded here — a driver needs a licence, an RC and a permit; a homestay needs property proof
+ * hardcoded here — a driver needs Aadhaar, a licence, an RC and a plate photo; a homestay needs property proof
  * and a tourism registration. Duplicating that list on the client is how the two drift apart.
  */
+/** Photos of the person, which are better taken on the spot than scanned. */
+const SELFIE_DOCS = new Set(['driver_vehicle_photo', 'owner_photo']);
+
+type CaptureKind = 'video' | 'selfie';
+
 export default function ProviderKyc() {
   const { t } = useI18n();
   const { state, usingApi } = useStore();
@@ -38,6 +49,7 @@ export default function ProviderKyc() {
   const [loading, setLoading] = useState(usingApi && state.signedIn);
   const [error, setError] = useState<string | null>(null);
   const [busyDoc, setBusyDoc] = useState<string | null>(null);
+  const [chooser, setChooser] = useState<{ docType: string; kind: CaptureKind } | null>(null);
 
   const load = useCallback(async () => {
     if (!usingApi || !state.signedIn) {
@@ -60,12 +72,36 @@ export default function ProviderKyc() {
     void load();
   }, [load]);
 
-  const upload = async (docType: string) => {
+  const captureKind = (docType: string): CaptureKind | null => {
+    if (profile?.checklist.some((c) => c.key === docType && c.media === 'video')) return 'video';
+    return SELFIE_DOCS.has(docType) ? 'selfie' : null;
+  };
+
+  /** Documents go straight to the file picker; the selfie and the video ask camera or gallery. */
+  const start = (docType: string) => {
+    const kind = captureKind(docType);
+    if (kind) setChooser({ docType, kind });
+    else void upload(docType);
+  };
+
+  const upload = async (docType: string, source?: CaptureSource) => {
     setError(null);
     try {
-      const file = await pickDocument();
-      setBusyDoc(docType);
-      await uploadKycDocument({ doc_type: docType, file: file.dataUrl, filename: file.filename });
+      const kind = captureKind(docType);
+      if (kind === 'video') {
+        const video = await pickVideo(source ?? 'camera');
+        setBusyDoc(docType);
+        await uploadKycVideo({
+          doc_type: docType,
+          video: video.blob,
+          contentType: video.mime,
+          filename: video.filename,
+        });
+      } else {
+        const file = kind === 'selfie' ? await pickImage({ source: source ?? 'camera' }) : await pickDocument();
+        setBusyDoc(docType);
+        await uploadKycDocument({ doc_type: docType, file: file.dataUrl, filename: file.filename });
+      }
       await load();
     } catch (err) {
       if (err instanceof PickCancelled) return;
@@ -175,7 +211,7 @@ export default function ProviderKyc() {
               accessibilityRole="button"
               accessibilityLabel={t('replaceDocument')}
               disabled={busyDoc === doc.doc_type}
-              onPress={() => upload(doc.doc_type)}
+              onPress={() => start(doc.doc_type)}
               style={styles.iconBtn}
             >
               {busyDoc === doc.doc_type ? (
@@ -204,9 +240,16 @@ export default function ProviderKyc() {
           if (docType && docsByType.has(docType)) return null;
           return (
             <Card key={`${item.kind}:${item.key}`} style={styles.docRow}>
-              <Txt font="bodySemi" size={13} style={{ flex: 1 }} color={colors.textBody}>
-                {item.label}
-              </Txt>
+              <View style={{ flex: 1 }}>
+                <Txt font="bodySemi" size={13} color={colors.textBody}>
+                  {item.label}
+                </Txt>
+                {docType && captureKind(docType) ? (
+                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                    {captureKind(docType) === 'video' ? t('kycVideoHint') : t('kycSelfieHint')}
+                  </Txt>
+                ) : null}
+              </View>
               {item.required ? null : (
                 <Txt size={10.5} color={colors.textFaint}>
                   {t('optionalDoc')}
@@ -216,7 +259,7 @@ export default function ProviderKyc() {
                 <Touch
                   accessibilityRole="button"
                   disabled={busyDoc === docType}
-                  onPress={() => upload(docType)}
+                  onPress={() => start(docType)}
                   style={styles.uploadBtn}
                 >
                   {busyDoc === docType ? (
@@ -238,6 +281,12 @@ export default function ProviderKyc() {
           );
         })}
 
+        {busyDoc && captureKind(busyDoc) === 'video' ? (
+          <Txt size={12} lineHeight={17} color={colors.textMuted}>
+            {t('kycUploadingVideo')}
+          </Txt>
+        ) : null}
+
         {error ? (
           <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 4 }}>
             {error}
@@ -248,6 +297,38 @@ export default function ProviderKyc() {
           {t('kycPrivacyNote')}
         </Txt>
       </Body>
+
+      <Sheet visible={chooser !== null} onClose={() => setChooser(null)} title={chooser ? labelByType.get(chooser.docType) : undefined}>
+        {chooser ? (
+          <View style={{ gap: 10, paddingBottom: 6 }}>
+            <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
+              {chooser.kind === 'video' ? t('kycVideoHint') : t('kycSelfieHint')}
+            </Txt>
+            {(['camera', 'library'] as const).map((source) => (
+              <Touch
+                key={source}
+                accessibilityRole="button"
+                onPress={() => {
+                  const pending = chooser;
+                  setChooser(null);
+                  void upload(pending.docType, source);
+                }}
+                style={source === 'camera' ? styles.uploadBtnWide : styles.altBtnWide}
+              >
+                <Txt font="bodyBold" size={13.5} color={source === 'camera' ? colors.cream : colors.text}>
+                  {source === 'camera'
+                    ? chooser.kind === 'video'
+                      ? t('kycRecordVideo')
+                      : t('kycTakeSelfie')
+                    : chooser.kind === 'video'
+                      ? t('kycChooseVideo')
+                      : t('kycChoosePhoto')}
+                </Txt>
+              </Touch>
+            ))}
+          </View>
+        ) : null}
+      </Sheet>
     </Screen>
   );
 }
@@ -279,6 +360,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  uploadBtnWide: {
+    backgroundColor: colors.green,
+    borderRadius: radius.chip,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  altBtnWide: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.chip,
+    paddingVertical: 13,
+    alignItems: 'center',
   },
   uploadBtn: {
     backgroundColor: colors.green,
