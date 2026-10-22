@@ -126,6 +126,7 @@ export function listingToStay(dto: ListingDTO): Stay {
     providerPhone: dto.provider_phone ?? null,
     latitude: dto.latitude,
     longitude: dto.longitude,
+    locationVerified: Boolean((dto.extras as Record<string, unknown> | undefined)?.location_verified),
   };
 }
 

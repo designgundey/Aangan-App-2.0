@@ -111,6 +111,10 @@ export type ProviderProfile = {
   upi: string;
   /** The public contact number, as the server holds it. Absent on the demo path. */
   contactPhone?: string;
+  /** The saved map pin, and whether a Google Maps link confirmed it. */
+  latitude?: number | null;
+  longitude?: number | null;
+  locationVerified?: boolean;
   /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
   planActive: boolean;
   /**
@@ -647,6 +651,8 @@ type StoreValue = {
     contactPhone?: string;
     upi?: string;
   }) => Promise<void>;
+  /** Verifies the host's pin from a pasted Google Maps link, then re-reads the profile. */
+  verifyLocation: (mapsUrl: string) => Promise<void>;
   /** Requests waiting on the provider, newest first. */
   pendingRequests: Booking[];
   unreadCount: number;
@@ -1118,6 +1124,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         location: dto.location,
         // The UPI id is stored in the provider row's extras; keep the device copy only for older rows.
         contactPhone: dto.contact_phone,
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+        locationVerified: Boolean(dto.extras?.location_verification),
         upi: typeof dto.extras?.upi === 'string' ? dto.extras.upi : (stateRef.current.provider?.upi ?? ''),
         planActive: dto.status === 'active',
         planExpiresAt: dto.plan_expires_at ?? null,
@@ -1224,6 +1233,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         contact_phone: patch.contactPhone,
         upi: patch.upi,
       });
+      await syncProvider();
+    },
+    [syncProvider]
+  );
+
+  const verifyLocation = useCallback<StoreValue['verifyLocation']>(
+    async (mapsUrl) => {
+      if (!isApiEnabled() || !stateRef.current.signedIn) {
+        throw new Error('Sign in before verifying your location.');
+      }
+      await apiEndpoints.verifyLocation(mapsUrl);
       await syncProvider();
     },
     [syncProvider]
@@ -1500,6 +1520,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       markRead,
       syncNotifications,
       updateProviderProfile,
+      verifyLocation,
       pendingRequests: (isApiEnabled()
         ? state.providerRequests.filter((b) => b.status === 'pending')
         : [...pendingFromUser, ...seeded]
@@ -1534,6 +1555,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setInterests,
     syncNotifications,
     updateProviderProfile,
+    verifyLocation,
   ]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

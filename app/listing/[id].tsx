@@ -10,6 +10,7 @@ import {
   Card,
   Chip,
   ContactActions,
+  LocationCard,
   Photo,
   PrimaryButton,
   Rating,
@@ -209,6 +210,18 @@ export default function ListingDetail() {
               })}
             </Txt>
           </Card>
+        ) : null}
+
+        {hasPremises(item.type) ? (
+          <View style={{ marginTop: 20 }}>
+            <Slab style={{ marginBottom: 9 }}>{t('locationTitle')}</Slab>
+            <LocationCard
+              latitude={item.latitude}
+              longitude={item.longitude}
+              label={place.label}
+              verified={Boolean((item.extras as Record<string, unknown> | undefined)?.location_verified)}
+            />
+          </View>
         ) : null}
 
         {/* The introduction. A driver has no premises to walk to, so directions are dropped for

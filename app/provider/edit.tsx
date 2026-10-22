@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Card, PrimaryButton, Screen, ScreenHeader, Slab, Txt } from '@/components';
+import { Card, LocationCard, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, formMax } from '@/theme';
@@ -17,7 +17,7 @@ import { colors, formMax } from '@/theme';
 export default function EditBusiness() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, updateProviderProfile } = useStore();
+  const { state, updateProviderProfile, verifyLocation } = useStore();
   const provider = state.provider;
 
   const [businessName, setBusinessName] = useState(provider?.businessName ?? '');
@@ -26,6 +26,23 @@ export default function EditBusiness() {
   const [upi, setUpi] = useState(provider?.upi ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [mapsError, setMapsError] = useState<string | null>(null);
+
+  const verify = async () => {
+    setMapsError(null);
+    if (!mapsUrl.trim() || verifying) return;
+    setVerifying(true);
+    try {
+      await verifyLocation(mapsUrl.trim());
+      setMapsUrl('');
+    } catch (err) {
+      setMapsError((err as Error).message);
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   const valid = businessName.trim().length >= 2 && location.trim().length >= 2;
 
@@ -93,6 +110,50 @@ export default function EditBusiness() {
               </View>
             </Card>
           ))}
+
+          <Slab style={{ marginTop: 18, marginBottom: 8 }}>{t('verifyLocationTitle')}</Slab>
+          <LocationCard
+            latitude={provider?.latitude}
+            longitude={provider?.longitude}
+            label={provider?.location ?? ''}
+            verified={provider?.locationVerified}
+          />
+          {typeof provider?.latitude !== 'number' ? (
+            <Txt size={12} color={colors.textFaint}>
+              {t('verifyLocationNone')}
+            </Txt>
+          ) : null}
+          <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginVertical: 8 }}>
+            {t('verifyLocationHint')}
+          </Txt>
+          <Card style={styles.field}>
+            <View style={{ flex: 1 }}>
+              <Slab size={10}>{t('verifyLocationField')}</Slab>
+              <TextInput
+                value={mapsUrl}
+                onChangeText={setMapsUrl}
+                accessibilityLabel={t('verifyLocationField')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                placeholder={t('verifyLocationPlaceholder')}
+                placeholderTextColor={colors.textFaint}
+                style={styles.input}
+              />
+            </View>
+          </Card>
+          {mapsError ? (
+            <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 8 }}>
+              {mapsError}
+            </Txt>
+          ) : null}
+          <View style={{ marginTop: 10 }}>
+            <SecondaryButton
+              label={verifying ? t('verifyLocationBusy') : t('verifyLocationCta')}
+              onPress={verify}
+              disabled={!mapsUrl.trim() || verifying}
+            />
+          </View>
 
           {error ? (
             <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>

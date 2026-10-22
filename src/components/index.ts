@@ -27,6 +27,7 @@ export {
 } from './ui';
 export { ApprovalNotice } from './ApprovalNotice';
 export { PassCard, memberCode } from './PassCard';
+export { LocationCard } from './LocationCard';
 export type { PassCardStatus } from './PassCard';
 export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';

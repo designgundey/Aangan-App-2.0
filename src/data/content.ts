@@ -66,6 +66,8 @@ export type Stay = {
   /** The listing's map pin, so directions go to the property and not to a name search. */
   latitude?: number | null;
   longitude?: number | null;
+  /** The host confirmed the pin with a Google Maps link (set only by the server). */
+  locationVerified?: boolean;
   /** The backend's own `type` discriminator, kept for the booking payload. */
   listingType?: string;
 };

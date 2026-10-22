@@ -137,6 +137,23 @@ export async function homestayHost(t, ctx) {
   if (!(await approveHost(t, ctx, session, 'homestay host'))) return session;
   ctx.homestayId = created.id;
 
+  // Location: the host confirms the pin with a Google Maps link; the public listing carries it.
+  const outside = await raw('POST', '/api/providers/me/location/verify', {
+    token: session.token,
+    body: { maps_url: 'https://www.google.com/maps/@28.6139,77.2090,15z' },
+  });
+  t.eq('a pin outside the Darjeeling area is refused', outside.status, 400);
+  const verified = await raw('POST', '/api/providers/me/location/verify', {
+    token: session.token,
+    body: { maps_url: 'https://www.google.com/maps/place/Norbu/@27.036,88.2627,17z/data=!3d27.036!4d88.2627' },
+  });
+  t.eq('a host can verify their pin from a Google Maps link', verified.status, 200);
+  const pinned = await raw('GET', `/api/listings/${created.id}`);
+  const pinnedItem = pinned.body?.item ?? pinned.body;
+  t.eq('the public listing carries the verified pin', pinnedItem?.extras?.location_verified?.source, 'google_maps_link');
+  t.eq('and its latitude', pinnedItem?.latitude, 27.036);
+  t.eq('and its longitude', pinnedItem?.longitude, 88.2627);
+
   // Curated editorial content is admin-only, whatever the provider has paid.
   const spot = await raw('POST', '/api/listings', {
     token: session.token,

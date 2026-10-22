@@ -458,6 +458,23 @@ export async function uploadKycVideo(input: {
   return res.document;
 }
 
+/**
+ * Verifies the host's pin from a Google Maps link. The server reads the coordinates out of the
+ * link, checks they are inside the Darjeeling area, and saves them on the profile and listings.
+ */
+export async function verifyLocation(mapsUrl: string): Promise<{
+  verified: true;
+  latitude: number;
+  longitude: number;
+  maps_url: string;
+  verified_at: string;
+}> {
+  const res = await api.post<{
+    location: { verified: true; latitude: number; longitude: number; maps_url: string; verified_at: string };
+  }>('/api/providers/me/location/verify', { maps_url: mapsUrl }, { auth: true });
+  return res.location;
+}
+
 export function deleteKycDocument(docType: string) {
   return api.delete<{ ok: boolean }>(`/api/providers/me/kyc/${docType}`, { auth: true });
 }
