@@ -180,6 +180,19 @@ export async function approveHost(t, ctx, session, label) {
     }
   }
 
+  // A homestay is only verified once its pin is confirmed with a Google Maps link as well.
+  const pin = profile.checklist.find((c) => c.kind === 'profile' && c.key === 'location');
+  if (pin && /Google Maps/.test(pin.label)) {
+    const located = await raw('POST', '/api/providers/me/location/verify', {
+      token: session.token,
+      body: { maps_url: 'https://www.google.com/maps/place/Stay/@27.036,88.2627,17z/data=!3d27.036!4d88.2627' },
+    });
+    if (located.status !== 200) {
+      t.ok(`${label} can verify its location with a Google Maps link`, false, `got ${located.status}`);
+      return false;
+    }
+  }
+
   if (!ctx.adminToken) {
     const login = await call('POST', '/api/auth/admin/login', {
       body: { phone: 'admin', password: ctx.adminPassword },

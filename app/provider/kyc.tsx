@@ -26,6 +26,8 @@ import { kycDocLabel, kycStateLabel } from '@/lib/kycLabels';
 import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { useRouter } from 'expo-router';
+import type { StringKey } from '@/i18n';
 import { colors, radius } from '@/theme';
 
 /**
@@ -38,11 +40,34 @@ import { colors, radius } from '@/theme';
  */
 /** Photos of the person, which are better taken on the spot than scanned. */
 const SELFIE_DOCS = new Set(['driver_vehicle_photo', 'owner_photo']);
+/** Photos of the place, taken on the spot with the back camera. */
+const PLACE_PHOTO_DOCS = new Set(['property_photo_front', 'property_photo_room']);
 
-type CaptureKind = 'video' | 'selfie';
+type CaptureKind = 'video' | 'selfie' | 'photo';
+
+/**
+ * What to say under a document that is captured rather than scanned. The wording belongs to the
+ * document: a homestay's selfie used to be told to stand next to a vehicle with its number plate
+ * showing, because there was one hint for every selfie.
+ */
+const DOC_HINT: Record<string, StringKey> = {
+  owner_photo: 'kycHint_owner_photo',
+  property_photo_front: 'kycHint_property_photo_front',
+  property_photo_room: 'kycHint_property_photo_room',
+  property_video: 'kycHint_property_video',
+  driver_vehicle_photo: 'kycSelfieHint',
+  driver_vehicle_video: 'kycVideoHint',
+};
+
+const GENERIC_HINT: Record<CaptureKind, StringKey> = {
+  video: 'kycVideoHint',
+  selfie: 'kycSelfieHint',
+  photo: 'kycPhotoHint',
+};
 
 export default function ProviderKyc() {
   const { t } = useI18n();
+  const router = useRouter();
   const { state, usingApi } = useStore();
 
   const [profile, setProfile] = useState<ProviderProfileDTO | null>(null);
@@ -74,8 +99,11 @@ export default function ProviderKyc() {
 
   const captureKind = (docType: string): CaptureKind | null => {
     if (profile?.checklist.some((c) => c.key === docType && c.media === 'video')) return 'video';
-    return SELFIE_DOCS.has(docType) ? 'selfie' : null;
+    if (SELFIE_DOCS.has(docType)) return 'selfie';
+    return PLACE_PHOTO_DOCS.has(docType) ? 'photo' : null;
   };
+
+  const hintFor = (docType: string, kind: CaptureKind): string => t(DOC_HINT[docType] ?? GENERIC_HINT[kind]);
 
   /** Documents go straight to the file picker; the selfie and the video ask camera or gallery. */
   const start = (docType: string) => {
@@ -98,7 +126,10 @@ export default function ProviderKyc() {
           filename: video.filename,
         });
       } else {
-        const file = kind === 'selfie' ? await pickImage({ source: source ?? 'camera' }) : await pickDocument();
+        const file =
+          kind === 'selfie' || kind === 'photo'
+            ? await pickImage({ source: source ?? 'camera', facing: kind === 'selfie' ? 'front' : 'back' })
+            : await pickDocument();
         setBusyDoc(docType);
         await uploadKycDocument({ doc_type: docType, file: file.dataUrl, filename: file.filename });
       }
@@ -246,7 +277,7 @@ export default function ProviderKyc() {
                 </Txt>
                 {docType && captureKind(docType) ? (
                   <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
-                    {captureKind(docType) === 'video' ? t('kycVideoHint') : t('kycSelfieHint')}
+                    {hintFor(docType, captureKind(docType)!)}
                   </Txt>
                 ) : null}
               </View>
@@ -272,10 +303,24 @@ export default function ProviderKyc() {
                 </Touch>
               ) : (
                 // Profile completeness items (a photo, a price) are fixed in the listing editor,
-                // not here — pointing at an upload button they cannot use would be worse.
-                <Txt size={11} color={colors.textFaint}>
-                  {t('fixInListing')}
-                </Txt>
+                // not here — pointing at an upload button they cannot use would be worse. The map
+                // check is the exception: it is done by pasting a Google Maps link, which lives on
+                // the Edit business screen, so it gets a way straight there.
+                item.key === 'location' ? (
+                  <Touch
+                    accessibilityRole="button"
+                    onPress={() => router.push('/provider/edit' as never)}
+                    style={styles.uploadBtn}
+                  >
+                    <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                      {t('verifyLocationCta')}
+                    </Txt>
+                  </Touch>
+                ) : (
+                  <Txt size={11} color={colors.textFaint}>
+                    {t('fixInListing')}
+                  </Txt>
+                )
               )}
             </Card>
           );
@@ -302,7 +347,7 @@ export default function ProviderKyc() {
         {chooser ? (
           <View style={{ gap: 10, paddingBottom: 6 }}>
             <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
-              {chooser.kind === 'video' ? t('kycVideoHint') : t('kycSelfieHint')}
+              {hintFor(chooser.docType, chooser.kind)}
             </Txt>
             {(['camera', 'library'] as const).map((source) => (
               <Touch
@@ -319,7 +364,9 @@ export default function ProviderKyc() {
                   {source === 'camera'
                     ? chooser.kind === 'video'
                       ? t('kycRecordVideo')
-                      : t('kycTakeSelfie')
+                      : chooser.kind === 'photo'
+                        ? t('kycTakePhoto')
+                        : t('kycTakeSelfie')
                     : chooser.kind === 'video'
                       ? t('kycChooseVideo')
                       : t('kycChoosePhoto')}

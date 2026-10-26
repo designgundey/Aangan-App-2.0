@@ -135,6 +135,16 @@ const en = {
   kycVideoHint:
     'Up to 30 seconds. Walk once around the vehicle, show the front number plate, and say your name.',
   kycSelfieHint: 'A clear selfie of you standing next to your vehicle, front number plate visible.',
+  kycHint_owner_photo:
+    'A clear selfie of you standing in front of your property, with the building or name board visible behind you.',
+  kycHint_property_photo_front:
+    'The front of your property in daylight: the whole building, with the entrance and any name board visible.',
+  kycHint_property_photo_room:
+    'One guest room as a guest would find it: the bed, the window and the walls, with nothing personal in view.',
+  kycHint_property_video:
+    'Up to 30 seconds. Walk in through the entrance, show a room and the view from it, and say the name of your homestay.',
+  kycPhotoHint: 'Take this photo at the property.',
+  kycTakePhoto: 'Take a photo',
   kycUploadingVideo: 'Uploading video. This can take a minute on a slow connection.',
   replaceDocument: 'Replace document',
   removeDocument: 'Remove document',

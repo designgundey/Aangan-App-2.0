@@ -83,11 +83,16 @@ async function launchCamera(options: ImagePicker.ImagePickerOptions) {
  * encoding is what keeps a listing photo from failing on a 4G connection.
  */
 export async function pickImage(
-  options: { aspect?: [number, number]; source?: CaptureSource } = {}
+  options: {
+    aspect?: [number, number];
+    source?: CaptureSource;
+    /** Which camera a capture opens. A selfie wants the front one, a shot of a property the back. */
+    facing?: 'front' | 'back';
+  } = {}
 ): Promise<PickedFile> {
   const result =
     options.source === 'camera'
-      ? await launchCamera({ mediaTypes: ['images'], quality: 0.7, base64: true, exif: false, cameraType: ImagePicker.CameraType.front })
+      ? await launchCamera({ mediaTypes: ['images'], quality: 0.7, base64: true, exif: false, cameraType: options.facing === 'back' ? ImagePicker.CameraType.back : ImagePicker.CameraType.front })
       : await launchLibrary({
           mediaTypes: ['images'],
           quality: 0.7,
