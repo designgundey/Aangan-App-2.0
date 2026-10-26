@@ -1377,6 +1377,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     await apiEndpoints.signOut();
     dispatch({ type: 'signOut' });
+    // A sign-out keeps the saved itineraries because they are the phone's own; deleting the
+    // account is a request to be forgotten, so they go too.
+    stateRef.current.plans?.forEach((p) => dispatch({ type: 'deletePlan', payload: p.id }));
   }, []);
 
   /**

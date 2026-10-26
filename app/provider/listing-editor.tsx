@@ -96,9 +96,16 @@ export default function ListingEditor() {
     };
   }, [editing, id]);
 
-  const priceValue = price.trim() === '' ? 0 : Number(price.replace(/[^0-9.]/g, ''));
+  const parsedPrice = price.trim() === '' ? 0 : Number(price.replace(/[^0-9.]/g, ''));
+  const priceValue = Number.isFinite(parsedPrice) ? parsedPrice : 0;
+  // A stay or a ride at ₹0 is bookable by a guest; the setup flow already refuses it, so the
+  // editor does too. Cafés and shops quote a rough "for two", which can reasonably be blank.
+  const needsPrice = type === 'homestay' || type === 'driver';
   const valid =
-    title.trim().length > 1 && description.trim().length > 9 && location.trim().length > 1;
+    title.trim().length > 1 &&
+    description.trim().length > 9 &&
+    location.trim().length > 1 &&
+    (!needsPrice || priceValue > 0);
 
   const onPickPhoto = async () => {
     setError(null);

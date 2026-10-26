@@ -52,6 +52,10 @@ export default function SavedScreen() {
     void load();
   }, [load]);
 
+  // The list is fetched once, on open. A heart un-filled on a detail page and then backed out of
+  // would leave its listing here until the next visit, so follow the store's ids as well.
+  const shown = items.filter((i) => state.savedIds.includes(i.id));
+
   if (!state.signedIn && isApiEnabled()) {
     return (
       <Screen>
@@ -86,7 +90,7 @@ export default function SavedScreen() {
           </Card>
         ) : null}
 
-        {!loading && !error && items.length === 0 ? (
+        {!loading && !error && shown.length === 0 ? (
           <Card style={styles.empty}>
             <Txt size={13} lineHeight={20} color={colors.textMuted} center>
               {t('savedEmpty')}
@@ -94,7 +98,7 @@ export default function SavedScreen() {
           </Card>
         ) : null}
 
-        {items.map((item) => (
+        {shown.map((item) => (
           <Touch
             key={item.id}
             accessibilityRole="button"
