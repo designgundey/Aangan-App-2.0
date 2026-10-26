@@ -226,8 +226,8 @@ export default function StayDetail() {
         visible={reviewOpen}
         onClose={() => setReviewOpen(false)}
         onPosted={reloadReviews}
-        onNeedsPass={() => router.push('/pass')}
-        onNeedsAccount={() => router.push('/(onboarding)/login')}
+        onNeedsPass={() => router.push(`/pass?next=${encodeURIComponent(`/stay/${stay.id}`)}` as never)}
+        onNeedsAccount={() => router.push(`/(onboarding)/login?next=${encodeURIComponent(`/stay/${stay.id}`)}` as never)}
       />
     </>
   );
@@ -309,6 +309,7 @@ export default function StayDetail() {
                     <PrimaryButton
                       label={t('ctaBookNow')}
                       onPress={goBook}
+                      disabled={unpriced}
                       style={{ flex: 1 }}
                       haptic="medium"
                     />

@@ -1082,9 +1082,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    */
   const toggleSaved = useCallback<StoreValue['toggleSaved']>(async (listingId) => {
     const on = !stateRef.current.savedIds.includes(listingId);
+    // Saving belongs to an account. A heart tapped while signed out used to fill and live only on
+    // the phone until the next sign-in replaced it; refuse it so the caller can ask them to sign in.
+    if (isApiEnabled() && !stateRef.current.signedIn) {
+      throw new ApiError(401, 'Sign in to save places.');
+    }
     dispatch({ type: 'toggleSaved', payload: { id: listingId, on } });
 
-    if (!isApiEnabled() || !stateRef.current.signedIn) return on;
+    if (!isApiEnabled()) return on;
     try {
       if (on) await apiEndpoints.addFavorite(listingId);
       else await apiEndpoints.removeFavorite(listingId);
