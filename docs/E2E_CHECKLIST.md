@@ -64,7 +64,7 @@ Test accounts: use two real phone numbers you control — **T** (tourist) and **
 - [ ] 4.1 Sign up as H, choose Host → pick a business type.
 - [ ] 4.2 Setup (step 2): tap Continue empty → red toast listing what is missing; fields highlight; filling them clears the highlight.
 - [ ] 4.3 Add a photo (upload progress, then preview). Bad/oversized image → readable error.
-- [ ] 4.4 Plan screen shows the first-year price you expect (₹1) and renewal (₹499).
+- [ ] 4.4 Plan screen shows the first-year price you expect (₹1) and renewal (₹999).
 - [ ] 4.5 Pay → sheet shows the same amount; pay → lands on the host dashboard.
 - [ ] 4.6 Exactly **one** listing exists, **with** the photo (B2). No photo-less twin.
 - [ ] 4.7 Logs show `flow=provider_registration settled` once; no second order.
@@ -93,7 +93,7 @@ Test accounts: use two real phone numbers you control — **T** (tourist) and **
 - [ ] 6.3 Delete listing → confirmation, then gone (toast confirms).
 - [ ] 6.4 Edit profile: business name, public phone, UPI → saved; public listing shows new phone.
 - [ ] 6.5 Dashboard stats/bookings only reflect H's own data; empty states read sensibly.
-- [ ] 6.6 Renew plan (₹499): sheet amount correct. **Do not pay unless you want to**; dismiss and confirm no state change.
+- [ ] 6.6 Renew plan (₹999): sheet amount correct. **Do not pay unless you want to**; dismiss and confirm no state change.
 
 ## Phase 7 — Profile, account, legal
 

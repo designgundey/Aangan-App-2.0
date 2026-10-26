@@ -8,7 +8,7 @@ Status as of 2026-10-06 (updated after the second pass). Items marked **unverifi
 | What | App | Backend (branch `feat/app-wiring`, uncommitted) |
 | --- | --- | --- |
 | Place autocomplete beyond the bundled list | `geocodeSearch` in `HeroSearch.tsx` | existing `GET /api/geocode/search` |
-| Host plan renewal (₹499) | `renewProvider` in the store, buttons on Profile and provider Listing screens | existing `provider_renewal` payment flow |
+| Host plan renewal (₹999) | `renewProvider` in the store, buttons on Profile and provider Listing screens | existing `provider_renewal` payment flow |
 | Interests saved on the account | `setInterests` PATCHes, session adopts them | `users.interests`, `PATCH /api/users/me` |
 | Server-side activity feed | `syncNotifications`, tap-to-read, read-all | `notifications` table, `/api/notifications`, hooks in bookings and payments |
 | Push token storage | wrappers in `endpoints.ts` (not called yet) | `push_tokens`, `POST/DELETE /api/users/me/push-token` |

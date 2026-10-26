@@ -35,7 +35,7 @@ export default function ProviderPlan() {
   /**
    * Registers the business and settles the ₹1 first year. Both matter: the row lands as
    * `pending_payment` and only the settled payment makes it `active`, which is what puts the
-   * listing on the website and exempts the owner from the pass. Each year after costs ₹499.
+   * listing on the website and exempts the owner from the pass. Each year after costs ₹999.
    */
   const join = async () => {
     setError(null);

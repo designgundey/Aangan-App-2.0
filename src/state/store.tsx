@@ -120,7 +120,7 @@ export type ProviderProfile = {
   /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
   planActive: boolean;
   /**
-   * End of the current paid year (₹1 the first year, ₹499 each year after). Undefined on the
+   * End of the current paid year (₹1 the first year, ₹999 each year after). Undefined on the
    * demo path and before the first payment.
    */
   planExpiresAt?: string | null;
@@ -625,7 +625,7 @@ type StoreValue = {
     vehicle?: string;
     vehicleNumber?: string;
   }) => Promise<void>;
-  /** Pays the ₹499 renewal for the signed-in host's plan year, then re-reads the provider row. */
+  /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
@@ -1271,7 +1271,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹499.
+      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹999.
       // Settled means the expiry moved.
       await waitForSettlement(async () => {
         const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;

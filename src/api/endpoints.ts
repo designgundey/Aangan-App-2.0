@@ -203,7 +203,7 @@ export function cancelBooking(id: string) {
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
  *   provider_registration ₹1    — a host's first year
- *   provider_renewal      ₹499  — each year after that
+ *   provider_renewal      ₹999  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
@@ -263,6 +263,15 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 };
 
 /**
+ * Prices for the flows whose amount is communicated in the app. The server remains the source of
+ * truth and creates the Razorpay order, but checking the returned order here prevents a stale
+ * server configuration from collecting the wrong amount.
+ */
+const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
+  provider_renewal: 99_900, // ₹999, in paise
+};
+
+/**
  * The Razorpay sheet reported success but /payments/verify did not answer cleanly. The payment
  * is probably fine and the webhook will settle it, so callers should check the server's state
  * rather than invite the payer to pay again.
@@ -291,6 +300,12 @@ export async function payFixedFlow(
   prefill?: CheckoutPrefill
 ): Promise<void> {
   const order = await createOrder(flow, referenceId);
+  const expectedAmount = EXPECTED_ORDER_AMOUNTS[flow];
+  if (expectedAmount !== undefined && order.amount !== expectedAmount) {
+    throw new Error(
+      `The host plan renewal price is configured incorrectly. Expected ₹${expectedAmount / 100}, but received ₹${order.amount / 100}.`
+    );
+  }
 
   if (order.mock) {
     await completeMockPayment({ order_id: order.order.id, flow, reference_id: referenceId });

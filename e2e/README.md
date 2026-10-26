@@ -47,7 +47,7 @@ checks report as skipped when object storage is unavailable.
 ## What it needs
 
 A server in **mock mode**. `mock_otp` is what lets it sign in unattended; `MOCK_PAYMENTS` is what
-lets the ₹1 pass, ₹1 host registration and ₹499 renewal flows settle without the Razorpay sheet. Where the gateway is live the
+lets the ₹1 pass, ₹1 host registration and ₹999 renewal flows settle without the Razorpay sheet. Where the gateway is live the
 affected personas report as **skipped**, not failed — that path needs a person and a card.
 
 Point it at a local mock stack. **Never at production**: every persona leaves real rows behind.
@@ -64,7 +64,7 @@ The suite adapts rather than failing on an environment gap:
 
 - **No object storage** (a local stack without MinIO) — `/api/health` answers 503 with the
   database still green. The KYC upload reports as **skipped**; everything else runs.
-- **A live payment gateway** — the ₹1 pass, ₹1 registration and ₹499 renewal flows need the Razorpay sheet, so the personas
+- **A live payment gateway** — the ₹1 pass, ₹1 registration and ₹999 renewal flows need the Razorpay sheet, so the personas
   that depend on them report as **skipped**.
 - **A database that is down** is the only thing that stops the run outright.
 

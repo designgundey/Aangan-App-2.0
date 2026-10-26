@@ -11,7 +11,7 @@ Method: code read + live probes of `https://aanganerp.in` + the production conta
 | Razorpay live key + secret + webhook secret | set on the production backend |
 | `POST /api/payments/webhook` | answers `Missing X-Razorpay-Signature header` (configured) |
 | Real end-to-end payment (order → sheet → verify → webhook) | **not yet run** |
-| Flows and prices | `platform_support` ₹1, `provider_registration` ₹1, `provider_renewal` ₹499, `donation` ₹10–₹1,00,000; bookings are free |
+| Flows and prices | `platform_support` ₹1, `provider_registration` ₹1, `provider_renewal` ₹999, `donation` ₹10–₹1,00,000; bookings are free |
 
 ## Blockers (fix before real users pay)
 
