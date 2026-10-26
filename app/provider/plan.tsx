@@ -15,7 +15,12 @@ export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
-  const { description, price } = useLocalSearchParams<{ description?: string; price?: string }>();
+  const { description, price, vehicle, plate } = useLocalSearchParams<{
+    description?: string;
+    price?: string;
+    vehicle?: string;
+    plate?: string;
+  }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +69,9 @@ export default function ProviderPlan() {
         description: (description as string) || profile.businessName,
         contactPhone: state.user.phone,
         priceFrom: Number(price) > 0 ? Number(price) : undefined,
+        // Only a driver reaches here with these; the server drops them for anyone else.
+        vehicle: vehicle || undefined,
+        vehicleNumber: plate || undefined,
       });
       // Publishing is permitted only after payment settlement, so retain the selected setup
       // photo until now and make it part of the provider's first real listing.

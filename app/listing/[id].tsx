@@ -25,6 +25,7 @@ import { behaviourFor, hasPremises } from '@/data/listingKind';
 import { inr } from '@/data/search';
 import { useReviews } from '@/data/useReviews';
 import { useI18n } from '@/i18n';
+import { formatVehicleNumber } from '@/lib/vehicle';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
@@ -126,6 +127,9 @@ export default function ListingDetail() {
   const behaviour = behaviourFor(item.type);
   const area = item.location?.split(',')[0]?.trim() || item.location;
   const eventDate = eventDateOf(item);
+  const extras = (item.extras ?? {}) as Record<string, unknown>;
+  const vehicleName = typeof extras.vehicle === 'string' ? extras.vehicle : '';
+  const plate = typeof extras.vehicle_number === 'string' ? formatVehicleNumber(extras.vehicle_number) : '';
 
   const place = {
     latitude: item.latitude,
@@ -196,6 +200,31 @@ export default function ListingDetail() {
                 {t(behaviour.unitKey)}
               </Txt>
             </Txt>
+          </Card>
+        ) : null}
+
+        {/* What a driver drives and its plate, as the host gave them at signup. The plate photo in
+            their verification is what backs the number up. */}
+        {item.type === 'driver' && (vehicleName || plate) ? (
+          <Card style={styles.whenCard}>
+            {vehicleName ? (
+              <>
+                <Slab size={9.5}>{t('vehicleLabel')}</Slab>
+                <Txt font="bodyBold" size={14} style={{ marginTop: 4 }}>
+                  {vehicleName}
+                </Txt>
+              </>
+            ) : null}
+            {plate ? (
+              <>
+                <Slab size={9.5} style={{ marginTop: vehicleName ? 12 : 0 }}>
+                  {t('vehicleNumberLabel')}
+                </Slab>
+                <Txt font="bodyBold" size={14} style={{ marginTop: 4, letterSpacing: 1 }}>
+                  {plate}
+                </Txt>
+              </>
+            ) : null}
           </Card>
         ) : null}
 

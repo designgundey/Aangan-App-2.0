@@ -621,6 +621,9 @@ type StoreValue = {
     description: string;
     contactPhone: string;
     priceFrom?: number;
+    /** A driver's vehicle and the number on its plate. */
+    vehicle?: string;
+    vehicleNumber?: string;
   }) => Promise<void>;
   /** Pays the ₹499 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
@@ -1219,7 +1222,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         location: input.location,
         contact_phone: input.contactPhone,
         price_from: input.priceFrom ?? 0,
-        extras: input.upi ? { upi: input.upi } : {},
+        extras: {
+          ...(input.upi ? { upi: input.upi } : {}),
+          ...(input.vehicle ? { vehicle: input.vehicle } : {}),
+          ...(input.vehicleNumber ? { vehicle_number: input.vehicleNumber } : {}),
+        },
       });
 
       if (dto.status !== 'active') {

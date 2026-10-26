@@ -136,12 +136,15 @@ export default function StayDetail() {
           </Txt>
         </View>
         <View style={styles.ratingBlock}>
+          {/* "★ 0" reads as a bad score; a listing nobody has reviewed yet is new, not zero-rated. */}
           <Txt font="bodyBold" size={15} color={colors.green}>
-            ★ {stay.rating}
+            {stay.reviews > 0 ? `★ ${stay.rating}` : t('ratingNew')}
           </Txt>
-          <Txt size={11} color={colors.textFaint}>
-            {stay.reviews} {t('reviews')}
-          </Txt>
+          {stay.reviews > 0 ? (
+            <Txt size={11} color={colors.textFaint}>
+              {stay.reviews} {t('reviews')}
+            </Txt>
+          ) : null}
         </View>
       </View>
 

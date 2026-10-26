@@ -29,6 +29,9 @@ export function Placeholder({
     Math.sqrt(height * height + (typeof width === 'number' ? width * width : 420 * 420))
   );
   const count = Math.ceil((diagonal * 2) / STRIPE);
+  // Below this the box is a thumbnail or avatar, not a photo slot.
+  const shortSide = typeof width === 'number' ? Math.min(height, width) : height;
+  const small = shortSide < 72;
 
   return (
     <View
@@ -46,7 +49,13 @@ export function Placeholder({
           ))}
         </View>
       </View>
-      {label ? (
+      {label && small ? (
+        // A caption does not fit in an avatar-sized box: the full title wrapped to one letter per
+        // line and was clipped. The initial says as much as the box can.
+        <Txt font="bodyBold" size={Math.max(11, Math.round(shortSide * 0.45))} color={colors.textMono}>
+          {label.trim().charAt(0).toUpperCase()}
+        </Txt>
+      ) : label ? (
         <View style={styles.chip}>
           <Txt mono size={10} color={colors.textMono}>
             {label}

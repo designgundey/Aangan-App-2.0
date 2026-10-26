@@ -320,6 +320,17 @@ export function LoginForm({
         </View>
       ) : null}
 
+      {error ? <ErrorText>{error}</ErrorText> : null}
+
+      {/* Above the terms, not under them: with the number keyboard open the button used to sit
+          half-hidden behind it, and the person had to know to scroll or dismiss the keyboard. */}
+      <PrimaryButton
+        label={busy ? t('verifying') : t('verifyContinue')}
+        onPress={verify}
+        disabled={!canVerify}
+        style={{ marginTop: 18 }}
+      />
+
       {/* Shown in full, not folded away: agreeing happens on this tap. */}
       <View style={styles.legal}>
         <View style={styles.legalHead}>
@@ -349,14 +360,6 @@ export function LoginForm({
         </View>
       </View>
 
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <PrimaryButton
-        label={busy ? t('verifying') : t('verifyContinue')}
-        onPress={verify}
-        disabled={!canVerify}
-        style={{ marginTop: 18 }}
-      />
     </View>
   );
 }

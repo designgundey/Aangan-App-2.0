@@ -25,8 +25,20 @@ import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import type { StringKey } from '@/i18n/strings';
 import { useStore } from '@/state/store';
 import { PickCancelled, pickImage } from '@/media/pick';
+import { normaliseVehicleNumber, VEHICLE_TYPE_MAX_LENGTH } from '@/lib/vehicle';
 import { setOnboardingPhoto } from '@/provider/onboardingPhoto';
 import { colors, radius } from '@/theme';
+
+/**
+ * What each kind of business sees as an example. The form used to show a homestay's name and
+ * address to a driver, a café and a shop alike.
+ */
+const ROLE_COPY: Record<string, { name: StringKey; location: StringKey; description: StringKey }> = {
+  homestay: { name: 'setupNameHomestay', location: 'setupLocationHomestay', description: 'setupDescHomestay' },
+  driver: { name: 'setupNameDriver', location: 'setupLocationDriver', description: 'setupDescDriver' },
+  cafe: { name: 'setupNameCafe', location: 'setupLocationCafe', description: 'setupDescCafe' },
+  shop: { name: 'setupNameShop', location: 'setupLocationShop', description: 'setupDescShop' },
+};
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
 export default function ProviderSetup() {
@@ -36,6 +48,9 @@ export default function ProviderSetup() {
   const { state, setProvider } = useStore();
 
   const provider = state.provider;
+  const role = provider?.role ?? 'homestay';
+  const isDriver = role === 'driver';
+  const copy = ROLE_COPY[role] ?? ROLE_COPY.homestay;
   // Prefer the signed-in person's name even when this device still has an old onboarding draft
   // created by the previous build's demo placeholders.
   const [name, setName] = useState(state.user.name.trim() || provider?.businessName || '');
@@ -45,6 +60,9 @@ export default function ProviderSetup() {
   const [description, setDescription] = useState('');
   // Without one the first listing goes live at ₹0, and a guest could book it.
   const [price, setPrice] = useState('');
+  // A driver's vehicle, and the number on its plate — the verification photo is checked against it.
+  const [vehicle, setVehicle] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
   const [photo, setPhoto] = useState('');
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -57,6 +75,7 @@ export default function ProviderSetup() {
   if (description.trim().length <= 9) missing.push('setupMissingDescription');
   if (!(Number(price) > 0)) missing.push('setupMissingPrice');
   if (!upi.includes('@')) missing.push('setupMissingUpi');
+  if (isDriver && !normaliseVehicleNumber(vehicleNumber)) missing.push('setupMissingVehicleNumber');
   const err = (k: StringKey) => showErrors && missing.includes(k);
 
   const choosePhoto = async () => {
@@ -86,8 +105,11 @@ export default function ProviderSetup() {
       location: location.trim(),
       upi: upi.trim(),
     });
+    const vehicleParams = isDriver
+      ? `&vehicle=${encodeURIComponent(vehicle.trim())}&plate=${encodeURIComponent(normaliseVehicleNumber(vehicleNumber) ?? '')}`
+      : '';
     router.push(
-      `/provider/plan?description=${encodeURIComponent(description.trim())}&price=${Number(price)}`
+      `/provider/plan?description=${encodeURIComponent(description.trim())}&price=${Number(price)}${vehicleParams}`
     );
   };
 
@@ -124,22 +146,22 @@ export default function ProviderSetup() {
           <Field
             label={t('fieldBusinessName')}
             value={name}
-            placeholder="e.g. Norbu's Heritage Homestay"
+            placeholder={t(copy.name)}
             onChange={setName}
             invalid={err('setupMissingName')}
           />
           <Field
             label={t('fieldLocation')}
             value={location}
-            placeholder="e.g. Lebong Cart Road, Darjeeling"
+            placeholder={t(copy.location)}
             onChange={setLocation}
             trailing="📍"
             invalid={err('setupMissingLocation')}
           />
           <Field
-            label={t('fieldDescription')}
+            label={isDriver ? t('fieldDescriptionDriver') : t('fieldDescription')}
             value={description}
-            placeholder="Tell guests what makes your place special"
+            placeholder={t(copy.description)}
             onChange={setDescription}
             multiline
             invalid={err('setupMissingDescription')}
@@ -153,7 +175,26 @@ export default function ProviderSetup() {
             invalid={err('setupMissingPrice')}
           />
 
-          <Slab style={{ marginTop: 13 }}>{t('fieldPhotos')}</Slab>
+          {isDriver ? (
+            <>
+              <Field
+                label={t('fieldVehicle')}
+                value={vehicle}
+                placeholder={t('setupVehiclePh')}
+                onChange={(v) => setVehicle(v.slice(0, VEHICLE_TYPE_MAX_LENGTH))}
+              />
+              <Field
+                label={t('fieldVehicleNumber')}
+                value={vehicleNumber}
+                placeholder={t('setupVehicleNumberPh')}
+                onChange={(v) => setVehicleNumber(v.toUpperCase())}
+                autoCapitalize="characters"
+                invalid={err('setupMissingVehicleNumber')}
+              />
+            </>
+          ) : null}
+
+          <Slab style={{ marginTop: 13 }}>{isDriver ? t('fieldPhotosDriver') : t('fieldPhotos')}</Slab>
           <Touch accessibilityRole="button" accessibilityLabel={t('addPhoto')} onPress={choosePhoto} disabled={pickingPhoto}>
             <View>
               <Photo uri={photo} height={150} radius={radius.card} />
@@ -207,6 +248,7 @@ function Field({
   keyboard,
   multiline,
   invalid,
+  autoCapitalize,
 }: {
   label: string;
   value: string;
@@ -216,6 +258,7 @@ function Field({
   keyboard?: 'default' | 'email-address' | 'numeric';
   multiline?: boolean;
   invalid?: boolean;
+  autoCapitalize?: 'none' | 'sentences' | 'characters';
 }) {
   return (
     <Card style={[styles.field, invalid && styles.fieldInvalid]}>
@@ -228,7 +271,7 @@ function Field({
           onChangeText={onChange}
           accessibilityLabel={label}
           keyboardType={keyboard ?? 'default'}
-          autoCapitalize={keyboard === 'email-address' ? 'none' : 'sentences'}
+          autoCapitalize={autoCapitalize ?? (keyboard === 'email-address' ? 'none' : 'sentences')}
           multiline={multiline}
           numberOfLines={multiline ? 3 : 1}
           style={[styles.input, multiline && styles.inputMulti]}

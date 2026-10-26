@@ -1,9 +1,17 @@
 import { MapPin, SealCheck } from 'phosphor-react-native';
-import React, { useState } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Image, Linking, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { openDirections } from '@/lib/contact';
+import { API_BASE } from '@/api/client';
+import {
+  OSM_ATTRIBUTION,
+  OSM_ATTRIBUTION_URL,
+  OSM_TILE_HOST,
+  TILE_SIZE,
+  tileView,
+} from '@/lib/osmTiles';
 import { colors, radius } from '@/theme';
 
 import { Touch } from './ui';
@@ -33,6 +41,18 @@ export function staticMapUrl(latitude: number, longitude: number, key = MAPS_KEY
   );
 }
 
+const MAP_HEIGHT = 150;
+
+/**
+ * Where map tiles come from. The aangan backend fetches and caches them with the User-Agent
+ * OpenStreetMap requires; the phone cannot send that itself, and OSM answers anonymous app traffic
+ * with an "Access blocked" picture. Only the no-server demo falls back to OSM directly.
+ */
+const TILE_HOST = API_BASE ? `${API_BASE}/api/maps/tiles` : OSM_TILE_HOST;
+
+/** Street-level zoom: a few blocks across, enough to tell which side of a hill a place is on. */
+const OSM_ZOOM = 15;
+
 /**
  * Where a listing is: a map preview of its pin, a badge when the host confirmed that pin with a
  * Google Maps link, and a button that opens the pin in the phone's maps app. Renders nothing for
@@ -54,28 +74,65 @@ export function LocationCard({
 }) {
   const { t } = useI18n();
   const [mapFailed, setMapFailed] = useState(false);
+  // Tiles that failed to load. The preview gives up only when none of them arrived.
+  const [failedTiles, setFailedTiles] = useState(0);
+  const [width, setWidth] = useState(0);
 
-  if (typeof latitude !== 'number' || typeof longitude !== 'number') return null;
+  const hasPin = typeof latitude === 'number' && typeof longitude === 'number';
+  const view = useMemo(
+    () =>
+      hasPin && width > 0 ? tileView(latitude as number, longitude as number, OSM_ZOOM, width, MAP_HEIGHT, TILE_HOST) : null,
+    [hasPin, latitude, longitude, width]
+  );
 
-  const uri = mapFailed ? null : staticMapUrl(latitude, longitude);
+  if (!hasPin) return null;
+
+  // Google's static map when a key is configured, otherwise OpenStreetMap tiles, which need none.
+  const googleUri = mapFailed ? null : staticMapUrl(latitude as number, longitude as number);
+  const osmDown = view !== null && failedTiles >= view.tiles.length;
   const labels = { unavailable: t('contactUnavailable'), failed: t('contactFailed') };
 
   return (
     <View style={[styles.card, style]}>
-      <View style={styles.map}>
-        {uri ? (
+      <View style={styles.map} onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+        {googleUri ? (
           <Image
-            source={{ uri }}
+            source={{ uri: googleUri }}
             accessibilityLabel={label}
             resizeMode="cover"
             style={StyleSheet.absoluteFill}
             onError={() => setMapFailed(true)}
           />
+        ) : view && !osmDown ? (
+          <View style={StyleSheet.absoluteFill} accessibilityLabel={label}>
+            {view.tiles.map((tile) => (
+              <Image
+                key={tile.key}
+                source={{ uri: tile.url }}
+                style={{ position: 'absolute', left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
+                onError={() => setFailedTiles((n) => n + 1)}
+              />
+            ))}
+            {/* The pin's tip is the viewport centre, so the icon is lifted by its own height. */}
+            <View pointerEvents="none" style={[styles.marker, { left: view.pin.x - 16, top: view.pin.y - 32 }]}>
+              <MapPin size={32} weight="fill" color={colors.green} />
+            </View>
+            <Touch
+              accessibilityRole="link"
+              accessibilityLabel={OSM_ATTRIBUTION}
+              onPress={() => void Linking.openURL(OSM_ATTRIBUTION_URL).catch(() => {})}
+              style={styles.credit}
+            >
+              <Txt size={9.5} color={colors.ink}>
+                {OSM_ATTRIBUTION}
+              </Txt>
+            </Touch>
+          </View>
         ) : (
           <View style={styles.fallback}>
             <MapPin size={30} weight="fill" color={colors.green} />
             <Txt font="bodySemi" size={12} color={colors.textMuted} style={{ marginTop: 6 }}>
-              {latitude.toFixed(4)}, {longitude.toFixed(4)}
+              {(latitude as number).toFixed(4)}, {(longitude as number).toFixed(4)}
             </Txt>
           </View>
         )}
@@ -116,7 +173,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  map: { height: 150, backgroundColor: colors.greenTint },
+  map: { height: MAP_HEIGHT, backgroundColor: colors.greenTint, overflow: 'hidden' },
+  marker: { position: 'absolute', width: 32, height: 32 },
+  credit: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
