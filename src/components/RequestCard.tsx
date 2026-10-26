@@ -15,9 +15,11 @@ export function RequestCard({ booking }: { booking: Booking }) {
   const [action, setAction] = useState<'confirm' | 'decline' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // The real guest, as the inbox reports them. This used to fall back to a hardcoded "Aanya S."
+  // for every request that came off the server, so a host saw the same invented name on all of them.
   const guestLabel = booking.title.includes('·')
     ? booking.title
-    : `${booking.providerFirstName === 'You' ? 'Guest' : 'Aanya S.'} · ${booking.room ?? booking.title}`;
+    : `${booking.guestName ?? 'Guest'} · ${booking.room ?? booking.title}`;
 
   const act = async (kind: 'confirm' | 'decline') => {
     if (action) return;

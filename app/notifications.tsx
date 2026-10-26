@@ -1,15 +1,38 @@
+import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
+import { useStore, type AppNotification } from '@/state/store';
 import { colors, gutter } from '@/theme';
 
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const { state, markAllRead, markRead, syncNotifications } = useStore();
+
+  /**
+   * Where a notification leads. A guest's own bookings are in `state.bookings`, so one found there
+   * opens its confirmation (which also shows a cancellation) or its request page; anything else
+   * about a booking is the host's inbox. No booking to point at just marks it read.
+   */
+  const open = (n: AppNotification) => {
+    if (n.unread) markRead(n.id);
+    if (!n.refId || !n.kind?.startsWith('booking_')) return;
+    const own = state.bookings.find((b) => b.id === n.refId);
+    if (own) {
+      if (own.status === 'pending') router.push(`/request-sent/${own.id}` as never);
+      else if (own.status === 'confirmed' || own.status === 'cancelled')
+        router.push(`/confirmed/${own.id}` as never);
+      else router.push('/trips' as never);
+    } else if (state.provider) {
+      router.push('/(provider)/bookings' as never);
+    } else {
+      router.push('/trips' as never);
+    }
+  };
 
   // The feed is written server-side, so opening it is the moment to fetch what happened while
   // the app was closed.
@@ -41,8 +64,7 @@ export default function NotificationsScreen() {
             <Touch
               key={n.id}
               accessibilityRole="button"
-              disabled={!n.unread}
-              onPress={() => markRead(n.id)}
+              onPress={() => open(n)}
             >
             <Card
               style={[

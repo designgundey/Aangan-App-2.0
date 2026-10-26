@@ -87,6 +87,8 @@ export type AppNotification = {
   id: string;
   /** The booking this is about, when the server said so. */
   refId?: string | null;
+  /** The server's event kind (`booking_request`, `booking_confirmed`…), when it sent one. */
+  kind?: string;
   icon: string;
   iconTone: 'green' | 'orange';
   title: string;
@@ -1029,6 +1031,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       payload: items.map((n) => ({
         id: n.id,
         refId: n.ref_id,
+        kind: n.kind,
         title: n.title,
         body: n.body,
         at: Date.parse(n.created_at) || Date.now(),
