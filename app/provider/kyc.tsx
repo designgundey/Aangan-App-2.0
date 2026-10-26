@@ -8,6 +8,7 @@ import {
   providerProfile,
   uploadKycDocument,
   uploadKycVideo,
+  verifyLiveLocation,
 } from '@/api/endpoints';
 import type { KycDocDTO, ProviderProfileDTO } from '@/api/types';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@/components';
 import { kycDocLabel, kycStateLabel } from '@/lib/kycLabels';
 import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
+import { captureLivePosition } from '@/location/live';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useRouter } from 'expo-router';
@@ -41,7 +43,12 @@ import { colors, radius } from '@/theme';
 /** Photos of the person, which are better taken on the spot than scanned. */
 const SELFIE_DOCS = new Set(['driver_vehicle_photo', 'owner_photo']);
 /** Photos of the place, taken on the spot with the back camera. */
-const PLACE_PHOTO_DOCS = new Set(['property_photo_front', 'property_photo_room']);
+const PLACE_PHOTO_DOCS = new Set([
+  'property_photo_front',
+  'property_photo_room',
+  'premises_photo_front',
+  'premises_photo_inside',
+]);
 
 type CaptureKind = 'video' | 'selfie' | 'photo';
 
@@ -55,6 +62,9 @@ const DOC_HINT: Record<string, StringKey> = {
   property_photo_front: 'kycHint_property_photo_front',
   property_photo_room: 'kycHint_property_photo_room',
   property_video: 'kycHint_property_video',
+  premises_photo_front: 'kycHint_premises_photo_front',
+  premises_photo_inside: 'kycHint_premises_photo_inside',
+  premises_video: 'kycHint_premises_video',
   driver_vehicle_photo: 'kycSelfieHint',
   driver_vehicle_video: 'kycVideoHint',
 };
@@ -74,6 +84,7 @@ export default function ProviderKyc() {
   const [loading, setLoading] = useState(usingApi && state.signedIn);
   const [error, setError] = useState<string | null>(null);
   const [busyDoc, setBusyDoc] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
   const [chooser, setChooser] = useState<{ docType: string; kind: CaptureKind } | null>(null);
 
   const load = useCallback(async () => {
@@ -142,6 +153,27 @@ export default function ProviderKyc() {
       else setError((err as Error).message);
     } finally {
       setBusyDoc(null);
+    }
+  };
+
+  /**
+   * The live location check for a café or shop: one fresh GPS reading, taken now, sent as it is. It
+   * has to be pressed from inside the premises, which is the whole point of doing it live.
+   */
+  const captureLocation = async () => {
+    setError(null);
+    setCapturing(true);
+    try {
+      const reading = await captureLivePosition();
+      if (reading.mocked) {
+        throw new Error('Your phone is using a mock location. Turn it off and try again.');
+      }
+      await verifyLiveLocation(reading);
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setCapturing(false);
     }
   };
 
@@ -280,6 +312,11 @@ export default function ProviderKyc() {
                     {hintFor(docType, captureKind(docType)!)}
                   </Txt>
                 ) : null}
+                {item.key === 'location' && item.action === 'live_capture' ? (
+                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                    {t('kycLocationLiveHint')}
+                  </Txt>
+                ) : null}
               </View>
               {item.required ? null : (
                 <Txt size={10.5} color={colors.textFaint}>
@@ -306,7 +343,22 @@ export default function ProviderKyc() {
                 // not here — pointing at an upload button they cannot use would be worse. The map
                 // check is the exception: it is done by pasting a Google Maps link, which lives on
                 // the Edit business screen, so it gets a way straight there.
-                item.key === 'location' ? (
+                item.key === 'location' && item.action === 'live_capture' ? (
+                  <Touch
+                    accessibilityRole="button"
+                    disabled={capturing}
+                    onPress={() => void captureLocation()}
+                    style={styles.uploadBtn}
+                  >
+                    {capturing ? (
+                      <ActivityIndicator size="small" color={colors.cream} />
+                    ) : (
+                      <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                        {t('captureLocationCta')}
+                      </Txt>
+                    )}
+                  </Touch>
+                ) : item.key === 'location' ? (
                   <Touch
                     accessibilityRole="button"
                     onPress={() => router.push('/provider/edit' as never)}

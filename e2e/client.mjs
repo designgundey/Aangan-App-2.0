@@ -180,15 +180,22 @@ export async function approveHost(t, ctx, session, label) {
     }
   }
 
-  // A homestay is only verified once its pin is confirmed with a Google Maps link as well.
+  // A homestay is only verified once its pin is confirmed with a Google Maps link, and a café or
+  // shop once its location has been captured live from the premises.
   const pin = profile.checklist.find((c) => c.kind === 'profile' && c.key === 'location');
-  if (pin && /Google Maps/.test(pin.label)) {
-    const located = await raw('POST', '/api/providers/me/location/verify', {
-      token: session.token,
-      body: { maps_url: 'https://www.google.com/maps/place/Stay/@27.036,88.2627,17z/data=!3d27.036!4d88.2627' },
-    });
+  if (pin && (pin.action === 'maps_link' || pin.action === 'live_capture')) {
+    const located =
+      pin.action === 'live_capture'
+        ? await raw('POST', '/api/providers/me/location/live', {
+            token: session.token,
+            body: { latitude: 27.036, longitude: 88.2627, accuracy: 12 },
+          })
+        : await raw('POST', '/api/providers/me/location/verify', {
+            token: session.token,
+            body: { maps_url: 'https://www.google.com/maps/place/Stay/@27.036,88.2627,17z/data=!3d27.036!4d88.2627' },
+          });
     if (located.status !== 200) {
-      t.ok(`${label} can verify its location with a Google Maps link`, false, `got ${located.status}`);
+      t.ok(`${label} can verify its location`, false, `got ${located.status}`);
       return false;
     }
   }

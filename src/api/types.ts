@@ -213,6 +213,8 @@ export type ChecklistItemDTO = {
   state: 'missing' | 'in_review' | 'done' | 'rejected';
   /** Present on a KYC row that is a video; absent for a photo or scan. */
   media?: 'video';
+  /** Present on the location row: how this kind of business proves where it is. */
+  action?: 'maps_link' | 'live_capture';
 };
 
 /** GET /api/providers/me/profile — the onboarding checklist the website shows. */

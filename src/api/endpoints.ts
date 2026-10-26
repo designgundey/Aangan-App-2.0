@@ -479,6 +479,23 @@ export async function verifyLocation(mapsUrl: string): Promise<{
 }
 
 /**
+ * Confirms a café's or shop's location from the phone's own GPS reading, taken in the premises.
+ * The server checks the reading is inside the area we serve and precise enough to mean something;
+ * it sets the verified pin on the host and on every listing they own.
+ */
+export async function verifyLiveLocation(reading: {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  mocked?: boolean;
+}): Promise<{ verified: true; latitude: number; longitude: number; accuracy_m: number; verified_at: string }> {
+  const res = await api.post<{
+    location: { verified: true; latitude: number; longitude: number; accuracy_m: number; verified_at: string };
+  }>('/api/providers/me/location/live', reading, { auth: true });
+  return res.location;
+}
+
+/**
  * Verifies ONE listing's pin from a Google Maps link. Unlike `verifyLocation`, which stamps a
  * single pin on every listing the host owns, this moves only the named listing, so a host with a
  * homestay and a café in different places can pin each correctly.

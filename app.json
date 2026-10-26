@@ -40,6 +40,12 @@
                                  "expo-font",
                                  "expo-notifications",
                                  [
+                                     "expo-location",
+                                     {
+                                         "locationWhenInUsePermission":  "aangan uses your location once, while you are at your café or shop, to confirm where it is."
+                                     }
+                                 ],
+                                 [
                                      "expo-splash-screen",
                                      {
                                          "backgroundColor":  "#2C5E3B",

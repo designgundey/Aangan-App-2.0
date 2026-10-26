@@ -145,6 +145,15 @@ const en = {
     'Up to 30 seconds. Walk in through the entrance, show a room and the view from it, and say the name of your homestay.',
   kycPhotoHint: 'Take this photo at the property.',
   kycTakePhoto: 'Take a photo',
+  captureLocationCta: 'Capture location',
+  kycLocationLiveHint:
+    'Stand inside your café or shop, then tap Capture. Your phone shares its location once, right now.',
+  kycHint_premises_photo_front:
+    'The front of your place in daylight, with the entrance and your name board in view.',
+  kycHint_premises_photo_inside:
+    'The inside as a customer sees it: the seating, shelves or counter.',
+  kycHint_premises_video:
+    'Up to 30 seconds. Walk in through the entrance, show the inside and what you serve or sell, and say the name of your place.',
   kycUploadingVideo: 'Uploading video. This can take a minute on a slow connection.',
   replaceDocument: 'Replace document',
   removeDocument: 'Remove document',
