@@ -124,6 +124,12 @@ const TIMEOUT_MS = 15_000;
  */
 const UPLOAD_TIMEOUT_MS = 180_000;
 
+/**
+ * A raw video is up to 25 MB, which is 200 seconds at 1 Mbps — past the budget above, so a
+ * slow-connection driver's upload was aborted while it was still progressing.
+ */
+const VIDEO_TIMEOUT_MS = 600_000;
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -159,7 +165,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   // Own timeout, chained to any caller-supplied signal so a screen unmounting
   // still aborts the request.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), upload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), raw ? VIDEO_TIMEOUT_MS : upload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
 

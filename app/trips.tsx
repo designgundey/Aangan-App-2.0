@@ -33,17 +33,22 @@ export default function TripsScreen() {
   const { upcoming, past, completed } = useMemo(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
+    // A trip is over when it checks out, not when it checks in: someone mid-stay is not "past".
+    const endOf = (booking: Booking) => booking.checkOut ?? booking.checkIn;
     const active = state.bookings.filter(
       (booking) =>
-        (booking.status === 'confirmed' || booking.status === 'pending' || booking.status === 'ticket') &&
-        (!booking.checkIn || new Date(booking.checkIn) >= startOfToday),
+        (booking.status === 'confirmed' ||
+          booking.status === 'accepted' ||
+          booking.status === 'pending' ||
+          booking.status === 'ticket') &&
+        (!endOf(booking) || new Date(endOf(booking)!) >= startOfToday),
     );
     const completedTrips = state.bookings.filter(
       (booking) =>
         booking.status !== 'cancelled' &&
         booking.status !== 'declined' &&
-        !!booking.checkIn &&
-        new Date(booking.checkIn) < startOfToday,
+        !!endOf(booking) &&
+        new Date(endOf(booking)!) < startOfToday,
     );
     const closed = state.bookings.filter(
       (booking) => booking.status === 'cancelled' || booking.status === 'declined' || completedTrips.includes(booking),
@@ -190,7 +195,9 @@ function TripCard({ booking }: { booking: Booking }) {
     );
   }
 
-  if (booking.status === 'pending') {
+  // `accepted` (the host said yes, the booking is not yet confirmed) used to fall through to the
+  // last branch below and be drawn as DECLINED.
+  if (booking.status === 'pending' || booking.status === 'accepted') {
     const sentAt = new Date(booking.createdAt).toLocaleTimeString([], {
       hour: 'numeric',
       minute: '2-digit',

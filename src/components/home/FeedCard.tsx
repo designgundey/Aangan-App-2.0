@@ -17,6 +17,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { ApiError } from '@/api/client';
 import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
@@ -52,7 +53,7 @@ const CTA: Record<string, { Icon: React.ComponentType<IconProps>; bg: string; la
 
 export function FeedCard({ item }: { item: ListingDTO }) {
   const { t } = useI18n();
-  const { state, toggleSaved } = useStore();
+  const { state, toggleSaved, usingApi } = useStore();
   const { width } = useLayout();
   const saved = state.savedIds.includes(item.id);
   const heartScale = useRef(new Animated.Value(1)).current;
@@ -64,11 +65,27 @@ export function FeedCard({ item }: { item: ListingDTO }) {
   // Instagram-style pop: jump to full swell on the press itself, then spring back. There is no
   // ramp-up, so it reads as instant; the save runs after the animation has been handed off.
   const toggleSave = () => {
+    const here = `/listing/${item.id}`;
+    // Saving is an account feature. Without this the heart filled for a signed-out guest and the
+    // save lived only on the phone until the next sign-in replaced it.
+    if (usingApi && !state.signedIn) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never);
+      return;
+    }
     heartScale.setValue(1.4);
     Animated.spring(heartScale, { toValue: 1, friction: 4, tension: 200, useNativeDriver: true }).start();
     setLiked(!liked);
-    // A refused save (signed out, no pass) is reverted by the store; `saved` then resyncs `liked`.
-    requestAnimationFrame(() => void toggleSaved(item.id).catch(() => setLiked(saved)));
+    // A refused save is reverted by the store; `saved` then resyncs `liked`. A missing pass used
+    // to revert with no word at all — send the guest where they can buy it.
+    requestAnimationFrame(
+      () =>
+        void toggleSaved(item.id).catch((err) => {
+          setLiked(saved);
+          if (err instanceof ApiError && err.isSupportRequired) {
+            router.push(`/pass?next=${encodeURIComponent(here)}` as never);
+          }
+        }),
+    );
   };
   // The card spans the body's content width; its hero is square.
   const side = Math.max(160, width - gutter * 2);

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card, Screen, SecondaryButton, Txt } from '@/components';
+import { Card, Screen, SecondaryButton, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
@@ -15,6 +15,7 @@ export default function RequestSent() {
   const router = useRouter();
   const { t } = useI18n();
   const { cancelBooking } = useStore();
+  const toast = useToast();
   const booking = useBooking(id);
 
   // The moment the provider (or the demo timer) confirms, move on.
@@ -145,8 +146,10 @@ export default function RequestSent() {
           label={t('cancelRequest')}
           style={{ flex: 1 }}
           onPress={() => {
-            cancelBooking(booking.id);
-            router.replace('/trips');
+            // Only leave once the server has released it; a refusal stays on screen as a toast.
+            cancelBooking(booking.id)
+              .then(() => router.replace('/trips'))
+              .catch((err: Error) => toast.error(err.message));
           }}
         />
         <SecondaryButton

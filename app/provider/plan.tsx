@@ -69,23 +69,30 @@ export default function ProviderPlan() {
       // photo until now and make it part of the provider's first real listing.
       const selectedPhoto = getOnboardingPhoto();
       if (selectedPhoto) {
-        const image = await uploadListingImage(selectedPhoto.dataUrl, selectedPhoto.filename);
-        // Settling the payment already published a listing from the profile, so put the photo on
-        // that one. Creating another would leave the host with a duplicate and a photo-less twin.
-        const existing = (await providerBookings()).listings?.[0];
-        if (existing?.id) {
-          await updateListing(existing.id, { image });
-        } else {
-          await createListing({
-            title: profile.businessName,
-            type: profile.role,
-            description: (description as string) || profile.businessName,
-            location: profile.location,
-            price: Number(price) > 0 ? Number(price) : undefined,
-            image,
-          });
+        // The host has paid and is active by now. A photo that fails to upload must not strand
+        // them on this screen with an error about a payment that already succeeded — they can add
+        // the photo from the listing editor, so the dashboard comes first.
+        try {
+          const image = await uploadListingImage(selectedPhoto.dataUrl, selectedPhoto.filename);
+          // Settling the payment already published a listing from the profile, so put the photo on
+          // that one. Creating another would leave the host with a duplicate and a photo-less twin.
+          const existing = (await providerBookings()).listings?.[0];
+          if (existing?.id) {
+            await updateListing(existing.id, { image });
+          } else {
+            await createListing({
+              title: profile.businessName,
+              type: profile.role,
+              description: (description as string) || profile.businessName,
+              location: profile.location,
+              price: Number(price) > 0 ? Number(price) : undefined,
+              image,
+            });
+          }
+          clearOnboardingPhoto();
+        } catch {
+          /* kept in memory; the listing editor is where it gets added */
         }
-        clearOnboardingPhoto();
       }
       setMode('provider');
       router.replace('/(provider)/dashboard');

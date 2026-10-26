@@ -403,16 +403,35 @@ for ($i = 0; $i -lt 15; $i++) {
 
 $stale = Get-RunningGradleJava
 
-if ($stale) {
+# `gradlew --stop` only reaches daemons of THIS project's Gradle version. An IDE's Java extension
+# (Antigravity, VS Code, Android Studio) starts its own daemon, often of another version, and
+# respawns it whenever a Java or Gradle file is open. An idle daemon is safe to stop; it is just a
+# cache holder. A process that is not a daemon is a build someone is running, and that is left alone.
+$daemons = @($stale | Where-Object { $_.CommandLine -match '(?i)org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon' })
+if ($daemons.Count -gt 0) {
+  Write-Host "Stopping $($daemons.Count) idle Gradle daemon(s) started by another tool (PID $($daemons.ProcessId -join ', '))..." -ForegroundColor Cyan
+  $daemons | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  for ($i = 0; $i -lt 15; $i++) {
+    if (-not (Get-RunningGradleJava)) { break }
+    Start-Sleep -Milliseconds 400
+  }
+  $stale = Get-RunningGradleJava
+}
 
-  Write-Warning "Gradle is still running after 'gradlew --stop' (PID $($stale.ProcessId -join ', '))."
-
-  Write-Warning "If that is another build, stop it: two cannot share ~/.gradle/caches, and the"
-
-  Write-Warning "failure you get instead is a lock timeout naming a PID that means nothing to you."
-
+# What is left is either a build someone is running (refuse: two builds fighting over the cache
+# fail later with a lock timeout that names a PID that means nothing), or idle daemons that an IDE
+# keeps respawning the moment they are stopped. Those cannot be removed for good from here, and
+# they do not block a build: Gradle shares its caches between daemons and locks them cooperatively.
+# Warn and carry on; a genuine lock problem will say so in the build output.
+$builds = @($stale | Where-Object { $_.CommandLine -notmatch '(?i)org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon' })
+if ($builds.Count -gt 0) {
+  Write-Warning "A Gradle build is running (PID $($builds.ProcessId -join ', '))."
+  Write-Warning "Stop it first: two builds cannot share ~/.gradle/caches, and the failure you get"
+  Write-Warning "instead is a lock timeout naming a PID that means nothing to you."
   throw "Something is still holding the Gradle cache."
-
+}
+if ($stale) {
+  Write-Warning "An IDE keeps restarting an idle Gradle daemon (PID $($stale.ProcessId -join ', ')). Continuing; if the build reports a cache lock timeout, close the IDE's Java/Gradle support and rerun."
 }
 
 

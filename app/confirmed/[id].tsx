@@ -59,7 +59,7 @@ export default function Confirmed() {
 
   const minutes = booking.confirmedAt
     ? Math.max(1, Math.round((booking.confirmedAt - booking.createdAt) / 60_000))
-    : 17;
+    : null;
 
   const cancelled = booking.status === 'cancelled';
   /**
@@ -76,9 +76,11 @@ export default function Confirmed() {
           label={
             cancelled
               ? t('statusCancelled')
-              : booking.confirmedAt != null && booking.confirmedAt - booking.createdAt < 60_000
-                ? `${t('instantlyConfirmed')} ⚡`
-                : `${t('confirmedIn')} ${minutes} ${t('minutes')} ⚡`
+              : minutes === null
+                ? t('statusConfirmed')
+                : booking.confirmedAt! - booking.createdAt < 60_000
+                  ? `${t('instantlyConfirmed')} ⚡`
+                  : `${t('confirmedIn')} ${minutes} ${t('minutes')} ⚡`
           }
           background={cancelled ? colors.danger : colors.green}
           color={colors.cream}
@@ -87,7 +89,7 @@ export default function Confirmed() {
         <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
           {cancelled
             ? t('cancelledTitle')
-            : `${isRide ? t('confirmedTitleRide') : t('confirmedTitle')}, ${firstName}! 🏔`}
+            : `${isRide ? t('confirmedTitleRide') : t('confirmedTitle')}${firstName ? `, ${firstName}` : ''}! 🏔`}
         </Txt>
         <Txt size={13.5} color={colors.textMuted} style={{ marginTop: 8 }}>
           {cancelled

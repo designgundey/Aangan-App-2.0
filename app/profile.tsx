@@ -352,7 +352,9 @@ function HostSide() {
               </Txt>
             )}
           </Touch>
-        ) : suspended ? null : (
+        ) : suspended || registered ? null : (
+          // Only a host who has not paid yet has anything to do on the plan screen. For a
+          // registered one it ends in a 409 from /providers/onboard, because they already are.
           <Touch
             accessibilityRole="button"
             onPress={() => router.push('/provider/plan')}

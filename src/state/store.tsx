@@ -429,6 +429,10 @@ function reducer(state: State, action: Action): State {
         providerRequests: [],
         providerStats: INITIAL.providerStats,
         providerLive: false,
+        // Both belong to the account that left; the next one must not see them while its own sync
+        // is in flight (or if it fails). The demo keeps its seeded count.
+        vouchers: [],
+        referrals: SEED_STATE ? state.referrals : 0,
         // With a server the feed is the account's, so it leaves with them.
         notifications: SEED_STATE ? state.notifications : [],
         // Server-side bookings belong to the account that just left. Local-only rows (the seeded
@@ -674,6 +678,26 @@ const STORAGE_KEY = '1d.state.v1';
  */
 const AUTO_CONFIRM_MS = 20_000;
 
+/**
+ * After the Razorpay sheet succeeded but `/payments/verify` was lost, the webhook settles the
+ * order on its own. Polls `settled` until it holds, and otherwise says so in words that tell the
+ * payer not to pay again — a raw network error here invites exactly that second payment.
+ */
+async function waitForSettlement(settled: () => Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      if (await settled()) return;
+    } catch {
+      // Still offline; keep waiting.
+    }
+  }
+  throw new Error(
+    'Your payment went through but we could not confirm it yet. Do not pay again — ' +
+      'reopen the app in a minute and it will show as active.'
+  );
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -836,48 +860,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  /**
-   * The backend path for an instant booking. Two calls, and no payment: bookings are free.
-   *   POST /bookings              → pending_payment
-   *   POST /bookings/:id/checkout → confirmed, under the server's listing lock
-   *
-   * The fare breakdown stays on the device: the backend stores a single price
-   * per listing, so it has nowhere to put one.
-   */
-  const bookViaApi = useCallback<StoreValue['bookViaApi']>(
-    async (input) => {
-      const dto = await apiEndpoints.createBooking({
-        listing_id: input.subjectId,
-        listing_type: input.listingType ?? 'homestay',
-        check_in: input.checkIn,
-        check_out: input.checkOut,
-        guests: input.guests,
-        notes: input.message,
-        voucher_id: input.voucherId,
-      });
-
-      let status: BookingStatus = mapStatus(dto.status);
-      if (input.instant) {
-        // The server's answer decides the status. If checkout is refused (the dates went to
-        // someone else first, or the host is not taking bookings) it throws, and the booking is
-        // not reported as confirmed.
-        const confirmed = await apiEndpoints.checkoutBooking(dto.id);
-        status = mapStatus(confirmed.status);
-      }
-
-      const booking: Booking = {
-        ...input,
-        id: dto.id,
-        status,
-        code: status === 'confirmed' ? bookingRef(dto.id) : undefined,
-        createdAt: Date.parse(dto.created_at) || Date.now(),
-        confirmedAt: status === 'confirmed' ? Date.now() : undefined,
-      };
-      dispatch({ type: 'addBooking', payload: booking });
-      return booking;
-    },
-    []
-  );
 
   const declineBooking = useCallback<StoreValue['declineBooking']>(
     async (id) => {
@@ -953,6 +935,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const localOnly = stateRef.current.bookings.filter((b) => !serverIds.has(b.id));
     dispatch({ type: 'hydrate', payload: { bookings: [...merged, ...localOnly] } });
   }, []);
+
+  /**
+   * The backend path for an instant booking. Two calls, and no payment: bookings are free.
+   *   POST /bookings              → pending_payment
+   *   POST /bookings/:id/checkout → confirmed, under the server's listing lock
+   *
+   * The fare breakdown stays on the device: the backend stores a single price
+   * per listing, so it has nowhere to put one.
+   */
+  const bookViaApi = useCallback<StoreValue['bookViaApi']>(
+    async (input) => {
+      const dto = await apiEndpoints.createBooking({
+        listing_id: input.subjectId,
+        listing_type: input.listingType ?? 'homestay',
+        check_in: input.checkIn,
+        check_out: input.checkOut,
+        guests: input.guests,
+        notes: input.message,
+        voucher_id: input.voucherId,
+      });
+
+      let status: BookingStatus = mapStatus(dto.status);
+      if (input.instant) {
+        // The server's answer decides the status. If checkout is refused (the dates went to
+        // someone else first, or the host is not taking bookings) it throws, and the booking is
+        // not reported as confirmed.
+        let confirmed: BookingDTO;
+        try {
+          confirmed = await apiEndpoints.checkoutBooking(dto.id);
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 0) {
+            // Timeout or no connection: the server may well have confirmed it. Cancelling now
+            // could undo a real booking, so reconcile instead and tell the guest where to look.
+            void syncBookings().catch(() => {});
+            throw new Error(
+              'We could not confirm whether this booking went through. Check My Trips before trying again.'
+            );
+          }
+          // The server answered and refused, so the row it created is still `pending_payment`
+          // and would sit there holding the dates. Release it; a 409 has already done so itself.
+          if (!(err instanceof ApiError && err.isConflict)) {
+            void apiEndpoints.cancelBooking(dto.id).catch(() => {});
+          }
+          throw err;
+        }
+        status = mapStatus(confirmed.status);
+      }
+
+      const booking: Booking = {
+        ...input,
+        id: dto.id,
+        status,
+        code: status === 'confirmed' ? bookingRef(dto.id) : undefined,
+        createdAt: Date.parse(dto.created_at) || Date.now(),
+        confirmedAt: status === 'confirmed' ? Date.now() : undefined,
+      };
+      dispatch({ type: 'addBooking', payload: booking });
+      return booking;
+    },
+    [syncBookings]
+  );
 
   /** Pulls the saved-listing ids for the signed-in guest. Cheap enough to run on every resume. */
   /**
@@ -1179,21 +1222,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           // so wait for the host to turn active instead of reporting a failure that would invite
           // a second payment.
           if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-          let active = false;
-          for (let i = 0; i < 8 && !active; i += 1) {
-            await new Promise((r) => setTimeout(r, 2000));
-            try {
-              active = (await apiEndpoints.myProvider())?.status === 'active';
-            } catch {
-              // Still offline; keep waiting.
-            }
-          }
-          if (!active) {
-            throw new Error(
-              'Your payment went through but we could not confirm it yet. Do not pay again — ' +
-                'reopen the app in a minute and your plan will be active.'
-            );
-          }
+          await waitForSettlement(
+            async () => (await apiEndpoints.myProvider())?.status === 'active'
+          );
         }
       }
       // Read both back: the provider row for its new status, and the user row because paying
@@ -1214,10 +1245,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     const provider = stateRef.current.provider;
     if (!provider?.id) throw new Error('No host profile to renew.');
-    await apiEndpoints.renewProviderPlan(provider.id, {
-      name: provider.businessName,
-      contact: stateRef.current.user.phone,
-    });
+    const before = provider.planExpiresAt ?? null;
+    try {
+      await apiEndpoints.renewProviderPlan(provider.id, {
+        name: provider.businessName,
+        contact: stateRef.current.user.phone,
+      });
+    } catch (err) {
+      if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
+      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹499.
+      // Settled means the expiry moved.
+      await waitForSettlement(async () => {
+        const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;
+        return next !== null && next !== before;
+      });
+    }
     await syncProvider();
   }, [syncProvider]);
 
@@ -1351,7 +1393,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Sign in before buying the pass.');
     }
     // Prefilled so the payer is not retyping the number they just signed in with.
-    await apiEndpoints.buySupportPass(user.id, { name: user.name, contact: user.phone });
+    try {
+      await apiEndpoints.buySupportPass(user.id, { name: user.name, contact: user.phone });
+    } catch (err) {
+      if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
+      await waitForSettlement(async () => hasPassFor((await apiEndpoints.me()).user));
+    }
     // Read the pass back rather than assuming — the expiry is computed server-side, and it is
     // what every later 402 will be decided on.
     await refreshUser();
