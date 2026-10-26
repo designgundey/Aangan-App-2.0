@@ -35,6 +35,7 @@ import {
 import { PickCancelled, pickImage } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -55,7 +56,7 @@ const TYPES: { id: BusinessType; labelKey: 'roleHomestay' | 'roleDriver' | 'role
 export default function ListingEditor() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, completeProviderRegistration } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editing = typeof id === 'string' && id.length > 0;
 
@@ -115,6 +116,12 @@ export default function ListingEditor() {
   // A stay or a ride at ₹0 is bookable by a guest; the setup flow already refuses it, so the
   // editor does too. Cafés and shops quote a rough "for two", which can reasonably be blank.
   const needsPrice = type === 'homestay' || type === 'driver';
+  const registrationComplete = state.provider?.planActive === true;
+  const planLive = state.provider?.planLive !== false;
+  const verificationComplete = state.provider?.kycStatus === 'verified';
+  // The settled registration creates the first listing privately. Further listings are only
+  // available after the verification team has approved the host.
+  const canPublishNewListing = registrationComplete && planLive && verificationComplete;
   const valid =
     title.trim().length > 1 &&
     description.trim().length > 9 &&
@@ -142,9 +149,21 @@ export default function ListingEditor() {
     }
   };
 
+  const completeRegistration = async () => {
+    setError(null);
+    setSaving(true);
+    try {
+      await completeProviderRegistration();
+    } catch (err) {
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     setError(null);
-    if (!valid || saving) return;
+    if (!valid || saving || (!editing && !canPublishNewListing)) return;
     setSaving(true);
     try {
       let savedId = id as string;
@@ -220,7 +239,11 @@ export default function ListingEditor() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Touch accessibilityRole="button" onPress={onPickPhoto} disabled={uploading}>
+          <Touch
+            accessibilityRole="button"
+            onPress={onPickPhoto}
+            disabled={uploading || (!editing && !canPublishNewListing)}
+          >
             <View>
               <Photo uri={image} label={t('addPhoto')} height={160} radius={radius.card} />
               <View style={styles.photoOverlay}>
@@ -299,12 +322,43 @@ export default function ListingEditor() {
           ) : null}
 
           <View style={{ marginTop: 20 }}>
-            <PrimaryButton
-              label={saving ? t('savingListing') : editing ? t('saveListing') : t('publishListing')}
-              onPress={save}
-              disabled={!valid || saving || uploading}
-              haptic="success"
-            />
+            {!editing && !registrationComplete ? (
+              <>
+                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
+                  {t('listingRegistrationGate')}
+                </Txt>
+                <PrimaryButton
+                  label={saving ? t('savingListing') : t('listingRegistrationCta')}
+                  onPress={completeRegistration}
+                  disabled={saving}
+                  haptic="success"
+                />
+              </>
+            ) : !editing && !planLive ? (
+              <>
+                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
+                  {t('listingRenewalGate')}
+                </Txt>
+                <PrimaryButton label={t('renewPlan')} onPress={() => router.push('/profile')} />
+              </>
+            ) : !editing && !verificationComplete ? (
+              <>
+                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
+                  {t('listingVerificationGate')}
+                </Txt>
+                <PrimaryButton
+                  label={t('listingVerificationCta')}
+                  onPress={() => router.push('/provider/kyc')}
+                />
+              </>
+            ) : (
+              <PrimaryButton
+                label={saving ? t('savingListing') : editing ? t('saveListing') : t('publishListing')}
+                onPress={save}
+                disabled={!valid || saving || uploading}
+                haptic="success"
+              />
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

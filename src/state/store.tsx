@@ -625,6 +625,8 @@ type StoreValue = {
     vehicle?: string;
     vehicleNumber?: string;
   }) => Promise<void>;
+  /** Settles the ₹1 first-year payment for an existing provider profile. */
+  completeProviderRegistration: () => Promise<void>;
   /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
@@ -1253,6 +1255,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [syncProvider]
   );
 
+  /** Lets a host finish the ₹1 registration from a blocked listing screen. */
+  const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async () => {
+    if (!isApiEnabled()) {
+      const provider = stateRef.current.provider;
+      if (provider) dispatch({ type: 'setProvider', payload: { ...provider, planActive: true } });
+      return;
+    }
+    if (!stateRef.current.signedIn) throw new Error('Sign in before completing your registration.');
+    const provider = stateRef.current.provider;
+    if (!provider?.id) throw new Error('Start your host registration before paying.');
+
+    try {
+      await apiEndpoints.payProviderRegistration(provider.id, {
+        name: provider.businessName,
+        contact: stateRef.current.user.phone,
+      });
+    } catch (err) {
+      if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
+      await waitForSettlement(async () => (await apiEndpoints.myProvider())?.status === 'active');
+    }
+
+    const [, session] = await Promise.all([syncProvider(), apiEndpoints.me()]);
+    dispatch({ type: 'session', payload: { user: session.user } });
+  }, [syncProvider]);
+
   /**
    * Renews the host's plan year. The amount lives on the server; renewing early adds the year on
    * top of the current expiry, so there is no reason to hide the button until it lapses.
@@ -1576,6 +1603,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       syncProvider,
       syncProviderInbox,
       registerProvider,
+      completeProviderRegistration,
       renewProvider,
       savePlan: (plan) => dispatch({ type: 'savePlan', payload: plan }),
       deletePlan: (id) => dispatch({ type: 'deletePlan', payload: id }),
@@ -1617,6 +1645,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     syncProvider,
     syncProviderInbox,
     registerProvider,
+    completeProviderRegistration,
     renewProvider,
     markRead,
     markAllRead,
