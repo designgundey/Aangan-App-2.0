@@ -478,6 +478,21 @@ export async function verifyLocation(mapsUrl: string): Promise<{
   return res.location;
 }
 
+/**
+ * Verifies ONE listing's pin from a Google Maps link. Unlike `verifyLocation`, which stamps a
+ * single pin on every listing the host owns, this moves only the named listing, so a host with a
+ * homestay and a café in different places can pin each correctly.
+ */
+export async function verifyListingLocation(
+  listingId: string,
+  mapsUrl: string
+): Promise<{ verified: true; latitude: number; longitude: number; maps_url: string; verified_at: string }> {
+  const res = await api.post<{
+    location: { verified: true; latitude: number; longitude: number; maps_url: string; verified_at: string };
+  }>(`/api/listings/${listingId}/location/verify`, { maps_url: mapsUrl }, { auth: true });
+  return res.location;
+}
+
 export function deleteKycDocument(docType: string) {
   return api.delete<{ ok: boolean }>(`/api/providers/me/kyc/${docType}`, { auth: true });
 }

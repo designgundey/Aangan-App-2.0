@@ -126,6 +126,7 @@ const en = {
   verifyLocationBusy: 'Checking the link…',
   verifyLocationDone: 'Location verified on Google Maps',
   verifyLocationNone: 'No pin saved yet',
+  listingSavedMapsFailed: 'Saved, but the map link did not verify.',
   verifyLocationPlaceholder: 'https://maps.app.goo.gl/…',
   kycRecordVideo: 'Record a video',
   kycTakeSelfie: 'Take a selfie',

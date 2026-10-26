@@ -10,9 +10,16 @@ import { Touch } from './ui';
 import { Txt } from './Txt';
 
 /**
- * Google Maps static-map key, public by design (it ships in every client that shows a map).
- * Restrict it in Google Cloud to the Static Maps API and to this app's package name. Without it
- * the card still works: it shows the pin as coordinates with the same "open in Maps" action.
+ * Google Maps static-map key. It ships inside the app, so treat it as public.
+ *
+ * Restrict it to the Static Maps API only. An "Android apps" restriction (package name and SHA-1)
+ * does NOT work here: the map is an ordinary HTTPS image request, which carries no package
+ * identity, so such a key would be refused outright. Because the key cannot be locked to this app,
+ * the protection that actually matters is a low daily quota on the Static Maps API in Google
+ * Cloud, so a copied key can cost only a small, fixed amount.
+ *
+ * Without a key the card still works: it shows the pin as coordinates with the same "open in
+ * Maps" action.
  */
 const MAPS_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY?.trim();
 

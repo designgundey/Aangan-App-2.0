@@ -16,11 +16,13 @@ import {
   getListing,
   updateListing,
   uploadListingImage,
+  verifyListingLocation,
 } from '@/api/endpoints';
 import type { BusinessType } from '@/api/types';
 import {
   Card,
   FilterPill,
+  LocationCard,
   Photo,
   PrimaryButton,
   Screen,
@@ -71,6 +73,9 @@ export default function ListingEditor() {
   const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
+  // The pin the listing already has, so an edit shows where it is and whether it is verified.
+  const [pin, setPin] = useState<{ lat: number; lng: number; verified: boolean } | null>(null);
+  const [mapsUrl, setMapsUrl] = useState('');
 
   useEffect(() => {
     if (!editing) return;
@@ -86,6 +91,15 @@ export default function ListingEditor() {
         setLocation(dto.location ?? '');
         setPrice(dto.price ? String(dto.price) : '');
         setImage(fixMediaUrl(dto.image) ?? '');
+        setPin(
+          typeof dto.latitude === 'number' && typeof dto.longitude === 'number'
+            ? {
+                lat: dto.latitude,
+                lng: dto.longitude,
+                verified: Boolean((dto.extras as Record<string, unknown> | undefined)?.location_verified),
+              }
+            : null
+        );
       })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
@@ -133,8 +147,9 @@ export default function ListingEditor() {
     if (!valid || saving) return;
     setSaving(true);
     try {
+      let savedId = id as string;
       if (editing) {
-        await updateListing(id as string, {
+        await updateListing(savedId, {
           title: title.trim(),
           description: description.trim(),
           location: location.trim(),
@@ -142,7 +157,7 @@ export default function ListingEditor() {
           image: image || undefined,
         });
       } else {
-        await createListing({
+        const created = await createListing({
           title: title.trim(),
           type,
           description: description.trim(),
@@ -150,6 +165,21 @@ export default function ListingEditor() {
           price: priceValue,
           image: image || undefined,
         });
+        savedId = created.id;
+      }
+
+      // The listing is saved by now. A link that does not verify must not lose that, so it is
+      // reported on its own and the editor reopens on the saved listing for another try — which,
+      // for a new listing, also stops a retry from creating a second copy.
+      if (mapsUrl.trim()) {
+        try {
+          await verifyListingLocation(savedId, mapsUrl.trim());
+        } catch (err) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          toast.error(`${t('listingSavedMapsFailed')} ${(err as Error).message}`);
+          router.replace(`/provider/listing-editor?id=${savedId}` as never);
+          return;
+        }
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/provider/listings');
@@ -227,6 +257,40 @@ export default function ListingEditor() {
             keyboard="numeric"
             trailing="₹"
           />
+
+          <Slab style={{ marginTop: 16 }}>{t('verifyLocationTitle')}</Slab>
+          {pin ? (
+            <LocationCard
+              latitude={pin.lat}
+              longitude={pin.lng}
+              label={location}
+              verified={pin.verified}
+              style={{ marginTop: 8 }}
+            />
+          ) : (
+            <Txt size={12} color={colors.textFaint} style={{ marginTop: 6 }}>
+              {t('verifyLocationNone')}
+            </Txt>
+          )}
+          <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginVertical: 8 }}>
+            {t('verifyLocationHint')}
+          </Txt>
+          <Card style={styles.field}>
+            <View style={{ flex: 1 }}>
+              <Slab size={10}>{t('verifyLocationField')}</Slab>
+              <TextInput
+                value={mapsUrl}
+                onChangeText={setMapsUrl}
+                accessibilityLabel={t('verifyLocationField')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                placeholder={t('verifyLocationPlaceholder')}
+                placeholderTextColor={colors.textFaint}
+                style={styles.input}
+              />
+            </View>
+          </Card>
 
           {error ? (
             <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
