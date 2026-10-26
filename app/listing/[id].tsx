@@ -233,6 +233,7 @@ export default function ListingDetail() {
           </Txt>
           <ContactActions
             phone={item.provider_phone}
+            locked={item.provider_phone_locked === true}
             subject={item.title}
             place={place}
             showDirections={hasPremises(item.type)}

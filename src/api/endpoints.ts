@@ -136,7 +136,10 @@ export async function listListings(params: {
 }
 
 export async function getListing(id: string, signal?: AbortSignal): Promise<ListingDTO> {
-  const res = await api.get<{ item: ListingDTO }>(`/api/listings/${id}`, { signal });
+  // Sent with the session when there is one: a homestay's or driver's number is only released to
+  // the host, an admin, or a guest with a confirmed booking, and the server cannot tell which
+  // without the token. Anonymous callers still get the listing, just without the number.
+  const res = await api.get<{ item: ListingDTO }>(`/api/listings/${id}`, { signal, auth: true });
   return res.item;
 }
 

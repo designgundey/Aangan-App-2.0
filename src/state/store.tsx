@@ -1128,7 +1128,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const guest = dto.customer?.name ?? 'Guest';
       return {
         id: dto.id,
-        type: 'stay' as BookingType,
+        // A driver's inbox holds rides. Typing them all as stays mislabelled them and would send
+        // a host who opens one into the stay-only paths.
+        type: (dto.listing_type === 'driver' ? 'ride' : 'stay') as BookingType,
+        listingType: dto.listing_type,
         subjectId: dto.listing_id,
         title: dto.listing_title,
         subtitle: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`,

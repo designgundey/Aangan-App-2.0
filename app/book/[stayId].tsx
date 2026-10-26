@@ -360,10 +360,10 @@ export default function BookScreen() {
         <View style={styles.feeRow}>
           <View style={{ flex: 1 }}>
             <Txt font="bodyBold" size={13} color={colors.green}>
-              Voucher Discount
+              {t('voucherDiscount')}
             </Txt>
             <Txt size={11.5} lineHeight={17} color={colors.green} style={{ marginTop: 2 }}>
-              {selectedVoucher?.discountPercentage}% OFF
+              {t('voucherPercentOff', { pct: selectedVoucher?.discountPercentage ?? 0 })}
             </Txt>
           </View>
           <Txt font="displayBold" size={16} color={colors.green}>
@@ -376,7 +376,7 @@ export default function BookScreen() {
         <View style={styles.feeRow}>
           <View style={{ flex: 1 }}>
             <Txt font="bodyBold" size={13}>
-              Final Amount
+              {t('voucherFinal')}
             </Txt>
           </View>
           <Txt font="displayBlack" size={17} color={colors.textBody}>
@@ -389,7 +389,7 @@ export default function BookScreen() {
 
   const voucherCard = state.vouchers.length > 0 ? (
     <Card style={styles.block}>
-      <Slab size={10}>Apply Voucher</Slab>
+      <Slab size={10}>{t('voucherApply')}</Slab>
       <View style={{ marginTop: 12, gap: 10 }}>
         {state.vouchers.map((v) => {
           const isSelected = selectedVoucherId === v.id;
@@ -405,10 +405,10 @@ export default function BookScreen() {
               <Ticket size={24} color={isSelected ? colors.green : colors.gold} />
               <View style={{ flex: 1 }}>
                 <Txt font="bodyBold" size={13.5} color={isSelected ? colors.green : colors.textBody}>
-                  {v.discountPercentage}% OFF
+                  {t('voucherPercentOff', { pct: v.discountPercentage })}
                 </Txt>
                 <Txt size={12} color={colors.textMuted}>
-                  Referral Reward
+                  {t('voucherReferralReward')}
                 </Txt>
               </View>
             </Touch>

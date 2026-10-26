@@ -46,6 +46,8 @@ export type ListingDTO = {
    * deliverable. The list endpoint does not send it — only the detail one does.
    */
   provider_phone?: string | null;
+  /** True when a number exists but is held back until a booking is confirmed. */
+  provider_phone_locked?: boolean;
 };
 
 /** Backend booking lifecycle. Confirmation is driven by the payments flow. */

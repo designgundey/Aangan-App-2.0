@@ -166,12 +166,18 @@ export async function homestayHost(t, ctx) {
   });
   t.eq('still cannot publish an admin-only tourist spot', spot.status, 403);
 
-  const detail = await listing(created.id);
+  // A homestay's number is held back from the public and released to its own host, so the host
+  // reads it with their own token; the public read of the same listing is checked in the traveller
+  // persona, before and after a booking.
+  const detail = await call('GET', `/api/listings/${created.id}`, { token: session.token });
   t.eq(
     'the listing carries the contact line the traveller will use',
     detail.item.provider_phone,
     updatedPhone
   );
+  const publicDetail = await listing(created.id);
+  t.eq('the public homestay detail does not publish the host’s number', publicDetail.item.provider_phone, null);
+  t.ok('and says the number is held back', publicDetail.item.provider_phone_locked === true);
   const publicHomestays = await listings('homestay');
   t.ok(
     'a homestay is discoverable in the public homestay category',
@@ -244,13 +250,15 @@ export async function driver(t, ctx) {
   t.eq('a driver can edit their own listing title', edited.item.title, `Suraj Rai — NJP transfer ${ctx.run}`);
   t.eq('a driver can edit their own listing price', edited.item.price, 450);
 
-  const detail = await listing(created.id);
+  const detail = await call('GET', `/api/listings/${created.id}`, { token: session.token });
   t.eq(
-    'a driver publishes a reachable number — talking to them is the transaction',
+    'a driver has a reachable number on file — released to guests with a confirmed ride',
     detail.item.provider_phone,
     updatedPhone
   );
-  t.eq('the public driver detail reflects listing edits', detail.item.price, 450);
+  const publicDriver = await listing(created.id);
+  t.eq('the public driver detail does not publish the number', publicDriver.item.provider_phone, null);
+  t.eq('the public driver detail reflects listing edits', publicDriver.item.price, 450);
   const publicDrivers = await listings('driver');
   t.ok('a driver is discoverable in the public driver category', publicDrivers.items.some((i) => i.id === created.id));
 
@@ -416,9 +424,10 @@ export async function traveller(t, ctx) {
   const member = (await me(session.token)).user;
   t.ok('the pass is now on the user row', Boolean(member.supportExpiresAt));
 
-  // The introduction — the thing the fee actually buys.
-  const detail = await listing(ctx.homestayId);
-  t.ok('the listing detail carries the host’s number', Boolean(detail.item.provider_phone));
+  // The introduction is released by a confirmed booking, not by the pass: until then the number is
+  // held back even from a signed-in pass holder.
+  const before = await call('GET', `/api/listings/${ctx.homestayId}`, { token: session.token });
+  t.eq('a pass holder cannot read the host’s number before booking', before.item.provider_phone, null);
 
   const cafeBooking = await raw('POST', '/api/bookings', {
     token: session.token,
@@ -452,6 +461,9 @@ export async function traveller(t, ctx) {
     token: session.token,
   });
   t.eq('checkout confirms the booking, free', checkout.booking?.status, 'confirmed');
+
+  const after = await call('GET', `/api/listings/${ctx.homestayId}`, { token: session.token });
+  t.ok('a confirmed booking releases the host’s number', Boolean(after.item.provider_phone));
 
   const mine = (await call('GET', '/api/bookings/me', { token: session.token })).items;
   const row = mine.find((b) => b.id === booking.id);

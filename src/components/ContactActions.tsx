@@ -25,6 +25,8 @@ export type ContactActionsProps = {
   bookingId?: string;
   /** Where "Directions" should go. Coordinates win over the label. */
   place?: { latitude?: number | null; longitude?: number | null; label?: string };
+  /** The number exists but the server is holding it until a booking is confirmed. */
+  locked?: boolean;
   /** Hide the directions button for a provider with no premises — a driver, say. */
   showDirections?: boolean;
   style?: ViewStyle;
@@ -35,6 +37,7 @@ export function ContactActions({
   subject,
   bookingId,
   place,
+  locked = false,
   showDirections = true,
   style,
 }: ContactActionsProps) {
@@ -77,7 +80,7 @@ export function ContactActions({
         </>
       ) : (
         <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
-          {t('contactUnavailable')}
+          {locked ? t('contactLocked') : t('contactUnavailable')}
         </Txt>
       )}
 

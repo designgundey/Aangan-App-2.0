@@ -8,7 +8,7 @@
  * Point it at staging or a local stack, never at a production database.
  *
  * It needs a server in mock mode. `mock_otp` is what makes signing in unattended possible, and
- * `MOCK_PAYMENTS` is what lets the ₹1, ₹12 and ₹99 flows settle without the Razorpay sheet. Where
+ * `MOCK_PAYMENTS` is what lets the ₹1 pass, ₹1 registration and ₹499 renewal flows settle without the Razorpay sheet. Where
  * the gateway is live the affected personas report as skipped rather than failing, because
  * nothing is wrong — that path simply needs a human and a card.
  */
