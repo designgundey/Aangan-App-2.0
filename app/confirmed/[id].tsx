@@ -17,6 +17,7 @@ import {
 import { inr } from '@/data/search';
 import { useListingContact } from '@/data/useListingContact';
 import { useI18n } from '@/i18n';
+import { payableAmount } from '@/lib/discount';
 import { useBooking, useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius, readingMax } from '@/theme';
@@ -119,7 +120,7 @@ export default function Confirmed() {
               {t('code')} · {booking.code}
             </Slab>
             <Txt font="displayBlack" size={18} color={colors.lime}>
-              ₹{booking.amount.toLocaleString('en-IN')}{' '}
+              ₹{payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')}{' '}
               <Txt font="bodyMedium" size={11} color={colors.textOnDarkMuted}>
                 {isRide ? t('payDriverShort') : t('payAtStayShort')}
               </Txt>

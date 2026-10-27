@@ -142,7 +142,7 @@ export default function StayDetail() {
           </Txt>
           {stay.reviews > 0 ? (
             <Txt size={11} color={colors.textFaint}>
-              {stay.reviews} {t('reviews')}
+              {stay.reviews} {stay.reviews === 1 ? t('reviewOne') : t('reviews')}
             </Txt>
           ) : null}
         </View>

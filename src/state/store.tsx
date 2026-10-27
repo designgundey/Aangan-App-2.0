@@ -120,7 +120,7 @@ export type ProviderProfile = {
   /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
   planActive: boolean;
   /**
-   * End of the current paid year (₹1 the first year, ₹999 each year after). Undefined on the
+   * End of the current paid year (₹1 the first year, ₹499 each year after). Undefined on the
    * demo path and before the first payment.
    */
   planExpiresAt?: string | null;
@@ -627,7 +627,7 @@ type StoreValue = {
   }) => Promise<void>;
   /** Settles the ₹1 first-year payment for an existing provider profile. */
   completeProviderRegistration: () => Promise<void>;
-  /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
+  /** Pays the ₹499 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
@@ -1024,6 +1024,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         code: status === 'confirmed' ? bookingRef(dto.id) : undefined,
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: status === 'confirmed' ? Date.now() : undefined,
+        // What the server actually applied, so the confirmation shows the discounted figure.
+        appliedDiscount: dto.applied_discount || undefined,
       };
       dispatch({ type: 'addBooking', payload: booking });
       return booking;
@@ -1325,7 +1327,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹999.
+      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹499.
       // Settled means the expiry moved.
       await waitForSettlement(async () => {
         const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;
@@ -1389,7 +1391,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const { user } = await apiEndpoints.me();
       dispatch({ type: 'session', payload: { user } });
+      // Bookings and vouchers included: restored from AsyncStorage they can be a launch behind,
+      // which showed an old figure on My trips and offered a voucher that had already been spent.
       await Promise.all([
+        syncBookings().catch(() => {}),
+        syncVouchers().catch(() => {}),
         syncFavorites().catch(() => {}),
         syncProvider().catch(() => {}),
         syncReferrals().catch(() => {}),
@@ -1404,7 +1410,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'sessionChecked' });
       }
     }
-  }, [syncFavorites, syncProvider, syncReferrals, syncNotifications]);
+  }, [syncBookings, syncVouchers, syncFavorites, syncProvider, syncReferrals, syncNotifications]);
 
   const refreshUser = useCallback<StoreValue['refreshUser']>(async () => {
     if (!isApiEnabled()) return;

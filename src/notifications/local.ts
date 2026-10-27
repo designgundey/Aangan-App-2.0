@@ -78,7 +78,8 @@ async function canNotify(Notifications: NotificationsModule): Promise<boolean> {
     await Notifications.setNotificationChannelAsync('bookings', {
       name: 'Booking updates',
       importance: Notifications.AndroidImportance.DEFAULT,
-      sound: 'default',
+      // No `sound` key: the channel then plays the system default. Passing 'default' here is read
+      // as the name of a bundled custom sound and logs an error on every confirmation.
     });
   }
 
@@ -140,7 +141,7 @@ export async function notifyBookingConfirmed(bookingId: string): Promise<void> {
         title: 'Booking confirmed',
         body: 'Your aangan booking is confirmed. Open the app to view it.',
         data: { bookingId },
-        sound: 'default',
+        sound: true,
       },
       trigger:
         Platform.OS === 'android'

@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Screen, SecondaryButton, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
+import { payableAmount } from '@/lib/discount';
 import { useNavClearance } from '@/components/useNavClearance';
 import { colors, gutter, radius } from '@/theme';
 
@@ -100,7 +101,7 @@ export default function RequestSent() {
               {booking.title}
             </Txt>
             <Txt font="displayBold" size={14} color={colors.green}>
-              ₹{booking.amount.toLocaleString('en-IN')}
+              ₹{payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')}
             </Txt>
           </View>
           <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>

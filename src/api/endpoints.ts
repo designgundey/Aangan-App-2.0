@@ -203,7 +203,7 @@ export function cancelBooking(id: string) {
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
  *   provider_registration ₹1    — a host's first year
- *   provider_renewal      ₹999  — each year after that
+ *   provider_renewal      ₹499  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
@@ -268,7 +268,7 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
  * server configuration from collecting the wrong amount.
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
-  provider_renewal: 99_900, // ₹999, in paise
+  provider_renewal: 49_900, // ₹499, in paise
 };
 
 /**

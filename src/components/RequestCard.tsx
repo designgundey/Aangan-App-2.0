@@ -7,6 +7,7 @@ import { colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { Card, SecondaryButton, Touch } from './ui';
+import { payableAmount } from '@/lib/discount';
 
 /** The "needs your action" request card shared by all provider dashboards. */
 export function RequestCard({ booking }: { booking: Booking }) {
@@ -52,7 +53,7 @@ export function RequestCard({ booking }: { booking: Booking }) {
         {booking.appliedDiscount ? ` · ${booking.appliedDiscount}% Voucher` : ''}
         {' · '}{t('youEarn').toLowerCase()} ₹
         {booking.appliedDiscount
-          ? (booking.amount - (booking.amount * booking.appliedDiscount / 100)).toLocaleString('en-IN')
+          ? payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')
           : booking.amount.toLocaleString('en-IN')}
       </Txt>
 

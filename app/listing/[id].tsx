@@ -191,7 +191,7 @@ export default function ListingDetail() {
             <View style={{ flex: 1 }}>
               <Slab size={9.5}>{t('paidToHostLabel')}</Slab>
               <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
-                {t('paidToHostNote')}
+                {t('paidToHostNoteGeneric')}
               </Txt>
             </View>
             <Txt font="displayBlack" size={19}>

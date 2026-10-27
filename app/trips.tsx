@@ -18,6 +18,7 @@ import {
 import { formatRange, inr } from '@/data/search';
 import { sightCount, type TripPlan } from '@/lib/tripPlanner';
 import { useI18n } from '@/i18n';
+import { payableAmount } from '@/lib/discount';
 import { useStore, type Booking } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
@@ -159,7 +160,7 @@ function TripCard({ booking }: { booking: Booking }) {
               {booking.title}
             </Txt>
             <Txt size={12} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
-              {booking.subtitle} · {inr(booking.amount)} {t('payAtStayShort')}
+              {booking.subtitle} · {inr(payableAmount(booking.amount, booking.appliedDiscount))} {t('payAtStayShort')}
             </Txt>
             <View style={styles.darkActions}>
               <View style={styles.darkBtn}>

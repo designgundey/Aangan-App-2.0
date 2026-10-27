@@ -154,9 +154,12 @@ export default function BookScreen() {
       type: isDriver ? ('ride' as const) : ('stay' as const),
       subjectId: stay.id,
       title: stay.name,
-      subtitle: `${formatRange(query.checkIn, query.checkOut)} · ${nights} ${
-        nights === 1 ? t('night') : t('nights')
-      } · ${query.adults} ${t('guests').toLowerCase()}`,
+      // A ride has no dates or nights; only the stay's subtitle carries them.
+      subtitle: isDriver
+        ? `${query.adults} ${t('guests').toLowerCase()}`
+        : `${formatRange(query.checkIn, query.checkOut)} · ${nights} ${
+            nights === 1 ? t('night') : t('nights')
+          } · ${query.adults} ${t('guests').toLowerCase()}`,
       providerName: stay.hostName,
       providerFirstName: stay.hostFirstName,
       // The host's own price for the stay, recorded for reference. It is not collected here.
@@ -306,12 +309,12 @@ export default function BookScreen() {
 
   const guestCard = (
     <Card style={styles.block}>
-      <Slab size={10}>{t('messageLabel')}</Slab>
+      <Slab size={10}>{isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
       <Field
         // The Slab above is the section heading; repeating it on the field printed the label
         // twice. Kept as the accessibility label only.
         hideLabel
-        label={t('messageLabel')}
+        label={isDriver ? t('messageLabelDriver') : t('messageLabel')}
         value={message}
         onChange={setMessage}
         placeholder={t('messagePlaceholder')}
@@ -354,7 +357,7 @@ export default function BookScreen() {
             {t('paidToHostLabel')}
           </Txt>
           <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
-            {t('paidToHostNote')}
+            {isDriver ? t('paidToHostNoteGeneric') : t('paidToHostNote')}
           </Txt>
         </View>
         <Txt font="bodyBold" size={15} color={colors.textBody} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: colors.textMuted } : undefined}>
