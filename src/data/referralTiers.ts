@@ -1,8 +1,10 @@
 /**
  * The referral tiers shown on the Refer and earn screen.
  *
- * Display only, for now: the backend records who joined with whose code (that count decides the
- * tier here) but has no tiers, vouchers or redemption. Nothing below is paid out yet.
+ * What is real: the backend records who joined with whose code (that count decides the tier here)
+ * and issues one percentage voucher per referral, at the `perFriend` rate below, which the guest
+ * can apply on a booking. Vouchers do not expire. Everything under `perks` is aspirational and is
+ * not issued by anything; the Refer screen says so.
  *
  * Every reward is funded by aangan, not by hosts: a host is paid their full price and aangan
  * covers the discount or perk. Guests pay hosts directly, so when redemption is built the value
@@ -37,7 +39,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
     perks: [
       'Rewards start from your first referral',
       'Welcome tea at your next check-in',
-      'Rewards stay valid for six months',
+      'Rewards stay valid until you use them',
     ],
     accent: '#2C5E3B',
     tint: '#EFF6F1',

@@ -41,7 +41,7 @@ export default function BookScreen() {
   const params = useLocalSearchParams<{ stayId: string; rate?: string }>();
   const router = useRouter();
   const { t } = useI18n();
-  const { state, bookInstant, requestBooking, bookViaApi, usingApi } = useStore();
+  const { state, bookInstant, requestBooking, bookViaApi, usingApi, syncVouchers } = useStore();
   const { isDesktop } = useLayout();
 
   const { stay, loading } = useStay(params.stayId);
@@ -211,6 +211,12 @@ export default function BookScreen() {
         } else if (err instanceof ApiError && err.isAuth) {
           router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
         } else {
+          // A voucher the server no longer accepts would fail every retry; drop it so the guest
+          // can book without it, or pick another.
+          if (selectedVoucherId && /voucher/i.test((err as Error).message)) {
+            setSelectedVoucherId(null);
+            void syncVouchers().catch(() => {});
+          }
           setSubmitError((err as Error).message);
         }
       } finally {

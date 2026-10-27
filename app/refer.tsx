@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Check, Gift, Lock, Medal, ShareNetwork, Ticket, WhatsappLogo } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
@@ -23,12 +24,13 @@ const WHATSAPP = '#1F8F6A';
  * count decides which tier is shown as yours.
  *
  * The tiers and their rewards are display only for now (src/data/referralTiers.ts): the backend
- * has no tiers, vouchers or redemption yet. "Ready to use" therefore shows its empty state rather
- * than voucher cards whose "Use on a booking" button would do nothing.
+ * issues a percentage voucher per referral; those are listed under "Ready to use" and applied on
+ * the booking screen. The tier perks themselves are not issued yet.
  */
 export default function ReferScreen() {
   const navClear = useNavClearance();
   const { t } = useI18n();
+  const router = useRouter();
   const { state, setReferrals, syncVouchers } = useStore();
   const [copied, setCopied] = useState(false);
 
@@ -200,25 +202,34 @@ export default function ReferScreen() {
         ) : (
           <View style={{ gap: 12 }}>
             {state.vouchers.map((v) => (
-              <View key={v.id} style={styles.voucherCard}>
+              <Touch
+                key={v.id}
+                accessibilityRole="button"
+                accessibilityLabel={t('referVoucherOff', { pct: v.discountPercentage })}
+                onPress={() => router.push('/category/homestay' as never)}
+                style={styles.voucherCard}
+              >
                 <View style={styles.voucherIcon}>
                   <Ticket size={24} color={colors.gold} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Txt font="displayBold" size={16} color={colors.ink}>
-                    {v.discountPercentage}% OFF
+                    {t('referVoucherOff', { pct: v.discountPercentage })}
                   </Txt>
                   <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
-                    Unlocked at {v.tier} referrals
+                    {t('referVoucherUnlocked', { n: v.tier })}
                   </Txt>
                 </View>
                 <View style={styles.voucherPill}>
                   <Txt font="bodyBold" size={11} color={colors.green}>
-                    READY
+                    {t('referVoucherReady')}
                   </Txt>
                 </View>
-              </View>
+              </Touch>
             ))}
+            <Txt size={12} lineHeight={17} color={colors.textMuted}>
+              {t('referVoucherHint')}
+            </Txt>
           </View>
         )}
 

@@ -10,7 +10,7 @@
                  "ios":  {
                              "supportsTablet":  false,
                              "bundleIdentifier":  "io.aangan.app",
-                             "buildNumber":  "26102603",
+                             "buildNumber":  "26102602",
                              "infoPlist":  {
                                                "UIViewControllerBasedStatusBarAppearance":  true,
                                                "ITSAppUsesNonExemptEncryption":  false
@@ -18,7 +18,7 @@
                          },
                  "android":  {
                                  "package":  "io.aangan.app",
-                                 "versionCode":  26102603,
+                                 "versionCode":  26102602,
                                  "predictiveBackGestureEnabled":  false,
                                  "adaptiveIcon":  {
                                                       "foregroundImage":  "./assets/adaptive-icon.png",

@@ -951,6 +951,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * The fare breakdown stays on the device: the backend stores a single price
    * per listing, so it has nowhere to put one.
    */
+  /**
+   * Re-reads the guest's vouchers. The server burns one when a booking is made and gives it back
+   * when that booking is cancelled before it is confirmed, so the list on the device is wrong the
+   * moment either happens; a stale one is offered again and the next booking is refused for it.
+   */
+  const reloadVouchers = useCallback(() => {
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    apiEndpoints
+      .getVouchers()
+      .then((items) => dispatch({ type: 'setVouchers', payload: items }))
+      .catch(() => {});
+  }, []);
+
   const bookViaApi = useCallback<StoreValue['bookViaApi']>(
     async (input) => {
       const dto = await apiEndpoints.createBooking({
@@ -962,6 +975,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         notes: input.message,
         voucher_id: input.voucherId,
       });
+      // The voucher is spent from here on, whatever checkout says next.
+      if (input.voucherId) {
+        const spent = input.voucherId;
+        dispatch({
+          type: 'setVouchers',
+          payload: stateRef.current.vouchers.filter((v) => v.id !== spent),
+        });
+      }
 
       let status: BookingStatus = mapStatus(dto.status);
       if (input.instant) {
@@ -983,7 +1004,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           // The server answered and refused, so the row it created is still `pending_payment`
           // and would sit there holding the dates. Release it; a 409 has already done so itself.
           if (!(err instanceof ApiError && err.isConflict)) {
-            void apiEndpoints.cancelBooking(dto.id).catch(() => {});
+            void apiEndpoints
+              .cancelBooking(dto.id)
+              .catch(() => {})
+              .finally(reloadVouchers);
+          } else {
+            // A refused checkout releases the booking, and the voucher with it.
+            reloadVouchers();
           }
           throw err;
         }
@@ -1001,7 +1028,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'addBooking', payload: booking });
       return booking;
     },
-    [syncBookings]
+    [syncBookings, reloadVouchers]
   );
 
   /** Pulls the saved-listing ids for the signed-in guest. Cheap enough to run on every resume. */
@@ -1467,6 +1494,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // here is a message to the host, not a reversal of a payment we took.
       if (isApiEnabled() && booking && !id.startsWith('b-')) {
         await apiEndpoints.cancelBooking(id);
+        // A voucher spent on a booking that was never confirmed comes back.
+        if (booking.voucherId) reloadVouchers();
       }
 
       dispatch({ type: 'cancelBooking', payload: { id } });
@@ -1477,7 +1506,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         body: 'The host has been told. Anything you agreed to pay them directly is between you.',
       });
     },
-    [notify]
+    [notify, reloadVouchers]
   );
 
   /**
