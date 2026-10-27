@@ -25,6 +25,8 @@ import {
   otpDoor,
   shopOwner,
   traveller,
+  referralVouchers,
+  hostSignupPin,
 } from './personas.mjs';
 
 const C = process.stdout.isTTY
@@ -163,6 +165,8 @@ async function persona(name, fn, ctx) {
   await persona('Aanya · first-time traveller', traveller, ctx);
   await persona('Norbu · receives the booking', hostReceivesBooking, ctx);
   await persona('Suraj · receives the ride', driverReceivesRide, ctx);
+  await persona('Rhea · referral vouchers', referralVouchers, ctx);
+  await persona('Tashi · host signup with a map pin', hostSignupPin, ctx);
   await persona('Riya · account lifecycle', accountLifecycle, ctx);
   await persona('Boundaries · authorisation and conflicts', boundaries, ctx);
   await persona('The OTP door', otpDoor, ctx);

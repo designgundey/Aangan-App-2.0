@@ -76,7 +76,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * signs in seven personas back to back comes from one IP and trips the first one. So this waits
  * the window out rather than reporting a limiter doing its job as a failure.
  */
-export async function signIn(phone, name, { attempts = 4, backoffMs = 21_000 } = {}) {
+export async function signIn(phone, name, { attempts = 4, backoffMs = 21_000, referralCode } = {}) {
   let sent;
   for (let i = 1; ; i += 1) {
     const res = await raw('POST', '/api/auth/otp/send', { body: { phone, channel: 'whatsapp' } });
@@ -92,7 +92,9 @@ export async function signIn(phone, name, { attempts = 4, backoffMs = 21_000 } =
 
   // Mock mode hands back the code; a real provider does not, and this suite cannot run there.
   const otp = sent.mock_otp || '123456';
-  const res = await call('POST', '/api/auth/otp/verify', { body: { phone, otp, name } });
+  const res = await call('POST', '/api/auth/otp/verify', {
+    body: { phone, otp, name, ...(referralCode ? { referral_code: referralCode } : {}) },
+  });
   return { token: res.token, user: res.user, channel: sent.channel, mock: Boolean(sent.mock_otp) };
 }
 

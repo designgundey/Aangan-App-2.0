@@ -621,6 +621,9 @@ type StoreValue = {
     description: string;
     contactPhone: string;
     priceFrom?: number;
+    /** The map pin chosen at setup; the server stores it on the provider and its first listing. */
+    latitude?: number;
+    longitude?: number;
     /** A driver's vehicle and the number on its plate. */
     vehicle?: string;
     vehicleNumber?: string;
@@ -1252,6 +1255,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         description: input.description,
         location: input.location,
         contact_phone: input.contactPhone,
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
         price_from: input.priceFrom ?? 0,
         extras: {
           ...(input.upi ? { upi: input.upi } : {}),

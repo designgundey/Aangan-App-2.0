@@ -404,16 +404,9 @@ export default function StayDetail() {
             </Txt>
           )}
         </View>
+        {/* One save button, on the photo. The bar used to repeat it beside Book now, so the same
+            action appeared twice on one screen. */}
         <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} disabled={unpriced} />
-        <Touch
-          accessibilityRole="button"
-          accessibilityState={{ selected: liked }}
-          accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
-          onPress={onToggleSave}
-          style={styles.footerHeart}
-        >
-          <Heart size={25} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
-        </Touch>
       </View>
     </Screen>
   );
@@ -487,16 +480,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  footerHeart: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
   },
 
   /* desktop */

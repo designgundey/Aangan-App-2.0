@@ -241,7 +241,7 @@ function ShopDashboard() {
           {state.provider?.businessName}
         </Txt>
         <Txt font="displayBlack" size={22} style={{ letterSpacing: -0.5 }}>
-          {t('shopPerformance')}
+          {state.provider?.role === 'cafe' ? t('cafePerformance') : t('shopPerformance')}
         </Txt>
 
         <ApprovalNotice />

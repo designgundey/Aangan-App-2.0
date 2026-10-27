@@ -162,18 +162,12 @@ function TripCard({ booking }: { booking: Booking }) {
             <Txt size={12} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
               {booking.subtitle} · {inr(payableAmount(booking.amount, booking.appliedDiscount))} {t('payAtStayShort')}
             </Txt>
-            <View style={styles.darkActions}>
-              <View style={styles.darkBtn}>
-                <Txt font="bodySemi" size={11.5} color={colors.cream} center>
-                  {t('callHost')}
-                </Txt>
-              </View>
-              <View style={styles.darkBtn}>
-                <Txt font="bodySemi" size={11.5} color={colors.cream} center>
-                  🧭 {t('directions')}
-                </Txt>
-              </View>
-            </View>
+            {/* The whole card opens the confirmation screen, where Call, WhatsApp and Directions
+                are real buttons. Two button-shaped boxes here looked tappable and only ever opened
+                that screen, so they are one plain row saying so. */}
+            <Txt font="bodySemi" size={12} color={colors.lime} style={{ marginTop: 14 }}>
+              {t('tripOpenHint')} →
+            </Txt>
             <Touch
               accessibilityRole="button"
               accessibilityLabel={t('cancelBooking')}
@@ -304,13 +298,5 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
   },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  darkActions: { flexDirection: 'row', gap: 9, marginTop: 11 },
-  darkBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.onDarkLine,
-    borderRadius: radius.chip,
-    paddingVertical: 8,
-  },
   cancelLink: { marginTop: 10, paddingVertical: 4 },
 });

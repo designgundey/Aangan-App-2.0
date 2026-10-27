@@ -16,6 +16,7 @@ import {
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { kycStateLabel } from '@/lib/kycLabels';
+import { renewalState } from '@/lib/hostPlan';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
@@ -143,7 +144,7 @@ export default function ProviderListing() {
                 {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
               </Txt>
             </View>
-            {provider?.planLive === false ? (
+            {provider && renewalState(provider) !== 'closed' ? (
               <Touch
                 accessibilityRole="button"
                 disabled={renewing || !provider?.planActive}

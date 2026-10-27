@@ -15,9 +15,11 @@ export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
-  const { description, price, vehicle, plate } = useLocalSearchParams<{
+  const { description, price, vehicle, plate, lat, lng } = useLocalSearchParams<{
     description?: string;
     price?: string;
+    lat?: string;
+    lng?: string;
     vehicle?: string;
     plate?: string;
   }>();
@@ -69,6 +71,9 @@ export default function ProviderPlan() {
         description: (description as string) || profile.businessName,
         contactPhone: state.user.phone,
         priceFrom: Number(price) > 0 ? Number(price) : undefined,
+        // The pin picked on the setup screen, so the listing is on the map from the start.
+        latitude: Number.isFinite(Number(lat)) && lat ? Number(lat) : undefined,
+        longitude: Number.isFinite(Number(lng)) && lng ? Number(lng) : undefined,
         // Only a driver reaches here with these; the server drops them for anyone else.
         vehicle: vehicle || undefined,
         vehicleNumber: plate || undefined,

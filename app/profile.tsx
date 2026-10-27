@@ -29,6 +29,7 @@ import { Avatar, Body, Card, PassCard as MemberCard, ProgressBar, Screen, Touch,
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
+import { renewalState } from '@/lib/hostPlan';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -278,7 +279,10 @@ function HostSide() {
   const suspended = provider.status === 'suspended';
   const registered = provider.planActive && !suspended;
   // A registered host whose year has ended: the server hides their listings until they renew.
-  const lapsed = registered && provider.planLive === false;
+  const renewal = renewalState(provider);
+  const lapsed = registered && renewal === 'lapsed';
+  // The last 30 days of a live year: renewal is open and adds a year on top of what is left.
+  const renewable = registered && renewal === 'open';
   // Paid up but not yet verified by an admin: the server keeps the listings private.
   const awaitingApproval = registered && !lapsed && provider.approvalPending === true;
   const live = registered && !lapsed && !awaitingApproval;
@@ -311,7 +315,9 @@ function HostSide() {
         ? t('hostPlanLapsedTitle')
         : t('hostPlanPendingTitle');
   const body = live
-    ? t('hostPlanActiveBody')
+    ? renewable
+      ? t('hostPlanRenewBody')
+      : t('hostPlanActiveBody')
     : awaitingApproval
       ? t('approvalPendingBody')
       : lapsed
@@ -337,7 +343,7 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
           {body}
         </Txt>
-        {lapsed ? (
+        {lapsed || renewable ? (
           <Touch
             accessibilityRole="button"
             disabled={renewing}

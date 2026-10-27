@@ -750,3 +750,130 @@ export async function otpDoor(t, ctx) {
   });
   t.ok('and no session can be minted for one', !junkSession.body?.token, `got ${junkSession.status}`);
 }
+
+
+/* ── Persona · Rhea, who refers a friend and spends the voucher ───────────── */
+
+/**
+ * The coupon flow, end to end, against the server's rules rather than the app's arithmetic.
+ *
+ * A referral earns the referrer one percentage voucher. The booking route burns it the moment
+ * the booking row is written, so the cases that matter are the ones where that could go wrong:
+ * the same voucher spent twice at once, spent by someone else, never given back for a booking
+ * that did not happen, or wrongly given back for one that did.
+ */
+export async function referralVouchers(t, ctx) {
+  const book = (token, voucherId, dates) =>
+    raw('POST', '/api/bookings', {
+      token,
+      body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2, voucher_id: voucherId, ...dates },
+    });
+  const available = async (token) => call('GET', '/api/users/me/vouchers', { token });
+
+  const rhea = await signIn(`+9193${ctx.run}21`, 'Rhea Referrer');
+  const pass = await payFlow(rhea.token, 'platform_support', rhea.user.id);
+  if (!pass.mock) return t.skip('live gateway — the pass cannot be bought unattended');
+
+  const refs = await call('GET', '/api/users/me/referrals', { token: rhea.token });
+  t.ok('has a referral code to share', typeof refs.code === 'string' && refs.code.length > 4);
+  t.eq('starts with nobody joined', refs.joined, 0);
+  t.eq('and no vouchers', (await available(rhea.token)).length, 0);
+
+  await signIn(`+9193${ctx.run}22`, 'Farah Friend', { referralCode: refs.code });
+  const after = await call('GET', '/api/users/me/referrals', { token: rhea.token });
+  t.eq('the friend joining counts as one referral', after.joined, 1);
+
+  const vouchers = await available(rhea.token);
+  t.eq('a referral earns exactly one voucher', vouchers.length, 1);
+  t.eq('at the first tier, 10% off', vouchers[0]?.discountPercentage, 10);
+  const voucherId = vouchers[0].id;
+
+  // Someone else's voucher is refused outright.
+  const thief = await signIn(`+9193${ctx.run}23`, 'Tenzin Thief');
+  await payFlow(thief.token, 'platform_support', thief.user.id);
+  const stolen = await book(thief.token, voucherId, stayDates(ctx.seq + 60));
+  t.eq("a voucher cannot be spent by another account", stolen.status, 400);
+  t.eq("and the owner still has it", (await available(rhea.token)).length, 1);
+
+  // Spent three times at once: exactly one booking may take it.
+  const race = await Promise.all([1, 2, 3].map(() => book(rhea.token, voucherId, stayDates(ctx.seq + 61))));
+  const won = race.filter((r) => r.status === 200);
+  t.eq('three simultaneous bookings with one voucher: one wins', won.length, 1);
+  t.ok(
+    'and the other two are refused, not silently accepted',
+    race.filter((r) => r.status !== 200).every((r) => r.status === 400 || r.status === 409),
+    race.map((r) => r.status).join(',')
+  );
+  const booking = won[0].body.booking;
+  t.eq('the booking records the discount that was applied', booking.applied_discount, 10);
+  t.eq('the voucher is spent', (await available(rhea.token)).length, 0);
+
+  // Cancelled before it was confirmed: the voucher comes back.
+  const cancelled = await raw('PATCH', `/api/bookings/${booking.id}/cancel`, { token: rhea.token });
+  t.eq('the unconfirmed booking can be cancelled', cancelled.status, 200);
+  t.eq('and the voucher is given back', (await available(rhea.token)).length, 1);
+
+  // Confirmed, then cancelled: the stay used its discount, so the voucher stays spent.
+  const second = await book(rhea.token, voucherId, stayDates(ctx.seq + 62));
+  t.eq('the restored voucher can be used again', second.status, 200);
+  const confirmed = await raw('POST', `/api/bookings/${second.body.booking.id}/checkout`, { token: rhea.token });
+  t.eq('the booking confirms', confirmed.status, 200);
+  await raw('PATCH', `/api/bookings/${second.body.booking.id}/cancel`, { token: rhea.token });
+  t.eq('cancelling a confirmed booking does not give the voucher back', (await available(rhea.token)).length, 0);
+}
+
+/* ── Persona · Tashi, who signs up as a host with a map pin ───────────────── */
+
+/**
+ * What the setup screen sends. A listing with no coordinates has no map, no distance and no
+ * directions, so the pin has to survive from the form to the public page, and a pin outside the
+ * service area has to be refused before the host pays anything.
+ */
+export async function hostSignupPin(t, ctx) {
+  const session = await signIn(`+9193${ctx.run}31`, 'Tashi Sherpa');
+  const body = (extra = {}) => ({
+    business_name: `Tashi Cafe ${ctx.run}`,
+    business_type: 'cafe',
+    description: 'Momos and butter tea on the Mall.',
+    location: 'Chowrasta, Darjeeling',
+    contact_phone: `98${ctx.run}31`,
+    price_from: 150,
+    ...extra,
+  });
+  const onboard = (extra) => raw('POST', '/api/providers/onboard', { token: session.token, body: body(extra) });
+
+  const far = await onboard({ latitude: 37.422, longitude: -122.084 });
+  t.eq('a pin on another continent is refused', far.status, 400);
+  t.ok('with a message the host can act on', /outside the area/i.test(far.body?.detail ?? ''), far.body?.detail);
+
+  const half = await onboard({ latitude: 27.0447 });
+  t.eq('half a pin is refused', half.status, 400);
+
+  const none = await onboard();
+  t.eq('no pin at all is still accepted, for older app builds', none.status, 200);
+
+  const pinned = await onboard({ latitude: 27.0447, longitude: 88.2677 });
+  t.eq('a pin inside the service area is accepted', pinned.status, 200);
+  t.eq('and stored on the provider', pinned.body?.provider?.latitude, 27.0447);
+  t.eq('both coordinates', pinned.body?.provider?.longitude, 88.2677);
+
+  const fee = await payFlow(session.token, 'provider_registration', pinned.body.provider.id);
+  if (!fee.mock) return t.skip('live gateway — registration cannot be settled unattended');
+  t.eq('registration is ₹1', fee.amount, 100);
+
+  const mine = (await call('GET', '/api/providers/me/profile', { token: session.token })).checklist ?? [];
+  const location = mine.find((c) => c.kind === 'profile' && c.key === 'location');
+  t.eq('a café still has to prove it is there: live capture, not the setup pin', location?.action, 'live_capture');
+
+  // Renewal opens 30 days before the year ends. A host who has just registered is far outside it.
+  const early = await raw('POST', '/api/payments/order', {
+    token: session.token,
+    body: { flow: 'provider_renewal', reference_id: pinned.body.provider.id },
+  });
+  t.eq('a renewal in the first year is refused', early.status, 409);
+  t.ok('and says when it opens', /30 days/.test(early.body?.detail ?? ''), early.body?.detail);
+
+  const feed = await listings('cafe', 200);
+  const own = feed.items.find((i) => i.title?.includes(`Tashi Cafe ${ctx.run}`));
+  t.ok('a host awaiting approval is not in the public feed', !own);
+}
