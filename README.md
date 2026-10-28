@@ -280,3 +280,8 @@ docker compose -f docker-compose.in.yml logs --tail 80 backend
 curl -i http://127.0.0.1:8092/api/health
 curl -i https://aanganerp.in/api/health
 <!--  -->
+
+cd /var/www/1darjeeling-in
+export IMAGE_TAG=bd62b5f0b3b5c16cac1a67d9a84747fefb93330f
+docker compose -f docker-compose.in.yml pull backend nginx
+docker compose -f docker-compose.in.yml up -d --wait
