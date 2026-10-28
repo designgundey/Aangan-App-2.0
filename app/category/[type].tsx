@@ -549,6 +549,9 @@ function DriverCard({ item }: { item: ListingDTO }) {
         {item.price > 0 ? (
           <Txt font="displayBlack" size={15} color={colors.ink}>
             ₹{item.price.toLocaleString('en-IN')}
+            <Txt size={10.5} color={colors.textFaint}>
+              {t('perDay')}
+            </Txt>
           </Txt>
         ) : null}
         <View style={styles.driverGo}>

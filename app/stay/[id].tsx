@@ -178,13 +178,17 @@ export default function StayDetail() {
         ))}
       </View>
 
-      <Slab style={{ marginTop: 20, marginBottom: 9 }}>{t('locationTitle')}</Slab>
-      <LocationCard
-        latitude={stay.latitude}
-        longitude={stay.longitude}
-        label={`${stay.name}, ${stay.area}`}
-        verified={stay.locationVerified}
-      />
+      {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
+        <>
+          <Slab style={{ marginTop: 20, marginBottom: 9 }}>{t('locationTitle')}</Slab>
+          <LocationCard
+            latitude={stay.latitude}
+            longitude={stay.longitude}
+            label={`${stay.name}, ${stay.area}`}
+            verified={stay.locationVerified}
+          />
+        </>
+      ) : null}
 
       {/* What guests actually wrote. The star average above was already live; this is the text. */}
       <View style={styles.reviews}>

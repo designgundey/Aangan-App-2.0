@@ -241,7 +241,10 @@ export default function ListingDetail() {
           </Card>
         ) : null}
 
-        {hasPremises(item.type) ? (
+        {/* A heading over a card that draws nothing is an orphan, so both need a pin. */}
+        {hasPremises(item.type) &&
+        typeof item.latitude === 'number' &&
+        typeof item.longitude === 'number' ? (
           <View style={{ marginTop: 20 }}>
             <Slab style={{ marginBottom: 9 }}>{t('locationTitle')}</Slab>
             <LocationCard
