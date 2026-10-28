@@ -19,6 +19,7 @@ import {
   SectionHead,
   SpotRail,
   type FeedTab,
+  HostFeedStrip,
 } from '@/components/home';
 import { useListings } from '@/data/useListings';
 import { rankRecommendations } from '@/data/recommendations';
@@ -216,6 +217,11 @@ export default function HomeScreen() {
           <HomestayGrid homestays={homestays} />
         </View>
 
+        {/* Hosts' own posts. Hidden by itself while there are none. */}
+        <View style={styles.sectionFlush}>
+          <HostFeedStrip />
+        </View>
+
         <View
           style={[styles.section, styles.exploreSection]}
           onLayout={(e) => {
@@ -285,6 +291,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   page: { paddingTop: 0 },
   section: { paddingHorizontal: gutter, paddingTop: 28 },
+  // Full-bleed: the rail scrolls edge to edge and pads its own content.
+  sectionFlush: { paddingTop: 28 },
   exploreSection: { paddingTop: 80 },
   tabs: { paddingTop: 16 },
   feedHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },

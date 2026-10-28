@@ -1,0 +1,179 @@
+import { useRouter } from 'expo-router';
+import { PencilSimple, SealCheck, Trash } from 'phosphor-react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import type { HostPostDTO } from '@/api/endpoints';
+import { Avatar } from '@/components/Avatar';
+import { Card } from '@/components/ui';
+import { Photo } from '@/components/Photo';
+import { Txt } from '@/components/Txt';
+import { Touch } from '@/components/ui';
+import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n/strings';
+import { fixMediaUrl } from '@/lib/mediaUrl';
+import { ago } from '@/lib/timeAgo';
+import { colors, radius } from '@/theme';
+
+const TYPE_LABEL: Record<string, StringKey> = {
+  homestay: 'feedTypeHomestay',
+  driver: 'feedTypeDriver',
+  cafe: 'feedTypeCafe',
+  shop: 'feedTypeShop',
+};
+
+export function useAgo() {
+  const { t } = useI18n();
+  return (iso: string) => {
+    const a = ago(iso);
+    if (a.unit === 'now') return t('feedJustNow');
+    if (a.unit === 'min') return t('feedMinAgo', { count: a.count });
+    if (a.unit === 'h') return t('feedHoursAgo', { count: a.count });
+    if (a.unit === 'd') return t('feedDaysAgo', { count: a.count });
+    if (a.unit !== 'date') return '';
+    return a.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+}
+
+/**
+ * One post in the host feed: the host's business (with a verified mark), when, the words, up to
+ * four photos, and the listing it is about. Readers get Report; the author gets Edit and Delete.
+ */
+export function PostCard({
+  post,
+  isMine,
+  canReport,
+  onReport,
+  onEdit,
+  onDelete,
+}: {
+  post: HostPostDTO;
+  isMine?: boolean;
+  canReport?: boolean;
+  onReport?: (post: HostPostDTO) => void;
+  onEdit?: (post: HostPostDTO) => void;
+  onDelete?: (post: HostPostDTO) => void;
+}) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const when = useAgo();
+  const [expanded, setExpanded] = useState(false);
+  const long = post.body.length > 280;
+  const text = long && !expanded ? `${post.body.slice(0, 260).trimEnd()}…` : post.body;
+  const photos = (post.photos ?? []).map((p) => fixMediaUrl(p) ?? p);
+  const typeKey = TYPE_LABEL[post.host.type];
+
+  const openListing = () => {
+    if (!post.listing) return;
+    router.push((post.listing.type === 'homestay' ? `/stay/${post.listing.id}` : `/listing/${post.listing.id}`) as never);
+  };
+
+  return (
+    <Card style={styles.card}>
+      {post.hidden ? (
+        <View style={styles.hidden}>
+          <Txt font="bodyBold" size={11.5} color={colors.danger}>
+            {t('feedHiddenNotice')}
+            {post.hidden_reason ? `: ${post.hidden_reason}` : ''}
+          </Txt>
+        </View>
+      ) : null}
+
+      <View style={styles.head}>
+        <Avatar uri={fixMediaUrl(post.host.image)} letter={(post.host.name || '?').charAt(0).toUpperCase()} size={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.nameRow}>
+            <Txt font="bodyBold" size={13.5} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {post.host.name}
+            </Txt>
+            {post.host.verified ? (
+              <View accessible accessibilityLabel={t('feedVerifiedHost')}>
+                <SealCheck size={14} weight="fill" color={colors.green} />
+              </View>
+            ) : null}
+          </View>
+          <Txt size={11} color={colors.textMuted} numberOfLines={1}>
+            {typeKey ? t(typeKey) : post.host.type} · {post.host.location} · {when(post.created_at)}
+          </Txt>
+        </View>
+        {isMine ? (
+          <View style={styles.actions}>
+            <Touch accessibilityRole="button" accessibilityLabel={t('feedEdit')} hitSlop={8} onPress={() => onEdit?.(post)} style={styles.iconBtn}>
+              <PencilSimple size={16} color={colors.text} />
+            </Touch>
+            <Touch accessibilityRole="button" accessibilityLabel={t('feedDelete')} hitSlop={8} onPress={() => onDelete?.(post)} style={styles.iconBtn}>
+              <Trash size={16} color={colors.danger} />
+            </Touch>
+          </View>
+        ) : canReport ? (
+          <Touch accessibilityRole="button" accessibilityLabel={t('reportPostTitle')} hitSlop={10} onPress={() => onReport?.(post)}>
+            <Txt size={11.5} color={colors.textFaint}>
+              {t('reportReviewLink')}
+            </Txt>
+          </Touch>
+        ) : null}
+      </View>
+
+      <Txt size={14} lineHeight={21} color={colors.textBody} style={{ marginTop: 10 }}>
+        {text}
+      </Txt>
+      {long ? (
+        <Touch accessibilityRole="button" onPress={() => setExpanded((v) => !v)} style={{ marginTop: 4, alignSelf: 'flex-start' }}>
+          <Txt font="bodyBold" size={13} color={colors.green}>
+            {expanded ? t('feedShowLess') : t('feedReadMore')}
+          </Txt>
+        </Touch>
+      ) : null}
+
+      {photos.length === 1 ? (
+        <Photo uri={photos[0]} height={220} radius={radius.tile} style={{ marginTop: 10 }} label={t('feedPhotoAlt', { name: post.host.name })} />
+      ) : photos.length > 1 ? (
+        <View style={styles.grid}>
+          {photos.map((src, i) => (
+            <Photo key={src + i} uri={src} width="49%" height={130} radius={radius.tile} label={t('feedPhotoAlt', { name: post.host.name })} />
+          ))}
+        </View>
+      ) : null}
+
+      {post.listing ? (
+        <Touch accessibilityRole="link" accessibilityLabel={post.listing.title} onPress={openListing} style={styles.listing}>
+          <Photo uri={fixMediaUrl(post.listing.image) ?? ''} width={44} height={44} radius={10} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt size={10} color={colors.textFaint} style={{ letterSpacing: 0.8 }}>
+              {t('feedAboutListing').toUpperCase()}
+            </Txt>
+            <Txt font="bodyBold" size={13} numberOfLines={1}>
+              {post.listing.title}
+            </Txt>
+          </View>
+        </Touch>
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { padding: 14 },
+  hidden: {
+    backgroundColor: 'rgba(192,57,43,0.08)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  actions: { flexDirection: 'row', gap: 4 },
+  iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6, marginTop: 10 },
+  listing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    padding: 8,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+});

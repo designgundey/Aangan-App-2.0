@@ -773,7 +773,7 @@ export type ReportReason = 'spam' | 'fake' | 'offensive' | 'unsafe' | 'other';
 
 /** Flags a listing or a review for the aangan team to look at. Reporting twice is harmless. */
 export function reportContent(input: {
-  target_type: 'listing' | 'review';
+  target_type: 'listing' | 'review' | 'post';
   target_id: string;
   reason: ReportReason;
   details?: string;
@@ -796,4 +796,55 @@ export function blockUser(userId: string) {
 
 export function unblockUser(userId: string) {
   return api.delete<{ ok: boolean }>(`/api/users/me/blocks/${encodeURIComponent(userId)}`, { auth: true });
+}
+
+/* ── Host feed ───────────────────────────────────────────────────────────── */
+
+/** Mirrors MAX_POST_LEN / MAX_POST_PHOTOS in the backend's routes/posts.ts. */
+export const MAX_POST_LEN = 1000;
+export const MAX_POST_PHOTOS = 4;
+
+export type HostPostDTO = {
+  id: string;
+  body: string;
+  photos: string[];
+  created_at: string;
+  updated_at: string | null;
+  author_user_id: string;
+  host: { provider_id: string; name: string; type: string; location: string; image: string | null; verified: boolean };
+  listing: { id: string; title: string; type: string; image: string } | null;
+  /** Only on the host's own posts (GET /posts/me). */
+  hidden?: boolean;
+  hidden_reason?: string | null;
+};
+
+/** The host feed, newest first. Pass `before` (the last page's next_before) for the next page. */
+export function fetchFeed(opts: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) {
+  const q = new URLSearchParams();
+  if (opts.before) q.set('before', opts.before);
+  if (opts.limit) q.set('limit', String(opts.limit));
+  const qs = q.toString();
+  // Signed in, the server leaves out posts by people this reader blocked.
+  return api.get<{ posts: HostPostDTO[]; next_before: string | null }>(`/api/posts${qs ? `?${qs}` : ''}`, { signal, auth: true });
+}
+
+export type CanPostReason = 'not_a_host' | 'not_verified' | 'plan_not_live' | null;
+
+/** The signed-in host's own posts (hidden ones included), and whether they may post now. */
+export function fetchMyPosts(signal?: AbortSignal) {
+  return api.get<{ can_post: boolean; reason: CanPostReason; posts: HostPostDTO[] }>('/api/posts/me', { auth: true, signal });
+}
+
+export async function createPost(input: { body: string; photos: string[]; listing_id?: string | null }) {
+  const res = await api.post<{ post: HostPostDTO }>('/api/posts', input, { auth: true });
+  return res.post;
+}
+
+export async function updatePost(id: string, input: { body?: string; photos?: string[]; listing_id?: string | null }) {
+  const res = await api.patch<{ post: HostPostDTO }>(`/api/posts/${id}`, input, { auth: true });
+  return res.post;
+}
+
+export function deletePost(id: string) {
+  return api.delete<{ ok: boolean }>(`/api/posts/${id}`, { auth: true });
 }

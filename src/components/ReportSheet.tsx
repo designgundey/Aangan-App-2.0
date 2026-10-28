@@ -23,7 +23,7 @@ const MAX_DETAILS = 1000;
 
 export type ReportTarget =
   | { type: 'listing'; id: string }
-  | { type: 'review'; id: string; authorId: string; authorName: string };
+  | { type: 'review' | 'post'; id: string; authorId: string; authorName: string };
 
 /**
  * Report a listing or a review, and for a review, block the person who wrote it. App Store and
@@ -81,7 +81,7 @@ export function ReportSheet({
   };
 
   const block = async () => {
-    if (target?.type !== 'review' || busy) return;
+    if ((target?.type !== 'review' && target?.type !== 'post') || busy) return;
     setBusy('block');
     setError(null);
     try {
@@ -100,7 +100,7 @@ export function ReportSheet({
     <Sheet
       visible={target !== null}
       onClose={close}
-      title={target?.type === 'review' ? t('reportReviewTitle') : t('reportListingTitle')}
+      title={target?.type === 'review' ? t('reportReviewTitle') : target?.type === 'post' ? t('reportPostTitle') : t('reportListingTitle')}
       footer={
         <View style={styles.footer}>
           <SecondaryButton label={t('cancel')} onPress={close} style={{ flex: 1 }} />
@@ -138,7 +138,7 @@ export function ReportSheet({
           style={styles.input}
         />
 
-        {target?.type === 'review' ? (
+        {target?.type === 'review' || target?.type === 'post' ? (
           <View style={styles.blockBox}>
             <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
               {t('blockExplain', { name: target.authorName })}

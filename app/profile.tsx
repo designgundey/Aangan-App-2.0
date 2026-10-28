@@ -21,6 +21,7 @@ import {
   Storefront,
   Ticket,
   type IconProps,
+  Newspaper,
 } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -314,6 +315,7 @@ function HostSide() {
     { Icon: CalendarBlank, title: t('tileBookings'), sub: t('tileBookingsSub'), go: '/(provider)/bookings' },
     { Icon: ChartLineUp, title: t('tileDashboard'), sub: t('tileDashboardSub'), go: '/(provider)/dashboard' },
     { Icon: ShieldCheck, title: t('tileVerification'), sub: t('tileVerificationSub'), go: '/provider/kyc' },
+    { Icon: Newspaper, title: t('tileFeed'), sub: t('tileFeedSub'), go: '/feed' },
   ];
 
 
