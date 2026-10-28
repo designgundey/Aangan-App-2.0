@@ -55,7 +55,7 @@ export function StayCard({
         {inr(perNight)}
       </Txt>
       <Txt size={10.5} color={colors.textFaint}>
-        {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+        {t('perHead')}
       </Txt>
       {nights > 0 ? (
         <Txt size={10.5} color={colors.textMuted} style={{ marginTop: 1 }}>

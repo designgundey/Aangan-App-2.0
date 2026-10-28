@@ -30,6 +30,7 @@ import {
   queryFromParams,
 } from '@/data/search';
 import { useI18n } from '@/i18n';
+import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import { useStore } from '@/state/store';
@@ -122,7 +123,7 @@ export default function BookScreen() {
   // free, so this screen moves no money at all.
   const hostTotal = isDriver
     ? stay.pricePerNight
-    : stay.pricePerNight * Math.max(1, nights) * query.rooms;
+    : homestayTotal(stay.pricePerNight, nights, query.adults + query.children);
 
   const discountAmount = selectedVoucher ? (hostTotal * selectedVoucher.discountPercentage) / 100 : 0;
   const finalTotal = hostTotal - discountAmount;
@@ -294,13 +295,18 @@ export default function BookScreen() {
             {stay.rooms}
           </Txt>
           <Txt size={11.5} color={colors.textMuted}>
-            {t('nightsRooms', { nights, rooms: query.rooms })}
+            {guestsNightsLabel(query.adults + query.children, nights, {
+              guest: t('guestOne'),
+              guests: t('guests').toLowerCase(),
+              night: t('night'),
+              nights: t('nights'),
+            })}
           </Txt>
         </View>
         <Txt font="bodyBold" size={13}>
           {inr(stay.pricePerNight)}
           <Txt size={11} color={colors.textFaint}>
-            {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+            {t('perHead')}
           </Txt>
         </Txt>
       </View> : null}

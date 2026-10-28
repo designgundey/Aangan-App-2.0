@@ -291,7 +291,7 @@ export default function ProviderSetup() {
           />
 
           <Field
-            label={t('fieldStartingPrice')}
+            label={role === 'homestay' ? t('fieldStartingPriceHomestay') : t('fieldStartingPrice')}
             value={price}
             onChange={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
             keyboard="numeric"

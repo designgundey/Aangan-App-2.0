@@ -274,7 +274,7 @@ export default function ListingEditor() {
           <Field label={t('fieldLocation')} value={location} onChange={setLocation} />
           <Field label={t('fieldDescription')} value={description} onChange={setDescription} multiline />
           <Field
-            label={t('fieldPrice')}
+            label={type === 'homestay' ? t('fieldPriceHomestay') : t('fieldPrice')}
             value={price}
             onChange={setPrice}
             keyboard="numeric"

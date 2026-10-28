@@ -33,7 +33,7 @@ const BEHAVIOUR: Record<string, Behaviour> = {
   homestay: {
     kind: 'book',
     ctaKey: 'ctaBookNow',
-    unitKey: 'perNight',
+    unitKey: 'perHead',
     contactTitleKey: 'contactHost',
     contactNoteKey: 'contactHostNote',
   },

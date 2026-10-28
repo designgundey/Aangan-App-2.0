@@ -30,6 +30,7 @@ import {
 } from '@/data/search';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius, useLayout } from '@/theme';
@@ -114,7 +115,14 @@ export default function StayDetail() {
 
   // The host's price for the requested nights. Shown so a traveller can budget, not quoted as
   // something the platform will collect — it is settled with the host directly.
-  const hostTotal = stay.pricePerNight * Math.max(1, nights) * query.rooms;
+  const guestCount = query.adults + query.children;
+  const hostTotal = homestayTotal(stay.pricePerNight, nights, guestCount);
+  const stayFacts = guestsNightsLabel(guestCount, nights, {
+    guest: t('guestOne'),
+    guests: t('guests').toLowerCase(),
+    night: t('night'),
+    nights: t('nights'),
+  });
 
   // A host who has not set a price yet. Booking it would reserve nights at ₹0.
   const unpriced = stay.pricePerNight <= 0;
@@ -274,8 +282,7 @@ export default function StayDetail() {
                     {formatDateLong(query.checkIn)} – {formatDateLong(query.checkOut)}
                   </Txt>
                   <Txt size={11.5} color={colors.textFaint}>
-                    {t('nightsRooms', { nights, rooms: query.rooms })} · {query.adults}{' '}
-                    {t('adults').toLowerCase()}
+                    {stayFacts}
                   </Txt>
                   {datesTaken ? (
                     <Txt font="bodyBold" size={11.5} color={colors.danger} style={{ marginTop: 4 }}>
@@ -287,7 +294,7 @@ export default function StayDetail() {
 
                   <View style={styles.bookRow}>
                     <Txt size={12.5} color={colors.textBody}>
-                      {inr(stay.pricePerNight)} × {nights} × {query.rooms}
+                      {inr(stay.pricePerNight)} × {guestCount} × {nights}
                     </Txt>
                     <Txt font="bodyBold" size={12.5}>
                       {inr(hostTotal)}
@@ -390,7 +397,7 @@ export default function StayDetail() {
             <Txt font="displayBlack" size={19}>
               {inr(stay.pricePerNight)}
               <Txt size={11} color={colors.textFaint}>
-                {stay.priceUnit === 'bed' ? t('perBed') : t('perNight')}
+                {t('perHead')}
               </Txt>
             </Txt>
           )}
@@ -400,7 +407,7 @@ export default function StayDetail() {
             </Txt>
           ) : (
             <Txt size={10.5} color={colors.textFaint}>
-              {t('nightsRooms', { nights, rooms: query.rooms })} · {inr(hostTotal)}
+              {stayFacts} · {inr(hostTotal)}
             </Txt>
           )}
         </View>
