@@ -59,7 +59,7 @@ export default function LegalScreen() {
           <Card style={[styles.row, styles.officialCard]}>
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={14} color={colors.green}>
-                {legalDisplayUrl('policies')}
+                {t('legalAllPolicies')}
               </Txt>
               <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
                 All of aangan's policies for travellers and hosts, in one place

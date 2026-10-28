@@ -185,7 +185,7 @@ function TravellerSide({ identified }: { identified: boolean }) {
             Icon: Compass,
             title: t('interestsTitle'),
             sub: t('interestsSubtitle'),
-            go: '/(onboarding)/interests',
+            go: '/(onboarding)/interests?edit=1',
           },
           { Icon: Bell, title: t('rowNotifications'), sub: t('rowNotificationsSub'), go: '/notifications' },
           { Icon: FileText, title: t('rowLegal'), sub: t('rowLegalSub'), go: '/legal' },

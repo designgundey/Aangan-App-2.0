@@ -1,8 +1,8 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card, PrimaryButton, Screen, Tag, Touch, Txt } from '@/components';
+import { Card, PrimaryButton, Screen, ScreenHeader, Tag, Touch, Txt } from '@/components';
 import { INTERESTS } from '@/data/content';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
@@ -15,6 +15,7 @@ const MIN_PICKS = 3;
 export default function InterestsScreen() {
   const navClear = useNavClearance();
   const router = useRouter();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { t } = useI18n();
   const { state, setInterests, setUser } = useStore();
   // This route is also reachable from Profile to refine recommendations. Do not overwrite an
@@ -32,10 +33,15 @@ export default function InterestsScreen() {
     router.replace('/(tourist)/home');
   };
 
+  // Someone who has already onboarded got here from Profile to refine their feed. They need a way
+  // back and not the onboarding wording; a first-time visitor has nowhere to go back to.
+  const editing = edit === '1' || state.user.onboarded === true;
+
   return (
     <Screen>
+      {editing ? <ScreenHeader /> : null}
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Tag label={t('interestsTag')} />
+        <Tag label={editing ? t('interestsTagEdit') : t('interestsTag')} />
         <Txt font="displayBlack" size={28} lineHeight={31} style={styles.title}>
           {t('interestsTitle')}
         </Txt>

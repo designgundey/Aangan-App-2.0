@@ -6,6 +6,7 @@ import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore, type AppNotification } from '@/state/store';
 import { colors, gutter } from '@/theme';
+import { relativeTime } from '@/lib/relativeTime';
 
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
@@ -104,16 +105,6 @@ export default function NotificationsScreen() {
   );
 }
 
-function relativeTime(at: number): string {
-  const diff = Date.now() - at;
-  const day = 86_400_000;
-  if (diff < 60_000) return 'Just now';
-  if (diff < day) {
-    return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  }
-  if (diff < day * 2) return 'Yesterday';
-  return new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' });
-}
 
 const styles = StyleSheet.create({
   header: {
