@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import { CaretRight, DeviceMobile, EnvelopeSimple } from 'phosphor-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { isApiEnabled } from '@/api/client';
+import { listBlockedUsers, unblockUser, type BlockedPerson } from '@/api/endpoints';
+import { Body, Card, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { maskPhone } from '@/lib/profile';
 import { useStore } from '@/state/store';
@@ -94,6 +96,8 @@ export default function AccountScreen() {
           </Touch>
         </Card>
 
+        {state.signedIn && isApiEnabled() ? <BlockedPeople /> : null}
+
         <SectionTitle>{t('accountDeleteSection')}</SectionTitle>
         <Card style={styles.danger}>
           <Txt font="bodyBold" size={14} color={colors.danger}>
@@ -162,7 +166,75 @@ function IconBox({ children }: { children: React.ReactNode }) {
   return <View style={styles.iconBox}>{children}</View>;
 }
 
+/**
+ * The people this account blocked from a review's Report sheet, each with Unblock. Hidden while
+ * the list is empty, which it is for almost everyone.
+ */
+function BlockedPeople() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [people, setPeople] = useState<BlockedPerson[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listBlockedUsers(controller.signal).then(setPeople).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const unblock = async (p: BlockedPerson) => {
+    setBusyId(p.id);
+    try {
+      await unblockUser(p.id);
+      setPeople((list) => list.filter((x) => x.id !== p.id));
+      toast.success(t('unblockDone', { name: p.name || t('blockedSomeone') }));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (people.length === 0) return null;
+
+  return (
+    <>
+      <SectionTitle>{t('blockedTitle')}</SectionTitle>
+      <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginBottom: 8, marginLeft: 2 }}>
+        {t('blockedExplain')}
+      </Txt>
+      <Card style={styles.group}>
+        {people.map((p, i) => (
+          <View key={p.id} style={[styles.row, i < people.length - 1 && styles.rowDivider]}>
+            <Txt font="bodyBold" size={13.5} style={{ flex: 1 }} numberOfLines={1}>
+              {p.name || t('blockedSomeone')}
+            </Txt>
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={`${t('unblock')} ${p.name}`}
+              disabled={busyId !== null}
+              onPress={() => void unblock(p)}
+              style={styles.unblockBtn}
+            >
+              <Txt font="bodyBold" size={12} color={colors.text}>
+                {busyId === p.id ? t('unblocking') : t('unblock')}
+              </Txt>
+            </Touch>
+          </View>
+        ))}
+      </Card>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  unblockBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
   sectionTitle: { marginTop: 18, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },

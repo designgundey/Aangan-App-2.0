@@ -781,10 +781,13 @@ export function reportContent(input: {
   return api.post<{ ok: boolean }>('/api/reports', input, { auth: true });
 }
 
-/** The people this account has blocked; their reviews are hidden from it. */
-export async function listBlockedUsers(signal?: AbortSignal): Promise<string[]> {
-  const res = await api.get<{ user_ids: string[] }>('/api/users/me/blocks', { auth: true, signal });
-  return res.user_ids ?? [];
+export type BlockedPerson = { id: string; name: string };
+
+/** The people this account has blocked; their reviews are hidden from it. Newest first. */
+export async function listBlockedUsers(signal?: AbortSignal): Promise<BlockedPerson[]> {
+  const res = await api.get<{ user_ids: string[]; users?: BlockedPerson[] }>('/api/users/me/blocks', { auth: true, signal });
+  // An older server sends ids only; the list still works, just without names.
+  return res.users ?? (res.user_ids ?? []).map((id) => ({ id, name: '' }));
 }
 
 export function blockUser(userId: string) {
