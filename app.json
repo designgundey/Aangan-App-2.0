@@ -10,6 +10,7 @@
                  "ios":  {
                              "supportsTablet":  false,
                              "bundleIdentifier":  "io.aangan.app",
+                             "usesAppleSignIn":  true,
                              "buildNumber":  "26102801",
                              "infoPlist":  {
                                                "UIViewControllerBasedStatusBarAppearance":  true,
@@ -36,6 +37,7 @@
                              "favicon":  "./assets/favicon.png"
                          },
                  "plugins":  [
+                                 "expo-apple-authentication",
                                  "expo-router",
                                  "expo-font",
                                  "expo-notifications",

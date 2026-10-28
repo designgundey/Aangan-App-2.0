@@ -1,11 +1,13 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
 import * as AuthSession from 'expo-auth-session';
+import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { ShieldCheck } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError, isApiEnabled } from '@/api/client';
-import { googleSignIn, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
+import { appleSignIn, googleSignIn, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { openLegal } from '@/lib/legal';
@@ -61,6 +63,9 @@ export function LoginForm({
   const [expiresIn, setExpiresIn] = useState(OTP_EXPIRY_SECONDS);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  // Sign in with Apple: required on iPhone because Google sign-in is offered (App Store 4.8).
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const otpRef = useRef<TextInput>(null);
 
@@ -113,6 +118,42 @@ export function LoginForm({
     // Only a new response should start a sign-in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !live) return;
+    AppleAuthentication.isAvailableAsync()
+      .then(setAppleAvailable)
+      .catch(() => setAppleAvailable(false));
+  }, [live]);
+
+  const signInWithApple = async () => {
+    if (appleBusy) return;
+    setAppleBusy(true);
+    setError(null);
+    try {
+      // Apple gets the hash of a one-time value and the server gets the value itself, so the
+      // token can only be used for this sign-in.
+      const rawNonce = Crypto.randomUUID();
+      const nonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce,
+      });
+      if (!credential.identityToken) throw new Error('Apple did not return a sign-in token. Please try again.');
+      const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
+      const res = await appleSignIn({ identityToken: credential.identityToken, rawNonce, name: fullName || null });
+      await startSession(res.user);
+      onSignedIn(res.user);
+    } catch (err) {
+      // Closing Apple's sheet is a choice, not an error.
+      if ((err as { code?: string })?.code !== 'ERR_REQUEST_CANCELED') setError((err as Error).message);
+    } finally {
+      setAppleBusy(false);
+    }
+  };
 
   const requestCode = async () => {
     if (!e164 || busy || !live) return;
@@ -232,6 +273,18 @@ export function LoginForm({
               {googleBusy ? t('verifying') : 'Continue with Google'}
             </Txt>
           </Pressable>
+        ) : null}
+
+        {appleAvailable ? (
+          <View style={{ marginTop: 10, opacity: appleBusy || busy ? 0.6 : 1 }} pointerEvents={appleBusy || busy ? 'none' : 'auto'}>
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={24}
+              style={styles.appleBtn}
+              onPress={() => void signInWithApple()}
+            />
+          </View>
         ) : null}
 
         <Txt size={11.5} color={colors.textFaint} center style={{ marginTop: 14 }}>
@@ -429,6 +482,8 @@ const styles = StyleSheet.create({
     padding: 0,
     paddingVertical: 4,
   },
+  // Apple's own button: a fixed height and full width, as its guidelines ask.
+  appleBtn: { width: '100%', height: 48 },
   googleBtn: {
     marginTop: 12,
     height: 48,

@@ -92,6 +92,26 @@ export async function googleSignIn(
   return res;
 }
 
+/**
+ * Sign in with Apple (iPhone). Apple shares the person's name on the first sign-in only, so it is
+ * passed along when present. `rawNonce` is the value whose SHA-256 was given to Apple.
+ */
+export async function appleSignIn(input: {
+  identityToken: string;
+  rawNonce: string;
+  name?: string | null;
+  role?: 'tourist' | 'provider';
+}): Promise<GoogleSignInResponse> {
+  const res = await api.post<GoogleSignInResponse>('/api/auth/apple', {
+    identity_token: input.identityToken,
+    raw_nonce: input.rawNonce,
+    name: input.name || undefined,
+    role: input.role ?? 'tourist',
+  });
+  await setToken(res.token);
+  return res;
+}
+
 /* ── Account ─────────────────────────────────────────────────────────────── */
 
 /** Only `name`, `email`, `language`, `avatar` and `interests` are writable — the server ignores the rest. */
