@@ -54,6 +54,13 @@ Fake GPS: `adb emu geo fix <lon> <lat>` (longitude first).
 The live-money walkthrough in `E2E_CHECKLIST.md` is separate and still required for a release: it uses
 real Razorpay and a real phone, which nothing here replaces.
 
+### Route check
+
+`python scripts/check-routes.py` lists every literal navigation target in `app/` and `src/` and fails
+(prints `NO ROUTE`) for any that matches no screen. It cannot see targets held in variables: a
+promotion card's link comes from the server, and `next=` paths and deep links come from outside. Those
+land on `app/+not-found.tsx`, which always offers a way home. Run it after adding or renaming a screen.
+
 ## Coverage by flow
 
 `U` unit, `A` API flow, `D` device walk. A dash means nothing covers it.
