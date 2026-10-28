@@ -35,9 +35,9 @@ export default function ProviderPlan() {
   ];
 
   /**
-   * Registers the business and settles the ₹1 first year. Both matter: the row lands as
+   * Registers the business and settles the ₹499 first year. Both matter: the row lands as
    * `pending_payment` and only the settled payment makes it `active`, which is what puts the
-   * listing on the website and exempts the owner from the pass. Each year after costs ₹499.
+   * listing on the website and exempts the owner from the pass. Each year after costs ₹999.
    */
   const join = async () => {
     setError(null);
@@ -145,6 +145,15 @@ export default function ProviderPlan() {
               {t('planName')}
             </Txt>
             <View style={{ alignItems: 'flex-end' }}>
+              <Txt
+                font="bodySemi"
+                size={13}
+                color={colors.textOnDarkFaint}
+                style={{ textDecorationLine: 'line-through' }}
+                accessibilityLabel={`${t('planPriceWas')}, now ${t('planPriceFirst')}`}
+              >
+                {t('planPriceWas')}
+              </Txt>
               <Txt font="displayBlack" size={28} color={colors.lime}>
                 {t('planPriceFirst')}
                 <Txt font="bodySemi" size={12} color={colors.textOnDarkMuted}>

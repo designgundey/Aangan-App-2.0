@@ -202,8 +202,8 @@ export function cancelBooking(id: string) {
  * The backend's fixed-price flows. Amounts live server-side in `config.AMOUNTS`
  * and are never sent by the client:
  *   platform_support      ₹1    — the aangan pass, once, for life
- *   provider_registration ₹1    — a host's first year
- *   provider_renewal      ₹499  — each year after that
+ *   provider_registration ₹499  — a host's first year (launch price; usually ₹999)
+ *   provider_renewal      ₹999  — each year after that
  *
  * Bookings carry no fee: they confirm through `checkoutBooking` below.
  */
@@ -268,7 +268,8 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
  * server configuration from collecting the wrong amount.
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
-  provider_renewal: 49_900, // ₹499, in paise
+  provider_registration: 49_900, // ₹499, in paise
+  provider_renewal: 99_900, // ₹999
 };
 
 /**
@@ -345,7 +346,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
 /**
  * Submits a provider profile.
  *
- * The row lands as `pending_payment`; it becomes `active` only once the ₹1 first-year fee
+ * The row lands as `pending_payment`; it becomes `active` only once the ₹499 first-year fee
  * settles against it. Submitting again while still unpaid updates the existing draft rather than
  * failing, so an interrupted signup can be resumed.
  */
@@ -376,7 +377,7 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
   return res.provider ?? null;
 }
 
-/** The ₹1 first year. Settling it flips a provider to `active` and starts their plan year. */
+/** The ₹499 first year. Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
 }
@@ -414,6 +415,8 @@ export async function updateProvider(patch: {
   contact_phone?: string;
   price_from?: number;
   upi?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }): Promise<ProviderDTO> {
   const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', patch, {
     auth: true,
@@ -564,6 +567,9 @@ export async function updateListing(
     price?: number;
     image?: string;
     tags?: string[];
+    /** Moving the pin clears a Google Maps verification on the server. */
+    latitude?: number | null;
+    longitude?: number | null;
     extras?: Record<string, unknown>;
   }
 ): Promise<ListingDTO> {

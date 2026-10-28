@@ -29,6 +29,7 @@ import { Avatar, Body, Card, PassCard as MemberCard, ProgressBar, Screen, Touch,
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
+import { hostGate } from '@/lib/hostGate';
 import { renewalState } from '@/lib/hostPlan';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
@@ -258,7 +259,7 @@ function PassCard() {
 function HostSide() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, renewProvider } = useStore();
+  const { state, renewProvider, completeProviderRegistration, usingApi } = useStore();
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
@@ -270,6 +271,26 @@ function HostSide() {
       await renewProvider();
     } catch (err) {
       // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
+
+  // Finishing registration follows the same steps as Add a listing: a draft that never reached
+  // the server goes back to setup (its listing details and pin are collected there), and a host
+  // the server already has pays the ₹499 here. The plan screen would re-submit the draft with
+  // blanks for both.
+  const finishRegistration = async () => {
+    if (hostGate(provider, { apiEnabled: usingApi }) === 'setup') {
+      router.push('/provider/setup');
+      return;
+    }
+    setRenewError(null);
+    setRenewing(true);
+    try {
+      await completeProviderRegistration();
+    } catch (err) {
       if (!(err instanceof PaymentCancelled)) setRenewError((err as Error).message);
     } finally {
       setRenewing(false);
@@ -363,12 +384,17 @@ function HostSide() {
           // registered one it ends in a 409 from /providers/onboard, because they already are.
           <Touch
             accessibilityRole="button"
-            onPress={() => router.push('/provider/plan')}
+            onPress={() => void finishRegistration()}
+            disabled={renewing}
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
-            <Txt font="bodyBold" size={13.5} color={colors.ink}>
-              {t('managePlan')}
-            </Txt>
+            {renewing ? (
+              <ActivityIndicator size="small" color={colors.ink} />
+            ) : (
+              <Txt font="bodyBold" size={13.5} color={colors.ink}>
+                {t('managePlan')}
+              </Txt>
+            )}
           </Touch>
         )}
         {renewError ? (

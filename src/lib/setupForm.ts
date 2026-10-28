@@ -28,13 +28,28 @@ export type SetupInput = {
   vehicleNumber: string;
 };
 
-export function setupMissing(input: SetupInput): SetupMissingKey[] {
-  const missing: SetupMissingKey[] = [];
+export type ListingMissingKey = Extract<
+  SetupMissingKey,
+  'setupMissingName' | 'setupMissingLocation' | 'setupMissingPin' | 'setupMissingDescription' | 'setupMissingPrice'
+>;
+
+/**
+ * What any listing needs before it can be saved: the same rules for a host's first listing (in
+ * setup) and every one after it (in the listing editor).
+ */
+export function listingMissing(input: Pick<SetupInput, 'name' | 'location' | 'pin' | 'description' | 'price'>): ListingMissingKey[] {
+  const missing: ListingMissingKey[] = [];
   if (input.name.trim().length <= 1) missing.push('setupMissingName');
   if (input.location.trim().length <= 1) missing.push('setupMissingLocation');
   if (!input.pin || !inServiceRegion(input.pin)) missing.push('setupMissingPin');
   if (input.description.trim().length <= 9) missing.push('setupMissingDescription');
   if (!(Number(input.price) > 0)) missing.push('setupMissingPrice');
+  return missing;
+}
+
+/** Host setup: a listing, plus where payouts go and, for a driver, the vehicle. */
+export function setupMissing(input: SetupInput): SetupMissingKey[] {
+  const missing: SetupMissingKey[] = listingMissing(input);
   if (!/^[^\s@]+@[^\s@]+$/.test(input.upi.trim())) missing.push('setupMissingUpi');
   if (input.isDriver && !normaliseVehicleNumber(input.vehicleNumber)) missing.push('setupMissingVehicleNumber');
   return missing;

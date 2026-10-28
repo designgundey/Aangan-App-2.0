@@ -1,16 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
-import { ApiError } from '@/api/client';
+import { ApiError, isApiEnabled } from '@/api/client';
 import {
   createListing,
   getListing,
@@ -22,29 +15,38 @@ import type { BusinessType } from '@/api/types';
 import {
   Card,
   FilterPill,
-  LocationCard,
-  Photo,
   PrimaryButton,
   Screen,
   ScreenHeader,
   Slab,
-  Touch,
   Txt,
   useToast,
 } from '@/components';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n/strings';
+import { hostGate, type HostGate } from '@/lib/hostGate';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { listingMissing } from '@/lib/setupForm';
 import { PaymentCancelled } from '@/payments/razorpay';
+import { FormField } from '@/provider/form/FormField';
+import { MapsLinkVerify } from '@/provider/form/MapsLinkVerify';
+import { PhotoField } from '@/provider/form/PhotoField';
+import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
+import { roleCopy } from '@/provider/form/roleCopy';
 import { useStore } from '@/state/store';
-import { colors, formMax, radius } from '@/theme';
+import { colors, formMax } from '@/theme';
 
 /**
  * P9 · LISTING EDITOR — create or edit one listing.
  *
+ * The form is the one host setup uses (same fields, order, location picker and photo tile), so a
+ * host's fifth listing is made exactly like their first. A new listing is only offered once the
+ * host can publish it; before that the screen shows the single step that is missing instead of a
+ * form the server would refuse.
+ *
  * `type` is only offered on create. The backend refuses to re-type an existing listing, so that a
- * provider cannot convert one of their own into an (admin-only) tourist spot after the fact; the
- * form mirrors that rather than offering a control whose change would be silently dropped.
+ * provider cannot convert one of their own into an (admin-only) tourist spot after the fact.
  */
 const TYPES: { id: BusinessType; labelKey: 'roleHomestay' | 'roleDriver' | 'roleCafe' | 'roleShop' }[] = [
   { id: 'homestay', labelKey: 'roleHomestay' },
@@ -56,27 +58,27 @@ const TYPES: { id: BusinessType; labelKey: 'roleHomestay' | 'roleDriver' | 'role
 export default function ListingEditor() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, completeProviderRegistration } = useStore();
+  const toast = useToast();
+  const { state } = useStore();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editing = typeof id === 'string' && id.length > 0;
 
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
-  const toast = useToast();
   const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [type, setType] = useState<BusinessType>(
-    (state.provider?.role as BusinessType) ?? 'homestay'
-  );
+  const [type, setType] = useState<BusinessType>((state.provider?.role as BusinessType) ?? 'homestay');
   const [description, setDescription] = useState('');
-  const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
-  // The pin the listing already has, so an edit shows where it is and whether it is verified.
-  const [pin, setPin] = useState<{ lat: number; lng: number; verified: boolean } | null>(null);
-  const [mapsUrl, setMapsUrl] = useState('');
+  const place = usePlacePicker();
+
+  const copy = roleCopy(type);
+  const gate = editing ? null : hostGate(state.provider, { apiEnabled: isApiEnabled() });
 
   useEffect(() => {
     if (!editing) return;
@@ -89,14 +91,17 @@ export default function ListingEditor() {
         setTitle(dto.title);
         setType(dto.type as BusinessType);
         setDescription(dto.description ?? '');
-        setLocation(dto.location ?? '');
         setPrice(dto.price ? String(dto.price) : '');
         setImage(fixMediaUrl(dto.image) ?? '');
-        setPin(
+        const label = dto.location ?? '';
+        place.reset(
+          label,
           typeof dto.latitude === 'number' && typeof dto.longitude === 'number'
             ? {
-                lat: dto.latitude,
-                lng: dto.longitude,
+                latitude: dto.latitude,
+                longitude: dto.longitude,
+                source: 'saved',
+                label,
                 verified: Boolean((dto.extras as Record<string, unknown> | undefined)?.location_verified),
               }
             : null
@@ -109,108 +114,69 @@ export default function ListingEditor() {
       cancelled = true;
       controller.abort();
     };
+    // `place.reset` is stable; the listing loads once per id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, id]);
 
-  const parsedPrice = price.trim() === '' ? 0 : Number(price.replace(/[^0-9.]/g, ''));
-  const priceValue = Number.isFinite(parsedPrice) ? parsedPrice : 0;
-  // A stay or a ride at ₹0 is bookable by a guest; the setup flow already refuses it, so the
-  // editor does too. Cafés and shops quote a rough "for two", which can reasonably be blank.
-  const needsPrice = type === 'homestay' || type === 'driver';
-  const registrationComplete = state.provider?.planActive === true;
-  const planLive = state.provider?.planLive !== false;
-  const verificationComplete = state.provider?.kycStatus === 'verified';
-  // The settled registration creates the first listing privately. Further listings are only
-  // available after the verification team has approved the host.
-  const canPublishNewListing = registrationComplete && planLive && verificationComplete;
-  const valid =
-    title.trim().length > 1 &&
-    description.trim().length > 9 &&
-    location.trim().length > 1 &&
-    (!needsPrice || priceValue > 0);
+  const missing = listingMissing({ name: title, location: place.location, pin: place.pin, description, price });
+  const err = (k: StringKey) => showErrors && (missing as StringKey[]).includes(k);
 
   const onPickPhoto = async () => {
-    setError(null);
+    setPhotoError(null);
     try {
       const file = await pickImage();
       setUploading(true);
-      // Uploaded immediately rather than held until save: the listing field wants a URL, and a
-      // provider who picks a photo and then loses the app has lost nothing but the upload.
+      // Uploaded straight away: the listing field wants a URL, and the upload only needs a
+      // signed-in host, so it never waits on the save.
       const url = await uploadListingImage(file.dataUrl, file.filename);
       setImage(url);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast.success('Photo uploaded');
-    } catch (err) {
-      if (err instanceof PickCancelled) return;
-      setError((err as Error).message);
+    } catch (e) {
+      if (e instanceof PickCancelled) return;
+      setPhotoError((e as Error).message);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      toast.error((err as Error).message);
     } finally {
       setUploading(false);
     }
   };
 
-  const completeRegistration = async () => {
-    setError(null);
-    setSaving(true);
-    try {
-      await completeProviderRegistration();
-    } catch (err) {
-      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
-    } finally {
-      setSaving(false);
-    }
+  /** Checks a Google Maps link against the saved listing now, rather than on save. */
+  const verifyLink = async (mapsUrl: string) => {
+    const pin = await verifyListingLocation(id as string, mapsUrl);
+    place.setPin({ latitude: pin.latitude, longitude: pin.longitude, source: 'saved', label: place.location, verified: true });
+    toast.success(t('verifyLocationDone'));
   };
 
   const save = async () => {
     setError(null);
-    if (!valid || saving || (!editing && !canPublishNewListing)) return;
+    if (saving || uploading || gate) return;
+    if (missing.length > 0) {
+      setShowErrors(true);
+      toast.error(`${t('setupMissingPrefix')} ${missing.map((k) => t(k)).join(', ')}`);
+      return;
+    }
     setSaving(true);
+    const pin = place.pin!;
+    const body = {
+      title: title.trim(),
+      description: description.trim(),
+      location: place.location.trim(),
+      price: Number(price),
+      image: image || undefined,
+    };
     try {
-      let savedId = id as string;
       if (editing) {
-        await updateListing(savedId, {
-          title: title.trim(),
-          description: description.trim(),
-          location: location.trim(),
-          price: priceValue,
-          image: image || undefined,
-        });
+        // Only a pin the host moved is sent: re-sending the saved one is harmless, but a moved
+        // pin is what clears the verified badge, so it should only happen when it really moved.
+        await updateListing(id as string, pin.source === 'saved' ? body : { ...body, latitude: pin.latitude, longitude: pin.longitude });
       } else {
-        const created = await createListing({
-          title: title.trim(),
-          type,
-          description: description.trim(),
-          location: location.trim(),
-          price: priceValue,
-          image: image || undefined,
-        });
-        savedId = created.id;
-      }
-
-      // The listing is saved by now. A link that does not verify must not lose that, so it is
-      // reported on its own and the editor reopens on the saved listing for another try — which,
-      // for a new listing, also stops a retry from creating a second copy.
-      if (mapsUrl.trim()) {
-        try {
-          await verifyListingLocation(savedId, mapsUrl.trim());
-        } catch (err) {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          toast.error(`${t('listingSavedMapsFailed')} ${(err as Error).message}`);
-          router.replace(`/provider/listing-editor?id=${savedId}` as never);
-          return;
-        }
+        await createListing({ ...body, type, latitude: pin.latitude, longitude: pin.longitude });
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/provider/listings');
-    } catch (err) {
+    } catch (e) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      if (err instanceof ApiError && err.isAuth) {
-        // 403 here almost always means the provider's ₹1 registration has not settled, so their
-        // profile is still pending_payment and the server will not let them list anything.
-        setError(t('listingNeedsActiveProvider'));
-      } else {
-        setError((err as Error).message);
-      }
+      setError(e instanceof ApiError && e.isAuth ? t('listingNeedsActiveProvider') : (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -227,36 +193,29 @@ export default function ListingEditor() {
     );
   }
 
+  if (gate) {
+    return (
+      <Screen>
+        <ScreenHeader title={t('addListing')} />
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <GateCard gate={gate} />
+        </ScrollView>
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <ScreenHeader title={editing ? t('editListing') : t('addListing')} />
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1 }}
-      >
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Touch
-            accessibilityRole="button"
-            onPress={onPickPhoto}
-            disabled={uploading || (!editing && !canPublishNewListing)}
-          >
-            <View>
-              <Photo uri={image} label={t('addPhoto')} height={160} radius={radius.card} />
-              <View style={styles.photoOverlay}>
-                <Txt font="bodyBold" size={12} color={colors.cream}>
-                  {uploading ? t('uploadingPhoto') : image ? t('changePhoto') : t('addPhoto')}
-                </Txt>
-              </View>
-            </View>
-          </Touch>
-
           {!editing ? (
             <>
-              <Slab style={{ marginTop: 16 }}>{t('listingType')}</Slab>
+              <Slab style={{ marginTop: 8 }}>{t('listingType')}</Slab>
               <View style={styles.types}>
                 {TYPES.map((option) => (
                   <FilterPill
@@ -270,50 +229,45 @@ export default function ListingEditor() {
             </>
           ) : null}
 
-          <Field label={t('fieldListingTitle')} value={title} onChange={setTitle} />
-          <Field label={t('fieldLocation')} value={location} onChange={setLocation} />
-          <Field label={t('fieldDescription')} value={description} onChange={setDescription} multiline />
-          <Field
-            label={type === 'homestay' ? t('fieldPriceHomestay') : t('fieldPrice')}
+          <FormField
+            label={t('fieldListingTitle')}
+            value={title}
+            placeholder={t(copy.name)}
+            onChange={setTitle}
+            invalid={err('setupMissingName')}
+          />
+          <PlaceField
+            picker={place}
+            label={t('fieldLocation')}
+            placeholder={t(copy.location)}
+            invalid={err('setupMissingLocation') || err('setupMissingPin')}
+          />
+          <FormField
+            label={t(copy.descriptionLabel)}
+            value={description}
+            placeholder={t(copy.description)}
+            onChange={setDescription}
+            multiline
+            invalid={err('setupMissingDescription')}
+          />
+          <FormField
+            label={t(copy.priceLabel)}
             value={price}
-            onChange={setPrice}
+            onChange={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
             keyboard="numeric"
-            trailing="₹"
+            invalid={err('setupMissingPrice')}
           />
 
-          <Slab style={{ marginTop: 16 }}>{t('verifyLocationTitle')}</Slab>
-          {pin ? (
-            <LocationCard
-              latitude={pin.lat}
-              longitude={pin.lng}
-              label={location}
-              verified={pin.verified}
-              style={{ marginTop: 8 }}
-            />
-          ) : (
-            <Txt size={12} color={colors.textFaint} style={{ marginTop: 6 }}>
-              {t('verifyLocationNone')}
-            </Txt>
-          )}
-          <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginVertical: 8 }}>
-            {t('verifyLocationHint')}
-          </Txt>
-          <Card style={styles.field}>
-            <View style={{ flex: 1 }}>
-              <Slab size={10}>{t('verifyLocationField')}</Slab>
-              <TextInput
-                value={mapsUrl}
-                onChangeText={setMapsUrl}
-                accessibilityLabel={t('verifyLocationField')}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                placeholder={t('verifyLocationPlaceholder')}
-                placeholderTextColor={colors.textFaint}
-                style={styles.input}
-              />
-            </View>
-          </Card>
+          <PhotoField
+            label={t(copy.photoLabel)}
+            uri={image}
+            busy={uploading}
+            error={photoError}
+            note={t('listingPhotoNote')}
+            onPress={() => void onPickPhoto()}
+          />
+
+          {editing && !place.pin?.verified ? <MapsLinkVerify onVerify={verifyLink} /> : null}
 
           {error ? (
             <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
@@ -322,43 +276,12 @@ export default function ListingEditor() {
           ) : null}
 
           <View style={{ marginTop: 20 }}>
-            {!editing && !registrationComplete ? (
-              <>
-                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
-                  {t('listingRegistrationGate')}
-                </Txt>
-                <PrimaryButton
-                  label={saving ? t('savingListing') : t('listingRegistrationCta')}
-                  onPress={completeRegistration}
-                  disabled={saving}
-                  haptic="success"
-                />
-              </>
-            ) : !editing && !planLive ? (
-              <>
-                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
-                  {t('listingRenewalGate')}
-                </Txt>
-                <PrimaryButton label={t('renewPlan')} onPress={() => router.push('/profile')} />
-              </>
-            ) : !editing && !verificationComplete ? (
-              <>
-                <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginBottom: 10 }}>
-                  {t('listingVerificationGate')}
-                </Txt>
-                <PrimaryButton
-                  label={t('listingVerificationCta')}
-                  onPress={() => router.push('/provider/kyc')}
-                />
-              </>
-            ) : (
-              <PrimaryButton
-                label={saving ? t('savingListing') : editing ? t('saveListing') : t('publishListing')}
-                onPress={save}
-                disabled={!valid || saving || uploading}
-                haptic="success"
-              />
-            )}
+            <PrimaryButton
+              label={saving ? t('savingListing') : editing ? t('saveListing') : t('publishListing')}
+              onPress={() => void save()}
+              disabled={saving || uploading}
+              haptic="success"
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -366,36 +289,79 @@ export default function ListingEditor() {
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  trailing,
-  keyboard,
-  multiline,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  trailing?: string;
-  keyboard?: 'default' | 'numeric';
-  multiline?: boolean;
-}) {
+const STEPS = ['listingStep1', 'listingStep2', 'listingStep3', 'listingStep4'] as const;
+
+/** The one step a host still has to take, with the button that takes it. */
+function GateCard({ gate }: { gate: HostGate }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { completeProviderRegistration } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pay = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await completeProviderRegistration();
+    } catch (e) {
+      if (!(e instanceof PaymentCancelled)) setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy: Record<HostGate, { title: StringKey; body: StringKey; cta: StringKey; go: () => void }> = {
+    join: { title: 'gateJoinTitle', body: 'gateJoinBody', cta: 'gateJoinCta', go: () => router.push('/provider/join') },
+    setup: { title: 'gateSetupTitle', body: 'gateSetupBody', cta: 'gateSetupCta', go: () => router.push('/provider/setup') },
+    pay: { title: 'gatePayTitle', body: 'listingRegistrationGate', cta: 'listingRegistrationCta', go: () => void pay() },
+    renew: { title: 'gateRenewTitle', body: 'listingRenewalGate', cta: 'renewPlan', go: () => router.push('/profile') },
+    verify: { title: 'gateVerifyTitle', body: 'listingVerificationGate', cta: 'listingVerificationCta', go: () => router.push('/provider/kyc') },
+  };
+  const step = copy[gate];
+  // Which of the four steps the host is on, for the checklist.
+  const current = gate === 'join' || gate === 'setup' ? 0 : gate === 'verify' ? 2 : 1;
+
   return (
-    <Card style={styles.field}>
-      <View style={{ flex: 1 }}>
-        <Slab size={10}>{label}</Slab>
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          accessibilityLabel={label}
-          keyboardType={keyboard ?? 'default'}
-          multiline={multiline}
-          numberOfLines={multiline ? 4 : 1}
-          style={[styles.input, multiline && styles.inputMulti]}
-        />
+    <Card style={styles.gate}>
+      <Txt font="displayBlack" size={20} lineHeight={24}>
+        {t(step.title)}
+      </Txt>
+      <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 8 }}>
+        {t(step.body)}
+      </Txt>
+      <Slab style={{ marginTop: 16 }}>{t('listingStepsTitle')}</Slab>
+      <View style={{ marginTop: 8, gap: 8 }}>
+        {STEPS.map((key, i) => {
+          const done = i < current;
+          const now = i === current;
+          return (
+            <View key={key} style={styles.stepRow}>
+              <View style={[styles.stepDot, done && styles.stepDone, now && styles.stepNow]}>
+                <Txt font="bodyBold" size={11} color={done || now ? colors.cream : colors.textFaint}>
+                  {done ? '✓' : i + 1}
+                </Txt>
+              </View>
+              <Txt
+                font={now ? 'bodyBold' : 'body'}
+                size={13}
+                color={now ? colors.text : done ? colors.textMuted : colors.textFaint}
+                style={done ? { textDecorationLine: 'line-through' } : undefined}
+              >
+                {t(key)}
+              </Txt>
+            </View>
+          );
+        })}
       </View>
-      {trailing ? <Txt size={16}>{trailing}</Txt> : null}
+      {error ? (
+        <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
+          {error}
+        </Txt>
+      ) : null}
+      <View style={{ marginTop: 16 }}>
+        <PrimaryButton label={busy ? t('savingListing') : t(step.cta)} onPress={step.go} disabled={busy} />
+      </View>
     </Card>
   );
 }
@@ -410,30 +376,18 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  photoOverlay: {
-    position: 'absolute',
-    bottom: 10,
-    right: 10,
-    backgroundColor: 'rgba(23,33,27,0.78)',
-    borderRadius: radius.chip,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  field: {
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    flexDirection: 'row',
+  gate: { marginTop: 12, padding: 20 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  input: {
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 14,
-    color: colors.text,
-    marginTop: 3,
-    padding: 0,
-  },
-  inputMulti: { minHeight: 74, textAlignVertical: 'top' },
+  stepDone: { backgroundColor: colors.green, borderColor: colors.green },
+  stepNow: { backgroundColor: colors.ink, borderColor: colors.ink },
 });

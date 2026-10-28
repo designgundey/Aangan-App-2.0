@@ -1,4 +1,4 @@
-import { setupMissing, type SetupInput } from '../setupForm';
+import { listingMissing, setupMissing, type SetupInput } from '../setupForm';
 
 const complete: SetupInput = {
   name: 'Riya Cafe',
@@ -55,5 +55,13 @@ describe('setupMissing', () => {
       'setupMissingPrice',
       'setupMissingUpi',
     ]);
+  });
+});
+
+describe('listingMissing', () => {
+  it('uses the same listing rules as setup, without the payout fields', () => {
+    const { upi: _upi, ...listing } = { ...complete, upi: '' };
+    expect(listingMissing(listing)).toEqual([]);
+    expect(listingMissing({ ...complete, pin: null, price: '0' })).toEqual(['setupMissingPin', 'setupMissingPrice']);
   });
 });

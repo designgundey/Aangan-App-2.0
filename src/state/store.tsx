@@ -105,7 +105,7 @@ export type Mode = 'tourist' | 'provider';
 export type ProviderProfile = {
   /**
    * The backend's provider id. Absent on a profile that only exists on this device (the demo
-   * path). It is what the ₹1 registration payment is referenced against, so the plan cannot be
+   * path). It is what the ₹499 registration payment is referenced against, so the plan cannot be
    * activated server-side without it.
    */
   id?: string;
@@ -119,10 +119,10 @@ export type ProviderProfile = {
   latitude?: number | null;
   longitude?: number | null;
   locationVerified?: boolean;
-  /** Mirrors `status === 'active'` on the server: the ₹1 registration has settled. */
+  /** Mirrors `status === 'active'` on the server: the ₹499 registration has settled. */
   planActive: boolean;
   /**
-   * End of the current paid year (₹1 the first year, ₹499 each year after). Undefined on the
+   * End of the current paid year (₹499 the first year, ₹999 each year after). Undefined on the
    * demo path and before the first payment.
    */
   planExpiresAt?: string | null;
@@ -614,7 +614,7 @@ type StoreValue = {
   syncProvider: () => Promise<void>;
   /** Pulls bookings made against this provider's listings. */
   syncProviderInbox: () => Promise<void>;
-  /** Registers as a provider and settles the ₹1 first year, so the profile goes live. */
+  /** Registers as a provider and settles the ₹499 first year, so the profile goes live. */
   registerProvider: (input: {
     role: ProviderRoleId;
     businessName: string;
@@ -630,9 +630,9 @@ type StoreValue = {
     vehicle?: string;
     vehicleNumber?: string;
   }) => Promise<void>;
-  /** Settles the ₹1 first-year payment for an existing provider profile. */
+  /** Settles the ₹499 first-year payment for an existing provider profile. */
   completeProviderRegistration: () => Promise<void>;
-  /** Pays the ₹499 renewal for the signed-in host's plan year, then re-reads the provider row. */
+  /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
@@ -666,9 +666,12 @@ type StoreValue = {
     location?: string;
     contactPhone?: string;
     upi?: string;
+    /** A pin the host moved. Clears a Google Maps verification on the server. */
+    latitude?: number;
+    longitude?: number;
   }) => Promise<void>;
   /** Verifies the host's pin from a pasted Google Maps link, then re-reads the profile. */
-  verifyLocation: (mapsUrl: string) => Promise<void>;
+  verifyLocation: (mapsUrl: string) => Promise<{ latitude: number; longitude: number }>;
   /** Requests waiting on the provider, newest first. */
   pendingRequests: Booking[];
   unreadCount: number;
@@ -1239,7 +1242,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   /**
-   * Registers a provider against the backend and settles the ₹1 first year.
+   * Registers a provider against the backend and settles the ₹499 first year.
    *
    * Two calls, because a provider row lands as `pending_payment` and only the settled payment
    * flips it to `active` — which is also what exempts them from the pass. Submitting
@@ -1298,7 +1301,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [syncProvider]
   );
 
-  /** Lets a host finish the ₹1 registration from a blocked listing screen. */
+  /** Lets a host finish the ₹499 registration from a blocked listing screen. */
   const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async () => {
     if (!isApiEnabled()) {
       const provider = stateRef.current.provider;
@@ -1341,7 +1344,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹499.
+      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹999.
       // Settled means the expiry moved.
       await waitForSettlement(async () => {
         const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;
@@ -1362,6 +1365,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         location: patch.location,
         contact_phone: patch.contactPhone,
         upi: patch.upi,
+        latitude: patch.latitude,
+        longitude: patch.longitude,
       });
       await syncProvider();
     },
@@ -1373,8 +1378,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!isApiEnabled() || !stateRef.current.signedIn) {
         throw new Error('Sign in before verifying your location.');
       }
-      await apiEndpoints.verifyLocation(mapsUrl);
+      const pin = await apiEndpoints.verifyLocation(mapsUrl);
       await syncProvider();
+      return { latitude: pin.latitude, longitude: pin.longitude };
     },
     [syncProvider]
   );
