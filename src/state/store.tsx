@@ -15,6 +15,8 @@ import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
+import { nightsBetween } from '@/data/search';
+import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type { TripPlan } from '@/lib/tripPlanner';
 import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
@@ -925,7 +927,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         providerFirstName: local?.providerFirstName ?? 'the host',
         // The provider's own price for the stay, for reference. It is not money that moved
         // through the platform — the ₹1 fee is the only thing that did.
-        amount: local?.amount ?? (dto.listing?.price ?? 0) * (local?.nights ?? 1),
+        amount:
+          local?.amount ??
+          bookingAmount(
+            dto.listing_type,
+            dto.listing?.price ?? 0,
+            dto.guests,
+            dto.check_in && dto.check_out ? nightsBetween(dto.check_in, dto.check_out) : (local?.nights ?? 1)
+          ),
         status,
         code: status === 'confirmed' ? bookingRef(dto.id) : local?.code,
         createdAt: Date.parse(dto.created_at) || local?.createdAt || Date.now(),
@@ -1175,7 +1184,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // From the provider's side the counterparty is the guest, so that is who these name.
         providerName: guest,
         providerFirstName: guest.split(' ')[0],
-        amount: price * nights,
+        amount: bookingAmount(dto.listing_type, price, dto.guests, nights),
         status: mapStatus(dto.status),
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,

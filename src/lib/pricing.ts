@@ -15,6 +15,22 @@ export function homestayTotal(rate: number, nights: number, guests: number): num
   return rate * Math.max(1, Math.floor(guests) || 1) * Math.max(1, Math.floor(nights) || 1);
 }
 
+/**
+ * The host's price for a booking as the server describes it (listing type, rate, guests, nights).
+ * A homestay is per person per night; anything else, a driver included, is the flat rate. Used
+ * wherever an amount is rebuilt from the server's copy, so the host's request inbox and a trip
+ * restored after a reinstall show the same figure the guest was shown when they booked.
+ */
+export function bookingAmount(
+  listingType: string | undefined,
+  rate: number,
+  guests: number,
+  nights: number
+): number {
+  if (!Number.isFinite(rate) || rate <= 0) return 0;
+  return listingType === 'homestay' ? homestayTotal(rate, nights, guests) : rate;
+}
+
 /** "2 guests · 3 nights", singular where it is one. */
 export function guestsNightsLabel(
   guests: number,

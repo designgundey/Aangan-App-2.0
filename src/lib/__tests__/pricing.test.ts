@@ -1,4 +1,4 @@
-import { guestsNightsLabel, homestayTotal } from '../pricing';
+import { bookingAmount, guestsNightsLabel, homestayTotal } from '../pricing';
 
 describe('homestayTotal', () => {
   it('is per person per night, as on the website', () => {
@@ -21,6 +21,22 @@ describe('homestayTotal', () => {
     expect(homestayTotal(0, 2, 2)).toBe(0);
     expect(homestayTotal(-5, 2, 2)).toBe(0);
     expect(homestayTotal(NaN, 2, 2)).toBe(0);
+  });
+});
+
+describe('bookingAmount', () => {
+  it('prices a homestay per person per night', () => {
+    expect(bookingAmount('homestay', 1800, 2, 2)).toBe(7200);
+  });
+
+  it('is the flat rate for a driver and for any other type', () => {
+    expect(bookingAmount('driver', 450, 4, 1)).toBe(450);
+    expect(bookingAmount(undefined, 300, 2, 3)).toBe(300);
+  });
+
+  it('is zero without a usable rate', () => {
+    expect(bookingAmount('homestay', 0, 2, 2)).toBe(0);
+    expect(bookingAmount('driver', NaN, 1, 1)).toBe(0);
   });
 });
 

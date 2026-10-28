@@ -519,6 +519,22 @@ export async function hostReceivesBooking(t, ctx) {
   t.ok('and how to reach them', Boolean(row?.customer?.phone));
   t.ok('with the guest’s note', row?.notes?.includes('NJP'));
 
+  // The figure the host sees as earned has to be the figure the guest was shown: a homestay is per
+  // person per night. It used to count one night for one person per booking.
+  if (row?.status === 'confirmed') {
+    const DAY = 86_400_000;
+    const expected = inbox.items
+      .filter((b) => b.status === 'confirmed')
+      .reduce((sum, b) => {
+        const price = Number(inbox.listings.find((l) => l.id === b.listing_id)?.price) || 0;
+        if (b.listing_type !== 'homestay') return sum + price;
+        const nights = Math.max(1, Math.round((Date.parse(b.check_out) - Date.parse(b.check_in)) / DAY) || 1);
+        return sum + price * Math.max(1, b.guests || 1) * nights;
+      }, 0);
+    t.ok('there is something to earn from', expected >= 7200, String(expected));
+    t.eq('the host’s revenue counts guests and nights, as the guest was shown', inbox.stats.revenue, expected);
+  }
+
   const accepted = (
     await call('PATCH', `/api/bookings/${ctx.bookingId}/confirm`, { token: ctx.host.token })
   ).booking;
