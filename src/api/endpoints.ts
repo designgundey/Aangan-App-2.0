@@ -616,7 +616,8 @@ export function removeFavorite(listingId: string) {
 export function listingReviews(listingId: string, signal?: AbortSignal) {
   return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[] }>(
     `/api/reviews/listing/${listingId}`,
-    { signal }
+    // Sent when signed in so the server can leave out reviews by people this reader blocked.
+    { signal, auth: true }
   );
 }
 
@@ -730,4 +731,46 @@ export function unregisterPushToken(token: string) {
 /** Used by the connection banner to tell "server down" from "no results". */
 export function health(signal?: AbortSignal) {
   return api.get<Record<string, unknown>>('/api/health', { signal });
+}
+
+/* ── App version policy ──────────────────────────────────────────────────── */
+
+export type AppVersionPolicy = {
+  min_version: string;
+  latest_version: string;
+  android_url: string;
+  ios_url: string;
+};
+
+/** The oldest app version the server still supports, and where to get a newer one. */
+export function getAppVersionPolicy(signal?: AbortSignal) {
+  return api.get<AppVersionPolicy>('/api/app/version', { signal });
+}
+
+/* ── Reports & blocks ────────────────────────────────────────────────────── */
+
+export type ReportReason = 'spam' | 'fake' | 'offensive' | 'unsafe' | 'other';
+
+/** Flags a listing or a review for the aangan team to look at. Reporting twice is harmless. */
+export function reportContent(input: {
+  target_type: 'listing' | 'review';
+  target_id: string;
+  reason: ReportReason;
+  details?: string;
+}) {
+  return api.post<{ ok: boolean }>('/api/reports', input, { auth: true });
+}
+
+/** The people this account has blocked; their reviews are hidden from it. */
+export async function listBlockedUsers(signal?: AbortSignal): Promise<string[]> {
+  const res = await api.get<{ user_ids: string[] }>('/api/users/me/blocks', { auth: true, signal });
+  return res.user_ids ?? [];
+}
+
+export function blockUser(userId: string) {
+  return api.post<{ ok: boolean }>('/api/users/me/blocks', { user_id: userId }, { auth: true });
+}
+
+export function unblockUser(userId: string) {
+  return api.delete<{ ok: boolean }>(`/api/users/me/blocks/${encodeURIComponent(userId)}`, { auth: true });
 }

@@ -14,13 +14,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, CategorySheet, LoginProvider, SiteHeader, ToastProvider } from '@/components';
+import { BottomNav, CategorySheet, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
 import { I18nProvider } from '@/i18n';
+import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
 import { colors, useLayout } from '@/theme';
 
+initCrashReporting();
 void SplashScreen.preventAutoHideAsync();
 
 /**
@@ -28,11 +30,14 @@ void SplashScreen.preventAutoHideAsync();
  *
  * There was no boundary at all, so a render error took the whole app down — to a red screen in
  * development and to nothing at all in a release build. With no crash reporting either (the
- * backend has Sentry; this does not), such a crash was simply invisible. A boundary is not a
+ * backend has Sentry; the app now reports through it too), such a crash was simply invisible. A boundary is not a
  * substitute for reporting, but it does mean the person holding the phone gets a way out
  * instead of a dead screen.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
   return (
     <View style={boundary.wrap}>
       <Text style={boundary.title}>Something went wrong</Text>
@@ -187,6 +192,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
                 </Stack>
                 <PhoneNav />
+                <UpdateGate />
               </View>
               </LoginProvider>
               </ToastProvider>

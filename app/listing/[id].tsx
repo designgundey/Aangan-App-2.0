@@ -3,7 +3,7 @@ import { Heart } from 'phosphor-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ApiError } from '@/api/client';
+import { ApiError, isApiEnabled } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
 import {
@@ -14,6 +14,7 @@ import {
   Photo,
   PrimaryButton,
   Rating,
+  ReportSheet,
   ReviewSheet,
   Screen,
   ScreenHeader,
@@ -21,6 +22,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import type { ReportTarget } from '@/components';
 import { behaviourFor, hasPremises } from '@/data/listingKind';
 import { inr } from '@/data/search';
 import { useReviews } from '@/data/useReviews';
@@ -60,6 +62,7 @@ export default function ListingDetail() {
 
   const { reviews, summary, reload: reloadReviews } = useReviews(id);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -325,6 +328,25 @@ export default function ListingDetail() {
                     {r.author_name || t('reviewAnonymous')}
                   </Txt>
                   <Rating value={r.rating} />
+                  {isApiEnabled() && r.user_id !== state.user.id ? (
+                    <Touch
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('reportReviewTitle')}: ${r.author_name || t('reviewAnonymous')}`}
+                      hitSlop={10}
+                      onPress={() =>
+                        setReportTarget({
+                          type: 'review',
+                          id: r.id,
+                          authorId: r.user_id,
+                          authorName: r.author_name || t('reviewAnonymous'),
+                        })
+                      }
+                    >
+                      <Txt size={11.5} color={colors.textFaint}>
+                        {t('reportReviewLink')}
+                      </Txt>
+                    </Touch>
+                  ) : null}
                 </View>
                 {r.comment ? (
                   <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 4 }}>
@@ -333,8 +355,26 @@ export default function ListingDetail() {
                 ) : null}
               </Card>
           ))}
+          {isApiEnabled() ? (
+            <Touch
+              accessibilityRole="button"
+              onPress={() => setReportTarget({ type: 'listing', id: item.id })}
+              style={{ marginTop: 14, alignSelf: 'flex-start' }}
+            >
+              <Txt size={12} color={colors.textFaint} style={{ textDecorationLine: 'underline' }}>
+                {t('reportListingLink')}
+              </Txt>
+            </Touch>
+          ) : null}
         </View>
       </ScrollView>
+
+      <ReportSheet
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onBlocked={reloadReviews}
+        onNeedsAccount={() => router.push('/(onboarding)/login')}
+      />
 
       <ReviewSheet
         listingId={item.id}

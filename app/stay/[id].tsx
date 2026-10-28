@@ -7,6 +7,7 @@ import {
   Card,
   Chip,
   LocationCard,
+  ReportSheet,
   ReviewSheet,
   Monogram,
   Photo,
@@ -17,6 +18,7 @@ import {
   Touch,
   Txt,
 } from '@/components';
+import type { ReportTarget } from '@/components';
 import { AMENITIES } from '@/data/content';
 import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
@@ -28,7 +30,7 @@ import {
   toSearchParams,
   queryFromParams,
 } from '@/data/search';
-import { ApiError } from '@/api/client';
+import { ApiError, isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
@@ -47,6 +49,7 @@ export default function StayDetail() {
   const [liked, setLiked] = useOptimisticSaved(saved);
   const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
@@ -220,6 +223,25 @@ export default function StayDetail() {
                 <Txt font="bodyBold" size={12.5} color={colors.green}>
                   ★ {r.rating}
                 </Txt>
+                {isApiEnabled() && r.user_id !== state.user.id ? (
+                  <Touch
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('reportReviewTitle')}: ${r.author_name || t('reviewAnonymous')}`}
+                    hitSlop={10}
+                    onPress={() =>
+                      setReportTarget({
+                        type: 'review',
+                        id: r.id,
+                        authorId: r.user_id,
+                        authorName: r.author_name || t('reviewAnonymous'),
+                      })
+                    }
+                  >
+                    <Txt size={11.5} color={colors.textFaint}>
+                      {t('reportReviewLink')}
+                    </Txt>
+                  </Touch>
+                ) : null}
               </View>
               {r.comment ? (
                 <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 5 }}>
@@ -233,7 +255,25 @@ export default function StayDetail() {
               {t('reviewsMore', { count: summary.count - 3 })}
             </Txt>
           ) : null}
+          {isApiEnabled() ? (
+            <Touch
+              accessibilityRole="button"
+              onPress={() => setReportTarget({ type: 'listing', id: stay.id })}
+              style={{ marginTop: 14, alignSelf: 'flex-start' }}
+            >
+              <Txt size={12} color={colors.textFaint} style={{ textDecorationLine: 'underline' }}>
+                {t('reportListingLink')}
+              </Txt>
+            </Touch>
+          ) : null}
       </View>
+
+      <ReportSheet
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onBlocked={reloadReviews}
+        onNeedsAccount={() => router.push(`/(onboarding)/login?next=${encodeURIComponent(`/stay/${stay.id}`)}` as never)}
+      />
 
       <ReviewSheet
         listingId={stay.id}

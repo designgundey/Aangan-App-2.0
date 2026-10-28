@@ -99,7 +99,9 @@ $envName =
 
 
 
-$cfg = Get-Content 'app.json' -Raw | ConvertFrom-Json
+# -Encoding UTF8: Windows PowerShell 5.1 otherwise reads a BOM-less file as ANSI, so "café" came
+# back as mojibake and WriteAllText saved it that way, one layer worse on every build.
+$cfg = Get-Content 'app.json' -Raw -Encoding UTF8 | ConvertFrom-Json
 
 $versionName = $cfg.expo.version
 
@@ -160,7 +162,7 @@ Write-Host "Server:   $target" -ForegroundColor Cyan
 
 # churn on a number that is derived from the date anyway.
 
-$appJsonBackup = Get-Content 'app.json' -Raw
+$appJsonBackup = Get-Content 'app.json' -Raw -Encoding UTF8
 
 $cfg.expo.android.versionCode = $versionCode
 
@@ -256,7 +258,7 @@ Copy-Item $keyStore (Join-Path $root 'android\app\release.keystore') -Force
 
 $gradle = Join-Path $root 'android\app\build.gradle'
 
-$text = Get-Content $gradle -Raw
+$text = Get-Content $gradle -Raw -Encoding UTF8
 
 if ($text -notmatch 'ONEDARJEELING_STORE_FILE') {
 
