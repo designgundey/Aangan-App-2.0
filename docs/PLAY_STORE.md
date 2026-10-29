@@ -1,5 +1,10 @@
 # Google Play submission — audit and checklist
 
+> **Superseded in part, 2026-10-29.** The app id is now `io.aangan.app`, the backend is
+> `aanganerp.in`, and the data-safety answers below no longer match the app (it now has host
+> location, push tokens, optional crash reports and user posts). Use **`PLAY_RELEASE_1.1.md`** for the
+> current checklist; keep this file for the history and the signing/WhatsApp background.
+
 Audited 2026-08-27 against the repository at `fix/connector-model` and the **live**
 `1darjeeling.in` backend. Everything below marked *verified* was checked by running it, not
 inferred from code.
