@@ -125,9 +125,21 @@ Owner-only steps are marked **(you)**: they need your accounts, keys or credenti
 4. **(you) Reviewer login.** Pick a number, generate a code (`openssl rand -base64 18`), set
    `REVIEW_PHONE` and `REVIEW_OTP` on the VPS, restart the backend, and enter both under App access.
    Seed that account with a booking so the reviewer sees a populated app.
-5. **(you) Android push.** Create a Firebase project for `io.aangan.app`, upload its FCM V1 service
-   account key with `eas credentials`, and put `google-services.json` in the build. Without it,
-   Android phones get no push alerts (in-app notifications still work).
+5. **(you) Android push.** Without this, Android phones get no push alerts (in-app notifications
+   still work). The app side is ready: `app.config.ts` picks up `google-services.json` by itself.
+   1. https://console.firebase.google.com → **Add project** → name it `aangan` (Analytics can be
+      off; the app does not use it).
+   2. In the project → **Add app → Android** → package name **`io.aangan.app`** → Register →
+      **download `google-services.json`**. Skip the SDK steps; Expo does them.
+   3. Copy that file to the root of **`C:\b`** (the build folder) and of the Desktop project. It is
+      gitignored.
+   4. Firebase → Project settings → **Service accounts** → **Generate new private key**. This
+      downloads a JSON key.
+   5. https://expo.dev → project (id `f1a31fb8-…`) → **Credentials → Android → `io.aangan.app`** →
+      **FCM V1 service account key → Upload** the JSON from step 4. (Or `npx eas credentials`.)
+      The backend sends alerts through Expo's push service, which uses this key to reach FCM.
+   6. Build (step 8). On a phone: sign in, allow notifications, then have someone confirm a booking.
+      The alert should arrive with the app closed.
 6. **(you) Optional crash reports.** Create a Sentry project and set `EXPO_PUBLIC_SENTRY_DSN`
    before building. Update the Data safety answer to match.
 7. **Clean the live catalogue** (§4) before screenshots.
@@ -163,8 +175,10 @@ Owner-only steps are marked **(you)**: they need your accounts, keys or credenti
 - [ ] **32 of 36 listings have no map pin.** Hosts can now set one from Edit listing (search a place
       or use their location). Ask the main hosts to do it, or set pins from the admin side.
 - [ ] **Home "Trending" promotions show claims nothing backs:** "25% OFF · Monsoon escapes",
-      "BEST SELLER · Sunrise at Tiger Hill", "NEW · Tea garden tours". They come from the
-      `promotions` table, not the app. Edit or deactivate them so every claim is true.
+      "BEST SELLER · Sunrise at Tiger Hill", "NEW · Tea garden tours". Once backend branch
+      `feat/promotions-admin` is deployed, open **admin → Promotions** and switch them to Hidden
+      or edit the tags (no strip at all is fine). From that release, neither the website nor app
+      1.1.0 shows built-in stand-ins any more; with nothing switched on the strip disappears.
 - [ ] **The host feed is empty.** Ask two or three verified hosts to post before screenshots.
 - [x] The made-up home copy from the August audit ("12 open now", the guided walk with a price and
       "Grab a spot", "SPOTLIGHT · APRIL", "+3 months from referrals") is no longer shown anywhere.

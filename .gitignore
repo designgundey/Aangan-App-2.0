@@ -29,3 +29,6 @@ credentials/
 screen.png
 .expo-go-qr.png
 .expo-qr.txt
+
+# Firebase config for Android push (see app.config.ts)
+google-services.json
