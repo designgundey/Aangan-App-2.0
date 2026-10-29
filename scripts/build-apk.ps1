@@ -89,7 +89,7 @@ $target = if ($ApiUrl) { $ApiUrl } else { (Select-String -Path .env -Pattern 'EX
 
 $envName =
 
-  if ($target -match '1darjeeling\.in')        { 'prod' }
+  if ($target -match 'aanganerp\.in|1darjeeling\.in') { 'prod' }
 
   elseif ($target -match 'duckdns')            { 'staging' }
 
