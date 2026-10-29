@@ -7,12 +7,13 @@ import { isApiEnabled } from '@/api/client';
 import { fetchFeed, type HostPostDTO } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
 
 import { useAgo } from '../feed/PostCard';
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
-import { Card, Touch } from '../ui';
+import { Card, PrimaryButton, SecondaryButton, Touch } from '../ui';
 import { SectionHead } from './Section';
 
 /**
@@ -23,7 +24,10 @@ export function HostFeedStrip() {
   const router = useRouter();
   const { t } = useI18n();
   const when = useAgo();
+  const { state } = useStore();
   const [posts, setPosts] = useState<HostPostDTO[]>([]);
+  // A host gets the shortcut to post; the server still decides whether they may.
+  const isHost = Boolean(state.provider?.id);
 
   // Every time Home comes back into view, so a post written a moment ago is already here.
   useFocusEffect(
@@ -37,7 +41,27 @@ export function HostFeedStrip() {
     }, [])
   );
 
-  if (posts.length === 0) return null;
+  if (!isApiEnabled()) return null;
+
+  if (posts.length === 0) {
+    // Before the first post the section stays, as a way into the feed, so it never looks missing.
+    return (
+      <View style={{ paddingHorizontal: gutter }}>
+        <SectionHead eyebrow={t('feedStripEyebrow')} title={t('feedStripTitle')} seeAll="/feed" />
+        <Card style={styles.empty}>
+          <Txt size={13} lineHeight={19} color={colors.textMuted}>
+            {t('feedStripEmpty')}
+          </Txt>
+          <View style={styles.emptyActions}>
+            {isHost ? (
+              <PrimaryButton label={t('feedCompose')} onPress={() => router.push('/feed-compose' as never)} style={{ flex: 1 }} />
+            ) : null}
+            <SecondaryButton label={t('feedOpen')} onPress={() => router.push('/feed' as never)} style={{ flex: 1 }} />
+          </View>
+        </Card>
+      </View>
+    );
+  }
 
   return (
     <View>
@@ -79,4 +103,6 @@ const styles = StyleSheet.create({
   // One height for every card, photo or not, so the rail reads as a tidy row.
   card: { width: 230, height: 250, overflow: 'hidden', borderRadius: radius.card, padding: 0 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  empty: { marginTop: 10, padding: 16 },
+  emptyActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
 });

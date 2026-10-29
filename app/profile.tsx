@@ -170,6 +170,7 @@ function TravellerSide({ identified }: { identified: boolean }) {
             value: identified ? String(trips) : undefined,
             go: '/trips',
           },
+          { Icon: Newspaper, title: t('rowFeed'), sub: t('rowFeedSub'), go: '/feed' },
           {
             Icon: Gift,
             title: t('rowRefer'),
