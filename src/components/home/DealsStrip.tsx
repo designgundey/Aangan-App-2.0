@@ -59,8 +59,9 @@ type Deal = { key: string; to: string; image: string; tag: string; title: string
 export function DealsStrip() {
   const { t } = useI18n();
 
-  // The server's cards when it has any, so a promotion changes without an app release. The
-  // built-in three above stand in when there is no server, it is unreachable, or none are active.
+  // The cards an admin switched on (GET /api/promotions). With none on, or the server unreachable,
+  // the strip is hidden: a built-in "25% OFF" nobody offers is worse than no strip. The built-in
+  // three above are only for the offline demo, which has no server at all.
   const [remote, setRemote] = useState<Deal[] | null>(null);
   useEffect(() => {
     if (!isApiEnabled()) return;
@@ -68,25 +69,23 @@ export function DealsStrip() {
     listPromotions(controller.signal)
       .then((items) =>
         setRemote(
-          items.length
-            ? items.map((p) => ({
-                key: p.id,
-                to: p.link,
-                image: fixMediaUrl(p.image),
-                tag: p.tag,
-                title: p.title,
-                sub: p.subtitle,
-              }))
-            : null
+          items.map((p) => ({
+            key: p.id,
+            to: p.link,
+            image: fixMediaUrl(p.image),
+            tag: p.tag,
+            title: p.title,
+            sub: p.subtitle,
+          }))
         )
       )
-      .catch(() => {});
+      .catch(() => setRemote([]));
     return () => controller.abort();
   }, []);
 
-  const deals: Deal[] =
-    remote ??
-    DEALS.map((d) => ({
+  const deals: Deal[] = isApiEnabled()
+    ? remote ?? []
+    : DEALS.map((d) => ({
       key: d.key,
       to: d.to,
       image: d.image,
@@ -94,6 +93,8 @@ export function DealsStrip() {
       title: t(d.title),
       sub: t(d.sub),
     }));
+
+  if (deals.length === 0) return null;
 
   return (
     <View>
