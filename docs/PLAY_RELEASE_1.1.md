@@ -104,12 +104,13 @@ account numbers (card details are entered inside Razorpay's own sheet and never 
 
 Owner-only steps are marked **(you)**: they need your accounts, keys or credentials.
 
-1. **(you) Real login codes in production.** The August audit found mock OTP live (any number,
-   code `123456`). Confirm on the VPS that `.env` has `MESSAGING_PROVIDER=interakt` (or
-   `whatsapp`) with real credentials, not `mock`. Phone validation itself is deployed
-   (verified: `/otp/send` rejects `"abc"`).
-2. **(you) Live payments.** Confirm `MOCK_PAYMENTS=false` and live Razorpay keys (`rzp_live_…`).
-   The host plan now charges ₹499 / ₹999 (deployed).
+1. **[x] Real login codes in production.** Done: login codes go through Interakt (WhatsApp).
+   Evidence from the production boot log of 2026-10-28: with `MESSAGING_PROVIDER=mock` the server
+   either refuses to boot or logs "the 123456 universal code is active" on every start, and
+   neither appears. Phone validation is also live (`/otp/send` rejects `"abc"`).
+2. **[x] Live payments.** Done: the same boot log has no "MOCK_PAYMENTS=true … no money will be
+   charged" line. With `MOCK_PAYMENTS=false` the server will not boot without Razorpay keys, and
+   refuses `rzp_test_*` keys in production, so live keys are set. The host plan charges ₹499 / ₹999.
 3. **(you) Booking alerts.** Set `NOTIFY_BOOKINGS=true` once the WhatsApp booking templates are
    approved, and add the `SMTP_*` settings for email (see `.env.1darjeeling-in.example`).
 4. **(you) Reviewer login.** Pick a number, generate a code (`openssl rand -base64 18`), set
