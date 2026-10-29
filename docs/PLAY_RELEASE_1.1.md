@@ -111,8 +111,13 @@ Owner-only steps are marked **(you)**: they need your accounts, keys or credenti
 2. **[x] Live payments.** Done: the same boot log has no "MOCK_PAYMENTS=true … no money will be
    charged" line. With `MOCK_PAYMENTS=false` the server will not boot without Razorpay keys, and
    refuses `rzp_test_*` keys in production, so live keys are set. The host plan charges ₹499 / ₹999.
-3. **(you) Booking alerts.** Set `NOTIFY_BOOKINGS=true` once the WhatsApp booking templates are
-   approved, and add the `SMTP_*` settings for email (see `.env.1darjeeling-in.example`).
+3. **(you) Booking alerts on WhatsApp (Interakt).** Follow "Using Interakt" at the top of
+   `docs/WHATSAPP_TEMPLATES.md` in the backend repo: create the three Utility templates
+   (`aangan_booking_confirmed_guest`, `aangan_booking_confirmed_host`,
+   `aangan_booking_cancelled_guest`), put the names in the VPS `.env`, check each with
+   `npm run notify:test`, then set `NOTIFY_BOOKINGS=true`. Needs backend branch
+   `feat/interakt-booking-alerts` merged for the test command. Email is separate: add the `SMTP_*`
+   settings when you have them.
 4. **(you) Reviewer login.** Pick a number, generate a code (`openssl rand -base64 18`), set
    `REVIEW_PHONE` and `REVIEW_OTP` on the VPS, restart the backend, and enter both under App access.
    Seed that account with a booking so the reviewer sees a populated app.
