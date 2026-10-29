@@ -128,10 +128,15 @@ Owner-only steps are marked **(you)**: they need your accounts, keys or credenti
    $env:ONEDARJEELING_STORE_PASSWORD = "…"
    $env:ONEDARJEELING_KEY_ALIAS = "…"
    $env:ONEDARJEELING_KEY_PASSWORD = "…"
-   subst Q: "$env:USERPROFILE\Desktop\1-Darjeeling-Mobile-App"   # short path: the native build fails on the long Desktop path
-   cd Q:\
+   # Build from the short-path worktree C:\b: the native build fails on the long Desktop path,
+   # and `subst` does not help (codegen sees two different roots). C:\b is a git worktree of this
+   # repo, so bring it up to date first.
+   cd C:\b
+   git checkout --detach main; npm ci
    npm run build:aab -- -ApiUrl https://aanganerp.in
    ```
+   Verified 2026-10-29: a test-key APK of 1.1.0 built from `C:\b` in about 9 minutes (x86_64
+   only), installed on the emulator, and ran against aanganerp.in with no crash.
    The upload key already exists at `%USERPROFILE%\.1darjeeling\upload-key.jks`. **Enrol in Play
    App Signing** when you create the release.
 9. **Closed testing.** A new developer account must run a closed test with the minimum number of
