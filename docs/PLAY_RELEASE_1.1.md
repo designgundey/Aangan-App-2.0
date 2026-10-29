@@ -111,7 +111,11 @@ Owner-only steps are marked **(you)**: they need your accounts, keys or credenti
 2. **[x] Live payments.** Done: the same boot log has no "MOCK_PAYMENTS=true … no money will be
    charged" line. With `MOCK_PAYMENTS=false` the server will not boot without Razorpay keys, and
    refuses `rzp_test_*` keys in production, so live keys are set. The host plan charges ₹499 / ₹999.
-3. **(you) Booking alerts on WhatsApp (Interakt).** Follow "Using Interakt" at the top of
+3. **[x] Booking alerts on WhatsApp (Interakt).** Done 2026-10-29: the three templates
+   `aangan_booking_confirmed_guest`, `aangan_booking_confirmed_host` and
+   `aangan_booking_cancelled_guest` are approved, set in the VPS `.env`, each test-sent with
+   `npm run notify:test` (all accepted by Interakt), and `NOTIFY_BOOKINGS=true` is live.
+   How it was done, for next time: follow "Using Interakt" at the top of
    `docs/WHATSAPP_TEMPLATES.md` in the backend repo: create the three Utility templates
    (`aangan_booking_confirmed_guest`, `aangan_booking_confirmed_host`,
    `aangan_booking_cancelled_guest`), put the names in the VPS `.env`, check each with
