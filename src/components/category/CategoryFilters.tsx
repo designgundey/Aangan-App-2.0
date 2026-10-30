@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   chipRow: { alignItems: 'center', gap: 6, paddingHorizontal: gutter, paddingTop: 12 },
   chipLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 2 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1 },
-  chipOn: { backgroundColor: colors.pine, borderColor: colors.pine },
+  chipOn: { backgroundColor: colors.button, borderColor: colors.button },
   chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
 
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingTop: 12 },

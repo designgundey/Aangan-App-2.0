@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   cta: {
     alignSelf: 'flex-start',
     marginTop: 10,
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,

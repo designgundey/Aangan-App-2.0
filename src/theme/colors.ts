@@ -26,7 +26,12 @@ const INK = '#14201A';
 const INK_SOFT = '#4B5C55';
 const LINE = '#E6E8E3';
 
+/** Button green — every filled button in the app and on the website (set Oct 2026). */
+const BUTTON = '#1F6656';
+
 export const colors = {
+  /** Filled buttons: primary actions everywhere, white label on it. */
+  button: BUTTON,
   /** App canvas — warm off-white (`--bg`) */
   bg: '#FAFAF7',
   /** Canvas behind the phone frames in the handoff (web preview only) */

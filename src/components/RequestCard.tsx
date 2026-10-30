@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginTop: 11 },
   confirm: {
     flex: 1,
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingVertical: 9,
     justifyContent: 'center',

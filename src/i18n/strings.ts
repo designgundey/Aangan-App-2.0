@@ -940,7 +940,7 @@ const en = {
   nightsRooms: '{nights} nights · {rooms} room(s)',
   forNights: 'for {count} nights',
   yourStay: 'YOUR STAY',
-  ctaBookNow: 'Book now',
+  ctaBookNow: 'Reserve',
 
   // ── checkout ─────────────────────────────────────────────────────────────
   reviewTitle: 'Review your booking',

@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: radius.pill,
-    backgroundColor: colors.pine,
+    backgroundColor: colors.button,
   },
   hub: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },

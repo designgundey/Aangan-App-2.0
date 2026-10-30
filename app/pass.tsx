@@ -123,8 +123,6 @@ export default function PassScreen() {
         ) : null}
         <PrimaryButton
           label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passCta')}
-          background={colors.lime}
-          color={colors.limeInk}
           haptic="success"
           disabled={owned || busy}
           onPress={onBuy}

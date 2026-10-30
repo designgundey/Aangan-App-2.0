@@ -11,6 +11,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { ArrowRight } from 'phosphor-react-native';
+
 import { colors, radius, shadow } from '@/theme';
 
 import { Txt, type FontToken } from './Txt';
@@ -66,14 +68,17 @@ export function Touch({
 export function PrimaryButton({
   label,
   onPress,
-  background = colors.green,
+  background = colors.button,
   color = colors.cream,
   style,
   size = 14.5,
   disabled,
   haptic = 'medium',
+  arrow = false,
 }: {
   label: string;
+  /** A trailing arrow after the label, as the website's Reserve button has. */
+  arrow?: boolean;
   onPress?: () => void;
   background?: string;
   color?: string;
@@ -91,9 +96,18 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!disabled }}
       style={[styles.btn, { backgroundColor: background }, disabled && styles.disabled, style]}
     >
-      <Txt font="bodyBold" size={size} color={color} center>
-        {label}
-      </Txt>
+      {arrow ? (
+        <View style={styles.btnRow}>
+          <Txt font="bodyBold" size={size} color={color} center>
+            {label}
+          </Txt>
+          <ArrowRight size={size + 2} color={color} weight="bold" />
+        </View>
+      ) : (
+        <Txt font="bodyBold" size={size} color={color} center>
+          {label}
+        </Txt>
+      )}
     </Touch>
   );
 }
@@ -358,6 +372,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
   },
   pressed: { opacity: 0.72, transform: [{ scale: 0.995 }] },
+  btnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btn: {
     borderRadius: radius.chip,
     paddingVertical: 15,

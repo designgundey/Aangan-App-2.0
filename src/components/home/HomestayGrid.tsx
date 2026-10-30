@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 6,
     borderRadius: radius.pill,
-    backgroundColor: colors.pine,
+    backgroundColor: colors.button,
   },
   heartCta: {
     width: 42,

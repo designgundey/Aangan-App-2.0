@@ -237,7 +237,7 @@ function PassCard() {
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
         <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
-          <Txt font="bodyBold" size={13.5} color={colors.ink}>
+          <Txt font="bodyBold" size={13.5} color={colors.cream}>
             {forLife ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
@@ -375,9 +375,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator color={colors.ink} />
+              <ActivityIndicator color={colors.cream} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.ink}>
+              <Txt font="bodyBold" size={13.5} color={colors.cream}>
                 {t('renewPlan')}
               </Txt>
             )}
@@ -392,9 +392,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator size="small" color={colors.ink} />
+              <ActivityIndicator size="small" color={colors.cream} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.ink}>
+              <Txt font="bodyBold" size={13.5} color={colors.cream}>
                 {t('managePlan')}
               </Txt>
             )}
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   signInBtn: {
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   goldBtn: {
-    backgroundColor: colors.gold,
+    backgroundColor: colors.button,
     borderRadius: radius.pill,
     paddingHorizontal: 20,
     paddingVertical: 11,

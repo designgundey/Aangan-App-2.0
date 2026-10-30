@@ -362,6 +362,7 @@ export default function StayDetail() {
                   <View style={styles.bookCtaRow}>
                     <PrimaryButton
                       label={t('ctaBookNow')}
+                      arrow
                       onPress={goBook}
                       disabled={unpriced}
                       style={{ flex: 1 }}
@@ -457,7 +458,7 @@ export default function StayDetail() {
         </View>
         {/* One save button, on the photo. The bar used to repeat it beside Book now, so the same
             action appeared twice on one screen. */}
-        <PrimaryButton label={t('ctaBookNow')} style={{ flex: 1.2 }} onPress={goBook} disabled={unpriced} />
+        <PrimaryButton label={t('ctaBookNow')} arrow style={{ flex: 1.2 }} onPress={goBook} disabled={unpriced} />
       </View>
     </Screen>
   );

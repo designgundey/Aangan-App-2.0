@@ -123,7 +123,7 @@ export function TopNav({
                 onPress={() => router.push('/pass')}
                 style={styles.passBtn}
               >
-                <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
+                <Txt font="bodyBold" size={12.5} color={colors.cream}>
                   🎟 {t('passPerYear')}
                 </Txt>
               </Touch>
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   linkActive: { backgroundColor: colors.greenTint },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passBtn: {
-    backgroundColor: colors.lime,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,
