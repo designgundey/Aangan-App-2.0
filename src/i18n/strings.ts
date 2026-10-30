@@ -39,6 +39,7 @@ const en = {
   navPostTrip: 'Post trip',
   navMyListings: 'My listings',
   navCategories: 'Categories',
+  navFeed: 'Feed',
   navDiscover: 'Discover',
 
   // Category tiles. Short forms, not the editorial names — the tiles are wide
@@ -940,7 +941,7 @@ const en = {
   nightsRooms: '{nights} nights · {rooms} room(s)',
   forNights: 'for {count} nights',
   yourStay: 'YOUR STAY',
-  ctaBookNow: 'Book now',
+  ctaBookNow: 'Reserve',
 
   // ── checkout ─────────────────────────────────────────────────────────────
   reviewTitle: 'Review your booking',

@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  call: { backgroundColor: colors.green },
+  call: { backgroundColor: colors.button },
   whatsapp: { backgroundColor: '#25D366' },
   directions: {
     backgroundColor: '#E8F0FF',

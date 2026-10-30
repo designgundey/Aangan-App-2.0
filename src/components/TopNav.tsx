@@ -36,6 +36,7 @@ export function SiteHeader() {
       { href: '/bookings', label: t('navBookings') },
       { href: '/listing', label: t('navListing') },
       { href: '/chats', label: t('navChats') },
+      { href: '/feed', label: t('navFeed') },
       // `/account` resolves to the traveller privacy screen when both route groups are present.
       // The shared profile hub is the provider's actual account surface and keeps the mode switch.
       { href: '/profile', label: t('navProfile') },
@@ -53,6 +54,7 @@ export function SiteHeader() {
     { href: '/category/cafe', label: t('navCafes') },
     { href: '/category/event', label: t('navEvents') },
     { href: '/category/biodiversity', label: t('navBiodiversity') },
+    { href: '/feed', label: t('navFeed') },
   ];
   return <TopNav links={links} />;
 }
@@ -123,7 +125,7 @@ export function TopNav({
                 onPress={() => router.push('/pass')}
                 style={styles.passBtn}
               >
-                <Txt font="bodyBold" size={12.5} color={colors.limeInk}>
+                <Txt font="bodyBold" size={12.5} color={colors.cream}>
                   🎟 {t('passPerYear')}
                 </Txt>
               </Touch>
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
   linkActive: { backgroundColor: colors.greenTint },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passBtn: {
-    backgroundColor: colors.lime,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,

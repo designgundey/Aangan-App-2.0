@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   uploadBtnWide: {
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingVertical: 13,
     alignItems: 'center',
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   uploadBtn: {
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.chip,
     paddingHorizontal: 13,
     paddingVertical: 8,

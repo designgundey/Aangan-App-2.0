@@ -196,8 +196,6 @@ export default function ProviderPlan() {
         ) : null}
         <PrimaryButton
           label={busy ? t('planJoining') : t('planCta')}
-          background={colors.lime}
-          color={colors.limeInk}
           haptic="success"
           disabled={busy}
           onPress={join}

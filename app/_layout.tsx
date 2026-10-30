@@ -68,7 +68,7 @@ const boundary = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 26,
     borderRadius: 999,
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
   },
   buttonLabel: { color: colors.cream, fontSize: 14, fontWeight: '700' },
 });
