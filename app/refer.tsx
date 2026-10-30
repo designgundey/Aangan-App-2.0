@@ -35,11 +35,15 @@ export default function ReferScreen() {
   const [copied, setCopied] = useState(false);
 
   const live = isApiEnabled();
+  // An invite code belongs to an account. A guest used to call the protected
+  // endpoint anyway, receive a 401, and see the misleading "not available"
+  // fallback instead of a way to get their own code.
+  const needsAccount = live && !state.signedIn;
   const [remote, setRemote] = useState<{ code: string; joined: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!live) return;
+    if (!live || needsAccount) return;
     let cancelled = false;
     setFailed(false);
     getReferrals()
@@ -57,11 +61,11 @@ export default function ReferScreen() {
     return () => {
       cancelled = true;
     };
-  }, [live, setReferrals]);
+  }, [live, needsAccount, setReferrals]);
 
   // Only ever the server's code. One made up on the phone would be shared, typed in by a friend,
   // and matched to nobody, so while it loads or if it fails there is no code to copy or share.
-  const code = live ? remote?.code ?? '' : '';
+  const code = live && !needsAccount ? remote?.code ?? '' : '';
   const joined = live ? remote?.joined ?? 0 : state.referrals;
   const { tier, next, progress } = tierFor(joined);
   const inviteText = t('referInviteText', { code });
@@ -152,9 +156,23 @@ export default function ReferScreen() {
                 </Touch>
               </>
             ) : (
-              <Txt size={12.5} color={colors.textOnDarkMuted} style={{ flex: 1 }}>
-                {failed ? t('referUnavailable') : t('referLoading')}
-              </Txt>
+              <View style={{ flex: 1, gap: 8 }}>
+                <Txt size={12.5} color={colors.textOnDarkMuted}>
+                  {needsAccount ? t('referNeedsAccount') : failed ? t('referUnavailable') : t('referLoading')}
+                </Txt>
+                {needsAccount ? (
+                  <Touch
+                    accessibilityRole="button"
+                    accessibilityLabel={t('signIn')}
+                    onPress={() => router.push('/(onboarding)/login?next=%2Frefer' as never)}
+                    style={styles.signInBtn}
+                  >
+                    <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                      {t('signIn')}
+                    </Txt>
+                  </Touch>
+                ) : null}
+              </View>
             )}
           </View>
         </View>
@@ -398,6 +416,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    backgroundColor: colors.onDarkFillStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  signInBtn: {
+    alignSelf: 'flex-start',
     backgroundColor: colors.onDarkFillStrong,
     borderRadius: radius.pill,
     paddingHorizontal: 14,

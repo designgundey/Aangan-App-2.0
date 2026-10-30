@@ -529,6 +529,7 @@ const en = {
   cafesListed: 'cafés listed',
   inviteCodeLabel: 'INVITE CODE',
   referLoading: 'Getting your code…',
+  referNeedsAccount: 'Sign in to get your personal invite code.',
   referUnavailable: 'Invite codes are not available yet.',
   inviteCodePlaceholder: 'ANG26-XXXXXX',
 
