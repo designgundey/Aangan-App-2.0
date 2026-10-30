@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
-import { House, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
+import { House, ImagesSquare, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,6 +72,8 @@ export function BottomNav({
   const homeActive = activeFor(['/(tourist)/home', '/home']);
   const tripsActive = activeFor([tripsTarget]);
   const accountActive = activeFor(['/profile', '/account', '/edit-profile']);
+  // The host feed, a tab of its own like an Instagram feed. Anyone can read it, signed in or not.
+  const feedActive = activeFor(['/feed']);
 
   const tint = (active: boolean) => (active ? colors.green : colors.inkSoft);
 
@@ -110,6 +112,16 @@ export function BottomNav({
               <Ticket size={20} weight={tripsActive ? 'bold' : 'regular'} color={tint(tripsActive)} />
             )
           }
+        />
+
+        <Tab
+          label={t('navFeed')}
+          active={feedActive}
+          onPress={tap(() => {
+            setTypeOpen(false);
+            router.navigate('/feed' as never);
+          })}
+          icon={<ImagesSquare size={20} weight={feedActive ? 'bold' : 'regular'} color={tint(feedActive)} />}
         />
 
         <Tab

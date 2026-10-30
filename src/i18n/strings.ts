@@ -39,6 +39,7 @@ const en = {
   navPostTrip: 'Post trip',
   navMyListings: 'My listings',
   navCategories: 'Categories',
+  navFeed: 'Feed',
   navDiscover: 'Discover',
 
   // Category tiles. Short forms, not the editorial names — the tiles are wide
