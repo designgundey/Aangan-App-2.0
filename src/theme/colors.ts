@@ -97,12 +97,13 @@ export const colors = {
   limeGlow: 'rgba(240,185,11,0.30)',
 
   /**
-   * Call-to-action gradient, left to right, and the ink that sits on it. Every primary CTA on
+   * Call-to-action fill and the ink on it. Was a mint gradient; now the button teal, flat, as the
+   * website's buttons are. Every primary CTA on
    * the home screen and the search sheet uses this one pair, so retuning the CTAs is one edit.
    */
-  ctaFrom: '#1F8F6A',
-  ctaTo: '#34D399',
-  ctaInk: '#0D2010',
+  ctaFrom: BUTTON,
+  ctaTo: BUTTON,
+  ctaInk: '#FFFFFF',
 
   /* ---- Web-named aliases. Prefer these in new code. ---- */
   pine: PINE,

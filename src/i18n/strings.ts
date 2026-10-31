@@ -426,7 +426,7 @@ const en = {
   heroTitle1: 'One Darjeeling.',
   heroTitle2: 'Every experience.',
   heroSubtitle:
-    'Homestays, drivers, local tours, tourist guides, cafes, cultural festivals and Himalayan biodiversity, in a single app.',
+    'Homestays, drivers, local tours, tourist guides, cafes, cultural festivals and Himalayan biodiversity - in a single app.',
   heroCtaProvider: 'List your service',
   homeTrending: 'Trending in Darjeeling',
   dealMonsoonTag: '25% OFF',
@@ -477,6 +477,8 @@ const en = {
 
   // ── hero booking widget ─────────────────────────────────────────────────
   widgetSearch: 'Search',
+  heroSearchPlaceholder: 'Search...',
+  heroLogIn: 'Log in',
   widgetSearchShort: 'Where to?',
   widgetAnyDates: 'Any dates',
   widgetGuests: '{count} guests',
