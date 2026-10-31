@@ -8,6 +8,7 @@ import {
 } from '@/data/content';
 
 import type { ListingDTO } from './types';
+import { stayImagesFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 
 /**
@@ -127,6 +128,11 @@ export function listingToStay(dto: ListingDTO): Stay {
     latitude: dto.latitude,
     longitude: dto.longitude,
     locationVerified: Boolean((dto.extras as Record<string, unknown> | undefined)?.location_verified),
+    tags: dto.tags ?? [],
+    images: stayImagesFor(dto).map((u) => fixMediaUrl(u)).filter((u): u is string => !!u),
+    extras: dto.extras ?? {},
+    providerId: dto.provider_id,
+    providerVerified: dto.provider_verified,
   };
 }
 

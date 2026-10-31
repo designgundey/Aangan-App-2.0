@@ -938,6 +938,12 @@ const en = {
 
   // ── rates ────────────────────────────────────────────────────────────────
   amenitiesTitle: 'WHAT THIS PLACE OFFERS',
+  detailAbout: 'ABOUT THIS PLACE',
+  detailStayPhotos: 'EXPLORE THE STAY',
+  detailHost: 'MEET YOUR HOST',
+  detailSpeaks: 'Speaks',
+  detailShare: 'Share',
+  photoOf: 'Photo {n} of {total}',
   nightsRooms: '{nights} nights · {rooms} room(s)',
   forNights: 'for {count} nights',
   yourStay: 'YOUR STAY',
