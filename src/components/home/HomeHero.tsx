@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, gutter } from '@/theme';
+import { colors } from '@/theme';
 
 import { Txt } from '../Txt';
 import { Wordmark } from '../Wordmark';
@@ -114,7 +114,7 @@ export function HomeHero({
             onPress={() => router.push('/feed' as never)}
             style={({ pressed }) => [styles.feedBtn, pressed && { opacity: 0.85 }]}
           >
-            <ImagesSquare size={20} color="#FFFFFF" />
+            <ImagesSquare size={18} color="#FFFFFF" />
           </Pressable>
           {isGuest ? (
             <Pressable
@@ -123,7 +123,7 @@ export function HomeHero({
               onPress={login.open}
               style={({ pressed }) => [styles.loginBtn, pressed && { opacity: 0.85 }]}
             >
-              <Txt font="bodyBold" size={13} color="#FFFFFF">
+              <Txt font="bodyBold" size={12} color="#FFFFFF">
                 {t('heroLogIn')}
               </Txt>
             </Pressable>
@@ -148,12 +148,12 @@ export function HomeHero({
 
       {/* ── Headline, line, search ── */}
       <View style={[styles.body, { paddingTop: insets.top + 60 }]}>
-        <Txt font="displayBlack" size={40} lineHeight={43} color="#FFFFFF" style={styles.title}>
+        <Txt font="displayBlack" size={38.4} lineHeight={41.5} color="#FFFFFF" style={styles.title}>
           {t('heroTitle1')}
           {'\n'}
           {t('heroTitle2')}
         </Txt>
-        <Txt size={16} lineHeight={25} color="rgba(255,255,255,0.9)" style={{ marginTop: 16 }}>
+        <Txt size={16} lineHeight={26} color="rgba(255,255,255,0.9)" style={{ marginTop: 16 }}>
           {t('heroSubtitle')}
         </Txt>
         <View style={{ marginTop: 28 }}>{children ?? <HeroSearch />}</View>
@@ -167,34 +167,36 @@ const styles = StyleSheet.create({
   topBar: {
     position: 'absolute',
     top: 0,
-    right: gutter,
-    left: gutter,
+    // The website's px-4.
+    right: 16,
+    left: 16,
     zIndex: 2,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // The website's header controls: a 36px feed button and a 32px Log in pill.
   feedBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loginBtn: {
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 16,
     backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: colors.button,
     borderWidth: 2,
@@ -203,6 +205,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarImg: { width: '100%', height: '100%' },
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: gutter, paddingBottom: 80 },
+  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 16, paddingBottom: 80 },
   title: { letterSpacing: -1 },
 });

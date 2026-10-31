@@ -194,7 +194,7 @@ export function HeroSearch() {
     <>
       {/* Resting pill, as the website's hero search: pin, SEARCH over "Search...", round button,
           with the website's border light orbiting it. */}
-      <GradientBorder radius={34}>
+      <GradientBorder radius={31} width={1} fill="rgba(0,0,0,0.7)" border="rgba(255,255,255,0.2)">
         <View style={styles.searchWrap}>
           <Pressable
             accessibilityRole="button"
@@ -203,12 +203,12 @@ export function HeroSearch() {
             onPress={openSheet}
             style={styles.searchLeft}
           >
-            <MapPin size={22} color="rgba(255,255,255,0.75)" />
+            <MapPin size={18} color="rgba(255,255,255,0.7)" />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt font="bodyBold" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
+              <Txt font="bodySemi" size={12} color="rgba(255,255,255,0.6)" letterSpacing={0.6}>
                 {t('widgetSearch').toUpperCase()}
               </Txt>
-              <Txt font="bodyBold" size={16} color="#FFFFFF" numberOfLines={1}>
+              <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
                 {summary || t('heroSearchPlaceholder')}
               </Txt>
             </View>
@@ -540,21 +540,22 @@ const styles = StyleSheet.create({
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 20,
-    paddingRight: 6,
-    paddingVertical: 6,
-    minHeight: 65,
+    // The website's pill: 62px tall with its 1px border, pl-4 pr-1.5 py-2.
+    paddingLeft: 15,
+    paddingRight: 5,
+    paddingVertical: 7,
+    minHeight: 60,
   },
   searchLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 8,
   },
   searchBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',
