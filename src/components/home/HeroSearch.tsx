@@ -35,6 +35,7 @@ import { colors, radius } from '@/theme';
 
 import { DateRangePicker } from '../DateRangePicker';
 import { Txt } from '../Txt';
+import { GradientBorder } from './GradientBorder';
 
 /**
  * The site's hero booking widget at phone width
@@ -191,37 +192,40 @@ export function HeroSearch() {
 
   return (
     <>
-      {/* Resting pill, as the website's hero search: pin, SEARCH over "Search...", round button. */}
-      <View style={styles.searchWrap}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('widgetSearch')}
-          accessibilityState={{ expanded: open }}
-          onPress={openSheet}
-          style={styles.searchLeft}
-        >
-          <MapPin size={22} color="rgba(255,255,255,0.75)" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt font="bodyBold" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
-              {t('widgetSearch').toUpperCase()}
-            </Txt>
-            <Txt font="bodyBold" size={16} color="#FFFFFF" numberOfLines={1}>
-              {summary || t('heroSearchPlaceholder')}
-            </Txt>
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('widgetSearch')}
-          onPress={() => {
-            if (summary) submit();
-            else openSheet();
-          }}
-          style={({ pressed }) => [styles.searchBtn, pressed && { opacity: 0.85 }]}
-        >
-          <MagnifyingGlass size={20} color="#FFFFFF" weight="bold" />
-        </Pressable>
-      </View>
+      {/* Resting pill, as the website's hero search: pin, SEARCH over "Search...", round button,
+          with the website's border light orbiting it. */}
+      <GradientBorder radius={34}>
+        <View style={styles.searchWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('widgetSearch')}
+            accessibilityState={{ expanded: open }}
+            onPress={openSheet}
+            style={styles.searchLeft}
+          >
+            <MapPin size={22} color="rgba(255,255,255,0.75)" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt font="bodyBold" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
+                {t('widgetSearch').toUpperCase()}
+              </Txt>
+              <Txt font="bodyBold" size={16} color="#FFFFFF" numberOfLines={1}>
+                {summary || t('heroSearchPlaceholder')}
+              </Txt>
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('widgetSearch')}
+            onPress={() => {
+              if (summary) submit();
+              else openSheet();
+            }}
+            style={({ pressed }) => [styles.searchBtn, pressed && { opacity: 0.85 }]}
+          >
+            <MagnifyingGlass size={20} color="#FFFFFF" weight="bold" />
+          </Pressable>
+        </View>
+      </GradientBorder>
 
       {/* Sheet */}
       <Modal
@@ -539,11 +543,7 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 6,
     paddingVertical: 6,
-    minHeight: 68,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    minHeight: 65,
   },
   searchLeft: {
     flex: 1,
