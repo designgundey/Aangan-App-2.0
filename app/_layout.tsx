@@ -95,8 +95,9 @@ const boundary = StyleSheet.create({
 const OWN_FOOTER_ROUTES = [
   /^\/provider\/(join|setup|plan|kyc|listing-editor)/,
   /^\/book\//,
-  /^\/stay\//,
 ];
+// Listing detail pages (/stay, /listing) keep the bar, as the website does: their price card
+// floats above it (components/listingDetail DetailPage).
 
 function PhoneNav() {
   const { isWide } = useLayout();

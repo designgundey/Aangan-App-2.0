@@ -104,6 +104,16 @@ const TYPE_OFFERS: Record<string, Offer[]> = {
     { Icon: ForkKnife, label: 'Food stalls' },
     { Icon: Camera, label: 'Photo-friendly' },
   ],
+  biodiversity: [
+    { Icon: Binoculars, label: 'Best seen with a guide' },
+    { Icon: Tree, label: 'Protected habitat' },
+    { Icon: PawPrint, label: 'Observe from a distance' },
+  ],
+  spot: [
+    { Icon: Camera, label: 'Photo spot' },
+    { Icon: Mountains, label: 'Panoramic views' },
+    { Icon: Signpost, label: 'Easy to reach by taxi' },
+  ],
 };
 
 export const prettyTag = (tag: string) => tag.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -164,4 +174,41 @@ export function hostFor(item: Source): Host {
 /** The host's own photos (extras.images), in order, without repeats. */
 export function stayImagesFor(item: Source): string[] {
   return [...new Set(strings(item.extras?.images))];
+}
+
+/** A driver's routes, as the website reads them (lib/routeFares.ts normalizeRoutes). */
+export type RouteFare = { route: string; price: number; unit: 'trip' | 'day' };
+
+export function routesFor(item: Source): RouteFare[] {
+  const raw = item.extras?.routes;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): RouteFare[] => {
+    if (typeof entry === 'string') {
+      const route = entry.trim();
+      return route ? [{ route, price: 0, unit: 'trip' }] : [];
+    }
+    if (entry && typeof entry === 'object') {
+      const e = entry as Record<string, unknown>;
+      const route = typeof e.route === 'string' ? e.route.trim() : '';
+      if (!route) return [];
+      const price = Number(e.price);
+      return [{ route, price: Number.isFinite(price) && price > 0 ? price : 0, unit: e.unit === 'day' ? 'day' : 'trip' }];
+    }
+    return [];
+  });
+}
+
+/** Visitor information an admin wrote for a tourist spot (lib/listingContent.ts spotInfoFor). */
+export function spotInfoFor(item: Source) {
+  const e = item.extras ?? {};
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const info = {
+    highlights: strings(e.highlights),
+    timings: text(e.timings),
+    entryFee: text(e.entry_fee),
+    bestTime: text(e.best_time),
+    altitude: text(e.altitude),
+    howToReach: text(e.how_to_reach),
+  };
+  return { ...info, has: !!(info.timings || info.entryFee || info.bestTime || info.altitude || info.howToReach) };
 }

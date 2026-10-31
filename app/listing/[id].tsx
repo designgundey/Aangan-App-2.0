@@ -1,56 +1,67 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Heart } from 'phosphor-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 
-import { ApiError, isApiEnabled } from '@/api/client';
+import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import {
-  Card,
-  Chip,
-  ContactActions,
-  LocationCard,
-  Photo,
-  PrimaryButton,
-  Rating,
-  ReportSheet,
-  ReviewSheet,
-  Screen,
-  ScreenHeader,
-  Slab,
-  Touch,
-  Txt,
-} from '@/components';
+import { PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
-import { behaviourFor, hasPremises } from '@/data/listingKind';
+import {
+  AboutSection,
+  ActionCard,
+  BestTimeSection,
+  ContactSection,
+  DetailBody,
+  DetailHero,
+  DetailPage,
+  DetailSection,
+  DriverSection,
+  HighlightsSection,
+  LocationSection,
+  OffersSection,
+  PhotosSection,
+  ReviewsSection,
+  RoutesSection,
+  SectionHead,
+  StickyDirections,
+  StickyPriceCard,
+  VisitInfoSection,
+} from '@/components/listingDetail';
+import { behaviourFor } from '@/data/listingKind';
 import { inr } from '@/data/search';
 import { useReviews } from '@/data/useReviews';
 import { useI18n } from '@/i18n';
-import { formatVehicleNumber } from '@/lib/vehicle';
+import type { StringKey } from '@/i18n';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
+import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
+import { WEB_BASE } from '@/lib/legal';
+import { offersFor, routesFor, spotInfoFor, stayImagesFor } from '@/lib/listingMeta';
+import { fixMediaUrl } from '@/lib/mediaUrl';
+import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius, readingMax } from '@/theme';
+import { colors } from '@/theme';
+
+const CATEGORY: Record<string, StringKey> = {
+  homestay: 'categoryHomestays',
+  driver: 'categoryDriver',
+  shop: 'categoryShop',
+  cafe: 'categoryCafe',
+  event: 'categoryEvent',
+  spot: 'categorySpot',
+  biodiversity: 'categoryBiodiversity',
+};
 
 /**
- * One detail screen for every kind of listing.
+ * One detail screen for every kind of listing except homestays, laid out exactly as the website's
+ * /listing/:id (frontend/src/pages/ListingDetail.tsx): which sections a type gets, and in what
+ * order, follows that page line for line.
  *
- * Six of the seven types had nowhere to go at all: a café, a shop, an event, a tourist spot and a
- * species were cards in a list and nothing more, and `app/eat.tsx` contained no navigation
- * whatsoever. The website has always had a single `/listing/:id` serving all of them, with the
- * call to action switching by type — which is also why the app ended up inventing a
- * seat-reservation flow for jeeps: every card said "Book".
- *
- * What each type can do lives in `data/listingKind.ts`, mirroring the website's `cta.ts`.
- *
- * Homestays keep their own screen. `/stay/[id]` carries the search — dates, guests, rooms — that
- * the booking flow needs, and a homestay reached from a search result should not lose it. This
- * screen sends them there rather than growing a second, date-blind booking path.
+ * Homestays keep `/stay/[id]`, which carries the search's dates and guests into booking; it is
+ * built from the same sections.
  */
 export default function ListingDetail() {
-  const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -68,7 +79,6 @@ export default function ListingDetail() {
     if (!id) return;
     const controller = new AbortController();
     let cancelled = false;
-
     setLoading(true);
     setError(null);
     getListing(id, controller.signal)
@@ -78,7 +88,6 @@ export default function ListingDetail() {
         setError(err instanceof ApiError && err.status === 404 ? t('listingGone') : err.message);
       })
       .finally(() => !cancelled && setLoading(false));
-
     return () => {
       cancelled = true;
       controller.abort();
@@ -108,7 +117,7 @@ export default function ListingDetail() {
       <Screen>
         <ScreenHeader />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.green} />
+          <ActivityIndicator color={colors.pine} />
         </View>
       </Screen>
     );
@@ -127,247 +136,164 @@ export default function ListingDetail() {
     );
   }
 
-  const behaviour = behaviourFor(item.type);
-  const area = item.location?.split(',')[0]?.trim() || item.location;
-  const eventDate = eventDateOf(item);
+  const type = item.type;
+  const behaviour = behaviourFor(type);
+  const bookable = behaviour.kind === 'book';
+  const contactable = behaviour.kind === 'contact';
+  const isSpot = type === 'spot';
+  const isDriver = type === 'driver';
   const extras = (item.extras ?? {}) as Record<string, unknown>;
-  const vehicleName = typeof extras.vehicle === 'string' ? extras.vehicle : '';
-  const plate = typeof extras.vehicle_number === 'string' ? formatVehicleNumber(extras.vehicle_number) : '';
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 
-  const place = {
-    latitude: item.latitude,
-    longitude: item.longitude,
-    label: `${item.title}, ${item.location}`,
-  };
+  const cover = fixMediaUrl(item.image) || undefined;
+  const images = stayImagesFor(item).map((u) => fixMediaUrl(u)).filter((u): u is string => !!u);
+  const photos = [...new Set([cover, ...images].filter((u): u is string => !!u))];
+  const offers = offersFor(item);
+  const spot = spotInfoFor(item);
+  const routes = routesFor(item);
+  const eventDate = eventDateOf(item);
+  const bestTime = text(extras.best_time);
+  const spotted = Array.isArray(extras.spotted) ? extras.spotted.filter((s): s is string => typeof s === 'string') : [];
+  const hasPin = typeof item.latitude === 'number' && typeof item.longitude === 'number';
+
+  // "Tenzing - Local Taxi Driver": the headings want the person, not the role.
+  const driverName = (item.title || '').split(/\s+[-–]\s+/)[0].trim();
+  const unit = type === 'driver' ? t('perDay') : ` ${t('detailOnwards')}`;
+  const price = item.price > 0 ? { amount: inr(item.price), unit } : undefined;
+  const driverChips = [
+    text(extras.car_model) || text(extras.vehicle),
+    text(extras.vehicle_type),
+    text(extras.vehicle_number) ? formatVehicleNumber(text(extras.vehicle_number)) : '',
+  ].filter(Boolean);
+
+  const labels = { unavailable: t('contactUnavailable'), failed: t('contactFailed') };
+  const place = { latitude: item.latitude, longitude: item.longitude, label: `${item.title}, ${item.location}` };
+  const directions = () => void openDirections(place, labels);
+  const goBook = () => router.push(`/book/${item.id}` as never);
+  const share = () =>
+    void Share.share({ title: item.title, message: `${item.title}\n${WEB_BASE}/listing/${encodeURIComponent(item.id)}` });
+
+  const contactTitle =
+    type === 'shop' ? t('ctaVisitShop') : type === 'cafe' ? t('ctaVisitCafe') : t('ctaJoinEvent');
+
+  const sticky = bookable ? (
+    <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook} />
+  ) : price ? (
+    <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
+  ) : (
+    <StickyDirections onPress={directions} />
+  );
 
   return (
-    <Screen>
-      <ScreenHeader
-        title={item.title}
-        right={
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
-            onPress={() => void onSave()}
-            style={styles.heart}
-          >
-            <Heart size={23} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
-          </Touch>
-        }
-      />
+    <Screen edges="none">
+      <DetailPage sticky={sticky}>
+        <DetailHero
+          photos={photos}
+          title={item.title}
+          category={t(CATEGORY[type] ?? 'categorySpot')}
+          location={item.location}
+          price={price}
+          verified={item.provider_verified}
+          liked={liked}
+          onToggleSave={() => void onSave()}
+          onShare={share}
+          fallbackRoute={`/category/${type}`}
+        />
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Photo uri={item.image} label={item.title} height={220} radius={radius.card} />
-
-        <View style={styles.head}>
-          <Txt font="displayBlack" size={23} lineHeight={27} style={{ letterSpacing: -0.4 }}>
-            {item.title}
-          </Txt>
-          <View style={styles.metaRow}>
-            <Txt size={12.5} color={colors.textMuted} style={{ flex: 1 }}>
-              {[area, item.provider_verified ? t('verified') : null].filter(Boolean).join(' · ')}
-            </Txt>
-            {summary && summary.count > 0 ? (
-              <Rating value={summary.average} newLabel={t('ratingNew')} />
-            ) : null}
-          </View>
-        </View>
-
-        {item.tags?.length ? (
-          <View style={styles.chipRow}>
-            {item.tags.slice(0, 6).map((c) => (
-              <Chip key={c} label={c} />
-            ))}
-          </View>
-        ) : null}
-
-        {item.description ? (
-          <Txt size={13.5} lineHeight={21} color={colors.textBody} style={{ marginTop: 14 }}>
-            {item.description}
-          </Txt>
-        ) : null}
-
-        {/* Only where a price means something. A tourist spot has none, and inventing one is
-            exactly the habit this app is being cured of. */}
-        {behaviour.unitKey && item.price > 0 ? (
-          <Card style={styles.priceCard}>
-            <View style={{ flex: 1 }}>
-              <Slab size={9.5}>{t('paidToHostLabel')}</Slab>
-              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
-                {t('paidToHostNoteGeneric')}
-              </Txt>
-            </View>
-            <Txt font="displayBlack" size={19}>
-              {inr(item.price)}
-              <Txt size={11} color={colors.textFaint}>
-                {t(behaviour.unitKey)}
-              </Txt>
-            </Txt>
-          </Card>
-        ) : null}
-
-        {/* What a driver drives and its plate, as the host gave them at signup. The plate photo in
-            their verification is what backs the number up. */}
-        {item.type === 'driver' && (vehicleName || plate) ? (
-          <Card style={styles.whenCard}>
-            {vehicleName ? (
-              <>
-                <Slab size={9.5}>{t('vehicleLabel')}</Slab>
-                <Txt font="bodyBold" size={14} style={{ marginTop: 4 }}>
-                  {vehicleName}
-                </Txt>
-              </>
-            ) : null}
-            {plate ? (
-              <>
-                <Slab size={9.5} style={{ marginTop: vehicleName ? 12 : 0 }}>
-                  {t('vehicleNumberLabel')}
-                </Slab>
-                <Txt font="bodyBold" size={14} style={{ marginTop: 4, letterSpacing: 1 }}>
-                  {plate}
-                </Txt>
-              </>
-            ) : null}
-          </Card>
-        ) : null}
-
-        {eventDate ? (
-          <Card style={styles.whenCard}>
-            <Slab size={9.5}>{t('whenLabel')}</Slab>
-            <Txt font="bodyBold" size={14} style={{ marginTop: 4 }}>
-              {eventDate.toLocaleDateString('en-IN', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
-            </Txt>
-          </Card>
-        ) : null}
-
-        {/* A heading over a card that draws nothing is an orphan, so both need a pin. */}
-        {hasPremises(item.type) &&
-        typeof item.latitude === 'number' &&
-        typeof item.longitude === 'number' ? (
-          <View style={{ marginTop: 20 }}>
-            <Slab style={{ marginBottom: 9 }}>{t('locationTitle')}</Slab>
-            <LocationCard
-              latitude={item.latitude}
-              longitude={item.longitude}
-              label={place.label}
-              verified={Boolean((item.extras as Record<string, unknown> | undefined)?.location_verified)}
-            />
-          </View>
-        ) : null}
-
-        {/* The introduction. A driver has no premises to walk to, so directions are dropped for
-            them rather than sending a traveller to a railway station car park. */}
-        <View style={{ marginTop: 20 }}>
-          <Slab style={{ marginBottom: 4 }}>{t(behaviour.contactTitleKey)}</Slab>
-          <Txt size={12} lineHeight={18} color={colors.textFaint} style={{ marginBottom: 12 }}>
-            {t(behaviour.contactNoteKey)}
-          </Txt>
-          <ContactActions
-            phone={item.provider_phone}
-            locked={item.provider_phone_locked === true}
-            subject={item.title}
-            place={place}
-            showDirections={hasPremises(item.type)}
+        <DetailBody>
+          <AboutSection
+            label={isDriver ? t('detailAboutDriver') : t('detailAbout')}
+            title={item.title}
+            about={item.description}
+            tags={item.tags ?? []}
           />
-        </View>
 
-        {item.type === 'homestay' ? (
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel={t('planAroundStay')}
-            onPress={() => router.push(`/plan?stay=${item.id}` as never)}
-            style={styles.calendarBtn}
-          >
-            <Txt font="bodyBold" size={13.5} color={colors.text} center>
-              🗺 {t('planAroundStay')}
-            </Txt>
-          </Touch>
-        ) : null}
+          {/* A curated spot leads with why it's worth the trip, before the photos. */}
+          {isSpot && spot.highlights.length > 0 ? <HighlightsSection highlights={spot.highlights} /> : null}
 
-        {eventDate ? (
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel={t('addToCalendar')}
-            onPress={() => void addToCalendar(item, t('contactFailed'))}
-            style={styles.calendarBtn}
-          >
-            <Txt font="bodyBold" size={13.5} color={colors.text} center>
-              {t('addToCalendar')}
-            </Txt>
-          </Touch>
-        ) : null}
+          {/* Drivers get their portrait and routes instead of a place gallery. */}
+          {!isDriver && images.length > 0 ? <PhotosSection images={images} /> : null}
 
-        <View style={{ marginTop: 24 }}>
-          <View style={styles.reviewHead}>
-            <Slab style={{ flex: 1 }}>{t('reviewsHeading')}</Slab>
-            <Touch
-              accessibilityRole="button"
-              accessibilityLabel={t('writeReview')}
-              onPress={() => setReviewOpen(true)}
-            >
-              <Txt font="bodyBold" size={12.5} color={colors.green}>
-                {t('writeReview')}
-              </Txt>
-            </Touch>
-          </View>
-
-          {reviews.length === 0 ? (
-            <Txt size={12.5} color={colors.textFaint} style={{ marginTop: 8 }}>
-              {t('beFirstToReview')}
-            </Txt>
+          {isSpot && spot.has ? (
+            <VisitInfoSection
+              facts={{ timings: spot.timings, entryFee: spot.entryFee, bestTime: spot.bestTime, altitude: spot.altitude }}
+              howToReach={spot.howToReach}
+            />
           ) : null}
 
-            {reviews.slice(0, 3).map((r) => (
-              <Card key={r.id} style={styles.review}>
-                <View style={styles.reviewTop}>
-                  <Txt font="bodyBold" size={12.5} style={{ flex: 1 }}>
-                    {r.author_name || t('reviewAnonymous')}
-                  </Txt>
-                  <Rating value={r.rating} />
-                  {isApiEnabled() && r.user_id !== state.user.id ? (
-                    <Touch
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('reportReviewTitle')}: ${r.author_name || t('reviewAnonymous')}`}
-                      hitSlop={10}
-                      onPress={() =>
-                        setReportTarget({
-                          type: 'review',
-                          id: r.id,
-                          authorId: r.user_id,
-                          authorName: r.author_name || t('reviewAnonymous'),
-                        })
-                      }
-                    >
-                      <Txt size={11.5} color={colors.textFaint}>
-                        {t('reportReviewLink')}
-                      </Txt>
-                    </Touch>
-                  ) : null}
-                </View>
-                {r.comment ? (
-                  <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 4 }}>
-                    {r.comment}
-                  </Txt>
-                ) : null}
-              </Card>
-          ))}
-          {isApiEnabled() ? (
-            <Touch
-              accessibilityRole="button"
-              onPress={() => setReportTarget({ type: 'listing', id: item.id })}
-              style={{ marginTop: 14, alignSelf: 'flex-start' }}
-            >
-              <Txt size={12} color={colors.textFaint} style={{ textDecorationLine: 'underline' }}>
-                {t('reportListingLink')}
-              </Txt>
-            </Touch>
+          {type !== 'biodiversity' && !(isSpot && spot.highlights.length > 0) && offers.length > 0 ? (
+            <OffersSection
+              offers={offers}
+              title={isDriver && driverName ? t('detailOffersBy', { name: driverName }) : t('detailOffersTitle')}
+            />
           ) : null}
-        </View>
-      </ScrollView>
+
+          {isDriver ? (
+            <DriverSection
+              name={item.title}
+              photo={cover}
+              verified={item.provider_verified}
+              about={item.description}
+              chips={driverChips}
+            />
+          ) : null}
+
+          {type === 'event' && bestTime ? <BestTimeSection bestTime={bestTime} /> : null}
+
+          {isDriver && routes.length > 0 ? <RoutesSection routes={routes} /> : null}
+
+          {!isDriver && hasPin ? (
+            <LocationSection
+              latitude={item.latitude as number}
+              longitude={item.longitude as number}
+              label={place.label}
+              verified={Boolean(extras.location_verified)}
+              spotted={type === 'biodiversity' ? spotted : undefined}
+            />
+          ) : null}
+
+          {/* Drivers are booked from the request screen, which takes the date and pickup. */}
+          {bookable ? (
+            <DetailSection tone="white">
+              <SectionHead
+                label={t('detailReserveLabel')}
+                title={price ? `${price.amount}${price.unit}` : t(behaviour.ctaKey)}
+              />
+              <ActionCard>
+                <Txt size={14} lineHeight={21} color={colors.inkSoft}>
+                  {t('detailDriverReserveNote')}
+                </Txt>
+                <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
+              </ActionCard>
+            </DetailSection>
+          ) : null}
+
+          {contactable ? (
+            <ContactSection
+              title={contactTitle}
+              note={type === 'event' ? t('detailEventNote') : t('detailPlaceNote')}
+              canCall={canContact(item.provider_phone) && item.provider_phone_locked !== true}
+              callLabel={type === 'event' ? t('detailCallOrganizer') : t('detailCallNow')}
+              onCall={() => void callProvider(item.provider_phone, labels)}
+              onWhatsApp={() =>
+                void whatsappProvider(item.provider_phone, t('waMessageEnquiry', { title: item.title }), labels)
+              }
+              onCalendar={eventDate ? () => void addToCalendar(item, t('contactFailed')) : undefined}
+              onDirections={directions}
+            />
+          ) : null}
+
+          <ReviewsSection
+            reviews={reviews}
+            count={summary?.count ?? item.review_count ?? 0}
+            average={summary?.count ? summary.average : item.rating || 0}
+            myUserId={state.user.id}
+            onWrite={() => setReviewOpen(true)}
+            onReportReview={(r, name) => setReportTarget({ type: 'review', id: r.id, authorId: r.user_id, authorName: name })}
+            onReportListing={() => setReportTarget({ type: 'listing', id: item.id })}
+          />
+        </DetailBody>
+      </DetailPage>
 
       <ReportSheet
         target={reportTarget}
@@ -375,7 +301,6 @@ export default function ListingDetail() {
         onBlocked={reloadReviews}
         onNeedsAccount={() => router.push('/(onboarding)/login')}
       />
-
       <ReviewSheet
         listingId={item.id}
         listingTitle={item.title}
@@ -385,62 +310,10 @@ export default function ListingDetail() {
         onNeedsPass={() => router.push('/pass')}
         onNeedsAccount={() => router.push('/(onboarding)/login')}
       />
-
-      {/* A bookable listing gets a bar; the rest are already served by the actions above, and a
-          second button that only scrolls somewhere is noise. */}
-      {behaviour.kind === 'book' ? (
-        <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
-          <PrimaryButton
-            label={t(behaviour.ctaKey)}
-            onPress={() => router.push(`/book/${item.id}` as never)}
-            haptic="medium"
-          />
-        </View>
-      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  body: { paddingHorizontal: 20, paddingBottom: 34, width: '100%', maxWidth: readingMax, alignSelf: 'center' },
-  head: { marginTop: 16 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12 },
-  priceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 18,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
-  },
-  whenCard: { marginTop: 12, paddingHorizontal: 15, paddingVertical: 13 },
-  calendarBtn: {
-    marginTop: 9,
-    minHeight: 48,
-    borderRadius: radius.chip,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  reviewHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  review: { paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
-  reviewTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heart: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 28,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
 });
