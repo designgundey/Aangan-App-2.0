@@ -13,7 +13,7 @@ import {
 
 import { ArrowRight } from 'phosphor-react-native';
 
-import { colors, radius, shadow } from '@/theme';
+import { button as buttonSize, colors, radius, shadow } from '@/theme';
 
 import { Txt, type FontToken } from './Txt';
 
@@ -71,7 +71,7 @@ export function PrimaryButton({
   background = colors.button,
   color = colors.cream,
   style,
-  size = 14.5,
+  size = buttonSize.main.font,
   disabled,
   haptic = 'medium',
   arrow = false,
@@ -117,7 +117,7 @@ export function SecondaryButton({
   onPress,
   color = '#3C443E',
   style,
-  size = 13,
+  size = buttonSize.main.font,
   disabled,
 }: {
   label: string;
@@ -135,7 +135,7 @@ export function SecondaryButton({
       accessibilityState={{ disabled: !!disabled }}
       style={[styles.btn2, disabled && styles.disabled, style]}
     >
-      <Txt font="bodySemi" size={size} color={color} center>
+      <Txt font="bodyBold" size={size} color={color} center>
         {label}
       </Txt>
     </Touch>
@@ -375,7 +375,8 @@ const styles = StyleSheet.create({
   btnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btn: {
     borderRadius: radius.chip,
-    paddingVertical: 15,
+    minHeight: buttonSize.main.height,
+    paddingHorizontal: buttonSize.main.padX,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -384,7 +385,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
-    paddingVertical: 12,
+    minHeight: buttonSize.main.height,
+    paddingHorizontal: buttonSize.main.padX,
     alignItems: 'center',
     justifyContent: 'center',
   },

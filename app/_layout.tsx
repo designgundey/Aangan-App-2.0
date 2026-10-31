@@ -20,7 +20,7 @@ import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
-import { colors, useLayout } from '@/theme';
+import { button as buttonSize, colors, useLayout } from '@/theme';
 
 initCrashReporting();
 void SplashScreen.preventAutoHideAsync();
@@ -64,13 +64,13 @@ const boundary = StyleSheet.create({
   body: { fontSize: 13, lineHeight: 19, color: colors.textMuted, textAlign: 'center' },
   button: {
     marginTop: 10,
-    minHeight: 48,
+    minHeight: buttonSize.main.height,
     justifyContent: 'center',
     paddingHorizontal: 26,
     borderRadius: 999,
     backgroundColor: colors.button,
   },
-  buttonLabel: { color: colors.cream, fontSize: 14, fontWeight: '700' },
+  buttonLabel: { color: colors.cream, fontSize: buttonSize.main.font, fontWeight: '700' },
 });
 
 /**

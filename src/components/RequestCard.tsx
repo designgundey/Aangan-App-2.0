@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { Card, SecondaryButton, Touch } from './ui';
@@ -67,17 +67,17 @@ export function RequestCard({ booking }: { booking: Booking }) {
           style={styles.confirm}
         >
           {action === 'confirm' ? <ActivityIndicator size="small" color={colors.cream} /> : (
-            <Txt font="bodyBold" size={12} color={colors.cream} center>
+            <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream} center>
               {t('confirm')} ✓
             </Txt>
           )}
         </Touch>
         <SecondaryButton
           label={action === 'decline' ? '…' : t('decline')}
-          size={12}
+          size={buttonSize.small.font}
           disabled={action !== null}
           onPress={() => void act('decline')}
-          style={{ width: 86, paddingVertical: 9 }}
+          style={{ width: 86, minHeight: buttonSize.small.height, paddingHorizontal: 8 }}
         />
       </View>
       {error ? (
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.button,
     borderRadius: radius.chip,
-    paddingVertical: 9,
+    minHeight: buttonSize.small.height,
     justifyContent: 'center',
   },
 });

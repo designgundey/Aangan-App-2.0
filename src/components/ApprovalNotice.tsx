@@ -7,7 +7,7 @@ import { providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { ProgressBar, Touch } from './ui';
@@ -111,7 +111,7 @@ export function ApprovalNotice() {
         onPress={() => router.push('/provider/kyc')}
         style={styles.cta}
       >
-        <Txt font="bodyBold" size={12} color={colors.cream}>
+        <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
           {t('approvalPendingCta')}
         </Txt>
       </Touch>
@@ -159,8 +159,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     backgroundColor: colors.button,
     borderRadius: radius.chip,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    minHeight: buttonSize.small.height,
+    paddingHorizontal: buttonSize.small.padX,
+    justifyContent: 'center',
   },
   supportCta: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 6, paddingVertical: 4 },
 });

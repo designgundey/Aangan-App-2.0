@@ -15,7 +15,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useRouteEstimate } from '@/data/useRouteEstimate';
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 import { Sheet } from '../Sheet';
 import { Txt } from '../Txt';
@@ -196,7 +196,7 @@ export function RouteFareCard() {
         }
         style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
       >
-        <Txt font="displayBlack" size={14} color="#FFFFFF">
+        <Txt font="bodyBold" size={buttonSize.main.font} color="#FFFFFF">
           {fare > 0
             ? t('estimatorCtaFare', { fare: fare.toLocaleString('en-IN') })
             : t('estimatorCta')}
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
+    minHeight: buttonSize.main.height,
     borderRadius: radius.pill,
     backgroundColor: colors.button,
   },
