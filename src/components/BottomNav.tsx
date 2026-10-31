@@ -75,7 +75,7 @@ export function BottomNav({
   // The host feed, a tab of its own like an Instagram feed. Anyone can read it, signed in or not.
   const feedActive = activeFor(['/feed']);
 
-  const tint = (active: boolean) => (active ? colors.green : colors.inkSoft);
+  const tint = (active: boolean) => (active ? ACTIVE : colors.inkSoft);
 
   const tap = (fn: () => void) => () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -83,14 +83,13 @@ export function BottomNav({
   };
 
   const Container = Platform.OS === 'web' ? View : BlurView;
-  const containerProps = Platform.OS === 'web' ? {} : ({ intensity: 24, tint: 'light' } as const);
+  const containerProps = Platform.OS === 'web' ? {} : ({ intensity: 40, tint: 'light' } as const);
 
+  // A floating frosted pill, as Instagram's iOS bar: it sits above the home indicator with the
+  // page showing round it, and the active tab gets its own tinted pill.
   return (
-    <>
-      <Container
-        {...(containerProps as object)}
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}
-      >
+    <View style={[styles.float, { marginBottom: Math.max(insets.bottom, 10) }]}>
+      <Container {...(containerProps as object)} style={styles.bar}>
         <Tab
           label={t('navHome')}
           active={homeActive}
@@ -140,7 +139,7 @@ export function BottomNav({
           icon={<User size={20} weight={accountActive ? 'bold' : 'regular'} color={tint(accountActive)} />}
         />
       </Container>
-    </>
+    </View>
   );
 }
 
@@ -167,39 +166,50 @@ function Tab({
       onPress={onPress}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
-      {icon}
-      <Txt
-        font={active ? 'displayBlack' : 'bodyBold'}
-        size={10}
-        color={active ? colors.green : colors.inkSoft}
-        center
-        numberOfLines={1}
-      >
-        {label}
-      </Txt>
+      <View style={[styles.itemPill, active && styles.itemPillOn]}>
+        {icon}
+        <Txt
+          font={active ? 'displayBlack' : 'bodyBold'}
+          size={10}
+          color={active ? ACTIVE : colors.inkSoft}
+          center
+          numberOfLines={1}
+        >
+          {label}
+        </Txt>
+      </View>
     </Pressable>
   );
 }
 
+/** The active tab: the button teal, on a pill of the same teal at 12%. */
+const ACTIVE = colors.button;
+
 const styles = StyleSheet.create({
+  // Holds the shadow; the bar inside clips the blur to the pill.
+  float: {
+    marginHorizontal: 12,
+    borderRadius: 32,
+    shadowColor: '#14201A',
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 14,
+  },
   bar: {
+    height: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 10,
-    paddingHorizontal: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    // The site casts a soft shadow upward from the bar.
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
+    paddingHorizontal: 4,
+    borderRadius: 32,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: 'rgba(255,255,255,0.82)',
   },
-  // Four equal columns, as the site's `grid-cols-4`.
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 2 },
+  // Five equal columns, as the site's `grid-cols-5`.
+  item: { flex: 1, height: '100%', alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 1 },
+  itemPill: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 26 },
+  itemPillOn: { backgroundColor: 'rgba(31,102,86,0.12)' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
-  caret: { position: 'absolute', top: -9, left: 0, right: 0, alignItems: 'center' },
-  caretOpen: { transform: [{ rotate: '180deg' }] },
 });
