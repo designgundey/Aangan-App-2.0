@@ -148,7 +148,7 @@ export function Chip({
   label,
   size = 11.5,
   background = colors.greenTint,
-  color = colors.green,
+  color = colors.chipInk,
   style,
 }: {
   label: string;

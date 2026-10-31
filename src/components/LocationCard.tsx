@@ -37,7 +37,7 @@ export function staticMapUrl(latitude: number, longitude: number, key = MAPS_KEY
   return (
     'https://maps.googleapis.com/maps/api/staticmap' +
     `?center=${pin}&zoom=15&size=640x320&scale=2&maptype=roadmap` +
-    `&markers=color:0x2C5E3B%7C${pin}&key=${encodeURIComponent(key)}`
+    `&markers=color:0x007C85%7C${pin}&key=${encodeURIComponent(key)}`
   );
 }
 
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   open: {
-    backgroundColor: colors.green,
+    backgroundColor: colors.button,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,

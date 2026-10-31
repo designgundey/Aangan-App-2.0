@@ -88,7 +88,7 @@ export async function openCheckout(
       description,
       order_id: order.order.id,
       prefill,
-      theme: { color: '#2C5E3B' },
+      theme: { color: '#1F6656' },
     });
   } catch (err) {
     const code = (err as { code?: number })?.code;

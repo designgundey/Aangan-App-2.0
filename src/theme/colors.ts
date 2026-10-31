@@ -12,10 +12,10 @@
  * Prefer the web-named aliases at the bottom in new code.
  */
 
-/** Pine — the brand green. Primary actions, provider context, prices. */
-const PINE = '#2C5E3B';
-const PINE_DARK = '#1F4429';
-const PINE_LIGHT = '#4E8261';
+/** Pine — the website's brand teal (tailwind `pine`). Accents, icons, links, prices. */
+const PINE = '#007C85';
+const PINE_DARK = '#005F66';
+const PINE_LIGHT = '#1597A1';
 /** Flag red — the loudest action colour: Book Now, sign in, active nav. */
 const FLAG = '#C42E2E';
 /** Gold — ratings, badges, fees. */
@@ -37,8 +37,10 @@ export const colors = {
   /** Canvas behind the phone frames in the handoff (web preview only) */
   canvas: '#E4E9E4',
 
-  /** Brand green — primary actions, active nav, prices */
+  /** Brand teal (the website's `pine`) — accents, icons, active nav, prices. Buttons use `button`. */
   green: PINE,
+  /** Chip label, as the website's `.chip`. */
+  chipInk: '#2C5E3B',
   greenDeep: PINE_DARK,
   /**
    * Was the lime "sticker" accent. The site has no lime; its bright accent is

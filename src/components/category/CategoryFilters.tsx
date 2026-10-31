@@ -420,6 +420,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     borderRadius: radius.pill,
-    backgroundColor: colors.pine,
+    backgroundColor: colors.button,
   },
 });
