@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Heart } from 'phosphor-react-native';
+import { Heart, MapPin, ShareNetwork, Translate } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
   Card,
@@ -19,7 +19,6 @@ import {
   Txt,
 } from '@/components';
 import type { ReportTarget } from '@/components';
-import { AMENITIES } from '@/data/content';
 import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
@@ -32,6 +31,9 @@ import {
 } from '@/data/search';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { WEB_BASE } from '@/lib/legal';
+import { hostFor, offersFor, prettyTag } from '@/lib/listingMeta';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
@@ -50,6 +52,8 @@ export default function StayDetail() {
   const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const { width: screenWidth } = useWindowDimensions();
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
@@ -131,7 +135,27 @@ export default function StayDetail() {
   const unpriced = stay.pricePerNight <= 0;
   const goBook = () => router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
 
-  const amenityRows = AMENITIES.filter((a) => stay.amenities.includes(a.id));
+  // The same sections, in the same order, as the website's listing page: about, what it offers,
+  // the host's photos, the host, where it is, reviews.
+  const source = {
+    type: stay.listingType ?? 'homestay',
+    tags: stay.tags ?? stay.chips,
+    extras: stay.extras,
+    provider_id: stay.providerId,
+    provider_verified: stay.providerVerified,
+    title: stay.name,
+  };
+  const offers = offersFor(source);
+  const host = hostFor(source);
+  const hostAvatar = fixMediaUrl(host.avatar);
+  const stayImages = stay.images ?? [];
+  const photos = [...new Set([stay.photo, ...stayImages].filter((u): u is string => !!u))];
+  const tags = stay.tags?.length ? stay.tags : stay.chips;
+  const shareStay = () =>
+    void Share.share({
+      title: stay.name,
+      message: `${stay.name}\n${WEB_BASE}/listing/${encodeURIComponent(stay.id)}`,
+    });
 
   /* ── Shared blocks ─────────────────────────────────────────────────────── */
 
@@ -159,27 +183,92 @@ export default function StayDetail() {
         </View>
       </View>
 
-      <View style={styles.chipRow}>
-        {stay.chips.map((c) => (
-          <Chip key={c} label={c} />
-        ))}
-      </View>
+      {stay.description ? (
+        <>
+          <Slab style={{ marginTop: 20, marginBottom: 8 }}>{t('detailAbout')}</Slab>
+          <Txt size={14} lineHeight={22} color={colors.textBody}>
+            {stay.description}
+          </Txt>
+        </>
+      ) : null}
 
-      <Txt size={13} lineHeight={21} color={colors.textBody} style={{ marginTop: 12 }}>
-        {stay.description}
-      </Txt>
+      {tags.length ? (
+        <View style={styles.chipRow}>
+          {tags.map((c) => (
+            <Chip key={c} label={prettyTag(c)} />
+          ))}
+        </View>
+      ) : null}
 
-      <Slab style={{ marginTop: 20, marginBottom: 9 }}>{t('amenitiesTitle')}</Slab>
-      <View style={styles.amenityGrid}>
-        {amenityRows.map((a) => (
-          <View key={a.id} style={styles.amenity}>
-            <Txt size={14}>{a.icon}</Txt>
-            <Txt size={12.5} color={colors.textBody}>
-              {a.label}
-            </Txt>
+      {offers.length ? (
+        <>
+          <Slab style={{ marginTop: 22, marginBottom: 10 }}>{t('amenitiesTitle')}</Slab>
+          <View style={styles.offerGrid}>
+            {offers.map(({ Icon, label }) => (
+              <View key={label} style={styles.offer}>
+                <Icon size={20} color={colors.green} />
+                <Txt font="bodySemi" size={12.5} color={colors.text} style={{ flex: 1 }}>
+                  {label}
+                </Txt>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </>
+      ) : null}
+
+      {stayImages.length ? (
+        <>
+          <Slab style={{ marginTop: 22, marginBottom: 10 }}>{t('detailStayPhotos')}</Slab>
+          <View style={styles.photoGrid}>
+            {stayImages.map((uri, i) => (
+              <Photo
+                key={uri}
+                uri={uri}
+                label={t('photoOf', { n: i + 1, total: stayImages.length })}
+                height={isDesktop ? 170 : 118}
+                width="48.5%"
+                radius={radius.tileSm}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      <Slab style={{ marginTop: 22, marginBottom: 10 }}>{t('detailHost')}</Slab>
+      <Card style={styles.hostCard}>
+        <View style={styles.hostTop}>
+          {hostAvatar ? (
+            <Photo uri={hostAvatar} label={host.name} height={56} width={56} radius={28} />
+          ) : (
+            <Monogram letter={host.initial} size={56} corner={28} />
+          )}
+          <View style={{ flex: 1 }}>
+            <Txt font="displayBold" size={17}>
+              {host.name}
+            </Txt>
+            {host.verified ? (
+              <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 2 }}>
+                {t('verified')}
+              </Txt>
+            ) : null}
+            <View style={styles.hostLine}>
+              <MapPin size={13} color={colors.textMuted} />
+              <Txt size={12} color={colors.textMuted} style={{ flex: 1 }}>
+                {stay.area}
+              </Txt>
+            </View>
+          </View>
+        </View>
+        <Txt size={13.5} lineHeight={21} color={colors.textBody} style={{ marginTop: 12 }}>
+          {host.bio}
+        </Txt>
+        <View style={[styles.hostLine, { marginTop: 10 }]}>
+          <Translate size={16} color={colors.green} />
+          <Txt size={12.5} color={colors.textMuted} style={{ flex: 1 }}>
+            {t('detailSpeaks')}: {host.languages.join(', ')}
+          </Txt>
+        </View>
+      </Card>
 
       {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
         <>
@@ -306,10 +395,10 @@ export default function StayDetail() {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.wideScroll}>
           <View style={styles.wideInner}>
             <View style={styles.gallery}>
-              <Photo uri={stay.photo} label={stay.heroLabel} height={340} radius={radius.card} style={{ flex: 2 }} />
+              <Photo uri={photos[0]} label={stay.heroLabel} height={340} radius={radius.card} style={{ flex: 2 }} />
               <View style={styles.galleryCol}>
-                <Photo uri={stay.photo} label={stay.photoLabel} height={162} radius={radius.cardSm} />
-                <Photo label="room photo" height={162} radius={radius.cardSm} />
+                <Photo uri={photos[1] ?? photos[0]} label={stay.photoLabel} height={162} radius={radius.cardSm} />
+                <Photo uri={photos[2]} label={stay.photoLabel} height={162} radius={radius.cardSm} />
               </View>
             </View>
 
@@ -396,7 +485,25 @@ export default function StayDetail() {
     <Screen edges="none">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
         <View>
-          <Photo uri={stay.photo} label={stay.heroLabel} height={280} />
+          {/* Swipe through every photo, as the website's gallery shows them. */}
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) =>
+              setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, screenWidth)))
+            }
+          >
+            {(photos.length ? photos : [undefined]).map((uri, i) => (
+              <Photo
+                key={uri ?? 'none'}
+                uri={uri}
+                label={i === 0 ? stay.heroLabel : t('photoOf', { n: i + 1, total: photos.length })}
+                height={300}
+                width={screenWidth}
+              />
+            ))}
+          </ScrollView>
           <Touch
             accessibilityRole="button"
             accessibilityLabel="Go back"
@@ -414,11 +521,21 @@ export default function StayDetail() {
           >
             <Heart size={27} weight={liked ? 'fill' : 'regular'} color={liked ? '#ED4956' : colors.ink} />
           </Touch>
-          <View style={styles.counter}>
-            <Txt font="bodySemi" size={11} color={colors.surface}>
-              1 / {stay.photoCount}
-            </Txt>
-          </View>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel={t('detailShare')}
+            onPress={shareStay}
+            style={[styles.heroBtn, styles.heroShare]}
+          >
+            <ShareNetwork size={20} color={colors.ink} />
+          </Touch>
+          {photos.length > 1 ? (
+            <View style={styles.counter}>
+              <Txt font="bodySemi" size={11} color={colors.surface}>
+                {photoIndex + 1} / {photos.length}
+              </Txt>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.body}>
@@ -494,27 +611,25 @@ const styles = StyleSheet.create({
   reviewCard: { paddingHorizontal: 14, paddingVertical: 12 },
   reviewTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   chipRow: { flexDirection: 'row', gap: 7, marginTop: 12, flexWrap: 'wrap' },
-  amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  amenity: {
+  offerGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  offer: {
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 10,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.chip,
+    borderRadius: radius.card,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  bookingPrivacy: { paddingHorizontal: 16, paddingVertical: 14 },
-  hostCard: {
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
     paddingVertical: 13,
   },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  hostTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  hostLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  heroShare: { top: 62, right: 78 },
+  bookingPrivacy: { paddingHorizontal: 16, paddingVertical: 14 },
+  hostCard: { paddingHorizontal: 16, paddingVertical: 16 },
   chatBtn: {
     borderWidth: 1.5,
     borderColor: colors.green,

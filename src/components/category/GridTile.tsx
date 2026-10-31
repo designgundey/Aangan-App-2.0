@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -94,7 +94,7 @@ export function GridTile({
           onPress={open}
           style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
         >
-          <Txt font="bodyBold" size={12} color="#FFFFFF" numberOfLines={1}>
+          <Txt font="bodyBold" size={buttonSize.small.font} color="#FFFFFF" numberOfLines={1}>
             {t(CTA_LABEL[item.type] ?? 'viewDetails')}
           </Txt>
           <ArrowRight size={12} color="#FFFFFF" weight="bold" />
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    minHeight: buttonSize.small.height,
     borderRadius: radius.pill,
     backgroundColor: colors.button,
   },

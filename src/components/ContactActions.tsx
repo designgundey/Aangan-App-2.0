@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 import { Touch } from './ui';
 import { Txt } from './Txt';
@@ -61,7 +61,7 @@ export function ContactActions({
             onPress={() => void callProvider(phone, labels)}
             style={[styles.btn, styles.call]}
           >
-            <Txt font="bodyBold" size={13.5} color={colors.cream} center>
+            <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream} center>
               {t('callProvider')}
             </Txt>
           </Touch>
@@ -73,7 +73,7 @@ export function ContactActions({
             onPress={() => void whatsappProvider(phone, message, labels)}
             style={[styles.btn, styles.whatsapp]}
           >
-            <Txt font="bodyBold" size={13.5} color="#FFFFFF" center>
+            <Txt font="bodyBold" size={buttonSize.main.font} color="#FFFFFF" center>
               {t('whatsappProvider')}
             </Txt>
           </Touch>
@@ -91,7 +91,7 @@ export function ContactActions({
           onPress={() => void openDirections(place, labels)}
           style={[styles.btn, styles.directions]}
         >
-          <Txt font="bodyBold" size={13.5} color="#174EA6" center>
+          <Txt font="bodyBold" size={buttonSize.main.font} color="#174EA6" center>
             {t('getDirections')}
           </Txt>
         </Touch>
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   // 48 minimum height: these are the buttons the product exists to offer, and 34px icon-sized
   // targets are below what either platform's guidelines accept.
   btn: {
-    minHeight: 48,
+    minHeight: buttonSize.main.height,
     borderRadius: radius.chip,
     alignItems: 'center',
     justifyContent: 'center',

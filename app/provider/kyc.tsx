@@ -30,7 +30,7 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useRouter } from 'expo-router';
 import type { StringKey } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 /**
  * P10 · VERIFICATION — the KYC checklist, uploadable from the phone.
@@ -364,7 +364,7 @@ export default function ProviderKyc() {
                     onPress={() => router.push('/provider/edit' as never)}
                     style={styles.uploadBtn}
                   >
-                    <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                    <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
                       {t('verifyLocationCta')}
                     </Txt>
                   </Touch>
@@ -412,7 +412,7 @@ export default function ProviderKyc() {
                 }}
                 style={source === 'camera' ? styles.uploadBtnWide : styles.altBtnWide}
               >
-                <Txt font="bodyBold" size={13.5} color={source === 'camera' ? colors.cream : colors.text}>
+                <Txt font="bodyBold" size={buttonSize.main.font} color={source === 'camera' ? colors.cream : colors.text}>
                   {source === 'camera'
                     ? chooser.kind === 'video'
                       ? t('kycRecordVideo')
@@ -463,20 +463,23 @@ const styles = StyleSheet.create({
   uploadBtnWide: {
     backgroundColor: colors.button,
     borderRadius: radius.chip,
-    paddingVertical: 13,
+    minHeight: buttonSize.main.height,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   altBtnWide: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.chip,
-    paddingVertical: 13,
+    minHeight: buttonSize.main.height,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   uploadBtn: {
     backgroundColor: colors.button,
     borderRadius: radius.chip,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    paddingHorizontal: buttonSize.small.padX,
+    minHeight: buttonSize.small.height,
+    justifyContent: 'center',
   },
 });

@@ -33,6 +33,16 @@ export const radius = {
   hero: 24,
 } as const;
 
+/**
+ * Button sizes, the same on the website (index.css, "Button sizes").
+ * main  - page actions: Reserve, Sign in, Pay, Call. 50 tall, 15 bold label.
+ * small - buttons inside cards and lists: View details, Confirm. 40 tall, 13 bold label.
+ */
+export const button = {
+  main: { height: 50, font: 15, padX: 20 },
+  small: { height: 40, font: 13, padX: 14 },
+} as const;
+
 /** Horizontal gutter used by nearly every screen in the design (22px). */
 export const gutter = 22;
 

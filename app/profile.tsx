@@ -35,7 +35,7 @@ import { renewalState } from '@/lib/hostPlan';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius } from '@/theme';
 
 /**
  * 14 · PROFILE.
@@ -237,7 +237,7 @@ function PassCard() {
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
         <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
-          <Txt font="bodyBold" size={13.5} color={colors.cream}>
+          <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream}>
             {forLife ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
@@ -519,7 +519,7 @@ function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
         </Txt>
       </View>
       <Touch accessibilityRole="button" onPress={onSignIn} style={styles.signInBtn}>
-        <Txt font="bodyBold" size={13} color={colors.cream}>
+        <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
           {t('signIn')}
         </Txt>
       </Touch>
@@ -727,8 +727,9 @@ const styles = StyleSheet.create({
   signInBtn: {
     backgroundColor: colors.button,
     borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: buttonSize.small.padX,
+    minHeight: buttonSize.small.height,
+    justifyContent: 'center',
   },
 
   completion: { marginTop: 12, padding: 14 },
@@ -753,8 +754,9 @@ const styles = StyleSheet.create({
   goldBtn: {
     backgroundColor: colors.button,
     borderRadius: radius.pill,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
+    paddingHorizontal: buttonSize.main.padX,
+    minHeight: buttonSize.main.height,
+    justifyContent: 'center',
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
 

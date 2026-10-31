@@ -70,6 +70,15 @@ export type Stay = {
   locationVerified?: boolean;
   /** The backend's own `type` discriminator, kept for the booking payload. */
   listingType?: string;
+  /** ── what the detail screen shows, as the website does (backend stays only) ── */
+  /** Every tag, not just the five the cards show. */
+  tags?: string[];
+  /** The host's own photos (extras.images), media URLs already fixed. */
+  images?: string[];
+  /** The listing's free-form extras: amenities, host_name, host_bio, languages, host_avatar. */
+  extras?: Record<string, unknown>;
+  providerId?: string;
+  providerVerified?: boolean;
 };
 
 export const STAYS: Stay[] = [

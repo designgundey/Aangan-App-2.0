@@ -7,7 +7,7 @@ import type { ListingDTO } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { button as buttonSize, colors, gutter, radius, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -81,7 +81,7 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
                 onPress={() => router.push(`/listing/${h.id}` as never)}
                 style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
               >
-                <Txt font="bodyBold" size={12} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodyBold" size={buttonSize.small.font} color="#FFFFFF" numberOfLines={1}>
                   {t('ctaBookNow')}
                 </Txt>
               </Pressable>
@@ -124,15 +124,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
+    minHeight: buttonSize.small.height,
     paddingHorizontal: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.button,
   },
   heartCta: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: buttonSize.small.height,
+    height: buttonSize.small.height,
+    borderRadius: buttonSize.small.height / 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
