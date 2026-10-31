@@ -231,10 +231,10 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           onPress={open}
           style={({ pressed }) => [styles.cta, { backgroundColor: cta.bg }, pressed && styles.pressed]}
         >
-          <CtaIcon size={16} color="#FFFFFF" />
           <Txt font="bodyBold" size={14} color="#FFFFFF">
             {t(cta.label)}
           </Txt>
+          <CtaIcon size={16} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>

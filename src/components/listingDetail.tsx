@@ -2,7 +2,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
-  ArrowRight,
   CalendarStar,
   ChatCircle,
   Clock,
@@ -638,7 +637,7 @@ export function ContactSection({
         {onCalendar ? (
           <WideButton label={t('addToCalendar')} Icon={CalendarStar} onPress={onCalendar} background={colors.button} />
         ) : null}
-        <WideButton label={t('getDirections')} Icon={NavigationArrow} onPress={onDirections} outline />
+        <WideButton label={t('getDirections')} Icon={NavigationArrow} onPress={onDirections} outline iconRight />
       </ActionCard>
     </DetailSection>
   );
@@ -650,12 +649,15 @@ function WideButton({
   onPress,
   background,
   outline,
+  iconRight,
 }: {
   label: string;
   Icon: typeof Phone;
   onPress: () => void;
   background?: string;
   outline?: boolean;
+  /** Arrows always sit after the label; other icons (phone, chat, calendar) lead it. */
+  iconRight?: boolean;
 }) {
   const fg = outline ? colors.ink : '#FFFFFF';
   return (
@@ -665,10 +667,11 @@ function WideButton({
       onPress={onPress}
       style={[styles.wideBtn, outline ? styles.wideBtnOutline : { backgroundColor: background }]}
     >
-      <Icon size={18} color={fg} />
+      {iconRight ? null : <Icon size={18} color={fg} />}
       <Txt font="bodyBold" size={15} color={fg}>
         {label}
       </Txt>
+      {iconRight ? <Icon size={18} color={fg} /> : null}
     </Touch>
   );
 }
@@ -840,11 +843,10 @@ export function StickyDirections({ onPress }: { onPress: () => void }) {
   const { t } = useI18n();
   return (
     <Touch accessibilityRole="button" accessibilityLabel={t('getDirections')} onPress={onPress} style={styles.stickyDirections}>
-      <NavigationArrow size={16} color="#FFFFFF" />
       <Txt font="bodyBold" size={15} color="#FFFFFF">
         {t('getDirections')}
       </Txt>
-      <ArrowRight size={16} color="#FFFFFF" weight="bold" />
+      <NavigationArrow size={16} color="#FFFFFF" />
     </Touch>
   );
 }
