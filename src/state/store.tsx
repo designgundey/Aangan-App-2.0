@@ -1444,6 +1444,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const startSession = useCallback<StoreValue['startSession']>(
     async (user) => {
       dispatch({ type: 'session', payload: { user } });
+      // The syncs below read stateRef, which only catches up with the dispatch above on the next
+      // render. Without this they all saw `signedIn: false` and skipped, so a host who had just
+      // signed in was not recognised as a host (no business, no Business switch), and saved
+      // places, vouchers, referrals and notifications stayed empty until the next launch.
+      stateRef.current = { ...stateRef.current, signedIn: true };
       await Promise.all([
         syncBookings().catch(() => {
           /* a first sync that fails is not a failed sign-in */
