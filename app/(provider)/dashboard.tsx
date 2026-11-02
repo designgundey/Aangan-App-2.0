@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { CalendarBlank, CaretRight, CurrencyInr, Star, UsersThree } from 'phosphor-react-native';
 
 import { providerStats, type ProviderStatsDTO } from '@/api/endpoints';
-import { ApprovalNotice, Body, BusinessProfileCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
+import { ApprovalNotice, Body, BusinessProfileCard, HostFeedbackCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -51,6 +51,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const accepted = bookings.filter((b) => b.status === 'accepted');
   const coveredGuests = confirmed.reduce((total, booking) => total + (booking.guests ?? 1), 0);
   const revenue = state.providerStats.revenue;
+  // The website's rule (ProviderDashboard.tsx): 10 aangan points per confirmed booking.
+  const points = String(confirmed.length * 10);
   const title = kind === 'guide' ? 'Guide dashboard' : kind === 'driver' ? 'Driver dashboard' : 'Business dashboard';
   const roleName = provider.role === 'cafe' ? 'Café / restaurant' : provider.role === 'shop' ? 'Shop' : 'Homestay';
 
@@ -62,7 +64,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       // Bookings do not currently have an "in progress" state. Showing a dash is
       // more honest than presenting every accepted booking as already underway.
       ['Ongoing guests', '—', UsersThree],
-      ['Aangan points', '—', Star],
+      ['Aangan points', points, Star],
       ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
       ['Amount earned', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
       ['Ratings & reviews', reviewLabel(remoteStats), Star],
@@ -76,7 +78,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Total booking amount', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
       ['Feedback', reviewLabel(remoteStats), Star],
       ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
-      ['Aangan points', '—', Star],
+      ['Aangan points', points, Star],
       ['Ratings & reviews', reviewLabel(remoteStats), Star],
     ] as const;
     return [
@@ -86,10 +88,10 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Total booking amount', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
       ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
       ['Feedback', reviewLabel(remoteStats), Star],
-      ['Aangan points', '—', Star],
+      ['Aangan points', points, Star],
       ['Ratings & reviews', reviewLabel(remoteStats), Star],
     ] as const;
-  }, [accepted.length, bookings.length, confirmed.length, coveredGuests, kind, remoteStats, revenue, state.hasPass]);
+  }, [accepted.length, bookings.length, confirmed.length, coveredGuests, kind, points, remoteStats, revenue, state.hasPass]);
 
   return (
     <Screen>
@@ -131,6 +133,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             )}
           </>
         )}
+
+        <HostFeedbackCard />
 
         <Touch accessibilityRole="button" accessibilityLabel="View bookings" onPress={() => router.push('/provider/bookings' as never)} style={[styles.action, { borderColor: palette.soft }]}>
           <View><Txt font="bodyBold" size={14}>View bookings</Txt><Txt size={11.5} color={colors.textMuted}>Manage requests and confirmed guests</Txt></View>
