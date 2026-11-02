@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { Compass } from 'phosphor-react-native';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
@@ -24,6 +24,7 @@ import {
 import { useListings } from '@/data/useListings';
 import { rankRecommendations } from '@/data/recommendations';
 import { useI18n } from '@/i18n';
+import { useAudience } from '@/lib/audience';
 import { useScrollBus } from '@/state/scrollContext';
 import { useStore } from '@/state/store';
 import { colors, gutter, useLayout } from '@/theme';
@@ -55,6 +56,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export default function HomeScreen() {
+  const { side } = useAudience();
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
@@ -166,6 +168,9 @@ export default function HomeScreen() {
   // between the video and the bottom nav. The nav sits below the screen in the root layout
   // (app/_layout.tsx), so the scroll view's own height already ends at the nav's top edge.
   const heroH = isWide ? Math.round(height * 0.86) : viewportH || Math.round(height * 0.86);
+
+  // Home is for travelling; on the business side it is the host's own dashboard.
+  if (side === 'business') return <Redirect href={'/(provider)/dashboard' as never} />;
 
   return (
     <Screen edges="none">

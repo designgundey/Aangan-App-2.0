@@ -14,13 +14,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, CategorySheet, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
+import { BottomNav, BusinessModeNotice, CategorySheet, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
 import { button as buttonSize, colors, useLayout } from '@/theme';
+import { isTravellerOnlyPath, useAudience } from '@/lib/audience';
 
 initCrashReporting();
 void SplashScreen.preventAutoHideAsync();
@@ -98,6 +99,21 @@ const OWN_FOOTER_ROUTES = [
 ];
 // Listing detail pages (/stay, /listing) keep the bar, as the website does: their price card
 // floats above it (components/listingDetail DetailPage).
+
+/**
+ * Covers a travelling screen (browse, book, saved, trips, plan, pass) while a host is on the
+ * business side, leaving the tab bar above it, as the website's TravellerOnly does.
+ */
+function BusinessGate() {
+  const pathname = usePathname();
+  const { side } = useAudience();
+  if (side !== 'business' || !isTravellerOnlyPath(pathname)) return null;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <BusinessModeNotice />
+    </View>
+  );
+}
 
 function PhoneNav() {
   const { isWide } = useLayout();
@@ -192,6 +208,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
                   <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
                 </Stack>
+                <BusinessGate />
                 <PhoneNav />
                 <UpdateGate />
               </View>

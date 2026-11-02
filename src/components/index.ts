@@ -51,3 +51,5 @@ export { LoginForm } from './LoginForm';
 export { ReportSheet } from './ReportSheet';
 export type { ReportTarget } from './ReportSheet';
 export { UpdateGate } from './UpdateGate';
+export { BusinessModeNotice } from './BusinessModeNotice';
+export { BusinessProfileCard } from './BusinessProfileCard';

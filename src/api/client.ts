@@ -145,12 +145,22 @@ type RequestOptions = {
   raw?: { body: Blob; contentType: string; headers?: Record<string, string> };
 };
 
+/**
+ * The side the person is on, sent with every request so the server can keep Business and
+ * Traveller apart (it refuses bookings and saves from the business side). The store keeps it
+ * current; it starts on the traveller side.
+ */
+let requestSide: 'traveller' | 'business' = 'traveller';
+export function setRequestSide(side: 'traveller' | 'business'): void {
+  requestSide = side;
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_BASE) throw new ApiUnconfiguredError();
 
   const { method = 'GET', body, auth = false, signal, upload = false, raw } = options;
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Aangan-Mode': requestSide };
   if (raw) {
     headers['Content-Type'] = raw.contentType;
     Object.assign(headers, raw.headers);

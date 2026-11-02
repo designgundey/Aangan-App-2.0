@@ -60,7 +60,8 @@ export default function BookScreen() {
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
   // nothing — the booking route still refuses a clash.
   const stayId = stay?.id;
-  const stayIsDriver = stay?.listingType === 'driver';
+  // A guide is booked like a driver: a request with people and notes, never overnight dates.
+  const stayIsDriver = stay?.listingType === 'driver' || stay?.listingType === 'guide';
   useEffect(() => {
     if (!usingApi || !stayId || stayIsDriver || nights <= 0) return;
     const controller = new AbortController();
@@ -117,7 +118,8 @@ export default function BookScreen() {
   // `useStay` is the app's generic listing adapter despite its historical name.
   // A driver reaches this checkout route too, but is a journey booking: it has
   // passengers and a fare, never rooms or overnight dates.
-  const isDriver = stay.listingType === 'driver';
+  const isDriver = stay.listingType === 'driver' || stay.listingType === 'guide';
+  const isGuide = stay.listingType === 'guide';
 
   // What the host charges, for reference. The traveller settles it with them; booking itself is
   // free, so this screen moves no money at all.
@@ -242,7 +244,7 @@ export default function BookScreen() {
 
   const tripCard = (
     <Card style={styles.block}>
-      <Slab size={10}>{isDriver ? t('yourDriver') : t('yourStay')}</Slab>
+      <Slab size={10}>{isGuide ? t('yourGuide') : isDriver ? t('yourDriver') : t('yourStay')}</Slab>
       <Txt font="displayBold" size={16} style={{ marginTop: 6 }}>
         {stay.name}
       </Txt>
@@ -253,7 +255,7 @@ export default function BookScreen() {
       {isDriver ? (
         <View style={styles.rideRow}>
           <View style={{ flex: 1 }}>
-            <Slab size={9.5}>{t('privateCab')}</Slab>
+            <Slab size={9.5}>{isGuide ? t('guidedFor') : t('privateCab')}</Slab>
             <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
               {query.adults} {t('guests').toLowerCase()}
             </Txt>
@@ -261,7 +263,7 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={14} color={colors.green}>
             {inr(stay.pricePerNight)}
             <Txt size={11} color={colors.textFaint}>
-              {t('perDay')}
+              {isGuide ? ` ${t('detailOnwards')}` : t('perDay')}
             </Txt>
           </Txt>
         </View>
@@ -315,12 +317,12 @@ export default function BookScreen() {
 
   const guestCard = (
     <Card style={styles.block}>
-      <Slab size={10}>{isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
+      <Slab size={10}>{isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
       <Field
         // The Slab above is the section heading; repeating it on the field printed the label
         // twice. Kept as the accessibility label only.
         hideLabel
-        label={isDriver ? t('messageLabelDriver') : t('messageLabel')}
+        label={isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}
         value={message}
         onChange={setMessage}
         placeholder={t('messagePlaceholder')}

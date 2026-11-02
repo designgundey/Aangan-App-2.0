@@ -30,6 +30,14 @@ const ROLE_COPY: Record<string, RoleCopy> = {
     priceLabel: 'fieldStartingPrice',
     photoLabel: 'fieldPhotosDriver',
   },
+  guide: {
+    name: 'setupNameGuide',
+    location: 'setupLocationGuide',
+    description: 'setupDescGuide',
+    descriptionLabel: 'fieldDescriptionGuide',
+    priceLabel: 'fieldStartingPrice',
+    photoLabel: 'fieldPhotosGuide',
+  },
   cafe: {
     name: 'setupNameCafe',
     location: 'setupLocationCafe',

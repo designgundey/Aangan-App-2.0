@@ -5,7 +5,7 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
+import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -17,6 +17,9 @@ import {
   DetailPage,
   DetailSection,
   DriverSection,
+  GuideSection,
+  ServicesSection,
+  UnavailableNotice,
   HighlightsSection,
   LocationSection,
   OffersSection,
@@ -35,6 +38,7 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
 import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
+import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { offersFor, routesFor, spotInfoFor, stayImagesFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
@@ -46,6 +50,7 @@ import { colors } from '@/theme';
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
   driver: 'categoryDriver',
+  guide: 'categoryGuide',
   shop: 'categoryShop',
   cafe: 'categoryCafe',
   event: 'categoryEvent',
@@ -66,6 +71,7 @@ export default function ListingDetail() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, toggleSaved } = useStore();
+  const { side } = useAudience();
 
   const [item, setItem] = useState<ListingDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,12 +142,26 @@ export default function ListingDetail() {
     );
   }
 
+  // On the business side a host sees only their own listing, as a preview with booking off.
+  const ownPreview = side === 'business' && !!state.provider?.id && item.provider_id === state.provider.id;
+  if (side === 'business' && !ownPreview) {
+    return (
+      <Screen>
+        <BusinessModeNotice />
+      </Screen>
+    );
+  }
+
   const type = item.type;
   const behaviour = behaviourFor(type);
-  const bookable = behaviour.kind === 'book';
-  const contactable = behaviour.kind === 'contact';
+  // A host who switched availability off takes no bookings (the server refuses them too).
+  const available = (item.extras as Record<string, unknown> | undefined)?.available !== false;
+  const bookable = !ownPreview && available && behaviour.kind === 'book';
+  const reservable = !ownPreview && behaviour.kind === 'book';
+  const contactable = !ownPreview && behaviour.kind === 'contact';
   const isSpot = type === 'spot';
   const isDriver = type === 'driver';
+  const isGuide = type === 'guide';
   const extras = (item.extras ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 
@@ -164,7 +184,13 @@ export default function ListingDetail() {
     text(extras.car_model) || text(extras.vehicle),
     text(extras.vehicle_type),
     text(extras.vehicle_number) ? formatVehicleNumber(text(extras.vehicle_number)) : '',
+    Number(extras.seats) > 0 ? t('profileSeats', { count: Number(extras.seats) }) : '',
   ].filter(Boolean);
+  const services = Array.isArray(extras.services)
+    ? (extras.services as { name?: string; price?: number; unit?: string }[])
+        .filter((x) => x && x.name)
+        .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
+    : [];
 
   const labels = { unavailable: t('contactUnavailable'), failed: t('contactFailed') };
   const place = { latitude: item.latitude, longitude: item.longitude, label: `${item.title}, ${item.location}` };
@@ -176,7 +202,7 @@ export default function ListingDetail() {
   const contactTitle =
     type === 'shop' ? t('ctaVisitShop') : type === 'cafe' ? t('ctaVisitCafe') : t('ctaJoinEvent');
 
-  const sticky = bookable ? (
+  const sticky = ownPreview || (reservable && !available) ? undefined : bookable ? (
     <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook} />
   ) : price ? (
     <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
@@ -187,6 +213,13 @@ export default function ListingDetail() {
   return (
     <Screen edges="none">
       <DetailPage sticky={sticky}>
+        {ownPreview ? (
+          <View style={styles.previewBar}>
+            <Txt font="bodySemi" size={13} color="#FFFFFF" center>
+              {t('businessGatePreview')}
+            </Txt>
+          </View>
+        ) : null}
         <DetailHero
           photos={photos}
           title={item.title}
@@ -202,7 +235,7 @@ export default function ListingDetail() {
 
         <DetailBody>
           <AboutSection
-            label={isDriver ? t('detailAboutDriver') : t('detailAbout')}
+            label={isDriver ? t('detailAboutDriver') : isGuide ? t('detailAboutGuide') : t('detailAbout')}
             title={item.title}
             about={item.description}
             tags={item.tags ?? []}
@@ -224,7 +257,7 @@ export default function ListingDetail() {
           {type !== 'biodiversity' && !(isSpot && spot.highlights.length > 0) && offers.length > 0 ? (
             <OffersSection
               offers={offers}
-              title={isDriver && driverName ? t('detailOffersBy', { name: driverName }) : t('detailOffersTitle')}
+              title={(isDriver || isGuide) && driverName ? t('detailOffersBy', { name: driverName }) : t('detailOffersTitle')}
             />
           ) : null}
 
@@ -235,14 +268,25 @@ export default function ListingDetail() {
               verified={item.provider_verified}
               about={item.description}
               chips={driverChips}
+              extras={extras}
             />
           ) : null}
+
+          {isGuide ? (
+            <GuideSection
+              name={text(extras.host_name) || item.title}
+              photo={fixMediaUrl(text(extras.host_avatar)) || cover}
+              verified={item.provider_verified}
+              extras={extras}
+            />
+          ) : null}
+          {isGuide ? <ServicesSection services={services} /> : null}
 
           {type === 'event' && bestTime ? <BestTimeSection bestTime={bestTime} /> : null}
 
           {isDriver && routes.length > 0 ? <RoutesSection routes={routes} /> : null}
 
-          {!isDriver && hasPin ? (
+          {!isDriver && !isGuide && hasPin ? (
             <LocationSection
               latitude={item.latitude as number}
               longitude={item.longitude as number}
@@ -253,17 +297,23 @@ export default function ListingDetail() {
           ) : null}
 
           {/* Drivers are booked from the request screen, which takes the date and pickup. */}
-          {bookable ? (
+          {reservable ? (
             <DetailSection tone="white">
               <SectionHead
                 label={t('detailReserveLabel')}
                 title={price ? `${price.amount}${price.unit}` : t(behaviour.ctaKey)}
               />
               <ActionCard>
-                <Txt size={14} lineHeight={21} color={colors.inkSoft}>
-                  {t('detailDriverReserveNote')}
-                </Txt>
-                <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
+                {available ? (
+                  <>
+                    <Txt size={14} lineHeight={21} color={colors.inkSoft}>
+                      {t('detailDriverReserveNote')}
+                    </Txt>
+                    <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
+                  </>
+                ) : (
+                  <UnavailableNotice />
+                )}
               </ActionCard>
             </DetailSection>
           ) : null}
@@ -316,4 +366,5 @@ export default function ListingDetail() {
 
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
+  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
 });

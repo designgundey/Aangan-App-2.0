@@ -86,6 +86,12 @@ const TYPE_OFFERS: Record<string, Offer[]> = {
     { Icon: GasPump, label: 'Fuel & tolls included' },
     { Icon: Suitcase, label: 'Luggage space' },
   ],
+  guide: [
+    { Icon: ShieldCheck, label: 'Local guide' },
+    { Icon: Signpost, label: 'Routes planned for you' },
+    { Icon: Translate, label: 'Speaks the local languages' },
+    { Icon: Camera, label: 'Knows the photo spots' },
+  ],
   shop: [
     { Icon: Storefront, label: 'Locally owned' },
     { Icon: Package, label: 'Made in Darjeeling' },
@@ -139,6 +145,7 @@ export function offersFor(item: Source, max = 8): Offer[] {
     const rule = TAG_OFFERS.find((r) => r.match.test(tag));
     push(rule ? { Icon: rule.Icon, label: rule.label } : { Icon: Tag, label: prettyTag(tag) });
   });
+  if (item.extras?.home_delivery === true) push({ Icon: Package, label: 'Home delivery' });
   (TYPE_OFFERS[item.type ?? 'homestay'] ?? []).forEach(push);
   return out.slice(0, max);
 }

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ApprovalNotice, Body, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
+import { ApprovalNotice, Body, BusinessProfileCard, Card, RequestCard, Screen, Slab, Touch, Txt } from '@/components';
 import { hostWeek, weekLabel } from '@/lib/hostCalendar';
 import { useI18n } from '@/i18n';
 import { providerStats, type ProviderStatsDTO } from '@/api/endpoints';
@@ -30,7 +30,8 @@ export default function ProviderDashboard() {
   if (!state.hydrated) return null;
   if (!provider?.planActive) return <Redirect href="/provider/join" />;
 
-  if (provider.role === 'driver') return <DriverDashboard />;
+  // A guide takes requests like a driver does, so it gets the same dashboard.
+  if (provider.role === 'driver' || provider.role === 'guide') return <DriverDashboard />;
   if (provider.role === 'cafe' || provider.role === 'shop') return <ShopDashboard />;
   return <HomestayDashboard />;
 }
@@ -65,6 +66,7 @@ function HomestayDashboard() {
         </View>
 
         <ApprovalNotice />
+        <BusinessProfileCard />
 
 
         <View style={styles.statRow}>
@@ -144,7 +146,7 @@ function DriverDashboard() {
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <Txt size={12} color={colors.textMuted}>
-              {t('morning')} {firstName} 🚕
+              {t('morning')} {firstName} {state.provider?.role === 'guide' ? '🧭' : '🚕'}
             </Txt>
             <Txt font="displayBlack" size={22} style={{ letterSpacing: -0.5 }}>
               {t('todaysTrips')}
@@ -159,6 +161,7 @@ function DriverDashboard() {
         </View>
 
         <ApprovalNotice />
+        <BusinessProfileCard />
 
 
         <View style={styles.statRow}>
@@ -202,7 +205,7 @@ function DriverDashboard() {
             <Txt font="bodyBold" size={12} color={colors.green}>
               {t('tip')}
             </Txt>{' '}
-            {t('driverTipBody')}
+            {state.provider?.role === 'guide' ? t('guideTipBody') : t('driverTipBody')}
           </Txt>
         </View>
       </Body>
@@ -245,6 +248,7 @@ function ShopDashboard() {
         </Txt>
 
         <ApprovalNotice />
+        <BusinessProfileCard />
 
 
         <View style={styles.statRow}>

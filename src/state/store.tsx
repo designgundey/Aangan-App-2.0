@@ -10,7 +10,7 @@ import React, {
   useRef,
 } from 'react';
 
-import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler } from '@/api/client';
+import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSide } from '@/api/client';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
@@ -715,6 +715,9 @@ async function waitForSettlement(settled: () => Promise<boolean>): Promise<void>
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
+  // Every request carries the side (Business or Traveller), so the server can hold the same line
+  // the screens do. Set during render so the first request after a switch already carries it.
+  setRequestSide(state.mode === 'provider' && state.signedIn ? 'business' : 'traveller');
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   // Lets the stable callbacks below read current bookings without taking a
   // dependency on `state` and re-creating themselves on every change.
@@ -1263,7 +1266,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const dto = await apiEndpoints.onboardProvider({
         business_name: input.businessName,
-        business_type: input.role as 'homestay' | 'driver' | 'shop' | 'cafe',
+        business_type: input.role as 'homestay' | 'driver' | 'guide' | 'shop' | 'cafe',
         description: input.description,
         location: input.location,
         contact_phone: input.contactPhone,
@@ -1441,6 +1444,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const startSession = useCallback<StoreValue['startSession']>(
     async (user) => {
       dispatch({ type: 'session', payload: { user } });
+      // The syncs below read stateRef, which only catches up with the dispatch above on the next
+      // render. Without this they all saw `signedIn: false` and skipped, so a host who had just
+      // signed in was not recognised as a host (no business, no Business switch), and saved
+      // places, vouchers, referrals and notifications stayed empty until the next launch.
+      stateRef.current = { ...stateRef.current, signedIn: true };
       await Promise.all([
         syncBookings().catch(() => {
           /* a first sync that fails is not a failed sign-in */

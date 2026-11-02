@@ -11,7 +11,9 @@ import {
   FileText,
   Gift,
   Heart,
+  IdentificationCard,
   Lock,
+  Newspaper,
   PencilSimple,
   Plus,
   Scroll,
@@ -21,7 +23,6 @@ import {
   Storefront,
   Ticket,
   type IconProps,
-  Newspaper,
 } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -312,6 +313,8 @@ function HostSide() {
   const until = provider.planExpiresAt ? formatPassExpiry(provider.planExpiresAt) : null;
 
   const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
+    // The business profile (app/provider/profile.tsx): details, photos, prices, availability.
+    { Icon: IdentificationCard, title: t('hpOpen'), sub: t('hpOpenSub'), go: '/provider/profile' },
     { Icon: Storefront, title: t('tileListings'), sub: t('tileListingsSub'), go: '/provider/listings' },
     { Icon: CalendarBlank, title: t('tileBookings'), sub: t('tileBookingsSub'), go: '/(provider)/bookings' },
     { Icon: ChartLineUp, title: t('tileDashboard'), sub: t('tileDashboardSub'), go: '/(provider)/dashboard' },

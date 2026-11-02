@@ -58,77 +58,6 @@ const PLACES = [
 
 type Tab = 'stay' | 'driver';
 
-const SEARCH_HINTS = ['Home Stays', 'Local Drivers', 'Hidden Spots', 'Cafés & Food'];
-
-/** Typewriter timing, in ms: per letter typed, per letter erased, and the pause on a full word. */
-const TYPE_MS = 75;
-const ERASE_MS = 35;
-const HOLD_MS = 1500;
-
-/**
- * Types each hint out a letter at a time, holds it, erases it and moves to the next. Under reduce
- * motion it shows the whole word and swaps words without typing.
- */
-function useTypewriter(words: string[], paused: boolean) {
-  const [still, setStill] = useState(false);
-  const [index, setIndex] = useState(0);
-  const [length, setLength] = useState(0);
-  const [erasing, setErasing] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduce) => !cancelled && setStill(reduce))
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-    return () => {
-      cancelled = true;
-      sub.remove();
-    };
-  }, []);
-
-  const word = words[index];
-
-  useEffect(() => {
-    if (paused) return;
-    if (still) {
-      const timer = setTimeout(() => setIndex((i) => (i + 1) % words.length), HOLD_MS * 2);
-      return () => clearTimeout(timer);
-    }
-    let timer: ReturnType<typeof setTimeout>;
-    if (!erasing && length < word.length) {
-      timer = setTimeout(() => setLength((n) => n + 1), TYPE_MS);
-    } else if (!erasing) {
-      timer = setTimeout(() => setErasing(true), HOLD_MS);
-    } else if (length > 0) {
-      timer = setTimeout(() => setLength((n) => n - 1), ERASE_MS);
-    } else {
-      timer = setTimeout(() => {
-        setErasing(false);
-        setIndex((i) => (i + 1) % words.length);
-      }, TYPE_MS * 3);
-    }
-    return () => clearTimeout(timer);
-  }, [paused, still, erasing, length, word, words.length]);
-
-  return { text: still ? word : word.slice(0, length), still };
-}
-
-/** A thin caret that blinks after the typed text. */
-function Caret() {
-  const blink = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(blink, { toValue: 0, duration: 450, useNativeDriver: true }),
-        Animated.timing(blink, { toValue: 1, duration: 450, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [blink]);
-  return <Animated.View style={[styles.caret, { opacity: blink }]} />;
-}
 
 export function HeroSearch() {
   const { t } = useI18n();
@@ -145,7 +74,6 @@ export function HeroSearch() {
   const [datesOpen, setDatesOpen] = useState(false);
   const [field, setField] = useState<'q' | 'from' | 'to'>('q');
   const [matches, setMatches] = useState<ListingDTO[]>([]);
-  const typed = useTypewriter(SEARCH_HINTS, open);
 
   // The sheet slides on its own spring while the backdrop fades, instead of the whole modal,
   // backdrop included, sliding up as one block.
@@ -264,8 +192,9 @@ export function HeroSearch() {
 
   return (
     <>
-      {/* Resting pill: a travelling gradient border round an 80% dark fill. */}
-      <GradientBorder>
+      {/* Resting pill, as the website's hero search: pin, SEARCH over "Search...", round button,
+          with the website's border light orbiting it. */}
+      <GradientBorder radius={31} width={1} fill="rgba(0,0,0,0.7)" border="rgba(255,255,255,0.2)">
         <View style={styles.searchWrap}>
           <Pressable
             accessibilityRole="button"
@@ -274,33 +203,26 @@ export function HeroSearch() {
             onPress={openSheet}
             style={styles.searchLeft}
           >
-            <Txt font="bodySemi" size={15} color="#FFFFFF">
-              Explore
-            </Txt>
-            <View style={styles.searchInputWrap}>
-              <Txt font="bodySemi" size={15} color="#FFFFFF" numberOfLines={1}>
-                {summary || typed.text}
+            <MapPin size={18} color="rgba(255,255,255,0.7)" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt font="bodySemi" size={12} color="rgba(255,255,255,0.6)" letterSpacing={0.6}>
+                {t('widgetSearch').toUpperCase()}
               </Txt>
-              {summary || typed.still ? null : <Caret />}
+              <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+                {summary || t('heroSearchPlaceholder')}
+              </Txt>
             </View>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Search"
+            accessibilityLabel={t('widgetSearch')}
             onPress={() => {
               if (summary) submit();
               else openSheet();
             }}
-            style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
+            style={({ pressed }) => [styles.searchBtn, pressed && { opacity: 0.85 }]}
           >
-            <LinearGradient
-              colors={[colors.ctaFrom, colors.ctaTo]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.searchBtn}
-            >
-              <Txt font="bodyBold" size={16} color={colors.ctaInk}>↗</Txt>
-            </LinearGradient>
+            <MagnifyingGlass size={20} color="#FFFFFF" weight="bold" />
           </Pressable>
         </View>
       </GradientBorder>
@@ -618,26 +540,23 @@ const styles = StyleSheet.create({
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    // The website's pill: 62px tall with its 1px border, pl-4 pr-1.5 py-2.
+    paddingLeft: 15,
+    paddingRight: 5,
+    paddingVertical: 7,
+    minHeight: 60,
   },
   searchLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  searchInputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 4,
-    paddingHorizontal: 0,
-  },
-  caret: { width: 2, height: 18, marginLeft: 2, borderRadius: 1, backgroundColor: colors.ctaTo },
   searchBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
