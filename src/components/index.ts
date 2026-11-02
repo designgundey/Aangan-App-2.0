@@ -53,3 +53,4 @@ export type { ReportTarget } from './ReportSheet';
 export { UpdateGate } from './UpdateGate';
 export { BusinessModeNotice } from './BusinessModeNotice';
 export { BusinessProfileCard } from './BusinessProfileCard';
+export { HostFeedbackCard } from './HostFeedbackCard';

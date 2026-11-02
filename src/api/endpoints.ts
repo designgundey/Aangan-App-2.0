@@ -616,6 +616,20 @@ export async function saveBusinessProfile(body: {
   return res.provider;
 }
 
+export type HostFeedbackDTO = { id: string; message: string; status: string; created_at: string };
+
+/** The host's recent feedback to the aangan team, newest first (GET /host-feedback). */
+export async function myHostFeedback(signal?: AbortSignal): Promise<HostFeedbackDTO[]> {
+  const res = await api.get<{ items: HostFeedbackDTO[] }>('/api/host-feedback', { auth: true, signal });
+  return res.items ?? [];
+}
+
+/** Sends the aangan team a note from the host, 10 to 2,000 characters (POST /host-feedback). */
+export async function sendHostFeedback(message: string): Promise<HostFeedbackDTO> {
+  const res = await api.post<{ feedback: HostFeedbackDTO }>('/api/host-feedback', { message }, { auth: true });
+  return res.feedback;
+}
+
 /** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
 export async function uploadListingImage(file: string, filename: string): Promise<string> {
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
