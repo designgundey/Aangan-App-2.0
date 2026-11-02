@@ -2,7 +2,6 @@ import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { ImagesSquare } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +20,8 @@ const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w
 
 /**
  * The home hero, laid out as the website's (frontend/src/pages/Discover.tsx + Header.tsx): the
- * video under a black wash, the wordmark top left with the host feed and the account on the right,
+ * video under a black wash, the wordmark top left and the account on the right (the host feed is a
+ * tab in the bottom bar),
  * then "aangan. Every experience.", the line under it, and the search bar.
  */
 export function HomeHero({
@@ -104,18 +104,10 @@ export function HomeHero({
         style={StyleSheet.absoluteFill as never}
       />
 
-      {/* ── Header: wordmark left; host feed and account right ── */}
+      {/* ── Header: wordmark left, account right ── */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <Wordmark height={26} color="#FFFFFF" />
         <View style={styles.topRight}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('navFeed')}
-            onPress={() => router.push('/feed' as never)}
-            style={({ pressed }) => [styles.feedBtn, pressed && { opacity: 0.85 }]}
-          >
-            <ImagesSquare size={18} color="#FFFFFF" />
-          </Pressable>
           {isGuest ? (
             <Pressable
               accessibilityRole="button"
@@ -176,15 +168,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // The website's header controls: a 36px feed button and a 32px Log in pill.
-  feedBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // The website's header control: a 32px Log in pill.
   loginBtn: {
     height: 32,
     paddingHorizontal: 14,

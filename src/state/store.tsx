@@ -1266,7 +1266,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const dto = await apiEndpoints.onboardProvider({
         business_name: input.businessName,
-        business_type: input.role as 'homestay' | 'driver' | 'shop' | 'cafe',
+        business_type: input.role as 'homestay' | 'driver' | 'guide' | 'shop' | 'cafe',
         description: input.description,
         location: input.location,
         contact_phone: input.contactPhone,

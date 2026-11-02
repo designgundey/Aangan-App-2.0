@@ -601,6 +601,21 @@ export function deleteListing(id: string) {
   return api.delete<{ ok: boolean }>(`/api/listings/${id}`, { auth: true });
 }
 
+/**
+ * Saves the host's business profile (backend lib/hostProfile.ts): the per-type `profile` fields,
+ * plus the cover photo, name and phone. The server checks each field and copies them onto the
+ * host's listings, and answers with what is still needed before approval.
+ */
+export async function saveBusinessProfile(body: {
+  profile: Record<string, unknown>;
+  business_name?: string;
+  contact_phone?: string;
+  cover_image?: string;
+}): Promise<ProviderDTO> {
+  const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', body, { auth: true });
+  return res.provider;
+}
+
 /** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
 export async function uploadListingImage(file: string, filename: string): Promise<string> {
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {

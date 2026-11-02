@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
-import { House, ImagesSquare, SquaresFour, Storefront, Ticket, User } from 'phosphor-react-native';
+import { Compass, House, ImagesSquare, Storefront, Ticket, User } from 'phosphor-react-native';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -128,12 +128,12 @@ export function BottomNav({
 
         {isProvider ? null : (
           <Tab
-            label={t('navCategories')}
+            label={t('navExplore')}
             active={typeOpen}
             onPress={tap(() => setTypeOpen((v) => !v))}
             accessibilityRole="button"
             expanded={typeOpen}
-            icon={<SquaresFour size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
+            icon={<Compass size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
           />
         )}
 

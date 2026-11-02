@@ -507,6 +507,7 @@ export const INTERESTS = [
 export const PROVIDER_ROLES = [
   { id: 'homestay', emoji: '🏠', kind: 'homestay' },
   { id: 'driver', emoji: '🚕', kind: 'driver' },
+  { id: 'guide', emoji: '🧭', kind: 'driver' },
   { id: 'cafe', emoji: '☕', kind: 'shop' },
   { id: 'shop', emoji: '🧶', kind: 'shop' },
 ] as const;

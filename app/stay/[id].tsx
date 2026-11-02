@@ -14,6 +14,9 @@ import {
   DetailSection,
   HostSection,
   LocationSection,
+  RecommendedDriversSection,
+  RoomsFoodSection,
+  UnavailableNotice,
   OffersSection,
   PhotosSection,
   ReviewsSection,
@@ -151,6 +154,18 @@ export default function StayDetail() {
   const photos = [...new Set([stay.photo, ...stayImages].filter((u): u is string => !!u))];
   const verified = stay.providerVerified ?? stay.hostMeta === 'Verified provider';
   const priceLabel = inr(stay.pricePerNight);
+  const ex = (stay.extras ?? {}) as Record<string, unknown>;
+  // A host who switched availability off takes no bookings (the server refuses them too).
+  const available = ex.available !== false;
+  const pricedRows = (v: unknown) =>
+    Array.isArray(v)
+      ? (v as { name?: string; price?: number; unit?: string }[])
+          .filter((x) => x && x.name)
+          .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
+      : [];
+  const rooms = pricedRows(ex.rooms);
+  const meals = pricedRows(ex.meals);
+  const recommended = Array.isArray(ex.recommended_drivers) ? (ex.recommended_drivers as string[]) : [];
   const price = unpriced ? undefined : { amount: priceLabel, unit: t('perHead') };
 
   const share = () =>
@@ -160,7 +175,7 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          ownPreview ? undefined : <StickyPriceCard
+          ownPreview || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={t('ctaBookNow')}
             onPress={goBook}
@@ -198,8 +213,10 @@ export default function StayDetail() {
           />
           {stayImages.length ? <PhotosSection images={stayImages} /> : null}
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
+          <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true} />
           {stayImages.length ? <StayGallerySection images={stayImages} /> : null}
-          <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} />
+          <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} />
+          {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
             <LocationSection
               latitude={stay.latitude}
@@ -216,6 +233,8 @@ export default function StayDetail() {
               label={t('detailReserveLabel')}
               title={unpriced ? t('noPriceSet') : `${priceLabel}${t('perHead')}`}
             />
+            {available ? null : <View style={{ marginTop: 32 }}><UnavailableNotice /></View>}
+            {available ? (
             <ActionCard>
               <View style={styles.fieldRow}>
                 <Field label={t('detailCheckIn')} value={formatDateLong(query.checkIn)} onPress={goBook} />
@@ -271,6 +290,7 @@ export default function StayDetail() {
                 {t('bookingPrivacyBody')}
               </Txt>
             </ActionCard>
+            ) : null}
           </DetailSection>
           )}
 

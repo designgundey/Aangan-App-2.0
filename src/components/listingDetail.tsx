@@ -2,16 +2,26 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  Bed,
+  CalendarBlank,
   CalendarStar,
+  Car,
   ChatCircle,
   Clock,
   Compass,
   Crosshair,
+  FacebookLogo,
+  ForkKnife,
+  Globe,
   Heart,
+  InstagramLogo,
   MapPin,
+  Medal,
+  MoonStars,
   Mountains,
   NavigationArrow,
   Phone,
+  PlayCircle,
   SealCheck,
   ShareNetwork,
   Signpost,
@@ -19,14 +29,17 @@ import {
   Tag,
   Ticket,
   Translate,
+  YoutubeLogo,
 } from 'phosphor-react-native';
 import React from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Linking, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ReviewDTO } from '@/api/types';
+import { getListing } from '@/api/endpoints';
+import type { ListingDTO, ReviewDTO } from '@/api/types';
 import { isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n';
 import type { Host, Offer } from '@/lib/listingMeta';
 import { colors, radius, shadow } from '@/theme';
 import { LocationCard } from './LocationCard';
@@ -430,8 +443,9 @@ function NameRow({ name, verified }: { name: string; verified: boolean }) {
   );
 }
 
-export function HostSection({ host, photo, location }: { host: Host; photo?: string; location: string }) {
+export function HostSection({ host, photo, location, extras }: { host: Host; photo?: string; location: string; extras?: Record<string, unknown> }) {
   const { t } = useI18n();
+  const ownLanguages = Array.isArray(extras?.languages) && (extras?.languages as unknown[]).length > 0;
   return (
     <DetailSection tone="bg">
       <SectionHead title={t('detailHostTitle')} />
@@ -447,12 +461,15 @@ export function HostSection({ host, photo, location }: { host: Host; photo?: str
         <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
           {host.bio}
         </Txt>
-        <View style={[styles.row, { marginTop: 20, alignItems: 'flex-start' }]}>
-          <Translate size={18} color={colors.pine} />
-          <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
-            {t('detailSpeaks')}: {host.languages.join(', ')}
-          </Txt>
-        </View>
+        {ownLanguages ? null : (
+          <View style={[styles.row, { marginTop: 20, alignItems: 'flex-start' }]}>
+            <Translate size={18} color={colors.pine} />
+            <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+              {t('detailSpeaks')}: {host.languages.join(', ')}
+            </Txt>
+          </View>
+        )}
+        <HostFacts extras={extras} />
       </View>
     </DetailSection>
   );
@@ -464,6 +481,7 @@ export function DriverSection({
   verified,
   about,
   chips,
+  extras,
 }: {
   name: string;
   photo?: string;
@@ -471,6 +489,8 @@ export function DriverSection({
   about?: string;
   /** Car model, vehicle type and the like, as the driver gave them. */
   chips: string[];
+  /** The driver's profile: languages, experience, video and social links. */
+  extras?: Record<string, unknown>;
 }) {
   const { t } = useI18n();
   return (
@@ -495,6 +515,7 @@ export function DriverSection({
             {about}
           </Txt>
         ) : null}
+        <HostFacts extras={extras} />
       </View>
     </DetailSection>
   );
@@ -851,8 +872,285 @@ export function StickyDirections({ onPress }: { onPress: () => void }) {
   );
 }
 
+/* ── What hosts fill in on their business profile (backend lib/hostProfile.ts) ── */
+
+const SOCIAL_LINKS = [
+  { key: 'instagram', Icon: InstagramLogo, href: (v: string) => (/^https?:/i.test(v) ? v : `https://instagram.com/${v.replace(/^@/, '')}`) },
+  { key: 'facebook', Icon: FacebookLogo, href: (v: string) => (/^https?:/i.test(v) ? v : `https://facebook.com/${v}`) },
+  { key: 'youtube', Icon: YoutubeLogo, href: (v: string) => (/^https?:/i.test(v) ? v : `https://youtube.com/${v}`) },
+  { key: 'website', Icon: Globe, href: (v: string) => (/^https?:/i.test(v) ? v : `https://${v}`) },
+] as const;
+
+/** Languages, years of experience, an intro video and social links, as one block of facts. */
+export function HostFacts({ extras }: { extras?: Record<string, unknown> }) {
+  const { t } = useI18n();
+  const e = extras ?? {};
+  const languages = Array.isArray(e.languages) ? (e.languages as string[]) : [];
+  const years = Number(e.experience_years);
+  const social = (e.social && typeof e.social === 'object' ? e.social : {}) as Record<string, string>;
+  const links = SOCIAL_LINKS.filter((s) => typeof social[s.key] === 'string' && social[s.key]);
+  const video = typeof e.intro_video === 'string' ? e.intro_video : '';
+  if (!languages.length && !(years > 0) && !links.length && !video) return null;
+  return (
+    <View style={{ marginTop: 20, gap: 12 }} testID="host-facts">
+      {languages.length ? (
+        <View style={[styles.row, { alignItems: 'flex-start' }]}>
+          <Translate size={18} color={colors.pine} />
+          <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+            {t('detailSpeaks')}: {languages.join(', ')}
+          </Txt>
+        </View>
+      ) : null}
+      {years > 0 ? (
+        <View style={styles.row}>
+          <Medal size={18} color={colors.pine} />
+          <Txt size={15} color={colors.inkSoft}>
+            {t(years === 1 ? 'profileExperienceOne' : 'profileExperience', { count: years })}
+          </Txt>
+        </View>
+      ) : null}
+      {video || links.length ? (
+        <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
+          {video ? (
+            <Touch accessibilityRole="link" onPress={() => void Linking.openURL(video)} style={styles.factPill}>
+              <Txt font="bodyBold" size={13} color={colors.ink}>
+                {t('profileWatchIntro')}
+              </Txt>
+              <PlayCircle size={16} color={colors.pine} />
+            </Touch>
+          ) : null}
+          {links.map(({ key, Icon, href }) => (
+            <Touch key={key} accessibilityRole="link" accessibilityLabel={key} onPress={() => void Linking.openURL(href(social[key]))} style={styles.socialBtn}>
+              <Icon size={18} color={colors.ink} />
+            </Touch>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const GUIDE_TYPE_KEYS: Record<string, StringKey> = {
+  trekking: 'guideTypeTrekking', heritage: 'guideTypeHeritage', nature: 'guideTypeNature', birding: 'guideTypeBirding',
+  tea: 'guideTypeTea', cultural: 'guideTypeCultural', city: 'guideTypeCity', photography: 'guideTypePhotography',
+};
+const SEASON_KEYS: Record<string, StringKey> = {
+  spring: 'seasonSpring', summer: 'seasonSummer', monsoon: 'seasonMonsoon', autumn: 'seasonAutumn', winter: 'seasonWinter',
+};
+const UNIT_KEYS: Record<string, StringKey> = {
+  day: 'unitDay', trip: 'unitTrip', hour: 'unitHour', person: 'unitPerson', night: 'unitNight', head: 'unitHead', meal: 'unitMeal',
+};
+export const guideTypeKey = (g: string): StringKey | undefined => GUIDE_TYPE_KEYS[g];
+export const seasonKey = (s: string): StringKey | undefined => SEASON_KEYS[s];
+export const unitKey = (u: string): StringKey => UNIT_KEYS[u] ?? 'unitDay';
+
+/** "Meet your guide": portrait, name, the kinds of guiding they do, seasons and the facts. */
+export function GuideSection({ name, photo, verified, extras }: { name: string; photo?: string; verified: boolean; extras?: Record<string, unknown> }) {
+  const { t } = useI18n();
+  const e = extras ?? {};
+  const types = (Array.isArray(e.guide_types) ? (e.guide_types as string[]) : []).map((g) => (GUIDE_TYPE_KEYS[g] ? t(GUIDE_TYPE_KEYS[g]) : g));
+  const age = Number(e.age);
+  const gender = typeof e.gender === 'string' ? e.gender : '';
+  const chips = [
+    ...types,
+    ...(age > 0 ? [t('profileAge', { count: age })] : []),
+    ...(gender ? [t(gender === 'male' ? 'genderMale' : gender === 'female' ? 'genderFemale' : 'genderOther')] : []),
+  ];
+  const seasons = (Array.isArray(e.seasons) ? (e.seasons as string[]) : []).map((s) => (SEASON_KEYS[s] ? t(SEASON_KEYS[s]) : s));
+  const bio = typeof e.host_bio === 'string' ? e.host_bio : '';
+  return (
+    <DetailSection tone="bg">
+      <SectionHead label={t('detailMeetGuide')} title={t('detailMeetGuide')} />
+      <View style={{ marginTop: 32 }} testID="detail-guide">
+        <Avatar photo={photo} initial={(name.trim()[0] ?? '?').toUpperCase()} label={name} />
+        <NameRow name={name} verified={verified} />
+        {chips.length ? (
+          <View style={[styles.tagRow, { marginTop: 12 }]}>
+            {chips.map((c) => (
+              <View key={c} style={styles.whiteChip}>
+                <Txt font="bodyBold" size={12} color={colors.ink}>
+                  {c}
+                </Txt>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {bio ? (
+          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+            {bio}
+          </Txt>
+        ) : null}
+        {seasons.length ? (
+          <View style={[styles.row, { marginTop: 16 }]}>
+            <CalendarBlank size={18} color={colors.pine} />
+            <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+              {t('profileSeasons')}: {seasons.join(', ')}
+            </Txt>
+          </View>
+        ) : null}
+        <HostFacts extras={e} />
+      </View>
+    </DetailSection>
+  );
+}
+
+export type Priced = { name: string; price: number; unit?: string };
+
+function PriceRows({ rows, Icon, fallbackUnit }: { rows: Priced[]; Icon: typeof Phone; fallbackUnit: string }) {
+  const { t } = useI18n();
+  return (
+    <View style={{ gap: 12 }}>
+      {rows.map((r, i) => (
+        <View key={i} style={styles.card}>
+          <Icon size={22} color={colors.pine} />
+          <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
+            {r.name}
+          </Txt>
+          {r.price > 0 ? (
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt font="displayBlack" size={18} color={colors.ink}>
+                ₹{r.price.toLocaleString('en-IN')}
+              </Txt>
+              <Txt font="bodySemi" size={11} color={colors.inkSoft}>
+                {t(unitKey(r.unit || fallbackUnit))}
+              </Txt>
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A guide's services, each with its charge. */
+export function ServicesSection({ services }: { services: Priced[] }) {
+  const { t } = useI18n();
+  if (!services.length) return null;
+  return (
+    <DetailSection tone="mist">
+      <SectionHead label={t('detailServicesLabel')} title={t('detailServicesTitle')} note={t('detailServicesNote')} />
+      <View style={{ marginTop: 32 }} testID="detail-services">
+        <PriceRows rows={services} Icon={Compass} fallbackUnit="day" />
+      </View>
+    </DetailSection>
+  );
+}
+
+/** A homestay's rooms and food, each with its charge. */
+export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced[]; meals: Priced[]; homeDelivery?: boolean }) {
+  const { t } = useI18n();
+  if (!rooms.length && !meals.length) return null;
+  return (
+    <DetailSection tone="mist">
+      <SectionHead label={t('detailRoomsLabel')} title={t('detailRoomsTitle')} />
+      <View style={{ marginTop: 32, gap: 24 }} testID="detail-rooms">
+        {rooms.length ? (
+          <View>
+            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginBottom: 10 }}>
+              {t('profileRooms').toUpperCase()}
+            </Txt>
+            <PriceRows rows={rooms} Icon={Bed} fallbackUnit="night" />
+          </View>
+        ) : null}
+        {meals.length ? (
+          <View>
+            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginBottom: 10 }}>
+              {t('profileMeals').toUpperCase()}
+            </Txt>
+            <PriceRows rows={meals} Icon={ForkKnife} fallbackUnit="meal" />
+          </View>
+        ) : null}
+        {homeDelivery ? (
+          <View style={styles.row}>
+            <MoonStars size={18} color={colors.pine} />
+            <Txt size={15} color={colors.inkSoft}>
+              {t('profileHomeDeliveryOn')}
+            </Txt>
+          </View>
+        ) : null}
+      </View>
+    </DetailSection>
+  );
+}
+
+/** The drivers a homestay recommends, each opening the driver's own page. */
+export function RecommendedDriversSection({ ids }: { ids: string[] }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [drivers, setDrivers] = React.useState<ListingDTO[]>([]);
+  const key = ids.join(',');
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.all(ids.slice(0, 10).map((id) => getListing(id).catch(() => null))).then((rows) => {
+      if (!cancelled) setDrivers(rows.filter((d): d is ListingDTO => !!d && d.type === 'driver'));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the ids' contents
+  }, [key]);
+  if (!drivers.length) return null;
+  return (
+    <DetailSection tone="white">
+      <SectionHead label={t('detailRecommendedLabel')} title={t('detailRecommendedTitle')} note={t('detailRecommendedNote')} />
+      <View style={{ marginTop: 32, gap: 12 }}>
+        {drivers.map((d) => (
+          <Touch key={d.id} accessibilityRole="button" onPress={() => router.push(`/listing/${d.id}` as never)} style={styles.card}>
+            <Photo uri={d.image || undefined} label={d.title} height={56} width={56} radius={radius.input} />
+            <View style={{ flex: 1 }}>
+              <Txt font="bodyBold" size={15} color={colors.ink} numberOfLines={1}>
+                {d.title}
+              </Txt>
+              <Txt size={13} color={colors.inkSoft} numberOfLines={1}>
+                {d.location}
+              </Txt>
+            </View>
+            <Car size={18} color={colors.pine} />
+          </Touch>
+        ))}
+      </View>
+    </DetailSection>
+  );
+}
+
+/** Shown in place of booking when a host has switched availability off. */
+export function UnavailableNotice() {
+  const { t } = useI18n();
+  return (
+    <View style={styles.factCard} testID="host-unavailable">
+      <Txt font="bodyBold" size={15} color={colors.ink}>
+        {t('detailUnavailableTitle')}
+      </Txt>
+      <Txt size={14} lineHeight={20} color={colors.inkSoft} style={{ marginTop: 4 }}>
+        {t('detailUnavailableBody')}
+      </Txt>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  factPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  socialBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   section: { paddingHorizontal: 16, paddingVertical: 64 },
 
   heroTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },

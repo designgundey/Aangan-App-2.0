@@ -13,6 +13,7 @@
 export type ListingType =
   | 'homestay'
   | 'driver'
+  | 'guide'
   | 'shop'
   | 'cafe'
   | 'event'
@@ -143,7 +144,7 @@ export type OtpVerifyResponse = {
  * Business types a user may onboard as themselves. `spot`, `event` and `biodiversity` are
  * admin-seeded and the onboarding route rejects them — this mirrors KYC_REQUIREMENTS.
  */
-export type BusinessType = 'homestay' | 'driver' | 'shop' | 'cafe';
+export type BusinessType = 'homestay' | 'driver' | 'guide' | 'shop' | 'cafe';
 
 /** A provider's lifecycle. Only `active` can be paid out or take bookings. */
 export type ProviderStatus = 'pending_payment' | 'active' | 'suspended' | string;
@@ -164,6 +165,8 @@ export type ProviderDTO = {
   extras: Record<string, unknown>;
   status: ProviderStatus;
   kyc_status?: string;
+  /** What a new host still has to fill in before their documents can go for approval. */
+  profile_missing?: { key: string; label: string }[];
   created_at?: string;
   plan_expires_at?: string | null;
   plan_active?: boolean;

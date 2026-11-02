@@ -44,6 +44,12 @@ const BEHAVIOUR: Record<string, Behaviour> = {
     contactTitleKey: 'contactDriver',
     contactNoteKey: 'contactDriverNote',
   },
+  guide: {
+    kind: 'book',
+    ctaKey: 'requestGuide',
+    contactTitleKey: 'contactGuide',
+    contactNoteKey: 'contactGuideNote',
+  },
   cafe: {
     kind: 'contact',
     ctaKey: 'ctaVisitCafe',
@@ -93,5 +99,6 @@ export const isContactable = (type?: string) => behaviourFor(type).kind === 'con
 
 /** A café has premises; a driver does not. Only the former is worth walking to. */
 export function hasPremises(type: string | undefined): boolean {
-  return type !== 'driver';
+  // Drivers and guides come to the traveller; neither has premises to walk to.
+  return type !== 'driver' && type !== 'guide';
 }

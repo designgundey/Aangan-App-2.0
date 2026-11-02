@@ -11,6 +11,7 @@ import { colors, radius } from '@/theme';
 const ROLE_STRINGS: Record<ProviderRoleId, { title: StringKey; meta: StringKey }> = {
   homestay: { title: 'roleHomestay', meta: 'roleHomestayMeta' },
   driver: { title: 'roleDriver', meta: 'roleDriverMeta' },
+  guide: { title: 'roleGuide', meta: 'roleGuideMeta' },
   cafe: { title: 'roleCafe', meta: 'roleCafeMeta' },
   shop: { title: 'roleShop', meta: 'roleShopMeta' },
 };
