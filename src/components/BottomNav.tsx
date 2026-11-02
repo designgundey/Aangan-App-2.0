@@ -69,7 +69,10 @@ export function BottomNav({
   // outright — otherwise Home and Categories would both read as selected.
   const activeFor = (routes: string[]) => !typeOpen && routes.some((r) => pathname.startsWith(r));
 
-  const homeActive = activeFor(['/(tourist)/home', '/home']);
+  // On the business side Home is the host's dashboard, and there is no Categories tab: the
+  // business side does not browse (see lib/audience.ts).
+  const homeTarget = isProvider ? '/(provider)/dashboard' : '/(tourist)/home';
+  const homeActive = activeFor(isProvider ? ['/dashboard', '/(provider)/dashboard'] : ['/(tourist)/home', '/home']);
   const tripsActive = activeFor([tripsTarget]);
   const accountActive = activeFor(['/profile', '/account', '/edit-profile']);
   // The host feed, a tab of its own like an Instagram feed. Anyone can read it, signed in or not.
@@ -91,11 +94,11 @@ export function BottomNav({
     <View style={[styles.float, { marginBottom: Math.max(insets.bottom, 10) }]}>
       <Container {...(containerProps as object)} style={styles.bar}>
         <Tab
-          label={t('navHome')}
+          label={isProvider ? t('navDashboard') : t('navHome')}
           active={homeActive}
           onPress={tap(() => {
             setTypeOpen(false);
-            router.navigate('/(tourist)/home' as never);
+            router.navigate(homeTarget as never);
           })}
           icon={<House size={20} weight={homeActive ? 'bold' : 'regular'} color={tint(homeActive)} />}
         />
@@ -123,14 +126,16 @@ export function BottomNav({
           icon={<ImagesSquare size={20} weight={feedActive ? 'bold' : 'regular'} color={tint(feedActive)} />}
         />
 
-        <Tab
-          label={t('navCategories')}
-          active={typeOpen}
-          onPress={tap(() => setTypeOpen((v) => !v))}
-          accessibilityRole="button"
-          expanded={typeOpen}
-          icon={<SquaresFour size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
-        />
+        {isProvider ? null : (
+          <Tab
+            label={t('navCategories')}
+            active={typeOpen}
+            onPress={tap(() => setTypeOpen((v) => !v))}
+            accessibilityRole="button"
+            expanded={typeOpen}
+            icon={<SquaresFour size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
+          />
+        )}
 
         <Tab
           label={t('navProfile')}

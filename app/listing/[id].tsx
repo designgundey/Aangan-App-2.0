@@ -5,7 +5,7 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
+import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -35,6 +35,7 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
 import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
+import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { offersFor, routesFor, spotInfoFor, stayImagesFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
@@ -66,6 +67,7 @@ export default function ListingDetail() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, toggleSaved } = useStore();
+  const { side } = useAudience();
 
   const [item, setItem] = useState<ListingDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,10 +138,20 @@ export default function ListingDetail() {
     );
   }
 
+  // On the business side a host sees only their own listing, as a preview with booking off.
+  const ownPreview = side === 'business' && !!state.provider?.id && item.provider_id === state.provider.id;
+  if (side === 'business' && !ownPreview) {
+    return (
+      <Screen>
+        <BusinessModeNotice />
+      </Screen>
+    );
+  }
+
   const type = item.type;
   const behaviour = behaviourFor(type);
-  const bookable = behaviour.kind === 'book';
-  const contactable = behaviour.kind === 'contact';
+  const bookable = !ownPreview && behaviour.kind === 'book';
+  const contactable = !ownPreview && behaviour.kind === 'contact';
   const isSpot = type === 'spot';
   const isDriver = type === 'driver';
   const extras = (item.extras ?? {}) as Record<string, unknown>;
@@ -176,7 +188,7 @@ export default function ListingDetail() {
   const contactTitle =
     type === 'shop' ? t('ctaVisitShop') : type === 'cafe' ? t('ctaVisitCafe') : t('ctaJoinEvent');
 
-  const sticky = bookable ? (
+  const sticky = ownPreview ? undefined : bookable ? (
     <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook} />
   ) : price ? (
     <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
@@ -187,6 +199,13 @@ export default function ListingDetail() {
   return (
     <Screen edges="none">
       <DetailPage sticky={sticky}>
+        {ownPreview ? (
+          <View style={styles.previewBar}>
+            <Txt font="bodySemi" size={13} color="#FFFFFF" center>
+              {t('businessGatePreview')}
+            </Txt>
+          </View>
+        ) : null}
         <DetailHero
           photos={photos}
           title={item.title}
@@ -316,4 +335,5 @@ export default function ListingDetail() {
 
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
+  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
 });

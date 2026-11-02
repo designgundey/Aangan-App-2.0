@@ -10,7 +10,7 @@ import React, {
   useRef,
 } from 'react';
 
-import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler } from '@/api/client';
+import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSide } from '@/api/client';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
@@ -715,6 +715,9 @@ async function waitForSettlement(settled: () => Promise<boolean>): Promise<void>
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
+  // Every request carries the side (Business or Traveller), so the server can hold the same line
+  // the screens do. Set during render so the first request after a switch already carries it.
+  setRequestSide(state.mode === 'provider' && state.signedIn ? 'business' : 'traveller');
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   // Lets the stable callbacks below read current bookings without taking a
   // dependency on `state` and re-creating themselves on every change.

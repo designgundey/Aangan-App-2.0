@@ -3,7 +3,7 @@ import { Receipt } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 
-import { PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -27,6 +27,7 @@ import { useStay } from '@/data/useStays';
 import { formatDateLong, inr, nightsBetween, toSearchParams, queryFromParams } from '@/data/search';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
+import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { hostFor, offersFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
@@ -47,6 +48,7 @@ export default function StayDetail() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, toggleSaved, usingApi } = useStore();
+  const { side } = useAudience();
   const saved = state.savedIds.includes(params.id);
   const [liked, setLiked] = useOptimisticSaved(saved);
   const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
@@ -111,6 +113,16 @@ export default function StayDetail() {
     );
   }
 
+  // On the business side a host sees only their own listing, as a preview with booking off.
+  const ownPreview = side === 'business' && !!state.provider?.id && stay.providerId === state.provider.id;
+  if (side === 'business' && !ownPreview) {
+    return (
+      <Screen>
+        <BusinessModeNotice />
+      </Screen>
+    );
+  }
+
   // The host's price for the requested nights, settled with the host directly.
   const guestCount = query.adults + query.children;
   const hostTotal = homestayTotal(stay.pricePerNight, nights, guestCount);
@@ -148,7 +160,7 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          <StickyPriceCard
+          ownPreview ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={t('ctaBookNow')}
             onPress={goBook}
@@ -157,6 +169,13 @@ export default function StayDetail() {
           />
         }
       >
+        {ownPreview ? (
+          <View style={styles.previewBar}>
+            <Txt font="bodySemi" size={13} color="#FFFFFF" center>
+              {t('businessGatePreview')}
+            </Txt>
+          </View>
+        ) : null}
         <DetailHero
           photos={photos}
           title={stay.name}
@@ -191,6 +210,7 @@ export default function StayDetail() {
           ) : null}
 
           {/* ── Reserve ───────────────────────────────────────────────────── */}
+          {ownPreview ? null : (
           <DetailSection tone="white">
             <SectionHead
               label={t('detailReserveLabel')}
@@ -252,6 +272,7 @@ export default function StayDetail() {
               </Txt>
             </ActionCard>
           </DetailSection>
+          )}
 
           <ReviewsSection
             reviews={reviews}
@@ -322,4 +343,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
   },
   divider: { height: 1, backgroundColor: colors.line, marginVertical: 14 },
+  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
 });
