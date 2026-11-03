@@ -25,6 +25,7 @@ import {
   PlayCircle,
   SealCheck,
   Storefront,
+  UsersThree,
   ShareNetwork,
   Signpost,
   Star,
@@ -1078,9 +1079,19 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
 }
 
 /** A cafe's menu or a shop's goods, each with its price, and whether they deliver. */
-export function PriceListSection({ kind, rows, homeDelivery }: { kind: 'menu' | 'goods'; rows: Priced[]; homeDelivery?: boolean }) {
+export function PriceListSection({
+  kind,
+  rows,
+  homeDelivery,
+  capacity = 0,
+}: {
+  kind: 'menu' | 'goods';
+  rows: Priced[];
+  homeDelivery?: boolean;
+  capacity?: number;
+}) {
   const { t } = useI18n();
-  if (!rows.length && !homeDelivery) return null;
+  if (!rows.length && !homeDelivery && !(capacity > 0)) return null;
   const menu = kind === 'menu';
   return (
     <DetailSection tone="mist">
@@ -1096,6 +1107,14 @@ export function PriceListSection({ kind, rows, homeDelivery }: { kind: 'menu' | 
             <Moped size={18} color={colors.pine} />
             <Txt size={15} color={colors.inkSoft}>
               {t(menu ? 'profileHomeDeliveryOn' : 'profileHomeDeliveryShop')}
+            </Txt>
+          </View>
+        ) : null}
+        {capacity > 0 ? (
+          <View style={styles.row} testID="detail-capacity">
+            <UsersThree size={18} color={colors.pine} />
+            <Txt size={15} color={colors.inkSoft}>
+              {t(menu ? 'profileCapacityCafe' : 'profileCapacityShop', { count: capacity })}
             </Txt>
           </View>
         ) : null}

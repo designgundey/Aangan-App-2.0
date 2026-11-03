@@ -20,6 +20,7 @@ import {
   GuideSection,
   ServicesSection,
   PriceListSection,
+  RecommendedDriversSection,
   UnavailableNotice,
   HighlightsSection,
   LocationSection,
@@ -294,7 +295,11 @@ export default function ListingDetail() {
               kind={type === 'cafe' ? 'menu' : 'goods'}
               rows={priceList(type === 'cafe' ? extras.menu : extras.goods)}
               homeDelivery={extras.home_delivery === true}
+              capacity={Number(extras.capacity) || 0}
             />
+          ) : null}
+          {(type === 'cafe' || type === 'shop') && Array.isArray(extras.recommended_drivers) && extras.recommended_drivers.length ? (
+            <RecommendedDriversSection ids={extras.recommended_drivers as string[]} />
           ) : null}
 
           {type === 'event' && bestTime ? <BestTimeSection bestTime={bestTime} /> : null}

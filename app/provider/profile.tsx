@@ -128,7 +128,7 @@ export default function BusinessProfile() {
       .then((dto) => {
         if (cancelled) return;
         if (dto) load(dto);
-        if (dto?.business_type === 'homestay') listListings({ type: 'driver', limit: 40 }).then((d) => !cancelled && setDrivers(d)).catch(() => {});
+        if (dto && ['homestay', 'cafe', 'shop'].includes(dto.business_type)) listListings({ type: 'driver', limit: 40 }).then((d) => !cancelled && setDrivers(d)).catch(() => {});
       })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
@@ -139,7 +139,9 @@ export default function BusinessProfile() {
 
   const type = p?.business_type ?? '';
   const missing = p?.profile_missing ?? [];
-  const photoGoal = type === 'driver' ? 6 : type === 'homestay' ? 8 : 0;
+  // Matches the server's missingMandatory: 6 car photos; 8 photos for a homestay, cafe or shop.
+  const photoGoal = type === 'driver' ? 6 : type === 'homestay' || type === 'cafe' || type === 'shop' ? 8 : 0;
+  const photosNote = type === 'driver' ? 'hpPhotosDriver' : type === 'cafe' ? 'hpPhotosCafe' : type === 'shop' ? 'hpPhotosShop' : 'hpPhotosHomestay';
 
   const upload = async (target: 'cover' | 'avatar' | 'gallery') => {
     setUploading(target);
@@ -198,11 +200,19 @@ export default function BusinessProfile() {
         host_name: hostName.trim(),
         menu: rowsOut(menu),
         amenities: amenities.split(',').map((s) => s.trim()).filter(Boolean),
+        recommended_drivers: recommended,
         home_delivery: homeDelivery,
       });
     } else if (type === 'shop') {
-      Object.assign(profile, { host_name: hostName.trim(), shop_kind: shopKind.trim(), goods: rowsOut(goods).slice(0, MAX_GOODS), home_delivery: homeDelivery });
+      Object.assign(profile, {
+        host_name: hostName.trim(),
+        shop_kind: shopKind.trim(),
+        goods: rowsOut(goods).slice(0, MAX_GOODS),
+        recommended_drivers: recommended,
+        home_delivery: homeDelivery,
+      });
     }
+    if ((type === 'cafe' || type === 'shop') && num(capacity) !== undefined) profile.capacity = num(capacity);
     const body: Parameters<typeof saveBusinessProfile>[0] = { profile };
     if (businessName.trim() && businessName.trim() !== p.business_name) body.business_name = businessName.trim();
     if (phone.trim() && phone.trim() !== p.contact_phone) body.contact_phone = phone.trim();
@@ -311,7 +321,7 @@ export default function BusinessProfile() {
             ) : null}
             {type === 'homestay' || type === 'guide' || type === 'cafe' || type === 'shop' ? (
               <Field
-                label={type === 'homestay' ? t('hpHostName') : type === 'guide' ? t('hpYourName') : t('hpOwnerName')}
+                label={type === 'homestay' ? t('hpHostName') : type === 'guide' ? t('hpYourName') : `${t('hpOwnerName')} *`}
                 value={hostName}
                 onChange={setHostName}
                 testID="profile-host-name"
@@ -362,17 +372,7 @@ export default function BusinessProfile() {
               <RowsEditor rows={meals} onChange={setMeals} units={['meal', 'day', 'head']} placeholder={t('hpMealPh')} addLabel={t('hpAddMeal')} testID="profile-meals" />
               <Field label={t('hpCapacity')} value={capacity} onChange={setCapacity} keyboard="number-pad" />
               <Field label={t('hpAmenities')} hint={t('hpAmenitiesHint')} value={amenities} onChange={setAmenities} />
-              {drivers.length ? (
-                <>
-                  <Label text={t('hpRecommended')} />
-                  <Chips
-                    options={drivers.map((d) => d.id)}
-                    selected={recommended}
-                    onChange={(v) => setRecommended(v.slice(0, 10))}
-                    label={(id) => drivers.find((d) => d.id === id)?.title ?? id}
-                  />
-                </>
-              ) : null}
+              <DriverChips drivers={drivers} selected={recommended} onChange={setRecommended} />
             </Card>
           ) : null}
 
@@ -391,6 +391,8 @@ export default function BusinessProfile() {
             <Card title={t('hpMenu')} note={t('hpMenuNote')} testID="profile-cafe">
               <RowsEditor rows={menu} onChange={setMenu} units={MENU_UNITS} placeholder={t('hpMenuPh')} addLabel={t('hpAddMenu')} testID="profile-menu" />
               <Field label={t('hpAmenities')} hint={t('hpAmenitiesHint')} value={amenities} onChange={setAmenities} />
+              <Field label={t('hpCapacityCafe')} value={capacity} onChange={setCapacity} keyboard="number-pad" testID="profile-capacity" />
+              <DriverChips drivers={drivers} selected={recommended} onChange={setRecommended} />
             </Card>
           ) : null}
 
@@ -406,12 +408,14 @@ export default function BusinessProfile() {
                 max={MAX_GOODS}
                 fullNote={t('hpGoodsFull')}
               />
+              <Field label={t('hpCapacityShop')} value={capacity} onChange={setCapacity} keyboard="number-pad" testID="profile-capacity" />
+              <DriverChips drivers={drivers} selected={recommended} onChange={setRecommended} />
             </Card>
           ) : null}
 
           <Card
             title={t('hpPhotos')}
-            note={photoGoal ? t(type === 'driver' ? 'hpPhotosDriver' : 'hpPhotosHomestay', { count: photoGoal }) : t('hpPhotosOther')}
+            note={photoGoal ? t(photosNote, { count: photoGoal }) : t('hpPhotosOther')}
           >
             <Label text={t('hpCover')} />
             <View style={[styles.row, { gap: 12 }]}>
@@ -461,6 +465,23 @@ export default function BusinessProfile() {
 }
 
 /* ── Pieces ───────────────────────────────────────────────────────────────── */
+
+/** Up to ten drivers a homestay, cafe or shop recommends to its guests. */
+function DriverChips({ drivers, selected, onChange }: { drivers: ListingDTO[]; selected: string[]; onChange: (ids: string[]) => void }) {
+  const { t } = useI18n();
+  if (!drivers.length) return null;
+  return (
+    <>
+      <Label text={t('hpRecommended')} />
+      <Chips
+        options={drivers.map((d) => d.id)}
+        selected={selected}
+        onChange={(v) => onChange(v.slice(0, 10))}
+        label={(id) => drivers.find((d) => d.id === id)?.title ?? id}
+      />
+    </>
+  );
+}
 
 function Card({ title, note, children, testID }: { title?: string; note?: string; children: React.ReactNode; testID?: string }) {
   return (
