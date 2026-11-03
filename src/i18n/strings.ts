@@ -560,6 +560,8 @@ const en = {
   unitLitre: 'per litre',
   unitPack: 'per pack',
   unitDozen: 'per dozen',
+  detailOwnerLabel: 'The owner',
+  detailOwnerTitle: 'Meet the owner',
   detailMenuLabel: 'Menu',
   detailMenuTitle: 'Menu and prices',
   detailMenuNote: 'What this place serves, and what each item costs',

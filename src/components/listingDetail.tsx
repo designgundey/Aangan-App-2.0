@@ -35,7 +35,7 @@ import {
   YoutubeLogo,
 } from 'phosphor-react-native';
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getListing } from '@/api/endpoints';
@@ -1002,7 +1002,7 @@ export function GuideSection({ name, photo, verified, extras }: { name: string; 
   );
 }
 
-export type Priced = { name: string; price: number; unit?: string };
+export type Priced = { name: string; price: number; unit?: string; photo?: string };
 
 function PriceRows({ rows, Icon, fallbackUnit }: { rows: Priced[]; Icon: typeof Phone; fallbackUnit: string }) {
   const { t } = useI18n();
@@ -1010,7 +1010,11 @@ function PriceRows({ rows, Icon, fallbackUnit }: { rows: Priced[]; Icon: typeof 
     <View style={{ gap: 12 }}>
       {rows.map((r, i) => (
         <View key={i} style={styles.card}>
-          <Icon size={22} color={colors.pine} />
+          {r.photo ? (
+            <Image source={{ uri: fixMediaUrl(r.photo) }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: colors.mist }} />
+          ) : (
+            <Icon size={22} color={colors.pine} />
+          )}
           <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
             {r.name}
           </Txt>
@@ -1081,17 +1085,49 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
   );
 }
 
+/**
+ * "Meet the owner" for a cafe or a shop: only what the owner filled in on their business profile
+ * (no stand-in story), with languages, experience, the intro video and social links. Same as the
+ * website's OwnerSection.
+ */
+export function OwnerSection({ title, verified, extras }: { title: string; verified: boolean; extras?: Record<string, unknown> }) {
+  const { t } = useI18n();
+  const e = extras ?? {};
+  const name = typeof e.host_name === 'string' ? e.host_name : '';
+  const bio = typeof e.host_bio === 'string' ? e.host_bio : '';
+  const avatar = typeof e.host_avatar === 'string' ? e.host_avatar : '';
+  const has = name || bio || avatar || e.intro_video || (Array.isArray(e.languages) && e.languages.length) || Number(e.experience_years) > 0;
+  if (!has) return null;
+  return (
+    <DetailSection tone="bg">
+      <SectionHead label={t('detailOwnerLabel')} title={t('detailOwnerTitle')} />
+      <View style={{ marginTop: 32 }} testID="detail-owner">
+        <Avatar photo={avatar ? fixMediaUrl(avatar) : undefined} initial={((name || title).trim()[0] ?? '?').toUpperCase()} label={name || title} />
+        {name ? <NameRow name={name} verified={verified} /> : null}
+        {bio ? (
+          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+            {bio}
+          </Txt>
+        ) : null}
+        <HostFacts extras={e} />
+      </View>
+    </DetailSection>
+  );
+}
+
 /** A cafe's menu or a shop's goods, each with its price, and whether they deliver. */
 export function PriceListSection({
   kind,
   rows,
   homeDelivery,
   capacity = 0,
+  shopKind,
 }: {
   kind: 'menu' | 'goods';
   rows: Priced[];
   homeDelivery?: boolean;
   capacity?: number;
+  shopKind?: string;
 }) {
   const { t } = useI18n();
   if (!rows.length && !homeDelivery && !(capacity > 0)) return null;
@@ -1104,6 +1140,13 @@ export function PriceListSection({
         note={t(menu ? 'detailMenuNote' : 'detailGoodsNote')}
       />
       <View style={{ marginTop: 32, gap: 24 }} testID={`detail-${kind}`}>
+        {shopKind ? (
+          <View style={[styles.whiteChip, { alignSelf: 'flex-start' }]} testID="detail-shop-kind">
+            <Txt font="bodyBold" size={12} color={colors.ink}>
+              {shopKind}
+            </Txt>
+          </View>
+        ) : null}
         {rows.length ? <PriceRows rows={rows} Icon={menu ? ForkKnife : Storefront} fallbackUnit={menu ? 'plate' : 'item'} /> : null}
         {homeDelivery ? (
           <View style={styles.row} testID="detail-home-delivery">

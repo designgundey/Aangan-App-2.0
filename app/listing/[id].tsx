@@ -20,6 +20,7 @@ import {
   GuideSection,
   ServicesSection,
   PriceListSection,
+  OwnerSection,
   RecommendedDriversSection,
   UnavailableNotice,
   HighlightsSection,
@@ -192,7 +193,7 @@ export default function ListingDetail() {
     Array.isArray(v)
       ? (v as { name?: string; price?: number; unit?: string }[])
           .filter((x) => x && x.name)
-          .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
+          .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit, photo: typeof (x as { photo?: unknown }).photo === 'string' ? (x as { photo: string }).photo : undefined }))
       : [];
   const services = Array.isArray(extras.services)
     ? (extras.services as { name?: string; price?: number; unit?: string }[])
@@ -296,7 +297,11 @@ export default function ListingDetail() {
               rows={priceList(type === 'cafe' ? extras.menu : extras.goods)}
               homeDelivery={extras.home_delivery === true}
               capacity={Number(extras.capacity) || 0}
+              shopKind={type === 'shop' && typeof extras.shop_kind === 'string' ? extras.shop_kind : undefined}
             />
+          ) : null}
+          {type === 'cafe' || type === 'shop' ? (
+            <OwnerSection title={item.title} verified={item.provider_verified} extras={extras} />
           ) : null}
           {(type === 'cafe' || type === 'shop') && Array.isArray(extras.recommended_drivers) && extras.recommended_drivers.length ? (
             <RecommendedDriversSection ids={extras.recommended_drivers as string[]} />

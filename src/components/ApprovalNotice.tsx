@@ -8,6 +8,7 @@ import { verificationSteps, type Headline, type StepKey } from '@/lib/verificati
 import { providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
+import { prettyPhone } from '@/lib/prettyPhone';
 import { useStore } from '@/state/store';
 import { button as buttonSize, colors, radius } from '@/theme';
 
@@ -126,7 +127,7 @@ export function ApprovalNotice() {
           {t('approvalCallTitle')}
         </Txt>
         <Txt size={11.5} lineHeight={17} color={colors.textBody} style={{ marginTop: 2 }}>
-          {t('approvalCallBody', { phone })}
+          {t('approvalCallBody', { phone: prettyPhone(phone) })}
         </Txt>
       </View>
       <Touch

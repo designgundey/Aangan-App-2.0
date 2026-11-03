@@ -5,6 +5,7 @@ import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { addOwner, listOwners, removeOwner, type OwnerDTO } from '@/api/endpoints';
 import { Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
+import { prettyPhone } from '@/lib/prettyPhone';
 import { colors, radius } from '@/theme';
 
 /**
@@ -105,7 +106,7 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
               <View style={[styles.inline, { marginTop: 2 }]}>
                 {o.role === 'owner' ? <Crown size={13} color={colors.pine} /> : !o.joined ? <Clock size={13} color={colors.inkSoft} /> : null}
                 <Txt size={12} color={colors.inkSoft} numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {o.role === 'owner' ? t('ownersMain') : o.joined ? t('ownersCoOwner') : t('ownersInvited', { phone: o.phone })}
+                  {o.role === 'owner' ? t('ownersMain') : o.joined ? t('ownersCoOwner') : t('ownersInvited', { phone: prettyPhone(o.phone) })}
                 </Txt>
               </View>
             </View>
