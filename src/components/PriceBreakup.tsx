@@ -8,19 +8,23 @@ import { colors, radius } from '@/theme';
 import { Txt } from './Txt';
 
 /**
- * The lines of a payment before it opens: the plan, pass or fee, 18% GST, the 2% platform fee and
- * the total charged. Same as the website's components/PriceBreakup.tsx.
+ * The lines of a payment before it opens: the plan, pass or fee, 18% GST, the 2% payment gateway
+ * fee (host plans only) and the total charged. `wasBase` shows the usual price struck through
+ * beside a launch price. Same as the website's components/PriceBreakup.tsx.
  */
 export function PriceBreakup({
   breakup,
   label,
   tone = 'light',
+  wasBase,
   style,
 }: {
   breakup: Breakup;
   /** What the base price is for, e.g. "Host plan · first year". */
   label: string;
   tone?: 'light' | 'dark';
+  /** The usual price, in paise, struck through before the base. */
+  wasBase?: number;
   style?: object;
 }) {
   const { t } = useI18n();
@@ -30,8 +34,11 @@ export function PriceBreakup({
   const rows: [string, number][] = [
     [label, breakup.base],
     [t('priceGst', { rate: breakup.gst_rate }), breakup.gst],
-    [t('pricePlatformFee', { rate: breakup.platform_fee_rate }), breakup.platform_fee],
+    ...(breakup.platform_fee > 0
+      ? ([[t('pricePlatformFee', { rate: breakup.platform_fee_rate }), breakup.platform_fee]] as [string, number][])
+      : []),
   ];
+  const showWas = !!wasBase && wasBase > breakup.base;
   return (
     <View
       style={[styles.box, dark ? styles.dark : styles.light, style]}
@@ -39,11 +46,16 @@ export function PriceBreakup({
       accessible
       accessibilityLabel={`${rows.map(([l, v]) => `${l} ${rupees(v)}`).join(', ')}, ${t('priceTotal')} ${rupees(breakup.total)}`}
     >
-      {rows.map(([l, v]) => (
+      {rows.map(([l, v], i) => (
         <View key={l} style={styles.row}>
           <Txt size={12.5} color={soft} style={{ flex: 1 }}>
             {l}
           </Txt>
+          {i === 0 && showWas ? (
+            <Txt size={12.5} color={soft} style={styles.was} testID="price-was">
+              {rupees(wasBase!)}
+            </Txt>
+          ) : null}
           <Txt size={12.5} color={strong}>
             {rupees(v)}
           </Txt>
@@ -67,4 +79,5 @@ const styles = StyleSheet.create({
   dark: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: colors.limeGlow },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   total: { borderTopWidth: 1, paddingTop: 7, marginTop: 2 },
+  was: { textDecorationLine: 'line-through' },
 });

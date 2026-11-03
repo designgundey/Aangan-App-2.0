@@ -399,7 +399,7 @@ function HostSide() {
           // Only a host who has not paid yet has anything to do on the plan screen. For a
           // registered one it ends in a 409 from /providers/onboard, because they already are.
           <>
-          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 14 }} />
+          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} wasBase={99_900} tone="dark" style={{ marginTop: 14 }} />
           <Touch
             accessibilityRole="button"
             onPress={() => void finishRegistration()}
@@ -466,7 +466,7 @@ function HostSide() {
 function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
-  const { state } = useStore();
+  const { state, setMode } = useStore();
   const user = state.user;
   const named = hasRealName(user.name);
 
@@ -490,33 +490,56 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
         </View>
       </Touch>
 
-      <Touch
-        accessibilityRole="button"
-        accessibilityLabel={t('editProfile')}
-        onPress={() => router.push('/edit-profile')}
-        style={{ flex: 1 }}
-      >
-        <View style={styles.inline}>
-          <Txt
-            font="displayBlack"
-            size={18}
-            numberOfLines={1}
-            color={named ? colors.ink : colors.textBody}
-            style={{ flexShrink: 1, letterSpacing: -0.2 }}
-          >
-            {named ? user.name : t('addYourName')}
+      <View style={{ flex: 1 }}>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={t('editProfile')}
+          onPress={() => router.push('/edit-profile')}
+        >
+          <View style={styles.inline}>
+            <Txt
+              font="displayBlack"
+              size={18}
+              numberOfLines={1}
+              color={named ? colors.ink : colors.textBody}
+              style={{ flexShrink: 1, letterSpacing: -0.2 }}
+            >
+              {named ? user.name : t('addYourName')}
+            </Txt>
+            <PencilSimple size={15} color={colors.textMuted} />
+          </View>
+          <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
+            {t('editProfile')} ›
           </Txt>
-          <PencilSimple size={15} color={colors.textMuted} />
-        </View>
-        <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
-          {t('editProfile')} ›
-        </Txt>
-        <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
-          {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </Txt>
-      </Touch>
+          <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
+            {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Txt>
+        </Touch>
+        {/* Below the phone: which side you are on, and the way across to the business side. */}
+        {state.mode !== 'provider' ? (
+          <View style={styles.sideRow}>
+            <View style={styles.sideTag} testID="profile-mode-tag">
+              <Txt font="bodyBold" size={10.5} color="#0E4A4F" style={{ letterSpacing: 0.8 }}>
+                {t('profileTraveller').toUpperCase()}
+              </Txt>
+            </View>
+            <Touch
+              accessibilityRole="button"
+              testID="profile-switch-business"
+              onPress={() => (state.provider ? setMode('provider') : router.push('/provider/join'))}
+              style={styles.switchPill}
+            >
+              <Storefront size={13} color={colors.button} />
+              <Txt font="bodyBold" size={11.5} color={colors.button}>
+                {t('switchToBusiness')}
+              </Txt>
+              <ArrowRight size={12} color={colors.button} />
+            </Touch>
+          </View>
+        ) : null}
+      </View>
     </Card>
   );
 }
@@ -715,6 +738,18 @@ const styles = StyleSheet.create({
   inlineBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
 
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  sideRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
+  sideTag: { backgroundColor: '#DDF0F1', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  switchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.button,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   avatarWrap: { width: 60, height: 60 },
   avatarBusy: {
     position: 'absolute',

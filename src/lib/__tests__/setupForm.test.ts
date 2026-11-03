@@ -29,7 +29,7 @@ describe('setupMissing', () => {
   });
 
   it('refuses a zero, negative or non-numeric price', () => {
-    for (const price of ['', '0', '-5', 'abc']) {
+    for (const price of ['', '0', '-5', 'abc', '50', '1500.5', '200000']) {
       expect(setupMissing({ ...complete, price })).toEqual(['setupMissingPrice']);
     }
   });

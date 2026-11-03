@@ -217,7 +217,7 @@ export function LoginForm({
         <View style={styles.phoneRow}>
           <View style={styles.dialCode}>
             <Txt font="bodyBold" size={15} color={colors.ink}>
-              {country.flag} {country.code}
+              {country.iso} {country.code}
             </Txt>
           </View>
           <View style={styles.inputBox}>
@@ -435,6 +435,7 @@ export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
   if (dial && d.startsWith(dial) && (raw.trim().startsWith('+') || d.length > maxDigits)) {
     d = d.slice(dial.length);
   }
+  if (d.length > maxDigits && d.startsWith('0')) d = d.replace(/^0+/, '');
   d = d.slice(0, maxDigits);
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }

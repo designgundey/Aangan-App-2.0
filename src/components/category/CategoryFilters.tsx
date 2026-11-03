@@ -281,16 +281,11 @@ function ChipRow({
   return (
     <ScrollView
       horizontal
+      accessibilityLabel={label}
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -gutter }}
       contentContainerStyle={styles.chipRow}
     >
-      <View style={styles.chipLabel}>
-        {icon}
-        <Txt font="displayBlack" size={11} color={colors.inkSoft} style={styles.kicker}>
-          {label.toUpperCase()}
-        </Txt>
-      </View>
       {options.map((o) => (
         <Pressable
           key={o.key}

@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { api, isApiEnabled } from '@/api/client';
 
 /**
- * What each payment costs: base + 18% GST + 2% platform fee (both on the base), in paise. The
- * server owns the numbers (GET /api/payments/prices, backend lib/pricing.ts); the fallback is the
+ * What each payment costs, in paise: base + 18% GST, and on host plans also the 2% payment
+ * gateway fee (both on the base). Traveller payments (the pass, the ₹1 booking fee) carry GST
+ * only. The pass is ₹12 the first time and ₹99 every year after. The server owns the numbers (GET /api/payments/prices, backend lib/pricing.ts); the fallback is the
  * same rule, so the breakup still shows offline or on the bundled demo. Same as the website's
  * frontend/src/lib/prices.ts.
  */
@@ -16,15 +17,31 @@ export type PriceBreakup = {
   gst_rate: number;
   platform_fee_rate: number;
 };
-export type PricedFlow = 'provider_registration' | 'provider_renewal' | 'platform_support' | 'booking_commission';
+export type PricedFlow =
+  | 'provider_registration'
+  | 'provider_renewal'
+  | 'platform_support'
+  | 'platform_support_renewal'
+  | 'booking_commission';
 
-/** Base prices in paise: ₹499 first host year, ₹999 renewal, ₹12 pass, ₹1 booking fee. */
+/** Base prices in paise: ₹499 first host year, ₹999 renewal, ₹12 first pass, ₹99 pass after, ₹1 booking fee. */
 export const BASE_PRICES: Record<PricedFlow, number> = {
   provider_registration: 49_900,
   provider_renewal: 99_900,
   platform_support: 1_200,
+  platform_support_renewal: 9_900,
   booking_commission: 100,
 };
+
+/** The pass's usual yearly price, shown struck through next to the ₹12 first year. */
+export const PASS_USUAL_BASE = BASE_PRICES.platform_support_renewal;
+
+/** Travellers pay GST only; hosts also pay the 2% gateway fee. */
+export const TRAVELLER_FLOWS: PricedFlow[] = ['platform_support', 'platform_support_renewal', 'booking_commission'];
+export const feeRateFor = (flow: PricedFlow) => (TRAVELLER_FLOWS.includes(flow) ? 0 : 2);
+
+/** The breakup the server charges for a flow. */
+export const flowBreakup = (flow: PricedFlow) => breakupOf(BASE_PRICES[flow], 18, feeRateFor(flow));
 
 export function breakupOf(base: number, gstRate = 18, feeRate = 2): PriceBreakup {
   const gst = Math.round((base * gstRate) / 100);
@@ -33,7 +50,7 @@ export function breakupOf(base: number, gstRate = 18, feeRate = 2): PriceBreakup
 }
 
 const FALLBACK = Object.fromEntries(
-  Object.entries(BASE_PRICES).map(([k, v]) => [k, breakupOf(v)])
+  (Object.keys(BASE_PRICES) as PricedFlow[]).map((k) => [k, flowBreakup(k)])
 ) as Record<PricedFlow, PriceBreakup>;
 
 let cache: Record<PricedFlow, PriceBreakup> | null = null;
@@ -67,6 +84,16 @@ export function usePrice(flow: PricedFlow): PriceBreakup {
     };
   }, []);
   return prices[flow];
+}
+
+/**
+ * The pass this person would buy: ₹12 if they have never held one, ₹99 if they have (the server
+ * makes the same choice when it creates the order).
+ */
+export function usePassPrice(supportExpiresAt: string | null | undefined): PriceBreakup {
+  const first = usePrice('platform_support');
+  const renewal = usePrice('platform_support_renewal');
+  return supportExpiresAt ? renewal : first;
 }
 
 /** 59880 → "₹598.80", 49900 → "₹499", 119880 → "₹1,198.80". */

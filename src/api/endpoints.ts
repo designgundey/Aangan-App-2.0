@@ -20,7 +20,7 @@ import type {
   VoucherDTO,
   WeatherDTO,
 } from './types';
-import { BASE_PRICES, breakupOf, rupees, type PriceBreakup } from '@/lib/prices';
+import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -223,8 +223,8 @@ export function cancelBooking(id: string) {
 /**
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
  * sent by the client; each is charged with 18% GST and a 2% platform fee on top (src/lib/prices.ts):
- *   platform_support      ₹12   — the aangan pass, one year (₹14.40 with GST and fee)
- *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20)
+ *   platform_support      ₹12   — the aangan pass: first year (₹14.16 with GST), ₹99 after (₹116.82)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.18 with GST)
  *   provider_registration ₹499  — a host's first year (₹598.80)
  *   provider_renewal      ₹999  — each year after that (₹1,198.80)
  */
@@ -287,15 +287,16 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 };
 
 /**
- * What each flow should charge: the base plus 18% GST and the 2% platform fee, as the app shows it
- * before paying. The server creates the order, but checking it here stops a mismatched server
- * from charging a figure the payer was never shown.
+ * What each flow may charge: the base plus 18% GST (and the 2% gateway fee on host plans), as the
+ * app shows it before paying. The server creates the order, but checking it here stops a
+ * mismatched server from charging a figure the payer was never shown. The pass has two prices:
+ * ₹12 the first year, ₹99 after; the server picks one from the payer's history.
  */
-const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
-  provider_registration: breakupOf(BASE_PRICES.provider_registration).total, // ₹598.80
-  provider_renewal: breakupOf(BASE_PRICES.provider_renewal).total, // ₹1,198.80
-  platform_support: breakupOf(BASE_PRICES.platform_support).total, // ₹14.40
-  booking_commission: breakupOf(BASE_PRICES.booking_commission).total, // ₹1.20
+const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
+  provider_registration: [flowBreakup('provider_registration').total], // ₹598.80
+  provider_renewal: [flowBreakup('provider_renewal').total], // ₹1,198.80
+  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹14.16 / ₹116.82
+  booking_commission: [flowBreakup('booking_commission').total], // ₹1.18
 };
 
 /**
@@ -327,10 +328,10 @@ export async function payFixedFlow(
   prefill?: CheckoutPrefill
 ): Promise<void> {
   const order = await createOrder(flow, referenceId);
-  const expectedAmount = EXPECTED_ORDER_AMOUNTS[flow];
-  if (expectedAmount !== undefined && order.amount !== expectedAmount) {
+  const expected = EXPECTED_ORDER_AMOUNTS[flow];
+  if (expected !== undefined && !expected.includes(order.amount)) {
     throw new Error(
-      `The price on the server (${rupees(order.amount)}) does not match the price shown (${rupees(expectedAmount)}). Nothing was charged; please update the app.`
+      `The price on the server (${rupees(order.amount)}) does not match the price shown (${expected.map(rupees).join(' or ')}). Nothing was charged; please update the app.`
     );
   }
 
@@ -356,7 +357,7 @@ export async function payFixedFlow(
 }
 
 /**
- * Buys the ₹12 aangan pass for a year (₹14.40 with GST and the platform fee): every booking then
+ * Buys the aangan pass for a year (₹12 + GST the first time, ₹99 + GST after): every booking then
  * confirms free, and saved places and reviews open up. The reference is the payer's own user id,
  * which the server checks against the bearer token before it will create the order.
  */
@@ -364,7 +365,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
 }
 
-/** The ₹1 convenience fee (₹1.20) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+/** The ₹1 convenience fee (₹1.18 with GST) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
 }
@@ -893,10 +894,48 @@ export type HostPostDTO = {
   author_user_id: string;
   host: { provider_id: string; name: string; type: string; location: string; image: string | null; verified: boolean };
   listing: { id: string; title: string; type: string; image: string } | null;
+  like_count?: number;
+  comment_count?: number;
+  liked_by_me?: boolean;
   /** Only on the host's own posts (GET /posts/me). */
   hidden?: boolean;
   hidden_reason?: string | null;
 };
+
+export type PostEngagement = { like_count: number; comment_count: number; liked_by_me: boolean };
+
+export type PostCommentDTO = {
+  id: string;
+  body: string;
+  created_at: string;
+  user: { id: string; name: string; avatar: string | null };
+  can_delete: boolean;
+};
+
+/** Like a post, or take the like back. Returns the fresh counts. */
+export function setPostLiked(id: string, liked: boolean) {
+  const path = `/api/posts/${encodeURIComponent(id)}/like`;
+  return liked
+    ? api.post<PostEngagement>(path, {}, { auth: true })
+    : api.delete<PostEngagement>(path, { auth: true });
+}
+
+export async function fetchPostComments(id: string) {
+  const res = await api.get<{ comments: PostCommentDTO[] }>(`/api/posts/${encodeURIComponent(id)}/comments`, { auth: true });
+  return res.comments ?? [];
+}
+
+export async function addPostComment(id: string, body: string) {
+  const res = await api.post<{ comment: PostCommentDTO }>(`/api/posts/${encodeURIComponent(id)}/comments`, { body }, { auth: true });
+  return res.comment;
+}
+
+export function deletePostComment(postId: string, commentId: string) {
+  return api.delete<{ ok: boolean }>(
+    `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+    { auth: true },
+  );
+}
 
 /** The host feed, newest first. Pass `before` (the last page's next_before) for the next page. */
 export function fetchFeed(opts: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) {

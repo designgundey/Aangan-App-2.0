@@ -43,7 +43,9 @@ export function listingMissing(input: Pick<SetupInput, 'name' | 'location' | 'pi
   if (input.location.trim().length <= 1) missing.push('setupMissingLocation');
   if (!input.pin || !inServiceRegion(input.pin)) missing.push('setupMissingPin');
   if (input.description.trim().length <= 9) missing.push('setupMissingDescription');
-  if (!(Number(input.price) > 0)) missing.push('setupMissingPrice');
+  // Whole rupees between ₹100 and ₹1,00,000, the same rule as the website's setup form.
+  const price = input.price.trim();
+  if (!/^\d+$/.test(price) || Number(price) < 100 || Number(price) > 100000) missing.push('setupMissingPrice');
   return missing;
 }
 

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import * as apiEndpoints from '@/api/endpoints';
 import type { BookingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { rupees, usePrice } from '@/lib/prices';
+import { PASS_USUAL_BASE, rupees, usePassPrice, usePrice } from '@/lib/prices';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -32,7 +32,8 @@ export function BookingFeeSheet({
 }) {
   const { t } = useI18n();
   const { state, buyPass, syncBookings } = useStore();
-  const pass = usePrice('platform_support');
+  const pass = usePassPrice(state.user.supportExpiresAt);
+  const firstPass = !state.user.supportExpiresAt;
   const fee = usePrice('booking_commission');
   const [busy, setBusy] = useState<'pass' | 'fee' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +97,12 @@ export function BookingFeeSheet({
         <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 4 }}>
           {busy === 'pass' ? t('passBuying') : t('feePassBody')}
         </Txt>
-        <PriceBreakup breakup={pass} label={t('pricePass')} style={{ marginTop: 10 }} />
+        <PriceBreakup
+          breakup={pass}
+          label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
+          wasBase={firstPass ? PASS_USUAL_BASE : undefined}
+          style={{ marginTop: 10 }}
+        />
       </Touch>
 
       <Touch

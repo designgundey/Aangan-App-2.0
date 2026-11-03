@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
+import { ArrowRight } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -7,7 +8,6 @@ import {
   Body,
   CancelBookingSheet,
   Card,
-  FilterPill,
   PrimaryButton,
   Screen,
   ScreenHeader,
@@ -28,7 +28,8 @@ export default function TripsScreen() {
   const router = useRouter();
   const { state } = useStore();
   const plans = state.plans ?? [];
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
+  // The three cards double as the filter, as on the website's My Trips.
+  const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed'>('all');
   const { isWide } = useLayout();
 
   const { upcoming, past, completed } = useMemo(() => {
@@ -56,7 +57,7 @@ export default function TripsScreen() {
     );
     return { upcoming: active, past: closed, completed: completedTrips };
   }, [state.bookings]);
-  const list = tab === 'upcoming' ? upcoming : past;
+  const list = filter === 'upcoming' ? upcoming : filter === 'completed' ? completed : [...upcoming, ...past];
 
   return (
     <Screen>
@@ -66,17 +67,12 @@ export default function TripsScreen() {
           {t('tripsTitle')}
         </Txt>
         <View style={[styles.summary, isWide && styles.summaryWide]}>
-          <TripStat value={state.bookings.length} label={t('statTrips')} />
-          <TripStat value={upcoming.length} label={t('tabUpcoming')} />
-          <TripStat value={completed.length} label={t('tabPast')} />
-        </View>
-        <View style={styles.tabs}>
-          <FilterPill
-            label={t('tabUpcoming')}
-            active={tab === 'upcoming'}
-            onPress={() => setTab('upcoming')}
-          />
-          <FilterPill label={t('tabPast')} active={tab === 'past'} onPress={() => setTab('past')} />
+          <TripStat value={state.bookings.length} label={t('tripsTotal')} tone="total"
+            active={filter === 'all'} onPress={() => setFilter('all')} />
+          <TripStat value={upcoming.length} label={t('tabUpcoming')} tone="upcoming"
+            active={filter === 'upcoming'} onPress={() => setFilter('upcoming')} />
+          <TripStat value={completed.length} label={t('tripsCompleted')} tone="completed"
+            active={filter === 'completed'} onPress={() => setFilter('completed')} />
         </View>
       </View>
 
@@ -89,13 +85,13 @@ export default function TripsScreen() {
           list.map((b) => <TripCard key={b.id} booking={b} />)
         )}
 
-        {tab === 'upcoming' && list.length > 0 ? (
+        {filter !== 'completed' && list.length > 0 ? (
           <Txt font="bodySemi" size={12} color={colors.green} center style={{ paddingVertical: 4 }}>
             {t('addDeal')}
           </Txt>
         ) : null}
 
-        {tab === 'upcoming' ? (
+        {filter !== 'completed' ? (
           <View style={{ gap: 10, marginTop: 6 }}>
             <Slab>{t('planSavedHeading')}</Slab>
             {plans.length === 0 ? (
@@ -159,9 +155,24 @@ function TripCard({ booking }: { booking: Booking }) {
             <Txt font="displayBold" size={16} color={colors.cream} style={{ marginTop: 9 }}>
               {booking.title}
             </Txt>
-            <Txt size={12} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
-              {booking.subtitle} · {inr(payableAmount(booking.amount, booking.appliedDiscount))} {t('payAtStayShort')}
+            <Txt size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 3 }}>
+              {booking.subtitle}
             </Txt>
+            {/* The details people look for, on a lighter panel so they read at a glance. */}
+            <View style={styles.details}>
+              {booking.dates ? (
+                <View style={styles.detailRow}>
+                  <Txt size={12.5} color={colors.sage}>{t('tripDates')}</Txt>
+                  <Txt font="bodyBold" size={12.5} color={colors.cream}>{booking.dates}</Txt>
+                </View>
+              ) : null}
+              <View style={styles.detailRow}>
+                <Txt size={12.5} color={colors.sage}>{t('payAtStayShort')}</Txt>
+                <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                  {inr(payableAmount(booking.amount, booking.appliedDiscount))}
+                </Txt>
+              </View>
+            </View>
             {/* The whole card opens the confirmation screen, where Call, WhatsApp and Directions
                 are real buttons. Two button-shaped boxes here looked tappable and only ever opened
                 that screen, so they are one plain row saying so. */}
@@ -271,16 +282,46 @@ function TripCard({ booking }: { booking: Booking }) {
   );
 }
 
-function TripStat({ value, label }: { value: number; label: string }) {
+/** Flat colours, as on the website: total light teal, upcoming middle teal, completed light green. */
+const STAT_TONES = {
+  total: { bg: '#DDF0F1', ink: '#0E4A4F' },
+  upcoming: { bg: '#8FCFD3', ink: '#083A3E' },
+  completed: { bg: '#DDF3E1', ink: '#1E5A2E' },
+} as const;
+
+function TripStat({
+  value,
+  label,
+  tone,
+  active,
+  onPress,
+}: {
+  value: number;
+  label: string;
+  tone: keyof typeof STAT_TONES;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const c = STAT_TONES[tone];
   return (
-    <Card style={styles.summaryCard}>
-      <Txt font="displayBlack" size={18} color={colors.green}>
+    <Touch
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${label} ${value}`}
+      onPress={onPress}
+      testID={`trip-stat-${tone}`}
+      style={[styles.summaryCard, { backgroundColor: c.bg }, active && styles.summaryOn]}
+    >
+      <View style={styles.rowBetween}>
+        <Txt font="bodyBold" size={11} lineHeight={14} color={c.ink} numberOfLines={2} style={{ flex: 1 }}>
+          {label}
+        </Txt>
+        <ArrowRight size={13} weight="bold" color={c.ink} />
+      </View>
+      <Txt font="displayBlack" size={22} color={c.ink} style={{ marginTop: 4 }}>
         {value}
       </Txt>
-      <Txt size={10.5} color={colors.textMuted} numberOfLines={1}>
-        {label}
-      </Txt>
-    </Card>
+    </Touch>
   );
 }
 
@@ -288,8 +329,16 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: 6 },
   summary: { flexDirection: 'row', gap: 8, marginTop: 14 },
   summaryWide: { maxWidth: 430 },
-  summaryCard: { flex: 1, minHeight: 64, paddingHorizontal: 11, paddingVertical: 10 },
-  tabs: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  summaryCard: { flex: 1, minHeight: 70, paddingHorizontal: 11, paddingVertical: 10, borderRadius: radius.card },
+  summaryOn: { borderWidth: 2, borderColor: colors.button },
+  details: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    gap: 6,
+  },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   card: { paddingHorizontal: 17, paddingVertical: 15 },
   darkCard: {
     backgroundColor: colors.ink,

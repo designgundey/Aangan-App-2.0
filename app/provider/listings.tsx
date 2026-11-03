@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
+import { ListingJourney } from '@/components/ListingJourney';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
@@ -85,13 +86,7 @@ export default function ProviderListings() {
           </Card>
         ) : null}
 
-        {!loading && !error && listings.length === 0 ? (
-          <Card style={styles.empty}>
-            <Txt size={13} color={colors.textMuted} center>
-              {t('noListingsYet')}
-            </Txt>
-          </Card>
-        ) : null}
+        {!loading && !error && listings.length < 3 ? <ListingJourney count={listings.length} /> : null}
 
         {listings.map((l) => (
           <Card key={l.id} style={styles.row}>
@@ -143,7 +138,7 @@ export default function ProviderListings() {
 
         <Slab style={{ marginTop: 8 }}>{t('addListingLabel')}</Slab>
         <PrimaryButton
-          label={t('addListing')}
+          label={listings.length === 0 ? t('journeyAddFirst') : t('addListing')}
           onPress={() => router.push('/provider/listing-editor')}
         />
       </Body>

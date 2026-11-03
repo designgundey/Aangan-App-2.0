@@ -10,7 +10,6 @@ import {
 } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import {
-  BackHandler,
   Image,
   Pressable,
   ScrollView,
@@ -108,6 +107,10 @@ function useListingCounts(visible: boolean) {
   return counts;
 }
 
+/**
+ * Explore: every category as a photo tile. Rendered as the /explore screen (app/explore.tsx), a page
+ * of its own as on the website, so back and the tab bar behave like any other screen.
+ */
 export function CategorySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -117,7 +120,6 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
 
   // Tagged with where it came from, so the category's back button returns to this sheet.
   const open = (to: string) => {
-    onClose();
     router.push(`${to}${to.includes('?') ? '&' : '?'}${FROM_CATEGORIES}` as never);
   };
 
@@ -127,16 +129,6 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
     open(q ? `/category/all?q=${encodeURIComponent(q)}` : '/category/all');
   };
 
-  // Android's back gesture closes the sheet instead of leaving the screen
-  // behind it — the job `Modal`'s `onRequestClose` used to do.
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, onClose]);
 
   if (!visible) return null;
 
@@ -145,7 +137,6 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]} pointerEvents="box-none">
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
-import { rupees, usePrice } from '@/lib/prices';
+import { rupees, usePassPrice, PASS_USUAL_BASE } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -21,7 +21,8 @@ export default function PassScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const price = usePrice('platform_support');
+  const price = usePassPrice(state.user.supportExpiresAt);
+  const firstPass = !state.user.supportExpiresAt;
 
   const perks = [t('passPerk1'), t('passPerk2'), t('passPerk3'), t('passPerk4')];
 
@@ -110,7 +111,13 @@ export default function PassScreen() {
               </Txt>
             ))}
           </View>
-          <PriceBreakup breakup={price} label={t('pricePass')} tone="dark" style={{ marginTop: 16 }} />
+          <PriceBreakup
+            breakup={price}
+            label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
+            wasBase={firstPass ? PASS_USUAL_BASE : undefined}
+            tone="dark"
+            style={{ marginTop: 16 }}
+          />
         </View>
 
         <Txt size={11.5} lineHeight={17} color={colors.textOnDarkFaint} style={{ marginTop: 12 }}>

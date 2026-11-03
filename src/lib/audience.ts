@@ -31,7 +31,7 @@ export function useAudience(): Audience {
  * Screens for travelling: browsing, booking, saved places, trips, planning and the ₹1 pass.
  * Listing pages are not here; they check for themselves, because a host may preview their own.
  */
-const TRAVELLER_ONLY = [/^\/category(\/|$)/, /^\/book\//, /^\/saved$/, /^\/trips$/, /^\/plan$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//];
+const TRAVELLER_ONLY = [/^\/explore$/, /^\/category(\/|$)/, /^\/book\//, /^\/saved$/, /^\/trips$/, /^\/plan$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//];
 
 export function isTravellerOnlyPath(pathname: string): boolean {
   return TRAVELLER_ONLY.some((re) => re.test(pathname));

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
 import { Compass, House, ImagesSquare, Storefront, Ticket, User } from 'phosphor-react-native';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n';
@@ -32,13 +32,7 @@ import { Txt } from './Txt';
  * it must be a sibling of whatever wraps this bar (app/_layout.tsx animates it
  * in a bar-sized view) — rendered in here, it would be clipped to the bar.
  */
-export function BottomNav({
-  typeOpen,
-  setTypeOpen,
-}: {
-  typeOpen: boolean;
-  setTypeOpen: React.Dispatch<React.SetStateAction<boolean>>;
-}) {
+export function BottomNav() {
   const { t } = useI18n();
   const { state } = useStore();
   const pathname = usePathname();
@@ -47,8 +41,11 @@ export function BottomNav({
   const isProvider = state.mode === 'provider';
   const signedIn = state.signedIn;
 
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+  const avatar = state.signedIn && !avatarFailed ? state.user.avatar : null;
+  React.useEffect(() => setAvatarFailed(false), [state.user.avatar]);
+
   const go = (target: string, next: string) => {
-    setTypeOpen(false);
     router.navigate((signedIn ? target : `/(onboarding)/login?next=${encodeURIComponent(next)}`) as never);
   };
 
@@ -65,9 +62,7 @@ export function BottomNav({
   // Profile is one hub for both sides — its Traveller / Host switch reaches the dashboard.
   const accountTarget = '/profile';
 
-  // The sheet is the current context while it's open, so it owns the highlight
-  // outright — otherwise Home and Categories would both read as selected.
-  const activeFor = (routes: string[]) => !typeOpen && routes.some((r) => pathname.startsWith(r));
+  const activeFor = (routes: string[]) => routes.some((r) => pathname.startsWith(r));
 
   // On the business side Home is the host's dashboard, and there is no Categories tab: the
   // business side does not browse (see lib/audience.ts).
@@ -77,8 +72,10 @@ export function BottomNav({
   const accountActive = activeFor(['/profile', '/account', '/edit-profile']);
   // The host feed, a tab of its own like an Instagram feed. Anyone can read it, signed in or not.
   const feedActive = activeFor(['/feed']);
+  // Explore is a screen of its own (app/explore.tsx), as on the website.
+  const exploreActive = activeFor(['/explore']);
 
-  const tint = (active: boolean) => (active ? ACTIVE : colors.inkSoft);
+  const tint = (active: boolean) => (active ? ACTIVE : colors.textBody);
 
   const tap = (fn: () => void) => () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -97,7 +94,6 @@ export function BottomNav({
           label={isProvider ? t('navDashboard') : t('navHome')}
           active={homeActive}
           onPress={tap(() => {
-            setTypeOpen(false);
             router.navigate(homeTarget as never);
           })}
           icon={<House size={20} weight={homeActive ? 'bold' : 'regular'} color={tint(homeActive)} />}
@@ -120,7 +116,6 @@ export function BottomNav({
           label={t('navFeed')}
           active={feedActive}
           onPress={tap(() => {
-            setTypeOpen(false);
             router.navigate('/feed' as never);
           })}
           icon={<ImagesSquare size={20} weight={feedActive ? 'bold' : 'regular'} color={tint(feedActive)} />}
@@ -129,11 +124,9 @@ export function BottomNav({
         {isProvider ? null : (
           <Tab
             label={t('navExplore')}
-            active={typeOpen}
-            onPress={tap(() => setTypeOpen((v) => !v))}
-            accessibilityRole="button"
-            expanded={typeOpen}
-            icon={<Compass size={20} weight={typeOpen ? 'bold' : 'regular'} color={tint(typeOpen)} />}
+            active={exploreActive}
+            onPress={tap(() => router.navigate('/explore' as never))}
+            icon={<Compass size={20} weight={exploreActive ? 'bold' : 'regular'} color={tint(exploreActive)} />}
           />
         )}
 
@@ -141,7 +134,25 @@ export function BottomNav({
           label={t('navProfile')}
           active={accountActive}
           onPress={tap(() => go(accountTarget, accountTarget))}
-          icon={<User size={20} weight={accountActive ? 'bold' : 'regular'} color={tint(accountActive)} />}
+          icon={
+            // The profile photo lives here, as on the website's bar.
+            avatar ? (
+              <Image
+                source={{ uri: avatar }}
+                onError={() => setAvatarFailed(true)}
+                style={[styles.avatar, accountActive && styles.avatarOn]}
+                accessibilityIgnoresInvertColors
+              />
+            ) : state.signedIn && state.user.name ? (
+              <View style={[styles.initial, accountActive && styles.initialOn]}>
+                <Txt font="displayBlack" size={11} color={accountActive ? '#FFFFFF' : colors.ink}>
+                  {state.user.monogram}
+                </Txt>
+              </View>
+            ) : (
+              <User size={20} weight={accountActive ? 'bold' : 'regular'} color={tint(accountActive)} />
+            )
+          }
         />
       </Container>
     </View>
@@ -176,7 +187,7 @@ function Tab({
         <Txt
           font={active ? 'displayBlack' : 'bodyBold'}
           size={10}
-          color={active ? ACTIVE : colors.inkSoft}
+          color={active ? ACTIVE : colors.textBody}
           center
           numberOfLines={1}
         >
@@ -196,10 +207,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     borderRadius: 32,
     shadowColor: '#14201A',
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 14,
+    // Deeper than before so the bar still stands out on white screens.
+    shadowOpacity: 0.28,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 18,
   },
   bar: {
     height: 64,
@@ -209,12 +221,16 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.7)',
-    backgroundColor: 'rgba(255,255,255,0.82)',
+    borderColor: 'rgba(20,32,26,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.96)',
   },
   // Five equal columns, as the site's `grid-cols-5`.
   item: { flex: 1, height: '100%', alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 1 },
   itemPill: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 26 },
   itemPillOn: { backgroundColor: 'rgba(31,102,86,0.12)' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
+  avatar: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
+  avatarOn: { borderWidth: 2, borderColor: colors.button },
+  initial: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mist },
+  initialOn: { backgroundColor: colors.button },
 });

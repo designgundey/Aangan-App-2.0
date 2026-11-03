@@ -59,6 +59,45 @@ const PLACES = [
 type Tab = 'stay' | 'driver';
 
 
+/**
+ * "Search homestays", then cafes, drivers, viewpoints: the last word rolls up every two seconds,
+ * as on the website. Held still for people who turn on reduce motion.
+ */
+function RotatingSearchHint() {
+  const { t } = useI18n();
+  const words = useMemo(() => t('heroSearchWords').split('|'), [t]);
+  const [i, setI] = useState(0);
+  const y = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce || cancelled) return;
+      timer = setInterval(() => {
+        setI((n) => (n + 1) % words.length);
+        y.setValue(8);
+        Animated.timing(y, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+      }, 2000);
+    });
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+    };
+  }, [words.length, y]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, overflow: 'hidden' }} testID="search-hint">
+      <Txt font="bodyBold" size={14} color="#FFFFFF">
+        {t('heroSearchPrefix')}
+      </Txt>
+      <Animated.View style={{ transform: [{ translateY: y }], flexShrink: 1 }}>
+        <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+          {words[i]}
+        </Txt>
+      </Animated.View>
+    </View>
+  );
+}
+
 export function HeroSearch() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -208,9 +247,13 @@ export function HeroSearch() {
               <Txt font="bodySemi" size={12} color="rgba(255,255,255,0.6)" letterSpacing={0.6}>
                 {t('widgetSearch').toUpperCase()}
               </Txt>
-              <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
-                {summary || t('heroSearchPlaceholder')}
-              </Txt>
+              {summary ? (
+                <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+                  {summary}
+                </Txt>
+              ) : (
+                <RotatingSearchHint />
+              )}
             </View>
           </Pressable>
           <Pressable
@@ -563,7 +606,9 @@ const styles = StyleSheet.create({
   kicker: { letterSpacing: 1.1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.8)' },
   sheet: {
-    maxHeight: '85%',
+    // A fixed height: Stays and Drivers have different fields, and a sheet sized to its content
+    // jumped every time the tab changed.
+    height: '80%',
     backgroundColor: SHEET_BG,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
@@ -606,7 +651,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  sheetBody: { paddingHorizontal: 20, paddingTop: 16 },
+  sheetBody: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
   field: {
     marginTop: 4,
     flexDirection: 'row',
