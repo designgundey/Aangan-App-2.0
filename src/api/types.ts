@@ -232,6 +232,8 @@ export type ProviderProfileDTO = {
   documents: KycDocDTO[];
   verification?: {
     status: 'not_ready' | 'submitted' | 'in_review' | 'changes_requested' | 'approved';
+    /** Which document to upload again (its checklist label), when one was rejected. */
+    action_document?: string | null;
     submitted_at: string | null;
     review_started_at: string | null;
     action_required: boolean;

@@ -54,7 +54,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   // The website's rule (ProviderDashboard.tsx): 10 aangan points per confirmed booking.
   const points = String(confirmed.length * 10);
   const title = kind === 'guide' ? 'Guide dashboard' : kind === 'driver' ? 'Driver dashboard' : 'Business dashboard';
-  const roleName = provider.role === 'cafe' ? 'Café / restaurant' : provider.role === 'shop' ? 'Shop' : 'Homestay';
+  const roleName =
+    provider.role === 'cafe' ? 'Café / restaurant' : provider.role === 'shop' ? 'Shop' : provider.role === 'guide' ? 'Guide' : provider.role === 'driver' ? 'Driver' : 'Homestay';
 
   const stats = useMemo(() => {
     if (kind === 'guide') return [

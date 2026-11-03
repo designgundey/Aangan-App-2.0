@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n';
+import { verificationSteps, type Headline, type StepKey } from '@/lib/verificationSteps';
 import { providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
@@ -14,7 +16,9 @@ import { ProgressBar, Touch } from './ui';
 
 /**
  * Shows a host exactly where their verification is, instead of leaving them with a vague
- * "awaiting approval" state and an empty booking inbox.
+ * "awaiting approval" state and an empty booking inbox: plan paid, documents sent, team
+ * reviewing, live (src/lib/verificationSteps.ts). The website shows the same tracker
+ * (components/provider/dashboard/VerificationTracker.tsx).
  *
  * The server keeps their listings out of the feed and refuses bookings until an admin approves
  * their documents; without this the dashboard just reads "0 requests" and looks broken. Renders
@@ -34,53 +38,68 @@ export function ApprovalNotice() {
   }, [usingApi, state.signedIn, state.provider?.approvalPending]);
 
   if (!state.provider?.approvalPending) return null;
-
   const phone = state.user.phone || t('approvalPhoneMissing');
   // Do not claim a human review started until the server confirms it. Older backends and a
   // transient profile fetch failure therefore land on the conservative "submitted" step.
   const status = verification?.status ?? 'submitted';
-  const reviewStarted = status === 'in_review';
   const changesRequested = status === 'changes_requested';
-  const completed = reviewStarted ? 2 : 1;
-  const steps = [
-    { key: 'submitted', title: t('approvalStepSubmitted'), done: status !== 'not_ready', current: status === 'submitted' },
-    { key: 'review', title: t('approvalStepReview'), done: reviewStarted, current: reviewStarted },
-    { key: 'live', title: t('approvalStepLive'), done: false },
-  ];
-
+  const { steps, done, total, headline } = verificationSteps(status, state.provider.planActive);
+  const stepLabel: Record<StepKey, StringKey> = {
+    paid: 'verifyStepPaid',
+    sent: 'verifyStepSent',
+    review: 'verifyStepReview',
+    live: 'verifyStepLive',
+  };
+  const headlineKeys: Record<Headline, [StringKey, StringKey]> = {
+    pay: ['verifyTitlePay', 'verifyBodyPay'],
+    send: ['verifyTitleSend', 'verifyBodySend'],
+    waiting: ['verifyTitleWaiting', 'verifyBodyWaiting'],
+    reviewing: ['verifyTitleReviewing', 'verifyBodyReviewing'],
+    changes: ['verifyTitleChanges', 'verifyBodyChanges'],
+    live: ['verifyTitleLive', 'verifyBodyLive'],
+  };
+  const [titleKey, bodyKey] = headlineKeys[headline];
+  const cta: StringKey = headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta';
   return (
-    <View style={styles.card}>
+    <View style={styles.card} testID="verification-tracker">
       <Txt font="displayBold" size={16} color={colors.ink}>
-        {t('approvalPendingTitle')}
+        {t(titleKey)}
       </Txt>
       <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 5 }}>
-        {t('approvalPendingBody')}
+        {t(bodyKey)}
       </Txt>
-
       <View style={styles.progressHead}>
         <Txt font="bodyBold" size={11.5} color={colors.green}>
           {t('approvalProgress')}
         </Txt>
         <Txt font="bodyBold" size={11.5} color={colors.textMuted}>
-          {completed}/3
+          {done}/{total}
         </Txt>
       </View>
-      <ProgressBar value={completed / 3} />
-
+      <ProgressBar value={done / total} />
       <View style={styles.steps}>
         {steps.map((step, index) => (
-          <View key={step.key} style={styles.step}>
-            <View style={[styles.dot, step.done ? styles.dotDone : styles.dotWaiting]}>
-              <Txt font="bodyBold" size={10.5} color={step.done ? colors.surface : colors.textMuted}>
-                {step.done ? '✓' : String(index + 1)}
+          <View key={step.key} style={styles.step} testID={`verification-step-${step.key}-${step.state}`}>
+            <View
+              style={[
+                styles.dot,
+                step.state === 'done' ? styles.dotDone : step.state === 'attention' ? styles.dotAttention : styles.dotWaiting,
+              ]}
+            >
+              <Txt
+                font="bodyBold"
+                size={10.5}
+                color={step.state === 'done' || step.state === 'attention' ? colors.surface : colors.textMuted}
+              >
+                {step.state === 'done' ? '✓' : step.state === 'attention' ? '!' : String(index + 1)}
               </Txt>
             </View>
             <Txt
-              font={step.current ? 'bodyBold' : 'bodyMedium'}
+              font={step.state === 'current' || step.state === 'attention' ? 'bodyBold' : 'bodyMedium'}
               size={12}
-              color={step.current ? colors.text : colors.textMuted}
+              color={step.state === 'attention' ? colors.danger : step.state === 'current' ? colors.text : colors.textMuted}
             >
-              {step.title}
+              {t(stepLabel[step.key])}
             </Txt>
           </View>
         ))}
@@ -89,6 +108,11 @@ export function ApprovalNotice() {
       {changesRequested ? (
         <View style={styles.actionRequired}>
           <Txt font="bodyBold" size={11.5} color={colors.danger}>{t('approvalActionRequired')}</Txt>
+          {verification?.action_document ? (
+            <Txt font="bodyBold" size={12} lineHeight={17} color={colors.text} style={{ marginTop: 2 }}>
+              {verification.action_document}
+            </Txt>
+          ) : null}
           {verification?.action_message ? (
             <Txt size={11.5} lineHeight={17} color={colors.textBody} style={{ marginTop: 2 }}>
               {verification.action_message}
@@ -107,12 +131,12 @@ export function ApprovalNotice() {
       </View>
       <Touch
         accessibilityRole="button"
-        accessibilityLabel={t('approvalPendingCta')}
+        accessibilityLabel={t(cta)}
         onPress={() => router.push('/provider/kyc')}
         style={styles.cta}
       >
         <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
-          {t('approvalPendingCta')}
+          {t(cta)}
         </Txt>
       </Touch>
       {verification?.support_phone ? (
@@ -146,6 +170,7 @@ const styles = StyleSheet.create({
   dot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: colors.green },
   dotWaiting: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: colors.borderStrong },
+  dotAttention: { backgroundColor: colors.danger },
   callout: {
     marginTop: 14,
     borderRadius: radius.cardXs,
