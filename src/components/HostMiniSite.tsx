@@ -1,6 +1,6 @@
 import { Diamond, Globe, NavigationArrow, Phone, SealCheck, WhatsappLogo } from 'phosphor-react-native';
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
@@ -70,6 +70,9 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
   const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
+  // Exact sizes: percentage widths inside a wrapping row left the photo tiles empty on Android.
+  const { width } = useWindowDimensions();
+  const thumb = Math.floor((Math.min(width, 760) - 32 - 12) / 3);
   const media = (u?: string) => (u ? fixMediaUrl(u) : undefined);
   const facts = [
     TYPE_LABEL[data.type] ?? data.type,
@@ -195,7 +198,9 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
           </Txt>
           <View style={styles.gallery}>
             {data.gallery.slice(0, 9).map((src, i) => (
-              <Image key={i} source={{ uri: media(src) }} style={styles.galleryImg} resizeMode="cover" />
+              <View key={i} style={[styles.galleryImg, { width: thumb, height: thumb }]}>
+                <Image source={{ uri: media(src) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              </View>
             ))}
           </View>
         </View>
@@ -225,5 +230,5 @@ const styles = StyleSheet.create({
   tile: { width: '48%', borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: '#FFFFFF' },
   tilePhoto: { aspectRatio: 4 / 3, backgroundColor: colors.mist },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  galleryImg: { width: '31.5%', aspectRatio: 1, borderRadius: 8, backgroundColor: colors.mist },
+  galleryImg: { borderRadius: 8, overflow: 'hidden', backgroundColor: colors.mist },
 });

@@ -19,6 +19,9 @@ export function IntroVideo({ uri, height = 200 }: { uri: string; height?: number
     <VideoView
       player={player}
       nativeControls
+      // A TextureView draws inside the normal view tree. The default SurfaceView sits in its own
+      // layer and blanked out content scrolled near it inside a ScrollView on Android.
+      surfaceType="textureView"
       contentFit="cover"
       style={[styles.video, { height }]}
       testID="host-intro-video"

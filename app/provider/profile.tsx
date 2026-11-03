@@ -136,10 +136,11 @@ export default function BusinessProfile() {
         if (dto && ['homestay', 'cafe', 'shop'].includes(dto.business_type)) listListings({ type: 'driver', limit: 40 }).then((d) => !cancelled && setDrivers(d)).catch(() => {});
       })
       .catch((err: Error) => !cancelled && setError(err.message))
-      .then(() => providerStats())
-      .then((s) => !cancelled && s && setRating({ avg: s.average_rating || null, count: s.review_count || 0 }))
-      .catch(() => {})
       .finally(() => !cancelled && setLoading(false));
+    // Ratings only feed the preview, so they never hold the form back.
+    providerStats()
+      .then((st) => !cancelled && st && setRating({ avg: st.average_rating || null, count: st.review_count || 0 }))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
