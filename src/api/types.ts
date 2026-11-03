@@ -172,6 +172,8 @@ export type ProviderDTO = {
   plan_active?: boolean;
   /** Registered, but an admin has not yet verified the KYC documents: not public, no bookings. */
   approval_pending?: boolean;
+  /** 'co_owner' when this person runs the business for its main owner. */
+  access?: 'owner' | 'co_owner';
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */

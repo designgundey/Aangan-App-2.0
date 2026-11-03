@@ -370,7 +370,11 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
           {body}
         </Txt>
-        {lapsed || renewable ? (
+        {provider.coOwner && (lapsed || renewable) ? (
+          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+            {t('ownersPlanMain')}
+          </Txt>
+        ) : lapsed || renewable ? (
           <Touch
             accessibilityRole="button"
             disabled={renewing}

@@ -7,6 +7,7 @@ import { listListings, myProvider, saveBusinessProfile, uploadListingImage } fro
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { guideTypeKey, seasonKey, unitKey } from '@/components/listingDetail';
+import { OwnersCard } from '@/provider/OwnersCard';
 import { useNavClearance } from '@/components/useNavClearance';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
@@ -446,6 +447,13 @@ export default function BusinessProfile() {
               </Touch>
             </View>
           </Card>
+
+          <OwnersCard
+            onLeft={() => {
+              void syncProvider().catch(() => {});
+              router.replace('/' as never);
+            }}
+          />
 
           {error ? (
             <Txt size={13} lineHeight={19} color={colors.danger} testID="profile-error">

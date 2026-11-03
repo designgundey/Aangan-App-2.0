@@ -616,6 +616,33 @@ export async function saveBusinessProfile(body: {
   return res.provider;
 }
 
+export type OwnerDTO = {
+  id: string;
+  name: string | null;
+  phone: string;
+  joined: boolean;
+  role: 'owner' | 'co_owner';
+  you?: boolean;
+  created_at: string;
+};
+
+/** Everyone who runs this business (the board's "Multiple Owners"), main owner first. */
+export async function listOwners(): Promise<{ access: 'owner' | 'co_owner'; max_co_owners: number; owners: OwnerDTO[] }> {
+  return api.get('/api/providers/me/owners', { auth: true });
+}
+
+/** Main owner only: adds a co-owner by phone. They get the business side when they sign in. */
+export async function addOwner(phone: string, name?: string): Promise<OwnerDTO[]> {
+  const res = await api.post<{ owners: OwnerDTO[] }>('/api/providers/me/owners', { phone, name }, { auth: true });
+  return res.owners;
+}
+
+/** Main owner removes a co-owner, or a co-owner removes themself (leaves). */
+export async function removeOwner(id: string): Promise<OwnerDTO[]> {
+  const res = await api.delete<{ owners: OwnerDTO[] }>(`/api/providers/me/owners/${encodeURIComponent(id)}`, { auth: true });
+  return res.owners;
+}
+
 export type HostFeedbackDTO = { id: string; message: string; status: string; created_at: string };
 
 /** The host's recent feedback to the aangan team, newest first (GET /host-feedback). */

@@ -140,6 +140,8 @@ export type ProviderProfile = {
    * out of the public feed and refuses bookings meanwhile; the app only reflects it.
    */
   approvalPending?: boolean;
+  /** A co-owner runs the business; only the main owner pays for the plan. */
+  coOwner?: boolean;
 };
 
 export type User = {
@@ -1240,6 +1242,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         status: dto.status,
         kycStatus: dto.kyc_status,
         approvalPending: dto.approval_pending === true,
+        coOwner: dto.access === 'co_owner',
       },
     });
   }, []);
