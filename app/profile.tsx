@@ -27,7 +27,8 @@ import {
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Avatar, Body, Card, PassCard as MemberCard, ProgressBar, Screen, Touch, Txt } from '@/components';
+import { Avatar, Body, Card, PassCard as MemberCard, PriceBreakup, ProgressBar, Screen, Touch, Txt } from '@/components';
+import { rupees, usePrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
@@ -266,6 +267,8 @@ function HostSide() {
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
+  const renewalPrice = usePrice('provider_renewal');
+  const firstYearPrice = usePrice('provider_registration');
 
   const renew = async () => {
     setRenewError(null);
@@ -375,6 +378,8 @@ function HostSide() {
             {t('ownersPlanMain')}
           </Txt>
         ) : lapsed || renewable ? (
+          <>
+          <PriceBreakup breakup={renewalPrice} label={t('priceHostRenewal')} tone="dark" style={{ marginTop: 14 }} />
           <Touch
             accessibilityRole="button"
             disabled={renewing}
@@ -385,13 +390,16 @@ function HostSide() {
               <ActivityIndicator color={colors.cream} />
             ) : (
               <Txt font="bodyBold" size={13.5} color={colors.cream}>
-                {t('renewPlan')}
+                {t('renewPlan', { total: rupees(renewalPrice.total) })}
               </Txt>
             )}
           </Touch>
+          </>
         ) : suspended || registered ? null : (
           // Only a host who has not paid yet has anything to do on the plan screen. For a
           // registered one it ends in a 409 from /providers/onboard, because they already are.
+          <>
+          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 14 }} />
           <Touch
             accessibilityRole="button"
             onPress={() => void finishRegistration()}
@@ -406,6 +414,7 @@ function HostSide() {
               </Txt>
             )}
           </Touch>
+          </>
         )}
         {renewError ? (
           <Txt size={12} color={colors.orange} style={{ marginTop: 10 }}>

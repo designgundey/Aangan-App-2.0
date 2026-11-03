@@ -1021,6 +1021,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               'We could not confirm whether this booking went through. Check My Trips before trying again.'
             );
           }
+          // No pass: the booking waits for the ₹1 fee or the pass (BookingFeeSheet), so keep it.
+          if (err instanceof ApiError && err.isFeeRequired) {
+            throw new apiEndpoints.BookingFeeRequired(dto.id, err.message);
+          }
           // The server answered and refused, so the row it created is still `pending_payment`
           // and would sit there holding the dates. Release it; a 409 has already done so itself.
           if (!(err instanceof ApiError && err.isConflict)) {

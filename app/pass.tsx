@@ -2,14 +2,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { PassCard, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { rupees, usePrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
 import { colors, formMax, radius } from '@/theme';
 
-/** 08 · TOURIST PASS — ₹1, FOR LIFE */
+/** 08 · TOURIST PASS — ₹12 A YEAR + GST AND PLATFORM FEE */
 export default function PassScreen() {
   const navClear = useNavClearance();
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function PassScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const price = usePrice('platform_support');
 
   const perks = [t('passPerk1'), t('passPerk2'), t('passPerk3'), t('passPerk4')];
 
@@ -108,6 +110,7 @@ export default function PassScreen() {
               </Txt>
             ))}
           </View>
+          <PriceBreakup breakup={price} label={t('pricePass')} tone="dark" style={{ marginTop: 16 }} />
         </View>
 
         <Txt size={11.5} lineHeight={17} color={colors.textOnDarkFaint} style={{ marginTop: 12 }}>
@@ -122,7 +125,7 @@ export default function PassScreen() {
           </Txt>
         ) : null}
         <PrimaryButton
-          label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passCta')}
+          label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passCta', { total: rupees(price.total) })}
           haptic="success"
           disabled={owned || busy}
           onPress={onBuy}

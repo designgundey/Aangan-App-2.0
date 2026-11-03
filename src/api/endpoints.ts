@@ -20,6 +20,7 @@ import type {
   VoucherDTO,
   WeatherDTO,
 } from './types';
+import { BASE_PRICES, breakupOf, rupees, type PriceBreakup } from '@/lib/prices';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -201,9 +202,10 @@ export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
 }
 
 /**
- * Confirms a booking. Bookings are free: the server confirms it under the listing lock and tells
- * both sides. A 409 means the dates went to another guest first (the booking is then cancelled)
- * or the host is not taking bookings. A 402 `support_required` means the aangan pass is unpaid.
+ * Confirms a booking under the listing lock and tells both sides. Free with the aangan pass;
+ * without it the server answers 402 `fee_required` and the booking waits for the ₹1 fee
+ * (`payBookingFee`) or the pass. A 409 means the dates went to another guest first (the booking
+ * is then cancelled) or the host is not taking bookings.
  */
 export async function checkoutBooking(id: string): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/checkout`, undefined, {
@@ -219,16 +221,16 @@ export function cancelBooking(id: string) {
 /* ── Payments ────────────────────────────────────────────────────────────── */
 
 /**
- * The backend's fixed-price flows. Amounts live server-side in `config.AMOUNTS`
- * and are never sent by the client:
- *   platform_support      ₹1    — the aangan pass, once, for life
- *   provider_registration ₹499  — a host's first year (launch price; usually ₹999)
- *   provider_renewal      ₹999  — each year after that
- *
- * Bookings carry no fee: they confirm through `checkoutBooking` below.
+ * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
+ * sent by the client; each is charged with 18% GST and a 2% platform fee on top (src/lib/prices.ts):
+ *   platform_support      ₹12   — the aangan pass, one year (₹14.40 with GST and fee)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20)
+ *   provider_registration ₹499  — a host's first year (₹598.80)
+ *   provider_renewal      ₹999  — each year after that (₹1,198.80)
  */
 export type PaymentFlow =
   | 'platform_support'
+  | 'booking_commission'
   | 'provider_registration'
   | 'provider_renewal'
   | 'donation';
@@ -238,6 +240,7 @@ export type OrderResponse = {
   key_id: string;
   order: { id: string; amount: number; currency: string };
   amount: number;
+  breakup?: PriceBreakup | null;
 };
 
 export function createOrder(flow: PaymentFlow, referenceId: string) {
@@ -276,20 +279,23 @@ export function verifyPayment(input: {
 
 /** What each flow is called on the Razorpay sheet, so the payer knows what they are paying for. */
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
-  platform_support: 'aangan pass · lifetime',
+  platform_support: 'aangan pass · 1 year',
+  booking_commission: 'Convenience fee · one booking',
   provider_registration: 'aangan host plan · first year',
   provider_renewal: 'aangan host plan · 1 year',
   donation: 'Donation to aangan',
 };
 
 /**
- * Prices for the flows whose amount is communicated in the app. The server remains the source of
- * truth and creates the Razorpay order, but checking the returned order here prevents a stale
- * server configuration from collecting the wrong amount.
+ * What each flow should charge: the base plus 18% GST and the 2% platform fee, as the app shows it
+ * before paying. The server creates the order, but checking it here stops a mismatched server
+ * from charging a figure the payer was never shown.
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
-  provider_registration: 49_900, // ₹499, in paise
-  provider_renewal: 99_900, // ₹999
+  provider_registration: breakupOf(BASE_PRICES.provider_registration).total, // ₹598.80
+  provider_renewal: breakupOf(BASE_PRICES.provider_renewal).total, // ₹1,198.80
+  platform_support: breakupOf(BASE_PRICES.platform_support).total, // ₹14.40
+  booking_commission: breakupOf(BASE_PRICES.booking_commission).total, // ₹1.20
 };
 
 /**
@@ -324,7 +330,7 @@ export async function payFixedFlow(
   const expectedAmount = EXPECTED_ORDER_AMOUNTS[flow];
   if (expectedAmount !== undefined && order.amount !== expectedAmount) {
     throw new Error(
-      `The host plan renewal price is configured incorrectly. Expected ₹${expectedAmount / 100}, but received ₹${order.amount / 100}.`
+      `The price on the server (${rupees(order.amount)}) does not match the price shown (${rupees(expectedAmount)}). Nothing was charged; please update the app.`
     );
   }
 
@@ -350,15 +356,27 @@ export async function payFixedFlow(
 }
 
 /**
- * Buys the ₹1 aangan pass — once, for life.
- *
- * Until this settles the server refuses bookings, favourites and reviews with a 402 carrying
- * `support_required`, so this is not an upsell: it is the gate on the whole tourist funnel. The
- * reference for this flow is the payer's own user id, which is what the server checks against
- * the bearer token before it will create the order.
+ * Buys the ₹12 aangan pass for a year (₹14.40 with GST and the platform fee): every booking then
+ * confirms free, and saved places and reviews open up. The reference is the payer's own user id,
+ * which the server checks against the bearer token before it will create the order.
  */
 export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
+}
+
+/** The ₹1 convenience fee (₹1.20) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
+  return payFixedFlow('booking_commission', bookingId, prefill);
+}
+
+/** A booking that is waiting for the ₹1 fee or the pass before it can be confirmed. */
+export class BookingFeeRequired extends Error {
+  readonly bookingId: string;
+  constructor(bookingId: string, message: string) {
+    super(message);
+    this.name = 'BookingFeeRequired';
+    this.bookingId = bookingId;
+  }
 }
 
 /* ── Providers ───────────────────────────────────────────────────────────── */
@@ -397,7 +415,7 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
   return res.provider ?? null;
 }
 
-/** The ₹499 first year. Settling it flips a provider to `active` and starts their plan year. */
+/** The ₹499 first year (₹598.80 with GST and fee). Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
 }

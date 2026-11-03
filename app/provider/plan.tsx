@@ -2,7 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip, PassCard, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { Chip, PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { rupees, usePrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
@@ -117,6 +118,8 @@ export default function ProviderPlan() {
     }
   };
 
+  const firstYear = usePrice('provider_registration');
+
   return (
     <Screen tone="ink">
       <ScreenHeader tone="dark" />
@@ -174,6 +177,7 @@ export default function ProviderPlan() {
               </Txt>
             ))}
           </View>
+          <PriceBreakup breakup={firstYear} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 16 }} />
         </View>
 
         <View style={styles.chips}>
@@ -195,7 +199,7 @@ export default function ProviderPlan() {
           </Txt>
         ) : null}
         <PrimaryButton
-          label={busy ? t('planJoining') : t('planCta')}
+          label={busy ? t('planJoining') : t('planCta', { total: rupees(firstYear.total) })}
           haptic="success"
           disabled={busy}
           onPress={join}

@@ -87,6 +87,10 @@ export class ApiError extends Error {
   get isSupportRequired(): boolean {
     return this.status === 402 && this.code === 'support_required';
   }
+  /** No aangan pass: this booking confirms with the ₹1 fee (or the pass), not for free. */
+  get isFeeRequired(): boolean {
+    return this.status === 402 && this.code === 'fee_required';
+  }
 }
 
 /**

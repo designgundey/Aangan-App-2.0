@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import {
+  BookingFeeSheet,
   Body,
   Card,
   PrimaryButton,
@@ -20,7 +21,7 @@ import {
 } from '@/components';
 import { Ticket } from 'phosphor-react-native';
 import { ApiError } from '@/api/client';
-import { listingAvailability } from '@/api/endpoints';
+import { BookingFeeRequired, listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
 import {
   formatDateLong,
@@ -32,6 +33,7 @@ import {
 import { useI18n } from '@/i18n';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { PaymentCancelled } from '@/payments/razorpay';
+import { rupees, usePrice } from '@/lib/prices';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import { useStore } from '@/state/store';
 import { colors, radius, readingMax, useLayout } from '@/theme';
@@ -52,6 +54,9 @@ export default function BookScreen() {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // A booking made without the pass, waiting for the ₹1 fee or the pass (board: "Without pass").
+  const [feeFor, setFeeFor] = useState<string | null>(null);
+  const bookingFee = usePrice('booking_commission');
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
@@ -139,14 +144,7 @@ export default function BookScreen() {
     setSubmitError(null);
     if (!valid || submitting) return;
 
-    // Browsing is free; booking is what the pass unlocks. That rule predates
-    // this flow and still holds, so the CTA diverts rather than failing.
-    // `next` brings the guest straight back here once the ₹1 pass has settled.
-    if (!state.hasPass) {
-      router.push(`/pass?next=${encodeURIComponent(here)}`);
-      return;
-    }
-
+    // No pass needed to ask. Without one, checkout offers the pass or the ₹1 fee (BookingFeeSheet).
     // Booking against the server needs an account; the pass is bought against one too.
     if (usingApi && !state.signedIn) {
       router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
@@ -204,7 +202,9 @@ export default function BookScreen() {
       } catch (err) {
         // Checkout moves no money, so a cancelled payment sheet can only come from the pass
         // purchase. Nothing was charged.
-        if (err instanceof PaymentCancelled) {
+        if (err instanceof BookingFeeRequired) {
+          setFeeFor(err.bookingId);
+        } else if (err instanceof PaymentCancelled) {
           setSubmitError(t('paymentCancelled'));
         } else if (err instanceof ApiError && err.isSupportRequired) {
           // The guest cannot pay from here, so send them where they can — and bring them back.
@@ -238,7 +238,7 @@ export default function BookScreen() {
 
   // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
   // Razorpay sheet; booking is free now, so the label just confirms.
-  const ctaLabel = !state.hasPass ? `${t('passCta')} →` : `${t('payFeeAndBook')} →`;
+  const ctaLabel = `${t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
 
@@ -349,11 +349,11 @@ export default function BookScreen() {
             {t('platformFeeLabel')}
           </Txt>
           <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
-            {t('platformFeeNote')}
+            {state.hasPass ? t('platformFeeNote') : t('platformFeeNoPass', { total: rupees(bookingFee.total) })}
           </Txt>
         </View>
         <Txt font="displayBlack" size={20} color={colors.green}>
-          {t('platformFeeFree')}
+          {state.hasPass ? t('platformFeeFree') : rupees(bookingFee.total)}
         </Txt>
       </View>
 
@@ -465,7 +465,7 @@ export default function BookScreen() {
         </Txt>
       ) : (
         <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
-          {state.hasPass ? t('bookingTerms') : t('passBrowseFree')}
+          {state.hasPass ? t('bookingTerms') : t('bookFeeHint')}
         </Txt>
       )}
     </View>
@@ -491,6 +491,18 @@ export default function BookScreen() {
             </View>
           </View>
         </Body>
+      <BookingFeeSheet
+        bookingId={feeFor}
+        onClose={() => {
+          // The request stays in My Trips, where it can be confirmed later.
+          setFeeFor(null);
+          router.replace('/trips' as never);
+        }}
+        onConfirmed={(b) => {
+          setFeeFor(null);
+          router.replace(`/confirmed/${b.id}`);
+        }}
+      />
       </Screen>
     );
   }
@@ -513,6 +525,18 @@ export default function BookScreen() {
         </Body>
         <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>{cta}</View>
       </KeyboardAvoidingView>
+      <BookingFeeSheet
+        bookingId={feeFor}
+        onClose={() => {
+          // The request stays in My Trips, where it can be confirmed later.
+          setFeeFor(null);
+          router.replace('/trips' as never);
+        }}
+        onConfirmed={(b) => {
+          setFeeFor(null);
+          router.replace(`/confirmed/${b.id}`);
+        }}
+      />
     </Screen>
   );
 }
