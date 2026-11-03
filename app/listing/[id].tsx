@@ -19,6 +19,7 @@ import {
   DriverSection,
   GuideSection,
   ServicesSection,
+  PriceListSection,
   UnavailableNotice,
   HighlightsSection,
   LocationSection,
@@ -186,6 +187,12 @@ export default function ListingDetail() {
     text(extras.vehicle_number) ? formatVehicleNumber(text(extras.vehicle_number)) : '',
     Number(extras.seats) > 0 ? t('profileSeats', { count: Number(extras.seats) }) : '',
   ].filter(Boolean);
+  const priceList = (v: unknown) =>
+    Array.isArray(v)
+      ? (v as { name?: string; price?: number; unit?: string }[])
+          .filter((x) => x && x.name)
+          .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
+      : [];
   const services = Array.isArray(extras.services)
     ? (extras.services as { name?: string; price?: number; unit?: string }[])
         .filter((x) => x && x.name)
@@ -281,6 +288,14 @@ export default function ListingDetail() {
             />
           ) : null}
           {isGuide ? <ServicesSection services={services} /> : null}
+
+          {type === 'cafe' || type === 'shop' ? (
+            <PriceListSection
+              kind={type === 'cafe' ? 'menu' : 'goods'}
+              rows={priceList(type === 'cafe' ? extras.menu : extras.goods)}
+              homeDelivery={extras.home_delivery === true}
+            />
+          ) : null}
 
           {type === 'event' && bestTime ? <BestTimeSection bestTime={bestTime} /> : null}
 

@@ -17,7 +17,7 @@ import { colors, formMax, radius } from '@/theme';
 
 /**
  * The host's business profile — the website's /provider/profile (pages/ProviderProfile.tsx) for
- * the app: everything Studio1947's lists ask of a driver, a homestay and a guide, saved through
+ * the app: everything Studio1947's lists ask of a driver, a homestay, a guide, a cafe and a shop, saved through
  * PATCH /providers/me (`profile`), which checks each field and copies it onto the listing
  * travellers see. What is still needed before approval comes from the server (`profile_missing`),
  * so the screen and the server never disagree.
@@ -26,6 +26,9 @@ import { colors, formMax, radius } from '@/theme';
 const GUIDE_TYPES = ['trekking', 'heritage', 'nature', 'birding', 'tea', 'cultural', 'city', 'photography'];
 const SEASONS = ['spring', 'summer', 'monsoon', 'autumn', 'winter'];
 const SOCIAL = ['instagram', 'facebook', 'youtube', 'website'] as const;
+const MENU_UNITS = ['plate', 'item', 'cup', 'head'];
+const GOODS_UNITS = ['item', 'piece', 'kg', 'gram', 'litre', 'pack', 'dozen'];
+const MAX_GOODS = 10;
 
 type Row = { name: string; price: string; unit: string };
 
@@ -78,6 +81,9 @@ export default function BusinessProfile() {
   const [guideTypes, setGuideTypes] = useState<string[]>([]);
   const [services, setServices] = useState<Row[]>([]);
   const [seasons, setSeasons] = useState<string[]>([]);
+  const [menu, setMenu] = useState<Row[]>([]);
+  const [goods, setGoods] = useState<Row[]>([]);
+  const [shopKind, setShopKind] = useState('');
   const [drivers, setDrivers] = useState<ListingDTO[]>([]);
 
   const load = (dto: ProviderDTO) => {
@@ -111,6 +117,9 @@ export default function BusinessProfile() {
     setGuideTypes(Array.isArray(e.guide_types) ? e.guide_types : []);
     setServices(rowsFrom(e.services, 'name', 'day'));
     setSeasons(Array.isArray(e.seasons) ? e.seasons : []);
+    setMenu(rowsFrom(e.menu, 'name', 'plate'));
+    setGoods(rowsFrom(e.goods, 'name', 'item'));
+    setShopKind(str(e.shop_kind));
   };
 
   useEffect(() => {
@@ -184,6 +193,15 @@ export default function BusinessProfile() {
       Object.assign(profile, { host_name: hostName.trim(), guide_types: guideTypes, services: rowsOut(services), seasons });
       if (gender) profile.gender = gender;
       if (num(age) !== undefined) profile.age = num(age);
+    } else if (type === 'cafe') {
+      Object.assign(profile, {
+        host_name: hostName.trim(),
+        menu: rowsOut(menu),
+        amenities: amenities.split(',').map((s) => s.trim()).filter(Boolean),
+        home_delivery: homeDelivery,
+      });
+    } else if (type === 'shop') {
+      Object.assign(profile, { host_name: hostName.trim(), shop_kind: shopKind.trim(), goods: rowsOut(goods).slice(0, MAX_GOODS), home_delivery: homeDelivery });
     }
     const body: Parameters<typeof saveBusinessProfile>[0] = { profile };
     if (businessName.trim() && businessName.trim() !== p.business_name) body.business_name = businessName.trim();
@@ -259,9 +277,14 @@ export default function BusinessProfile() {
               onChange={setAvailable}
               testID="profile-available"
             />
-            {type === 'homestay' ? (
+            {type === 'homestay' || type === 'cafe' || type === 'shop' ? (
               <View style={styles.divider}>
-                <ToggleRow label={t('hpHomeDelivery')} note={t('hpHomeDeliveryNote')} value={homeDelivery} onChange={setHomeDelivery} />
+                <ToggleRow
+                  label={t(type === 'shop' ? 'hpHomeDeliveryShop' : 'hpHomeDelivery')}
+                  note={t(type === 'shop' ? 'hpHomeDeliveryShopNote' : type === 'cafe' ? 'hpHomeDeliveryCafeNote' : 'hpHomeDeliveryNote')}
+                  value={homeDelivery}
+                  onChange={setHomeDelivery}
+                />
               </View>
             ) : null}
           </Card>
@@ -283,8 +306,16 @@ export default function BusinessProfile() {
               />
             </View>
             <Field label={type === 'homestay' ? t('hpPropertyName') : t('hpBusinessName')} value={businessName} onChange={setBusinessName} />
-            {type === 'homestay' || type === 'guide' ? (
-              <Field label={type === 'homestay' ? t('hpHostName') : t('hpYourName')} value={hostName} onChange={setHostName} testID="profile-host-name" />
+            {type === 'shop' ? (
+              <Field label={t('hpShopKind')} value={shopKind} onChange={setShopKind} placeholder={t('hpShopKindPh')} testID="profile-shop-kind" />
+            ) : null}
+            {type === 'homestay' || type === 'guide' || type === 'cafe' || type === 'shop' ? (
+              <Field
+                label={type === 'homestay' ? t('hpHostName') : type === 'guide' ? t('hpYourName') : t('hpOwnerName')}
+                value={hostName}
+                onChange={setHostName}
+                testID="profile-host-name"
+              />
             ) : null}
             <Field label={t('hpPhone')} value={phone} onChange={setPhone} keyboard="phone-pad" />
             <Field label={t('hpWhatsapp')} hint={t('hpWhatsappHint')} value={whatsapp} onChange={setWhatsapp} keyboard="phone-pad" />
@@ -353,6 +384,28 @@ export default function BusinessProfile() {
               <RowsEditor rows={services} onChange={setServices} units={['day', 'trip', 'hour', 'person']} placeholder={t('hpServicePh')} addLabel={t('hpAddService')} testID="profile-services" />
               <Label text={t('hpSeasons')} />
               <Chips options={SEASONS} selected={seasons} onChange={setSeasons} label={(o) => t(seasonKey(o) as StringKey)} />
+            </Card>
+          ) : null}
+
+          {type === 'cafe' ? (
+            <Card title={t('hpMenu')} note={t('hpMenuNote')} testID="profile-cafe">
+              <RowsEditor rows={menu} onChange={setMenu} units={MENU_UNITS} placeholder={t('hpMenuPh')} addLabel={t('hpAddMenu')} testID="profile-menu" />
+              <Field label={t('hpAmenities')} hint={t('hpAmenitiesHint')} value={amenities} onChange={setAmenities} />
+            </Card>
+          ) : null}
+
+          {type === 'shop' ? (
+            <Card title={t('hpGoods')} note={t('hpGoodsNote')} testID="profile-shop">
+              <RowsEditor
+                rows={goods}
+                onChange={setGoods}
+                units={GOODS_UNITS}
+                placeholder={t('hpGoodsPh')}
+                addLabel={t('hpAddGoods')}
+                testID="profile-goods"
+                max={MAX_GOODS}
+                fullNote={t('hpGoodsFull')}
+              />
             </Card>
           ) : null}
 
@@ -536,8 +589,28 @@ function SmallButton({ label, onPress }: { label: string; onPress: () => void })
 }
 
 /** Rows of a name, a price and a unit: routes, rooms, food, a guide's services. */
-function RowsEditor({ rows, onChange, units, placeholder, addLabel, testID }: { rows: Row[]; onChange: (r: Row[]) => void; units: string[]; placeholder: string; addLabel: string; testID?: string }) {
+function RowsEditor({
+  rows,
+  onChange,
+  units,
+  placeholder,
+  addLabel,
+  testID,
+  max,
+  fullNote,
+}: {
+  rows: Row[];
+  onChange: (r: Row[]) => void;
+  units: string[];
+  placeholder: string;
+  addLabel: string;
+  testID?: string;
+  /** Most rows allowed (a shop's goods stop at ten); the add button gives way to `fullNote`. */
+  max?: number;
+  fullNote?: string;
+}) {
   const { t } = useI18n();
+  const full = max !== undefined && rows.length >= max;
   const set = (i: number, patch: Partial<Row>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <View style={{ gap: 10 }} testID={testID}>
@@ -569,12 +642,18 @@ function RowsEditor({ rows, onChange, units, placeholder, addLabel, testID }: { 
           </View>
         </View>
       ))}
-      <Touch accessibilityRole="button" onPress={() => onChange([...rows, { name: '', price: '', unit: units[0] }])} style={[styles.smallBtn, styles.row, { alignSelf: 'flex-start', gap: 6 }]}>
-        <Plus size={16} color={colors.ink} />
-        <Txt font="bodyBold" size={13} color={colors.ink}>
-          {addLabel}
+      {full ? (
+        <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+          {fullNote}
         </Txt>
-      </Touch>
+      ) : (
+        <Touch accessibilityRole="button" onPress={() => onChange([...rows, { name: '', price: '', unit: units[0] }])} style={[styles.smallBtn, styles.row, { alignSelf: 'flex-start', gap: 6 }]}>
+          <Plus size={16} color={colors.ink} />
+          <Txt font="bodyBold" size={13} color={colors.ink}>
+            {addLabel}
+          </Txt>
+        </Touch>
+      )}
     </View>
   );
 }

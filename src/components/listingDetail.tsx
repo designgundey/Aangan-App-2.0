@@ -18,11 +18,13 @@ import {
   MapPin,
   Medal,
   MoonStars,
+  Moped,
   Mountains,
   NavigationArrow,
   Phone,
   PlayCircle,
   SealCheck,
+  Storefront,
   ShareNetwork,
   Signpost,
   Star,
@@ -939,6 +941,8 @@ const SEASON_KEYS: Record<string, StringKey> = {
 };
 const UNIT_KEYS: Record<string, StringKey> = {
   day: 'unitDay', trip: 'unitTrip', hour: 'unitHour', person: 'unitPerson', night: 'unitNight', head: 'unitHead', meal: 'unitMeal',
+  plate: 'unitPlate', item: 'unitItem', cup: 'unitCup', piece: 'unitPiece', kg: 'unitKg', gram: 'unitGram', litre: 'unitLitre',
+  pack: 'unitPack', dozen: 'unitDozen',
 };
 export const guideTypeKey = (g: string): StringKey | undefined => GUIDE_TYPE_KEYS[g];
 export const seasonKey = (s: string): StringKey | undefined => SEASON_KEYS[s];
@@ -1065,6 +1069,33 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
             <MoonStars size={18} color={colors.pine} />
             <Txt size={15} color={colors.inkSoft}>
               {t('profileHomeDeliveryOn')}
+            </Txt>
+          </View>
+        ) : null}
+      </View>
+    </DetailSection>
+  );
+}
+
+/** A cafe's menu or a shop's goods, each with its price, and whether they deliver. */
+export function PriceListSection({ kind, rows, homeDelivery }: { kind: 'menu' | 'goods'; rows: Priced[]; homeDelivery?: boolean }) {
+  const { t } = useI18n();
+  if (!rows.length && !homeDelivery) return null;
+  const menu = kind === 'menu';
+  return (
+    <DetailSection tone="mist">
+      <SectionHead
+        label={t(menu ? 'detailMenuLabel' : 'detailGoodsLabel')}
+        title={t(menu ? 'detailMenuTitle' : 'detailGoodsTitle')}
+        note={t(menu ? 'detailMenuNote' : 'detailGoodsNote')}
+      />
+      <View style={{ marginTop: 32, gap: 24 }} testID={`detail-${kind}`}>
+        {rows.length ? <PriceRows rows={rows} Icon={menu ? ForkKnife : Storefront} fallbackUnit={menu ? 'plate' : 'item'} /> : null}
+        {homeDelivery ? (
+          <View style={styles.row} testID="detail-home-delivery">
+            <Moped size={18} color={colors.pine} />
+            <Txt size={15} color={colors.inkSoft}>
+              {t(menu ? 'profileHomeDeliveryOn' : 'profileHomeDeliveryShop')}
             </Txt>
           </View>
         ) : null}
