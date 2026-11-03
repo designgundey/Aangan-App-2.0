@@ -102,6 +102,15 @@ export type UserDTO = {
   supportExpiresAt?: string | null;
   /** What the traveller picked on the vibe screen. Absent on a server that predates the column. */
   interests?: string[];
+  /** The traveller profile (board: Profile Setup). Absent on a server that predates it. */
+  whatsapp?: string | null;
+  gender?: string | null;
+  birthYear?: number | null;
+  address?: string | null;
+  pincode?: string | null;
+  likedFoods?: string[];
+  travellerType?: string | null;
+  diet?: string | null;
 };
 
 /** GET /api/users/me/vouchers */

@@ -124,6 +124,15 @@ export async function updateProfile(patch: {
   avatar?: string | null;
   /** Ids from the vibe screen; replaces the stored list. */
   interests?: string[];
+  /** The traveller profile; null clears a field. Age is in years. */
+  whatsapp?: string | null;
+  gender?: string | null;
+  age?: number | null;
+  address?: string | null;
+  pincode?: string | null;
+  liked_foods?: string[];
+  traveller_type?: string | null;
+  diet?: string | null;
 }): Promise<UserDTO> {
   const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
   return res.user;

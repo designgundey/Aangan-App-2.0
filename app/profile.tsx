@@ -27,6 +27,7 @@ import {
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { TravellerPanels } from '@/components/TravellerPanels';
 import { Avatar, Body, Card, PassCard as MemberCard, PriceBreakup, ProgressBar, Screen, Touch, Txt } from '@/components';
 import { rupees, usePrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
@@ -129,6 +130,9 @@ function TravellerSide({ identified }: { identified: boolean }) {
   return (
     <>
       <PassCard />
+
+      {/* Board: Aangan Points, Aangan Awards, total travel and feedback for aangan. */}
+      <TravellerPanels />
 
       {/* A registered host already has the Traveller / Host switch at the top of the screen, so
           this card is only the invitation to list, for everyone else. */}
@@ -577,6 +581,7 @@ function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
   const chips = {
     name: { label: t('chipName'), onPress: () => router.push('/edit-profile') },
     photo: { label: t('chipPhoto'), onPress: onPhoto },
+    details: { label: t('chipDetails'), onPress: () => router.push('/edit-profile') },
     email: { label: t('chipEmail'), onPress: () => router.push('/edit-profile') },
   };
 

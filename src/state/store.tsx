@@ -166,6 +166,30 @@ export type User = {
   role: string;
   /** True once the ₹1 provider registration settled, which also exempts them from the pass. */
   providerPaid: boolean;
+  /** The traveller profile (board: Profile Setup): WhatsApp, gender, age, address, foods, diet... */
+  travel: TravelProfile;
+};
+
+export type TravelProfile = {
+  whatsapp: string | null;
+  gender: string | null;
+  birthYear: number | null;
+  address: string | null;
+  pincode: string | null;
+  likedFoods: string[];
+  travellerType: string | null;
+  diet: string | null;
+};
+
+export const EMPTY_TRAVEL: TravelProfile = {
+  whatsapp: null,
+  gender: null,
+  birthYear: null,
+  address: null,
+  pincode: null,
+  likedFoods: [],
+  travellerType: null,
+  diet: null,
 };
 
 export type State = {
@@ -231,6 +255,7 @@ const ANON_USER = {
   supportExpiresAt: null,
   role: 'tourist' as const,
   providerPaid: false,
+  travel: EMPTY_TRAVEL,
 };
 
 const DEMO_USER = {
@@ -408,6 +433,16 @@ function reducer(state: State, action: Action): State {
           supportExpiresAt: dto.supportExpiresAt ?? null,
           // The account's own list wins; an empty one leaves whatever was picked before sign-in.
           interests: dto.interests?.length ? dto.interests : state.user.interests,
+          travel: {
+            whatsapp: dto.whatsapp ?? null,
+            gender: dto.gender ?? null,
+            birthYear: dto.birthYear ?? null,
+            address: dto.address ?? null,
+            pincode: dto.pincode ?? null,
+            likedFoods: dto.likedFoods ?? [],
+            travellerType: dto.travellerType ?? null,
+            diet: dto.diet ?? null,
+          },
         },
         // The server's answer replaces whatever the device believed. That is the whole fix for
         // a pass that used to be a local flag: it can now go false again if it lapsed.

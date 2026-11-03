@@ -32,21 +32,38 @@ export function maskPhone(raw: string | null | undefined): string {
   return indian ? `+91 ${masked}` : masked;
 }
 
-export type CompletionItem = 'phone' | 'name' | 'photo' | 'email';
+export type CompletionItem = 'phone' | 'name' | 'photo' | 'details' | 'email';
+
+type TravelDetails = {
+  gender?: string | null;
+  birthYear?: number | null;
+  address?: string | null;
+  pincode?: string | null;
+  likedFoods?: string[];
+  travellerType?: string | null;
+  diet?: string | null;
+};
+
+/** The board's "how you travel" details: gender, age, address + pincode, foods, type and diet. */
+export function travelDetailsDone(t: TravelDetails | null | undefined): boolean {
+  return !!t && !!t.gender && !!t.birthYear && !!t.address && !!t.pincode && !!t.likedFoods?.length && !!t.travellerType && !!t.diet;
+}
 
 /**
  * How complete the profile is. The phone counts as done for any signed-in account, because
- * signing in is itself the WhatsApp OTP verification.
+ * signing in is itself the WhatsApp OTP verification. Email stays last: the board calls it optional.
  */
 export function profileCompletion(user: {
   name: string;
   avatar?: string | null;
   email?: string | null;
+  travel?: TravelDetails | null;
 }): { done: number; total: number; missing: Exclude<CompletionItem, 'phone'>[] } {
   const missing: Exclude<CompletionItem, 'phone'>[] = [];
   if (!hasRealName(user.name)) missing.push('name');
   if (!user.avatar) missing.push('photo');
+  if (!travelDetailsDone(user.travel)) missing.push('details');
   if (!user.email?.trim()) missing.push('email');
-  const total = 4;
+  const total = 5;
   return { done: total - missing.length, total, missing };
 }

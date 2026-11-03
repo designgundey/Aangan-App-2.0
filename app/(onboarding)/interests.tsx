@@ -29,8 +29,11 @@ export default function InterestsScreen() {
 
   const finish = () => {
     setInterests(picked);
+    const firstTime = !state.user.onboarded;
     setUser({ onboarded: true });
-    router.replace('/(tourist)/home');
+    // A signed-in traveller's first time continues to Profile Setup (skippable), as on the board.
+    if (firstTime && state.signedIn) router.replace('/edit-profile?setup=1&next=%2F(tourist)%2Fhome' as never);
+    else router.replace('/(tourist)/home');
   };
 
   // Someone who has already onboarded got here from Profile to refine their feed. They need a way
