@@ -48,7 +48,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
 
   const bookings = state.providerRequests;
   const confirmed = bookings.filter((b) => b.status === 'confirmed');
-  const accepted = bookings.filter((b) => b.status === 'accepted');
+  // Waiting on the host or on payment: the website's "Upcoming" / "Ongoing".
+  const upcoming = bookings.filter((b) => b.status === 'accepted' || b.status === 'pending');
   const coveredGuests = confirmed.reduce((total, booking) => total + (booking.guests ?? 1), 0);
   const revenue = state.providerStats.revenue;
   // The website's rule (ProviderDashboard.tsx): 10 aangan points per confirmed booking.
@@ -57,42 +58,23 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const roleName =
     provider.role === 'cafe' ? 'Café / restaurant' : provider.role === 'shop' ? 'Shop' : provider.role === 'guide' ? 'Guide' : provider.role === 'driver' ? 'Driver' : 'Homestay';
 
+  // The same four figures as the website dashboard. Km, places and "ongoing" come back once
+  // bookings have a completed step; until then a tile of dashes is noise.
   const stats = useMemo(() => {
+    const value = `₹${revenue.toLocaleString('en-IN')}`;
     if (kind === 'guide') return [
       ['Covered trips', String(confirmed.length), CalendarBlank],
       ['Covered guests', String(coveredGuests), UsersThree],
-      ['Upcoming guests', String(accepted.length), CalendarBlank],
-      // Bookings do not currently have an "in progress" state. Showing a dash is
-      // more honest than presenting every accepted booking as already underway.
-      ['Ongoing guests', '—', UsersThree],
-      ['Aangan points', points, Star],
-      ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
-      ['Amount earned', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
-      ['Ratings & reviews', reviewLabel(remoteStats), Star],
-    ] as const;
-    if (kind === 'driver') return [
-      ['Bookings', String(bookings.length), CalendarBlank],
-      ['Ongoing', '—', UsersThree],
-      ['Km covered', '—', CalendarBlank],
-      ['Passengers covered', String(coveredGuests), UsersThree],
-      ['Locations covered', '—', CalendarBlank],
-      ['Total booking amount', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
-      ['Feedback', reviewLabel(remoteStats), Star],
-      ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
-      ['Aangan points', points, Star],
-      ['Ratings & reviews', reviewLabel(remoteStats), Star],
+      ['Upcoming guests', String(upcoming.length), CalendarBlank],
+      ['Amount earned', value, CurrencyInr],
     ] as const;
     return [
-      ['Bookings', String(bookings.length), CalendarBlank],
-      ['Ongoing', '—', UsersThree],
-      ['Guests served', String(coveredGuests), UsersThree],
-      ['Total booking amount', `₹${revenue.toLocaleString('en-IN')}`, CurrencyInr],
-      ['Aangan membership', state.hasPass ? 'Active' : 'Inactive', Star],
-      ['Feedback', reviewLabel(remoteStats), Star],
-      ['Aangan points', points, Star],
-      ['Ratings & reviews', reviewLabel(remoteStats), Star],
+      [kind === 'driver' ? 'Completed rides' : 'Bookings', String(confirmed.length), CalendarBlank],
+      [kind === 'driver' ? 'Passengers covered' : 'Guests served', String(coveredGuests), UsersThree],
+      ['Ongoing', String(upcoming.length), CalendarBlank],
+      ['Booking value', value, CurrencyInr],
     ] as const;
-  }, [accepted.length, bookings.length, confirmed.length, coveredGuests, kind, points, remoteStats, revenue, state.hasPass]);
+  }, [confirmed.length, coveredGuests, kind, revenue, upcoming.length]);
 
   return (
     <Screen>
@@ -109,11 +91,19 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
         </View>
 
         <ApprovalNotice />
-        <BusinessProfileCard />
 
-        <View style={[styles.summary, { backgroundColor: palette.soft }]}>
-          <Txt font="displayBold" size={16} color={colors.ink}>{kind === 'guide' ? 'Your guiding at a glance' : kind === 'driver' ? 'Your driving at a glance' : 'Your business at a glance'}</Txt>
-          <Txt size={12} color={colors.textBody} style={{ marginTop: 3 }}>Live figures from your bookings and reviews.</Txt>
+        <View style={[styles.summary, { backgroundColor: palette.tint }]}>
+          <View style={{ flex: 1 }}>
+            <Txt font="displayBold" size={16} color={colors.ink}>{kind === 'guide' ? 'Your guiding at a glance' : kind === 'driver' ? 'Your driving at a glance' : 'Your business at a glance'}</Txt>
+            <Txt size={12} color={colors.textBody} style={{ marginTop: 3 }}>Live figures from your bookings.</Txt>
+          </View>
+          <View style={[styles.points, { backgroundColor: palette.accent }]} testID="dashboard-points">
+            <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.8)">AANGAN POINTS</Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Star size={15} color={"#FFFFFF"} weight="fill" />
+              <Txt font="displayBlack" size={18} color={"#FFFFFF"}>{points}</Txt>
+            </View>
+          </View>
         </View>
 
         <View style={styles.grid}>
@@ -126,16 +116,25 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           ))}
         </View>
 
-        {(kind === 'guide' || kind === 'driver') && (
+        {(kind === 'guide' || kind === 'driver') && pendingRequests.length ? (
           <>
             <Txt font="bodyBold" size={14} style={styles.section}>Requests needing your response</Txt>
-            {pendingRequests.length ? pendingRequests.map((booking) => <RequestCard key={booking.id} booking={booking} />) : (
-              <Card style={styles.empty}><Txt size={13} color={colors.textMuted} center>No new requests right now.</Txt></Card>
-            )}
+            {pendingRequests.map((booking) => <RequestCard key={booking.id} booking={booking} />)}
           </>
-        )}
+        ) : null}
 
-        <HostFeedbackCard />
+        {/* The membership card: the host's yearly plan, with reviews. Renewal lives on Profile. */}
+        <Touch accessibilityRole="button" accessibilityLabel="Membership card" onPress={() => router.push('/profile' as never)}
+          style={[styles.action, { borderColor: palette.soft }]} testID="dashboard-membership">
+          <View style={{ flex: 1 }}>
+            <Txt font="bodyBold" size={10.5} color={colors.textMuted}>MEMBERSHIP CARD</Txt>
+            <Txt font="bodyBold" size={14} style={{ marginTop: 2 }}>{planLine(provider.planExpiresAt, provider.approvalPending)}</Txt>
+            <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>{reviewLabel(remoteStats)}</Txt>
+          </View>
+          <CaretRight size={20} color={palette.icon} weight="bold" />
+        </Touch>
+
+        <BusinessProfileCard />
 
         <Touch accessibilityRole="button" accessibilityLabel="View bookings" onPress={() => router.push('/provider/bookings' as never)} style={[styles.action, { borderColor: palette.soft }]}>
           <View><Txt font="bodyBold" size={14}>View bookings</Txt><Txt size={11.5} color={colors.textMuted}>Manage requests and confirmed guests</Txt></View>
@@ -145,17 +144,24 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           <View><Txt font="bodyBold" size={14}>Manage listings</Txt><Txt size={11.5} color={colors.textMuted}>Keep your details and availability up to date</Txt></View>
           <CaretRight size={20} color={palette.icon} weight="bold" />
         </Touch>
-        <Touch accessibilityRole="button" accessibilityLabel="View Aangan membership card" onPress={() => router.push('/pass' as never)} style={[styles.action, { borderColor: palette.soft }]}>
-          <View><Txt font="bodyBold" size={14}>Aangan membership card</Txt><Txt size={11.5} color={colors.textMuted}>View your live membership status and card</Txt></View>
-          <CaretRight size={20} color={palette.icon} weight="bold" />
-        </Touch>
+
+        <HostFeedbackCard />
       </Body>
     </Screen>
   );
 }
 
 function reviewLabel(stats: ProviderStatsDTO | null) {
-  return stats && stats.review_count > 0 ? `★ ${stats.average_rating.toFixed(1)}` : 'New';
+  return stats && stats.review_count > 0
+    ? `★ ${stats.average_rating.toFixed(1)} · ${stats.review_count} review${stats.review_count === 1 ? '' : 's'}`
+    : 'No reviews yet';
+}
+
+/** "Live until 3 Nov 2027", or "Plan paid until …" while the team is still reviewing. */
+function planLine(expiresAt: string | null | undefined, pending?: boolean) {
+  if (!expiresAt) return 'Host plan';
+  const date = new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return pending ? `Plan paid until ${date}` : `Live until ${date}`;
 }
 
 const styles = StyleSheet.create({
@@ -164,12 +170,12 @@ const styles = StyleSheet.create({
   title: { letterSpacing: -0.6, marginTop: 1 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.chip },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  summary: { borderRadius: radius.cardXs, padding: 15, marginTop: 2 },
+  summary: { borderRadius: radius.cardXs, padding: 15, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  points: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   metric: { width: '48.5%', padding: 12, minHeight: 112 },
   metricIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   metricLabel: { marginTop: 3, lineHeight: 14 },
   section: { marginTop: 8 },
-  empty: { paddingVertical: 20, paddingHorizontal: 14 },
   action: { backgroundColor: colors.surface, borderWidth: 1, borderRadius: radius.cardXs, padding: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

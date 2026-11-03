@@ -41,6 +41,7 @@ const en = {
   navCategories: 'Categories',
   navExplore: 'Explore',
   feedbackTitle: 'Feedback for the aangan team',
+  feedbackOpen: 'Send feedback to the aangan team',
   feedbackPlaceholder: 'Tell us what would make your dashboard better…',
   feedbackSend: 'Send feedback',
   feedbackSending: 'Sending…',

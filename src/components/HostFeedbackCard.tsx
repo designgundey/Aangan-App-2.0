@@ -1,4 +1,4 @@
-import { ChatCircle } from 'phosphor-react-native';
+import { CaretRight, ChatCircle } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
-import { PrimaryButton } from './ui';
+import { PrimaryButton, Touch } from './ui';
 
 /**
  * A note from the host to the aangan team, with the status of the latest one — the website
@@ -20,6 +20,7 @@ export function HostFeedbackCard() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!isApiEnabled()) return;
@@ -45,6 +46,17 @@ export function HostFeedbackCard() {
       setSending(false);
     }
   };
+
+  if (!open) {
+    return (
+      <Touch accessibilityRole="button" onPress={() => setOpen(true)} style={styles.openRow} testID="host-feedback-open">
+        <Txt font="bodyBold" size={14} color={colors.pine}>
+          {t('feedbackOpen')}
+        </Txt>
+        <CaretRight size={16} color={colors.pine} weight="bold" />
+      </Touch>
+    );
+  }
 
   return (
     <View style={{ gap: 12, marginTop: 12 }} testID="host-feedback">
@@ -90,6 +102,7 @@ export function HostFeedbackCard() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 14, marginTop: 8 },
   card: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 12 },
   input: {
     marginTop: 12,
