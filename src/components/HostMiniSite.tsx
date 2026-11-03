@@ -1,0 +1,229 @@
+import { Diamond, Globe, NavigationArrow, Phone, SealCheck, WhatsappLogo } from 'phosphor-react-native';
+import React from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+
+import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n';
+import { fixMediaUrl } from '@/lib/mediaUrl';
+import { colors } from '@/theme';
+
+import { IntroVideo, isVideoFile } from './IntroVideo';
+import { unitKey } from './listingDetail';
+import { Txt } from './Txt';
+
+/**
+ * A host's mini website, laid out like the board's mock-up (Aangan Blue Print: "all profiles should
+ * look like individual websites"): the address, cover, the host's photo, name, type, badge,
+ * experience and joining date, a rating, Call / WhatsApp / Direction, the story, the intro video,
+ * and a grid of what they offer with photos and rates.
+ *
+ * Pure layout over `MiniSiteData`: the business profile shows it as a live preview of what is
+ * being typed. The website has the same component (frontend/src/components/provider/HostMiniSite.tsx).
+ */
+
+export type MiniSiteItem = { name: string; price: number; unit?: string; photo?: string };
+
+export type MiniSiteData = {
+  type: string;
+  name: string;
+  hostName?: string;
+  avatar?: string;
+  cover?: string;
+  verified: boolean;
+  experienceYears?: number;
+  joinedAt?: string | null;
+  rating?: number | null;
+  reviewCount?: number;
+  location?: string;
+  about?: string;
+  video?: string;
+  languages?: string[];
+  items: MiniSiteItem[];
+  gallery: string[];
+  available: boolean;
+  homeDelivery?: boolean;
+};
+
+/** The address a host's page will have: aanganerp.in/<type>/<business-name>. */
+export function miniSiteSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/[\s_]+/g, '-')
+      .replace(/-+/g, '-')
+      .slice(0, 60) || 'my-business'
+  );
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  driver: 'Drivers', homestay: 'Homestays', guide: 'Guides', cafe: 'Cafes', shop: 'Local shops',
+};
+const ITEMS_TITLE: Record<string, StringKey> = {
+  driver: 'miniItemsDriver', homestay: 'miniItemsHomestay', guide: 'miniItemsGuide', cafe: 'miniItemsCafe', shop: 'miniItemsShop',
+};
+
+export function HostMiniSite({ data }: { data: MiniSiteData }) {
+  const { t } = useI18n();
+  const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
+  const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : null;
+  const stars = Math.round(data.rating || 0);
+  const media = (u?: string) => (u ? fixMediaUrl(u) : undefined);
+  const facts = [
+    TYPE_LABEL[data.type] ?? data.type,
+    data.experienceYears ? t(data.experienceYears === 1 ? 'profileExperienceOne' : 'profileExperience', { count: data.experienceYears }) : '',
+    data.location ?? '',
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <View style={styles.page} testID="host-mini-site">
+      <View style={styles.address}>
+        <Globe size={13} color={colors.inkSoft} />
+        <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>
+          aanganerp.in/{data.type}/{miniSiteSlug(data.name)}
+        </Txt>
+      </View>
+
+      <View style={styles.cover}>
+        {data.cover ? <Image source={{ uri: media(data.cover) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        {!data.available ? (
+          <View style={styles.away}>
+            <Txt font="bodyBold" size={11} color={colors.ink}>{t('miniNotTaking')}</Txt>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.pad}>
+        <View style={styles.dp}>
+          {data.avatar ? (
+            <Image source={{ uri: media(data.avatar) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          ) : (
+            <Txt font="displayBlack" size={30} color="#FFFFFF">{initial}</Txt>
+          )}
+        </View>
+        <View style={[styles.row, { marginTop: 12, flexWrap: 'wrap' }]}>
+          <Txt font="displayBlack" size={22} color={colors.ink}>{data.name || t('miniYourBusiness')}</Txt>
+          {data.verified ? (
+            <View style={styles.badge}>
+              <SealCheck size={13} color={colors.pine} />
+              <Txt font="bodyBold" size={11} color={colors.pine}>{t('miniVerified')}</Txt>
+            </View>
+          ) : null}
+        </View>
+        {facts ? <Txt size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{facts}</Txt> : null}
+        {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
+        <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Diamond key={i} size={14} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
+          ))}
+          <Txt size={12} color={colors.inkSoft} style={{ marginLeft: 6 }}>
+            {data.reviewCount ? t('miniReviews', { count: data.reviewCount }) : t('miniNew')}
+          </Txt>
+        </View>
+
+        <View style={[styles.row, { marginTop: 16, gap: 8 }]}>
+          <View style={[styles.action, { backgroundColor: colors.button }]}>
+            <Phone size={15} color="#FFFFFF" />
+            <Txt font="bodyBold" size={12} color="#FFFFFF">{t('miniCall')}</Txt>
+          </View>
+          <View style={[styles.action, { backgroundColor: '#25D366' }]}>
+            <WhatsappLogo size={15} color="#FFFFFF" />
+            <Txt font="bodyBold" size={12} color="#FFFFFF">WhatsApp</Txt>
+          </View>
+          <View style={[styles.action, styles.actionOutline]}>
+            <NavigationArrow size={15} color={colors.ink} />
+            <Txt font="bodyBold" size={12} color={colors.ink}>{t('miniDirection')}</Txt>
+          </View>
+        </View>
+      </View>
+
+      {data.about || data.hostName || data.languages?.length ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>{t('miniAbout').toUpperCase()}</Txt>
+          {data.hostName ? <Txt font="bodyBold" size={15} color={colors.ink} style={{ marginTop: 4 }}>{data.hostName}</Txt> : null}
+          {data.about ? <Txt size={14} lineHeight={21} color={colors.ink} style={{ marginTop: 4 }}>{data.about}</Txt> : null}
+          {data.languages?.length ? (
+            <Txt size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('detailSpeaks')}: {data.languages.join(', ')}</Txt>
+          ) : null}
+          {data.homeDelivery ? <Txt font="bodySemi" size={12} color={colors.pine} style={{ marginTop: 4 }}>{t('miniHomeDelivery')}</Txt> : null}
+        </View>
+      ) : null}
+
+      {data.video && isVideoFile(data.video) ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t('miniVideo').toUpperCase()}
+          </Txt>
+          <IntroVideo uri={fixMediaUrl(data.video)} />
+        </View>
+      ) : null}
+
+      {data.items.length ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t(ITEMS_TITLE[data.type] ?? 'miniItems').toUpperCase()}
+          </Txt>
+          <View style={styles.grid}>
+            {data.items.map((it, i) => {
+              const photo = it.photo || data.gallery[i];
+              return (
+                <View key={i} style={styles.tile}>
+                  <View style={styles.tilePhoto}>
+                    {photo ? <Image source={{ uri: media(photo) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                  </View>
+                  <View style={{ padding: 10 }}>
+                    <Txt font="bodyBold" size={13} color={colors.ink} numberOfLines={1}>{it.name}</Txt>
+                    {it.price > 0 ? (
+                      <Txt size={12} color={colors.inkSoft}>
+                        ₹{it.price.toLocaleString('en-IN')} {it.unit ? t(unitKey(it.unit)) : ''}
+                      </Txt>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {data.gallery.length ? (
+        <View style={[styles.pad, styles.section, { paddingBottom: 24 }]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t('miniPhotos').toUpperCase()}
+          </Txt>
+          <View style={styles.gallery}>
+            {data.gallery.slice(0, 9).map((src, i) => (
+              <Image key={i} source={{ uri: media(src) }} style={styles.galleryImg} resizeMode="cover" />
+            ))}
+          </View>
+        </View>
+      ) : (
+        <View style={{ height: 24 }} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { backgroundColor: '#FFFFFF' },
+  address: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.mist },
+  cover: { height: 150, backgroundColor: colors.pine, overflow: 'hidden' },
+  away: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' },
+  pad: { paddingHorizontal: 16 },
+  dp: {
+    marginTop: -40, width: 84, height: 84, borderRadius: 20, overflow: 'hidden', borderWidth: 4, borderColor: '#FFFFFF',
+    backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,124,133,0.1)' },
+  action: { flex: 1, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  actionOutline: { borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  section: { marginTop: 22 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { width: '48%', borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: '#FFFFFF' },
+  tilePhoto: { aspectRatio: 4 / 3, backgroundColor: colors.mist },
+  gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  galleryImg: { width: '31.5%', aspectRatio: 1, borderRadius: 8, backgroundColor: colors.mist },
+});

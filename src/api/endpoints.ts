@@ -658,6 +658,12 @@ export async function sendHostFeedback(message: string): Promise<HostFeedbackDTO
 }
 
 /** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
+/** The host's intro video (raw MP4, MOV or WebM, at most 25 MB). Returns its public URL. */
+export async function uploadIntroVideo(video: Blob, contentType: string): Promise<string> {
+  const res = await api.uploadRaw<{ url: string }>('/api/providers/me/intro-video', { body: video, contentType }, { auth: true });
+  return res.url;
+}
+
 export async function uploadListingImage(file: string, filename: string): Promise<string> {
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
     auth: true,

@@ -50,6 +50,8 @@ import { Photo } from './Photo';
 import { Txt } from './Txt';
 import { PrimaryButton, Touch } from './ui';
 import { useNavClearance } from './useNavClearance';
+import { IntroVideo, isVideoFile } from './IntroVideo';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 
 /**
  * The website's listing detail page (frontend/src/components/listing-detail), rebuilt for the
@@ -912,9 +914,10 @@ export function HostFacts({ extras }: { extras?: Record<string, unknown> }) {
           </Txt>
         </View>
       ) : null}
-      {video || links.length ? (
+      {video && isVideoFile(video) ? <IntroVideo uri={fixMediaUrl(video)} /> : null}
+      {(video && !isVideoFile(video)) || links.length ? (
         <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
-          {video ? (
+          {video && !isVideoFile(video) ? (
             <Touch accessibilityRole="link" onPress={() => void Linking.openURL(video)} style={styles.factPill}>
               <Txt font="bodyBold" size={13} color={colors.ink}>
                 {t('profileWatchIntro')}

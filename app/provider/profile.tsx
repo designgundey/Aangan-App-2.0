@@ -1,18 +1,20 @@
 import { useRouter } from 'expo-router';
-import { Plus, Trash, WarningCircle, CheckCircle } from 'phosphor-react-native';
+import { Camera, Eye, Plus, Trash, VideoCamera, WarningCircle, CheckCircle, X } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
-import { listListings, myProvider, saveBusinessProfile, uploadListingImage } from '@/api/endpoints';
+import { listListings, myProvider, providerStats, saveBusinessProfile, uploadIntroVideo, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { guideTypeKey, seasonKey, unitKey } from '@/components/listingDetail';
 import { OwnersCard } from '@/provider/OwnersCard';
+import { HostMiniSite, type MiniSiteData } from '@/components/HostMiniSite';
+import { IntroVideo, isVideoFile } from '@/components/IntroVideo';
 import { useNavClearance } from '@/components/useNavClearance';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { pickImage, PickCancelled } from '@/media/pick';
+import { pickImage, pickVideo, PickCancelled } from '@/media/pick';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
 
@@ -31,12 +33,12 @@ const MENU_UNITS = ['plate', 'item', 'cup', 'head'];
 const GOODS_UNITS = ['item', 'piece', 'kg', 'gram', 'litre', 'pack', 'dozen'];
 const MAX_GOODS = 10;
 
-type Row = { name: string; price: string; unit: string };
+type Row = { name: string; price: string; unit: string; photo?: string };
 
 const rowsFrom = (v: unknown, nameKey: string, unit: string): Row[] =>
-  (Array.isArray(v) ? v : []).map((r: any) => ({ name: String(r?.[nameKey] ?? r?.name ?? ''), price: r?.price ? String(r.price) : '', unit: r?.unit || unit }));
+  (Array.isArray(v) ? v : []).map((r: any) => ({ name: String(r?.[nameKey] ?? r?.name ?? ''), price: r?.price ? String(r.price) : '', unit: r?.unit || unit, ...(r?.photo ? { photo: String(r.photo) } : {}) }));
 const rowsOut = (rows: Row[]) =>
-  rows.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), price: Number(r.price) || 0, unit: r.unit }));
+  rows.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), price: Number(r.price) || 0, unit: r.unit, ...(r.photo ? { photo: r.photo } : {}) }));
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const numStr = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 
@@ -86,6 +88,8 @@ export default function BusinessProfile() {
   const [goods, setGoods] = useState<Row[]>([]);
   const [shopKind, setShopKind] = useState('');
   const [drivers, setDrivers] = useState<ListingDTO[]>([]);
+  const [showPreview, setShowPreview] = useState(false);
+  const [rating, setRating] = useState<{ avg: number | null; count: number }>({ avg: null, count: 0 });
 
   const load = (dto: ProviderDTO) => {
     const e = (dto.extras ?? {}) as Record<string, any>;
@@ -132,6 +136,9 @@ export default function BusinessProfile() {
         if (dto && ['homestay', 'cafe', 'shop'].includes(dto.business_type)) listListings({ type: 'driver', limit: 40 }).then((d) => !cancelled && setDrivers(d)).catch(() => {});
       })
       .catch((err: Error) => !cancelled && setError(err.message))
+      .then(() => providerStats())
+      .then((s) => !cancelled && s && setRating({ avg: s.average_rating || null, count: s.review_count || 0 }))
+      .catch(() => {})
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -152,6 +159,19 @@ export default function BusinessProfile() {
       if (target === 'cover') setCover(url);
       else if (target === 'avatar') setAvatar(url);
       else setImages((prev) => [...prev, url]);
+    } catch (err) {
+      if (!(err instanceof PickCancelled)) toast.error((err as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  // The intro video is a file the traveller plays on the page, not a link.
+  const uploadVideo = async () => {
+    setUploading('video');
+    try {
+      const v = await pickVideo('library');
+      setVideo(await uploadIntroVideo(v.blob, v.mime));
     } catch (err) {
       if (!(err instanceof PickCancelled)) toast.error((err as Error).message);
     } finally {
@@ -230,6 +250,38 @@ export default function BusinessProfile() {
     }
   };
 
+  const previewData = (): MiniSiteData => {
+    const rows = (list: Row[]) =>
+      list.filter((r) => r.name.trim()).map((r) => ({ name: r.name, price: Number(r.price) || 0, unit: r.unit, photo: r.photo }));
+    const items =
+      type === 'driver' ? rows(routes)
+      : type === 'homestay' ? [...rows(rooms), ...rows(meals)]
+      : type === 'guide' ? rows(services)
+      : type === 'cafe' ? rows(menu)
+      : type === 'shop' ? rows(goods)
+      : [];
+    return {
+      type,
+      name: businessName,
+      hostName,
+      avatar,
+      cover,
+      verified: p?.kyc_status === 'verified',
+      experienceYears: Number(experience) || 0,
+      joinedAt: p?.created_at ?? null,
+      rating: rating.avg,
+      reviewCount: rating.count,
+      location: p?.location,
+      about: bio,
+      video,
+      languages: languages.split(',').map((x) => x.trim()).filter(Boolean),
+      items,
+      gallery: images,
+      available,
+      homeDelivery: homeDelivery && (type === 'homestay' || type === 'cafe' || type === 'shop'),
+    };
+  };
+
   if (loading) {
     return (
       <Screen>
@@ -243,7 +295,33 @@ export default function BusinessProfile() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('hpTitle')} />
+      <ScreenHeader
+        title={t('hpTitle')}
+        right={
+          <Touch accessibilityRole="button" accessibilityLabel={t('hpPreview')} onPress={() => setShowPreview(true)} style={[styles.smallBtn, styles.row, { gap: 6 }]} testID="profile-preview-open">
+            <Eye size={16} color={colors.ink} />
+            <Txt font="bodyBold" size={13} color={colors.ink}>
+              {t('hpPreview')}
+            </Txt>
+          </Touch>
+        }
+      />
+      <Modal visible={showPreview} animationType="slide" onRequestClose={() => setShowPreview(false)}>
+        <View style={styles.previewHead}>
+          <Txt font="bodyBold" size={16} color={colors.ink} style={{ flex: 1 }}>
+            {t('miniPreviewTitle')}
+          </Txt>
+          <Touch accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowPreview(false)} style={styles.iconBtn} testID="profile-preview-close">
+            <X size={20} color={colors.ink} />
+          </Touch>
+        </View>
+        <ScrollView testID="profile-preview">
+          <HostMiniSite data={previewData()} />
+          <Txt size={12} color={colors.inkSoft} style={{ padding: 16 }}>
+            {t('miniPreviewNote')}
+          </Txt>
+        </ScrollView>
+      </Modal>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: navClear + 32 }]}
@@ -345,7 +423,33 @@ export default function BusinessProfile() {
               </>
             ) : null}
             <Field label={t('hpBio')} value={bio} onChange={setBio} multiline />
-            <Field label={t('hpVideo')} value={video} onChange={setVideo} placeholder="https://" />
+            <Label text={t('hpVideo')} />
+            <View testID="profile-video" style={{ gap: 8 }}>
+              {video && isVideoFile(video) ? <IntroVideo uri={fixMediaUrl(video)} height={180} /> : null}
+              {video && !isVideoFile(video) ? (
+                <Txt size={12} color={colors.inkSoft}>
+                  {t('hpVideoOldLink')}: {video}
+                </Txt>
+              ) : null}
+              <View style={[styles.row, { gap: 12 }]}>
+                <Touch accessibilityRole="button" onPress={() => void uploadVideo()} style={[styles.smallBtn, styles.row, { gap: 6 }]} testID="profile-video-upload">
+                  {uploading === 'video' ? <ActivityIndicator size="small" color={colors.pine} /> : <VideoCamera size={16} color={colors.ink} />}
+                  <Txt font="bodyBold" size={13} color={colors.ink}>
+                    {video ? t('hpVideoReplace') : t('hpVideoUpload')}
+                  </Txt>
+                </Touch>
+                {video ? (
+                  <Touch accessibilityRole="button" onPress={() => setVideo('')}>
+                    <Txt font="bodyBold" size={12} color={colors.inkSoft}>
+                      {t('hpVideoRemove')}
+                    </Txt>
+                  </Touch>
+                ) : null}
+              </View>
+              <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+                {t('hpVideoHint')}
+              </Txt>
+            </View>
             <Label text={t('hpSocial')} />
             {SOCIAL.map((k) => (
               <Field key={k} label={k[0].toUpperCase() + k.slice(1)} value={social[k] ?? ''} onChange={(v) => setSocial((s) => ({ ...s, [k]: v }))} placeholder={k === 'website' ? 'https://' : '@'} />
@@ -640,12 +744,35 @@ function RowsEditor({
 }) {
   const { t } = useI18n();
   const full = max !== undefined && rows.length >= max;
+  const [busyRow, setBusyRow] = useState<number | null>(null);
+  const addRowPhoto = async (i: number) => {
+    setBusyRow(i);
+    try {
+      const file = await pickImage({ aspect: [4, 3] });
+      set(i, { photo: await uploadListingImage(file.dataUrl, file.filename) });
+    } catch {
+      // Cancelled or failed: the row keeps its old photo.
+    } finally {
+      setBusyRow(null);
+    }
+  };
   const set = (i: number, patch: Partial<Row>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <View style={{ gap: 10 }} testID={testID}>
       {rows.map((r, i) => (
         <View key={i} style={styles.rowCard}>
-          <TextInput value={r.name} onChangeText={(v) => set(i, { name: v })} placeholder={placeholder} placeholderTextColor={colors.textFaint} style={styles.input} accessibilityLabel={placeholder} />
+          <View style={[styles.row, { gap: 8 }]}>
+            <Touch accessibilityRole="button" accessibilityLabel={t('hpRowPhoto')} onPress={() => void addRowPhoto(i)} style={styles.rowPhoto}>
+              {busyRow === i ? (
+                <ActivityIndicator size="small" color={colors.pine} />
+              ) : r.photo ? (
+                <Image source={{ uri: fixMediaUrl(r.photo) }} style={StyleSheet.absoluteFill} />
+              ) : (
+                <Camera size={16} color={colors.inkSoft} />
+              )}
+            </Touch>
+            <TextInput value={r.name} onChangeText={(v) => set(i, { name: v })} placeholder={placeholder} placeholderTextColor={colors.textFaint} style={[styles.input, { flex: 1, marginTop: 0 }]} accessibilityLabel={placeholder} />
+          </View>
           <View style={[styles.row, { gap: 8, marginTop: 8 }]}>
             <TextInput
               value={r.price}
@@ -694,6 +821,8 @@ const styles = StyleSheet.create({
   warn: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: '#F0B90B', backgroundColor: '#FFF8E1' },
   okBox: { padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   card: { padding: 18, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mist },
+  previewHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: '#FFFFFF' },
+  rowPhoto: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   divider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
   input: {
     marginTop: 6,

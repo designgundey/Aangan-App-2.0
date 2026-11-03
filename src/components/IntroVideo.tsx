@@ -1,0 +1,31 @@
+import { useVideoPlayer, VideoView } from 'expo-video';
+import React from 'react';
+import { StyleSheet } from 'react-native';
+
+import { colors } from '@/theme';
+
+/** An uploaded intro video, rather than an older YouTube or Instagram link. */
+export const isVideoFile = (url: string) => /\.(mp4|mov|webm)(\?|$)/i.test(url) || /\/videos\//.test(url);
+
+/**
+ * A host's intro video, played on the page with the phone's own controls (the website shows a
+ * <video controls> in the same place). Nothing plays until the traveller taps play.
+ */
+export function IntroVideo({ uri, height = 200 }: { uri: string; height?: number }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+  });
+  return (
+    <VideoView
+      player={player}
+      nativeControls
+      contentFit="cover"
+      style={[styles.video, { height }]}
+      testID="host-intro-video"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  video: { width: '100%', borderRadius: 16, backgroundColor: colors.ink, overflow: 'hidden' },
+});
