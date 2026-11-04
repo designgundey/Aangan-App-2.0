@@ -15,10 +15,12 @@ import { colors, formMax } from '@/theme';
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, role } = useLocalSearchParams<{ next?: string; role?: string }>();
   const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const done = () => {
+  // A host's side has already been opened by the form.
+  const done = (_user: unknown, picked: 'tourist' | 'provider') => {
+    if (picked === 'provider') return;
     if (next) router.replace(next as never);
     else if (router.canGoBack()) router.back();
     else router.replace('/(tourist)/home');
@@ -43,6 +45,7 @@ export default function LoginScreen() {
           <LoginForm
             onPhaseChange={(phase, phone) => setSentTo(phase === 'otp' ? phone : null)}
             onSignedIn={done}
+            initialRole={role === 'provider' ? 'provider' : 'tourist'}
           />
         </ScrollView>
       </KeyboardAvoidingView>

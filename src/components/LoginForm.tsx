@@ -2,12 +2,13 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
-import { ShieldCheck } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
+import { Compass, ShieldCheck, Storefront } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError, isApiEnabled } from '@/api/client';
-import { appleSignIn, googleSignIn, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
+import { appleSignIn, googleSignIn, myProvider, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { openLegal } from '@/lib/legal';
@@ -40,17 +41,46 @@ export type LoginPhase = 'phone' | 'otp';
  * account, and only a new one is asked for a name, on the code step, since the server needs it
  * to create the account.
  */
+export type LoginRole = 'tourist' | 'provider';
+
 export function LoginForm({
   onSignedIn,
   onPhaseChange,
+  initialRole = 'tourist',
 }: {
-  onSignedIn: (user: UserDTO) => void;
+  /** `role` is the side picked above the number. A host's screen has already been opened. */
+  onSignedIn: (user: UserDTO, role: LoginRole) => void;
+  /** Which card is picked at first (a "List your business" link opens it on Host). */
+  initialRole?: LoginRole;
   /** `display` is the number as shown to the user, dial code included, e.g. `+91 98832 41067`. */
   onPhaseChange?: (phase: LoginPhase, display: string) => void;
 }) {
   const { t } = useI18n();
-  const { startSession } = useStore();
+  const { startSession, setMode } = useStore();
+  const router = useRouter();
   const live = isApiEnabled();
+  // Board, Login flow: WhatsApp, then "As Traveller" or "As a Host" (the website's two cards).
+  const [role, setRole] = useState<LoginRole>(initialRole);
+
+  /**
+   * After any sign-in: Host opens the business side (the dashboard for a business that exists,
+   * the sign-up for one that does not); Traveller carries on where they were.
+   */
+  const finish = async (user: UserDTO) => {
+    await startSession(user);
+    if (role === 'provider') {
+      const business = await myProvider().catch(() => null);
+      if (business) {
+        setMode('provider');
+        router.replace('/(provider)/dashboard' as never);
+      } else {
+        router.replace('/provider/join' as never);
+      }
+    } else {
+      setMode('tourist');
+    }
+    onSignedIn(user, role);
+  };
 
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
   const [country] = useState<OtpCountry>(OTP_COUNTRIES[0]);
@@ -110,8 +140,7 @@ export function LoginForm({
     setError(null);
     googleSignIn(idToken)
       .then(async (res) => {
-        await startSession(res.user);
-        onSignedIn(res.user);
+        await finish(res.user);
       })
       .catch((err) => setError((err as Error).message))
       .finally(() => setGoogleBusy(false));
@@ -145,8 +174,7 @@ export function LoginForm({
       if (!credential.identityToken) throw new Error('Apple did not return a sign-in token. Please try again.');
       const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
       const res = await appleSignIn({ identityToken: credential.identityToken, rawNonce, name: fullName || null });
-      await startSession(res.user);
-      onSignedIn(res.user);
+      await finish(res.user);
     } catch (err) {
       // Closing Apple's sheet is a choice, not an error.
       if ((err as { code?: string })?.code !== 'ERR_REQUEST_CANCELED') setError((err as Error).message);
@@ -189,8 +217,7 @@ export function LoginForm({
         ...(isNew ? { name: name.trim() } : {}),
         ...(invite.trim() ? { referral_code: invite.trim() } : {}),
       });
-      await startSession(res.user);
-      onSignedIn(res.user);
+      await finish(res.user);
     } catch (err) {
       setError((err as Error).message || 'That code did not work. Check it and try again.');
     } finally {
@@ -214,6 +241,22 @@ export function LoginForm({
   if (phase === 'phone') {
     return (
       <View>
+        <View style={styles.roleRow} accessibilityRole="radiogroup">
+          {([
+            { key: 'tourist' as const, Icon: Compass, title: t('loginRoleTraveller'), body: t('loginRoleTravellerBody') },
+            { key: 'provider' as const, Icon: Storefront, title: t('loginRoleHost'), body: t('loginRoleHostBody') },
+          ]).map(({ key, Icon, title, body }) => {
+            const on = role === key;
+            return (
+              <Pressable key={key} onPress={() => setRole(key)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                accessibilityLabel={title} testID={`role-${key}`} style={[styles.roleCard, on && styles.roleCardOn]}>
+                <Icon size={22} color={on ? colors.green : colors.textMuted} weight={on ? 'fill' : 'regular'} />
+                <Txt font="bodyBold" size={13.5} color={on ? colors.green : colors.ink} style={{ marginTop: 6 }}>{title}</Txt>
+                <Txt size={11.5} lineHeight={15} color={colors.textMuted} style={{ marginTop: 2 }}>{body}</Txt>
+              </Pressable>
+            );
+          })}
+        </View>
         <View style={styles.phoneRow}>
           <View style={styles.dialCode}>
             <Txt font="bodyBold" size={15} color={colors.ink}>
@@ -441,6 +484,9 @@ export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
 }
 
 const styles = StyleSheet.create({
+  roleRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  roleCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.tile, padding: 12, backgroundColor: colors.surface },
+  roleCardOn: { borderColor: colors.green, backgroundColor: 'rgba(31,102,86,0.06)' },
   notice: {
     padding: 14,
     borderRadius: radius.card,

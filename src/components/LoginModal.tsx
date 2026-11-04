@@ -166,7 +166,12 @@ function LoginDialog({
                   setPhase(next);
                   setPhone(number);
                 }}
-                onSignedIn={(signedIn) => {
+                onSignedIn={(signedIn, picked) => {
+                  // A host's dashboard or sign-up has already opened behind the dialog.
+                  if (picked === 'provider') {
+                    close();
+                    return;
+                  }
                   setUser(signedIn);
                   setPhase('done');
                 }}
