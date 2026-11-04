@@ -12,6 +12,7 @@ import {
   BookingFeeSheet,
   Body,
   Card,
+  FilterPill,
   PrimaryButton,
   Screen,
   ScreenHeader,
@@ -60,6 +61,8 @@ export default function BookScreen() {
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
+  // A driver booking says which route (host dashboard km and places), as on the website.
+  const [routeName, setRouteName] = useState<string>('');
 
   // Ask the server whether these nights are still free before the guest fills in the form, not
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
@@ -186,6 +189,7 @@ export default function BookScreen() {
             longitude: stay.longitude ?? null,
           }),
       voucherId: selectedVoucherId ?? undefined,
+      routeName: stay.listingType === 'driver' && routeName ? routeName : undefined,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -315,8 +319,30 @@ export default function BookScreen() {
     </Card>
   );
 
+  const driverRoutes: { name: string; price?: number }[] = stay.listingType === 'driver' && Array.isArray((stay as any).extras?.routes)
+    ? ((stay as any).extras.routes as any[])
+      .map((r) => (typeof r === 'string' ? { name: r } : { name: String(r?.route || r?.name || ''), price: Number(r?.price) || undefined }))
+      .filter((r) => r.name)
+    : [];
+
   const guestCard = (
     <Card style={styles.block}>
+      {driverRoutes.length ? (
+        <View style={{ marginBottom: 12 }} testID="booking-route">
+          <Slab size={10}>{t('bookingRoute')}</Slab>
+          <View style={styles.routeRow}>
+            {driverRoutes.map((r) => (
+              <FilterPill
+                key={r.name}
+                label={r.price ? `${r.name} · ₹${r.price.toLocaleString('en-IN')}` : r.name}
+                active={routeName === r.name}
+                activeBackground={colors.button}
+                onPress={() => setRouteName(routeName === r.name ? '' : r.name)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
       <Slab size={10}>{isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
       <Field
         // The Slab above is the section heading; repeating it on the field printed the label
@@ -586,6 +612,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
+  routeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   block: { paddingHorizontal: 16, paddingVertical: 15 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   dateRow: {

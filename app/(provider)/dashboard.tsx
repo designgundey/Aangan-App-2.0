@@ -1,10 +1,11 @@
 import { Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CalendarBlank, CaretRight, CurrencyInr, Star, UsersThree } from 'phosphor-react-native';
+import { CalendarBlank, CaretRight, CheckCircle, CurrencyInr, MapPin, Car, Star, UsersThree } from 'phosphor-react-native';
 
-import { providerStats, type ProviderStatsDTO } from '@/api/endpoints';
-import { ApprovalNotice, Body, BusinessProfileCard, HostFeedbackCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
+import { myProvider, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
+import type { ProviderDTO } from '@/api/types';
+import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -36,6 +37,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const router = useRouter();
   const { state, pendingRequests } = useStore();
   const [remoteStats, setRemoteStats] = useState<ProviderStatsDTO | null>(null);
+  const [me, setMe] = useState<ProviderDTO | null>(null);
   const palette = PALETTES[kind];
   const provider = state.provider!;
 
@@ -43,6 +45,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
     if (!state.signedIn) return;
     const controller = new AbortController();
     providerStats(controller.signal).then(setRemoteStats).catch(() => {});
+    myProvider(controller.signal).then(setMe).catch(() => {});
     return () => controller.abort();
   }, [state.signedIn]);
 
@@ -52,29 +55,46 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const upcoming = bookings.filter((b) => b.status === 'accepted' || b.status === 'pending');
   const coveredGuests = confirmed.reduce((total, booking) => total + (booking.guests ?? 1), 0);
   const revenue = state.providerStats.revenue;
-  // The website's rule (ProviderDashboard.tsx): 10 aangan points per confirmed booking.
-  const points = String(confirmed.length * 10);
+  // Points come from the server (lib/hostStats.ts): completed bookings, reviews, verified, full profile.
+  const points = String(remoteStats?.points ?? 0);
   const title = kind === 'guide' ? 'Guide dashboard' : kind === 'driver' ? 'Driver dashboard' : 'Business dashboard';
   const roleName =
     provider.role === 'cafe' ? 'Café / restaurant' : provider.role === 'shop' ? 'Shop' : provider.role === 'guide' ? 'Guide' : provider.role === 'driver' ? 'Driver' : 'Homestay';
 
-  // The same four figures as the website dashboard. Km, places and "ongoing" come back once
-  // bookings have a completed step; until then a tile of dashes is noise.
+  // The board's figures per host type, the same as the website dashboard. The server counts
+  // finished, ongoing (in progress today) and upcoming trips by India dates; older servers fall
+  // back to the local inbox.
   const stats = useMemo(() => {
     const value = `₹${revenue.toLocaleString('en-IN')}`;
+    const s = remoteStats;
+    const done = String(s?.completed ?? confirmed.length);
+    const guests = String(s?.guests_served ?? coveredGuests);
+    const ongoing = String(s?.ongoing ?? 0);
+    type Tile = readonly [string, string, typeof CalendarBlank];
     if (kind === 'guide') return [
-      ['Covered trips', String(confirmed.length), CalendarBlank],
-      ['Covered guests', String(coveredGuests), UsersThree],
-      ['Upcoming guests', String(upcoming.length), CalendarBlank],
+      ['Covered trips', done, CheckCircle],
+      ['Covered guests', guests, UsersThree],
+      ['Upcoming guests', String(s?.upcoming_guests ?? upcoming.length), CalendarBlank],
+      ['Ongoing guests', String(s?.ongoing_guests ?? 0), UsersThree],
       ['Amount earned', value, CurrencyInr],
-    ] as const;
-    return [
-      [kind === 'driver' ? 'Completed rides' : 'Bookings', String(confirmed.length), CalendarBlank],
-      [kind === 'driver' ? 'Passengers covered' : 'Guests served', String(coveredGuests), UsersThree],
-      ['Ongoing', String(upcoming.length), CalendarBlank],
+    ] as Tile[];
+    if (kind === 'driver') return [
+      ['Completed rides', done, CheckCircle],
+      ['Ongoing', ongoing, CalendarBlank],
+      ['Passengers covered', guests, UsersThree],
+      ['Km covered', `${(s?.km_covered ?? 0).toLocaleString('en-IN')} km`, Car],
+      ['Locations covered', String(s?.locations_covered?.length ?? 0), MapPin],
       ['Booking value', value, CurrencyInr],
-    ] as const;
-  }, [confirmed.length, coveredGuests, kind, revenue, upcoming.length]);
+    ] as Tile[];
+    return [
+      ['Bookings', done, CheckCircle],
+      ['Ongoing', ongoing, CalendarBlank],
+      ['Guests served', guests, UsersThree],
+      ['Booking value', value, CurrencyInr],
+    ] as Tile[];
+  }, [confirmed.length, coveredGuests, kind, revenue, upcoming.length, remoteStats]);
+  const places = remoteStats?.locations_covered ?? [];
+  const role = provider.role;
 
   return (
     <Screen>
@@ -106,7 +126,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           </View>
         </View>
 
-        <View style={styles.grid}>
+        <View style={styles.grid} testID="host-figures">
           {stats.map(([label, value, Icon]) => (
             <Card key={label} style={styles.metric}>
               <View style={[styles.metricIcon, { backgroundColor: palette.tint }]}><Icon size={17} color={palette.icon} weight="bold" /></View>
@@ -115,6 +135,12 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             </Card>
           ))}
         </View>
+        {kind === 'driver' && places.length ? (
+          <Txt size={11.5} color={colors.textMuted} testID="host-places">Places: {places.join(', ')}</Txt>
+        ) : null}
+        {kind === 'driver' && remoteStats?.unknown_route_trips ? (
+          <Txt size={11} color={colors.textFaint}>{remoteStats.unknown_route_trips} trip{remoteStats.unknown_route_trips === 1 ? '' : 's'} had no route, so their km are not counted.</Txt>
+        ) : null}
 
         {(kind === 'guide' || kind === 'driver') && pendingRequests.length ? (
           <>
@@ -133,6 +159,10 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           </View>
           <CaretRight size={20} color={palette.icon} weight="bold" />
         </Touch>
+
+        <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} />
+        <HostReviewsCard stats={remoteStats} />
+        {role === 'cafe' || role === 'shop' || role === 'homestay' ? <DeliveryRequestsPanel /> : null}
 
         <BusinessProfileCard />
 

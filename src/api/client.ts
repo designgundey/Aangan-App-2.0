@@ -66,11 +66,14 @@ export class ApiError extends Error {
   readonly status: number;
   /** Machine-readable reason, when the route sends one. Prefer this over matching `message`. */
   readonly code?: string;
-  constructor(status: number, message: string, code?: string) {
+  /** The whole error body, for routes that send more than `detail` (e.g. a host page's real `path`). */
+  readonly body?: unknown;
+  constructor(status: number, message: string, code?: string, body?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.body = body;
   }
   /** The caller's session is gone — sign them out rather than retrying. */
   get isAuth(): boolean {
@@ -231,7 +234,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       onUnauthorized?.();
     }
 
-    throw new ApiError(res.status, err?.detail || `Request failed (${res.status}).`, err?.code);
+    throw new ApiError(res.status, err?.detail || `Request failed (${res.status}).`, err?.code, err);
   }
 
   return parsed as T;

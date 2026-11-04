@@ -40,6 +40,9 @@ export type ListingDTO = {
   rating: number;
   review_count: number;
   provider_verified: boolean;
+  /** The host's public page (/driver/<slug> etc.), on GET /api/listings/:id. */
+  host_page_path?: string | null;
+  provider_member?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
    * provider row matches. This is what the whole product turns on: 1 Darjeeling introduces a
@@ -80,6 +83,12 @@ export type BookingDTO = {
   listing?: ListingDTO | null;
   voucher_id?: string | null;
   applied_discount?: number | null;
+  /** A driver booking's route. */
+  route_name?: string | null;
+  /** Confirmed and the last day has gone by (India dates). */
+  completed?: boolean;
+  /** The traveller has reviewed this place (GET /api/bookings/me). */
+  reviewed?: boolean;
 };
 
 /**
@@ -183,6 +192,11 @@ export type ProviderDTO = {
   approval_pending?: boolean;
   /** 'co_owner' when this person runs the business for its main owner. */
   access?: 'owner' | 'co_owner';
+  /** The public page: aanganerp.in/<type>/<slug>. */
+  slug?: string | null;
+  page_path?: string | null;
+  /** Member = paid plan live; verified = documents checked (blue tick). */
+  badges?: { member: boolean; verified: boolean };
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */

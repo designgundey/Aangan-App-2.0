@@ -16,6 +16,7 @@ import {
 import { useListings } from '@/data/useListings';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
+import { findMeRoughly, kmBetween } from '@/location/live';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
@@ -176,6 +177,24 @@ export default function CategoryScreen() {
   }));
   const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
   const [service, setService] = useState('all');
+  // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
+  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [nearError, setNearError] = useState<string | null>(null);
+  const toggleNear = () => {
+    if (near) {
+      setNear(null);
+      setRadiusKm(null);
+      return;
+    }
+    setLocating(true);
+    setNearError(null);
+    findMeRoughly()
+      .then(setNear)
+      .catch((err: Error) => setNearError(err.message))
+      .finally(() => setLocating(false));
+  };
 
   // Opened from the Categories sheet: going back returns to the sheet, by the header's arrow or
   // by Android's back gesture.
@@ -286,8 +305,17 @@ export default function CategoryScreen() {
       if (group) list = list.filter((it) => driverServes(it, group.match));
     }
 
+    // Near me: nearest first, then only within the chosen km; the distance leads the place line.
+    if (near) {
+      list = list
+        .map((it) => ({ it, d: kmBetween(near, it) }))
+        .filter(({ d }) => radiusKm === null || (d !== null && d <= radiusKm))
+        .sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9))
+        .map(({ it, d }) => (d === null ? it : { ...it, location: `${d < 10 ? d.toFixed(1) : Math.round(d)} km · ${it.location}` }));
+    }
+
     return list;
-  }, [items, type, tripFrom, params.to, filters, service]);
+  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm]);
 
   // Only the groups that have someone in them, counted before the service filter itself applies.
   const services = useMemo(
@@ -447,6 +475,49 @@ export default function CategoryScreen() {
               );
             })}
           </ScrollView>
+        ) : null}
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -gutter, marginBottom: 12 }}
+          contentContainerStyle={styles.services}
+          testID="near-me"
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!near, busy: locating }}
+            onPress={locating ? undefined : toggleNear}
+            style={[styles.service, near ? styles.serviceOn : styles.serviceOff]}
+            testID="near-me-toggle"
+          >
+            <MapPin size={13} color={near ? colors.pine : colors.inkSoft} weight="bold" />
+            <Txt font="bodyBold" size={13} color={near ? colors.pine : colors.inkSoft}>
+              {locating ? 'Finding you…' : near ? 'Near me · on' : 'Near me'}
+            </Txt>
+          </Pressable>
+          {near
+            ? [null, 5, 10, 25].map((km) => {
+                const on = radiusKm === km;
+                return (
+                  <Pressable
+                    key={String(km)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setRadiusKm(km)}
+                    style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
+                    testID={`near-${km ?? 'any'}`}
+                  >
+                    <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
+                      {km ? `Within ${km} km` : 'Any distance'}
+                    </Txt>
+                  </Pressable>
+                );
+              })
+            : null}
+        </ScrollView>
+        {nearError ? (
+          <Txt size={12} color={colors.danger} style={{ marginBottom: 10 }}>{nearError}</Txt>
         ) : null}
 
         <Txt size={13} color={colors.inkSoft} style={{ marginBottom: 14 }}>

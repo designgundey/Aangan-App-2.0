@@ -78,6 +78,8 @@ export type Stay = {
   /** The listing's free-form extras: amenities, host_name, host_bio, languages, host_avatar. */
   extras?: Record<string, unknown>;
   providerId?: string;
+  /** The host's public page path, e.g. /homestay/mist-and-pine. */
+  hostPagePath?: string | null;
   providerVerified?: boolean;
 };
 

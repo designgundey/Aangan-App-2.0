@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { WhatsappLogo } from 'phosphor-react-native';
 
 import {
   Badge,
@@ -11,11 +12,13 @@ import {
   Screen,
   SecondaryButton,
   Slab,
+  Touch,
   Txt,
 } from '@/components';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
+import { guideTripMessage, waLink } from '@/lib/tripMessages';
+import { useStore, type Booking } from '@/state/store';
 import { colors, gutter, radius } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
@@ -56,7 +59,7 @@ export default function ProviderBookings() {
             </Txt>
           </Card>
           {confirmed.map((b) => (
-            <ConfirmedRow key={b.id} title={b.title} subtitle={b.subtitle} amount={b.amount} code={b.code} />
+            <ConfirmedRow key={b.id} title={b.title} subtitle={b.subtitle} amount={b.amount} code={b.code} booking={b} />
           ))}
         </Body>
       </Screen>
@@ -247,13 +250,33 @@ function ConfirmedRow({
   subtitle,
   amount,
   code,
+  booking,
 }: {
   title: string;
   subtitle: string;
   amount: number;
   code?: string;
+  booking?: Booking;
 }) {
   const { t } = useI18n();
+  const { state } = useStore();
+  const provider = state.provider;
+  // Board: the guide sends the tourist one long WhatsApp message with the whole trip.
+  const guideMessage =
+    booking && provider?.role === 'guide' && booking.guestPhone
+      ? waLink(booking.guestPhone, guideTripMessage({
+          guestName: booking.guestName,
+          hostName: state.user?.name || provider.businessName,
+          businessName: provider.businessName,
+          date: booking.checkIn,
+          endDate: booking.checkOut,
+          guests: booking.guests,
+          services: [{ name: booking.room || booking.title }],
+          meetingPoint: provider.location,
+          phone: provider.contactPhone,
+          notes: booking.message,
+        }))
+      : null;
   return (
     <Card style={styles.confirmedCard}>
       <View style={styles.confirmedTop}>
@@ -270,6 +293,12 @@ function ConfirmedRow({
       <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
         {subtitle} · ₹{amount.toLocaleString('en-IN')}
       </Txt>
+      {guideMessage ? (
+        <Touch accessibilityRole="link" onPress={() => void Linking.openURL(guideMessage)} style={styles.waBtn} testID={`guide-message-${booking!.id}`}>
+          <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
+          <Txt font="bodyBold" size={12} color="#FFFFFF">Send trip details</Txt>
+        </Touch>
+      ) : null}
     </Card>
   );
 }
@@ -313,5 +342,6 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: 'row', gap: 10 },
   emptyCard: { paddingHorizontal: 16, paddingVertical: 24 },
   confirmedCard: { paddingHorizontal: 16, paddingVertical: 14 },
+  waBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#25D366' },
   confirmedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

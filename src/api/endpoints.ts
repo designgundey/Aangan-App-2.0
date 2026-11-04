@@ -200,6 +200,8 @@ export async function createBooking(input: {
   guests?: number;
   notes?: string;
   voucher_id?: string;
+  /** A driver booking's route, from the driver's own routes. */
+  route_name?: string;
 }): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>('/api/bookings', input, { auth: true });
   return res.booking;
@@ -794,8 +796,77 @@ export type ProviderStatsDTO = {
   listings: number;
   review_count: number;
   average_rating: number;
-  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number };
+  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number } | number;
+  /** The board's per-type dashboard figures (backend lib/hostStats.ts). Absent on older servers. */
+  completed?: number;
+  ongoing?: number;
+  upcoming?: number;
+  guests_served?: number;
+  ongoing_guests?: number;
+  upcoming_guests?: number;
+  km_covered?: number;
+  locations_covered?: string[];
+  unknown_route_trips?: number;
+  recent_reviews?: { rating: number; comment: string; author: string; created_at: string; listing_title: string }[];
+  points?: number;
 };
+
+/** A host's public page: the mini-site, their listings, reviews and contact line. */
+export type HostPageDTO = {
+  page: {
+    type: string; slug: string; path: string; name: string; hostName?: string; avatar?: string; cover?: string;
+    member: boolean; verified: boolean; experienceYears?: number; joinedAt?: string; rating?: number; reviewCount?: number;
+    location?: string; latitude?: number | null; longitude?: number | null; about?: string; video?: string;
+    languages?: string[]; items: { name: string; price: number; unit?: string; photo?: string }[]; gallery: string[];
+    available: boolean; homeDelivery?: boolean;
+  };
+  contact: { phone: string | null; whatsapp: string | null; locked: boolean };
+  listings: { id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any> }[];
+  reviews: { id: string; rating: number; comment: string; author: string; created_at: string }[];
+  not_live?: boolean;
+  own?: boolean;
+};
+
+export function hostPage(type: string, slug: string, signal?: AbortSignal) {
+  return api.get<HostPageDTO>(`/api/providers/page/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`, { auth: true, signal });
+}
+
+export type DeliveryRequestDTO = {
+  id: string; listing_id: string; listing_title?: string; items: { name: string; qty: number; price?: number }[];
+  address: string; phone: string; note: string; status: string; host_note?: string | null; created_at: string;
+  customer?: { name: string };
+};
+
+export async function requestDelivery(input: { listing_id: string; items: { name: string; qty: number; price?: number }[]; address: string; phone?: string; note?: string }) {
+  return (await api.post<{ request: DeliveryRequestDTO }>('/api/deliveries', input, { auth: true })).request;
+}
+export async function myDeliveries() {
+  return (await api.get<{ items: DeliveryRequestDTO[] }>('/api/deliveries/mine', { auth: true })).items ?? [];
+}
+export async function hostDeliveries() {
+  return (await api.get<{ items: DeliveryRequestDTO[] }>('/api/deliveries/host', { auth: true })).items ?? [];
+}
+export function answerDelivery(id: string, status: 'accepted' | 'declined' | 'delivered', host_note?: string) {
+  return api.patch<{ request: DeliveryRequestDTO }>(`/api/deliveries/${encodeURIComponent(id)}`, { status, host_note }, { auth: true });
+}
+export function cancelDelivery(id: string) {
+  return api.post<{ request: DeliveryRequestDTO }>(`/api/deliveries/${encodeURIComponent(id)}/cancel`, {}, { auth: true });
+}
+
+/** Board, after a trip: a review, then an optional suggestion for aangan tied to the booking. */
+export function reviewAfterTrip(input: { listing_id: string; rating: number; comment?: string }) {
+  return api.post('/api/reviews', input, { auth: true });
+}
+export function suggestionForAangan(message: string, bookingId?: string) {
+  return api.post('/api/feedback/aangan', { message, booking_id: bookingId }, { auth: true });
+}
+export async function myInviteCode(): Promise<string | null> {
+  try {
+    return (await api.get<{ code: string }>('/api/users/me/referrals', { auth: true })).code ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Headline numbers for the caller's own business, from their real listings and reviews. */
 export function providerStats(signal?: AbortSignal) {

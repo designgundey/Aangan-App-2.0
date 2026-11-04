@@ -3,7 +3,7 @@ import { Receipt } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 
-import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -292,6 +292,10 @@ export default function StayDetail() {
             </ActionCard>
             ) : null}
           </DetailSection>
+          )}
+
+          {ownPreview ? null : (
+            <ListingHostLinks listingId={stay.id} place={stay.name} type="homestay" hostPagePath={stay.hostPagePath} extras={ex} />
           )}
 
           <ReviewsSection

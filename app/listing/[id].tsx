@@ -5,7 +5,7 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
+import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -357,6 +357,10 @@ export default function ListingDetail() {
               onDirections={directions}
             />
           ) : null}
+
+          {ownPreview ? null : (
+            <ListingHostLinks listingId={item.id} place={item.title} type={type} hostPagePath={item.host_page_path} extras={extras} />
+          )}
 
           <ReviewsSection
             reviews={reviews}

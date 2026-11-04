@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ArrowRight } from 'phosphor-react-native';
+import { ArrowRight, Star } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -8,7 +8,10 @@ import {
   Body,
   CancelBookingSheet,
   Card,
+  MyDeliveries,
   PrimaryButton,
+  ReviewSheet,
+  ShareStoryButton,
   Screen,
   ScreenHeader,
   Slab,
@@ -26,7 +29,7 @@ import { colors, gutter, radius, useLayout } from '@/theme';
 export default function TripsScreen() {
   const { t } = useI18n();
   const router = useRouter();
-  const { state } = useStore();
+  const { state, syncBookings } = useStore();
   const plans = state.plans ?? [];
   // The three cards double as the filter, as on the website's My Trips.
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed'>('all');
@@ -49,8 +52,7 @@ export default function TripsScreen() {
       (booking) =>
         booking.status !== 'cancelled' &&
         booking.status !== 'declined' &&
-        !!endOf(booking) &&
-        new Date(endOf(booking)!) < startOfToday,
+        (booking.completed || (!!endOf(booking) && new Date(endOf(booking)!) < startOfToday)),
     );
     const closed = state.bookings.filter(
       (booking) => booking.status === 'cancelled' || booking.status === 'declined' || completedTrips.includes(booking),
@@ -82,7 +84,7 @@ export default function TripsScreen() {
             {t('tripsEmpty')}
           </Txt>
         ) : (
-          list.map((b) => <TripCard key={b.id} booking={b} />)
+          list.map((b) => <TripCard key={b.id} booking={b} onReviewed={() => void syncBookings().catch(() => {})} />)
         )}
 
         {filter !== 'completed' && list.length > 0 ? (
@@ -90,6 +92,8 @@ export default function TripsScreen() {
             {t('addDeal')}
           </Txt>
         ) : null}
+
+        <MyDeliveries />
 
         {filter !== 'completed' ? (
           <View style={{ gap: 10, marginTop: 6 }}>
@@ -132,10 +136,37 @@ function PlanCard({ plan }: { plan: TripPlan }) {
   );
 }
 
-function TripCard({ booking }: { booking: Booking }) {
+function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () => void }) {
   const router = useRouter();
   const { t } = useI18n();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
+  const [rated, setRated] = useState(false);
+
+  // Board, after completion: a review with a suggestion for aangan, then share the trip story.
+  const afterTrip = booking.completed ? (
+    <View style={styles.afterTrip} testID={`after-trip-${booking.id}`}>
+      {!booking.reviewed && !rated ? (
+        <Touch accessibilityRole="button" onPress={() => setRateOpen(true)} style={styles.ratePill} testID={`rate-trip-${booking.id}`}>
+          <Star size={13} color="#FFFFFF" weight="fill" />
+          <Txt font="bodyBold" size={12} color="#FFFFFF">{t('afterTripRate')}</Txt>
+        </Touch>
+      ) : null}
+      <ShareStoryButton place={booking.title} />
+      <ReviewSheet
+        listingId={booking.subjectId}
+        listingTitle={booking.title}
+        bookingId={booking.id}
+        visible={rateOpen}
+        onClose={() => setRateOpen(false)}
+        onPosted={() => {
+          setRated(true);
+          onReviewed?.();
+        }}
+        onNeedsPass={() => router.push('/pass')}
+      />
+    </View>
+  ) : null;
 
   if (booking.status === 'confirmed') {
     return (
@@ -192,6 +223,7 @@ function TripCard({ booking }: { booking: Booking }) {
           </View>
         </Touch>
 
+        {afterTrip}
         <CancelBookingSheet
           booking={booking}
           visible={cancelOpen}
@@ -326,6 +358,8 @@ function TripStat({
 }
 
 const styles = StyleSheet.create({
+  afterTrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -4 },
+  ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.button },
   header: { paddingHorizontal: gutter, paddingTop: 6 },
   summary: { flexDirection: 'row', gap: 8, marginTop: 14 },
   summaryWide: { maxWidth: 430 },
