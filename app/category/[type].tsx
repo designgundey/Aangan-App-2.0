@@ -16,7 +16,8 @@ import {
 import { useListings } from '@/data/useListings';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
-import { findMeRoughly, kmBetween } from '@/location/live';
+import { findMeRoughly } from '@/location/live';
+import { distanceTo, kmLabel } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
 import { colors, gutter, radius, useLayout } from '@/theme';
 
@@ -308,10 +309,11 @@ export default function CategoryScreen() {
     // Near me: nearest first, then only within the chosen km; the distance leads the place line.
     if (near) {
       list = list
-        .map((it) => ({ it, d: kmBetween(near, it) }))
-        .filter(({ d }) => radiusKm === null || (d !== null && d <= radiusKm))
-        .sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9))
-        .map(({ it, d }) => (d === null ? it : { ...it, location: `${d < 10 ? d.toFixed(1) : Math.round(d)} km · ${it.location}` }));
+        // A map pin when there is one, otherwise the place the listing names (drivers, guides).
+        .map((it) => ({ it, d: distanceTo(near, it) }))
+        .filter(({ d }) => radiusKm === null || (d !== null && d.km <= radiusKm))
+        .sort((a, b) => (a.d?.km ?? 1e9) - (b.d?.km ?? 1e9))
+        .map(({ it, d }) => (d === null ? it : { ...it, location: `${kmLabel(d)} · ${it.location}` }));
     }
 
     return list;

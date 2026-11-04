@@ -125,15 +125,16 @@ export function CategoryFilters({
       </View>
 
       {/* Whichever quick chips this category has. */}
-      {type === 'homestay' ? (
+      {/* Board: stays and drivers filter by price. A driver's rate is per trip or day. */}
+      {type === 'homestay' || type === 'driver' ? (
         <ChipRow
           icon={<House size={12} color={colors.inkSoft} />}
           label={t('filterMaxRate')}
           options={[
             { key: 'any', label: t('filterAnyRate'), on: value.maxPrice === undefined },
-            { key: '1500', label: t('filterUnder', { amount: '1,500' }), on: value.maxPrice === 1500 },
-            { key: '3000', label: t('filterUnder', { amount: '3,000' }), on: value.maxPrice === 3000 },
-            { key: '5000', label: t('filterUnder', { amount: '5,000' }), on: value.maxPrice === 5000 },
+            ...(type === 'driver' ? [1000, 2500, 5000] : [1500, 3000, 5000]).map((n) => ({
+              key: String(n), label: t('filterUnder', { amount: n.toLocaleString('en-IN') }), on: value.maxPrice === n,
+            })),
           ]}
           onPick={(key) => set({ maxPrice: key === 'any' ? undefined : Number(key) })}
         />
