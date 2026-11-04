@@ -244,7 +244,10 @@ export default function BookScreen() {
 
   // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
   // Razorpay sheet; booking is free now, so the label just confirms.
-  const ctaLabel = `${t('payFeeAndBook')} →`;
+  // Board: drivers, homestays and guides wait for the host's yes, so the button asks rather than
+  // confirms (a team-curated listing still confirms at once and goes straight to the ticket).
+  const asksHost = ['homestay', 'driver', 'guide'].includes(stay.listingType ?? 'homestay');
+  const ctaLabel = `${asksHost ? t('requestToBook') : t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
 

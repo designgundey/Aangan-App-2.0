@@ -249,9 +249,9 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
         <Card style={styles.card}>
           <View style={styles.rowBetween}>
             <Badge
-              label={t('statusAwaiting')}
-              background={colors.orangeSoft}
-              color={colors.orangeInk}
+              label={booking.status === 'accepted' ? t('statusAcceptedConfirm') : t('statusAwaiting')}
+              background={booking.status === 'accepted' ? colors.greenTint : colors.orangeSoft}
+              color={booking.status === 'accepted' ? colors.green : colors.orangeInk}
             />
             <Txt size={11} color={colors.textFaint}>
               sent {sentAt}
@@ -263,8 +263,10 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
           <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
             {booking.subtitle}
           </Txt>
-          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 9 }}>
-            {booking.providerFirstName} {t('usuallyConfirms').toLowerCase()}
+          <Txt size={11.5} color={booking.status === 'accepted' ? colors.green : colors.textFaint} style={{ marginTop: 9 }}>
+            {booking.status === 'accepted'
+              ? t('stepHostAcceptedMeta')
+              : `${booking.providerFirstName ?? ''} ${t('usuallyConfirms').toLowerCase()}`}
           </Txt>
         </Card>
       </Touch>

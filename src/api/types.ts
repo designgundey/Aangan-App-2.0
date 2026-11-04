@@ -79,6 +79,11 @@ export type BookingDTO = {
   confirmed_at?: string | null;
   /** When the host accepted. Null on an instant booking, which no host ever saw. */
   accepted_at?: string | null;
+  /**
+   * A request waiting for its host (drivers, homestays and guides run by a real host). The guest
+   * cannot confirm it - checkout answers 409 `awaiting_host` - until the host accepts.
+   */
+  awaiting_host?: boolean;
   /** Only present on GET /api/bookings/me. */
   listing?: ListingDTO | null;
   voucher_id?: string | null;

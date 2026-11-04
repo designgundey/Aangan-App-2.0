@@ -14,6 +14,7 @@ import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSid
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
+import { nextStepAfterCreate } from '@/lib/bookingApproval';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
@@ -1036,6 +1037,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const bookViaApi = useCallback<StoreValue['bookViaApi']>(
     async (input) => {
+      // A request waiting for the host: stored as pending, shown on Request sent and in My Trips.
+      const addRequest = (dto: BookingDTO): Booking => {
+        const request: Booking = {
+          ...input,
+          id: dto.id,
+          status: 'pending',
+          createdAt: Date.parse(dto.created_at) || Date.now(),
+          appliedDiscount: dto.applied_discount || undefined,
+        };
+        dispatch({ type: 'addBooking', payload: request });
+        return request;
+      };
       const dto = await apiEndpoints.createBooking({
         listing_id: input.subjectId,
         listing_type: input.listingType ?? 'homestay',
@@ -1057,7 +1070,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       let status: BookingStatus = mapStatus(dto.status);
-      if (input.instant) {
+      // Board: a driver, homestay or guide run by a real host waits for the host's yes. Nothing is
+      // confirmed or charged now; the guest confirms from Request sent / My Trips once accepted.
+      const awaitingHost = dto.awaiting_host === true;
+      if (nextStepAfterCreate(dto, input.instant) === 'checkout') {
         // The server's answer decides the status. If checkout is refused (the dates went to
         // someone else first, or the host is not taking bookings) it throws, and the booking is
         // not reported as confirmed.
@@ -1077,6 +1093,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (err instanceof ApiError && err.isFeeRequired) {
             throw new apiEndpoints.BookingFeeRequired(dto.id, err.message);
           }
+          // The server wants the host's yes first: keep it as a request, never cancel it.
+          if (err instanceof ApiError && err.isAwaitingHost) {
+            return addRequest(dto);
+          }
           // The server answered and refused, so the row it created is still `pending_payment`
           // and would sit there holding the dates. Release it; a 409 has already done so itself.
           if (!(err instanceof ApiError && err.isConflict)) {
@@ -1092,6 +1112,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         status = mapStatus(confirmed.status);
       }
+
+      if (awaitingHost) return addRequest(dto);
 
       const booking: Booking = {
         ...input,

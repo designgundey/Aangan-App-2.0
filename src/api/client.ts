@@ -94,6 +94,10 @@ export class ApiError extends Error {
   get isFeeRequired(): boolean {
     return this.status === 402 && this.code === 'fee_required';
   }
+  /** The host has not accepted this request yet, so it cannot be confirmed (board approval). */
+  get isAwaitingHost(): boolean {
+    return this.status === 409 && this.code === 'awaiting_host';
+  }
 }
 
 /**
