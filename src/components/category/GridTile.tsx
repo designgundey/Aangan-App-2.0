@@ -58,7 +58,7 @@ export function GridTile({
 
   return (
     <View style={[styles.tile, { width }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={item.title} onPress={open}>
+      <Pressable accessibilityRole="button" accessibilityLabel={item.title} onPress={open} testID={`grid-tile-${item.id}`}>
         <View>
           <Photo uri={item.image} label={item.title} height={width} width="100%" />
           <LinearGradient

@@ -588,6 +588,7 @@ function DriverCard({ item }: { item: ListingDTO }) {
       accessibilityRole="button"
       accessibilityLabel={item.title}
       onPress={open}
+      testID={`driver-card-${item.id}`}
       style={({ pressed }) => [styles.driver, pressed && { opacity: 0.9 }]}
     >
       <Photo uri={item.image} label={name} width={72} height={72} radius={36} />

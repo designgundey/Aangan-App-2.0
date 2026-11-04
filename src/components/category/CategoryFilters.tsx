@@ -98,6 +98,7 @@ export function CategoryFilters({
             placeholderTextColor={colors.inkSoft}
             numberOfLines={1}
             style={styles.input}
+            testID="category-search-input"
           />
           {value.search ? (
             <Pressable
@@ -114,6 +115,7 @@ export function CategoryFilters({
           accessibilityRole="button"
           accessibilityLabel={t('filterFilters')}
           onPress={() => setOpen(true)}
+          testID="category-filter-btn"
           style={({ pressed }) => [styles.filterBtn, pressed && { opacity: 0.7 }]}
         >
           <SlidersHorizontal size={15} color={colors.pine} />
@@ -130,6 +132,7 @@ export function CategoryFilters({
         <ChipRow
           icon={<House size={12} color={colors.inkSoft} />}
           label={t('filterMaxRate')}
+          testPrefix="filter-price"
           options={[
             { key: 'any', label: t('filterAnyRate'), on: value.maxPrice === undefined },
             ...(type === 'driver' ? [1000, 2500, 5000] : [1500, 3000, 5000]).map((n) => ({
@@ -144,6 +147,7 @@ export function CategoryFilters({
         <ChipRow
           icon={<Car size={12} color={colors.inkSoft} />}
           label={t('filterCabType')}
+          testPrefix="filter-cab"
           options={[
             { key: 'all', label: t('filterAllCabs'), on: value.cab === 'all' },
             { key: 'hatchback', label: t('filterHatchback'), on: value.cab === 'hatchback' },
@@ -236,6 +240,7 @@ export function CategoryFilters({
               label={t(s.label)}
               on={value.sort === s.id}
               onPress={() => set({ sort: s.id })}
+              testID={`sort-${s.id}`}
             />
           ))}
         </View>
@@ -273,11 +278,13 @@ function ChipRow({
   label,
   options,
   onPick,
+  testPrefix,
 }: {
   icon: React.ReactNode;
   label: string;
   options: { key: string; label: string; on: boolean }[];
   onPick: (key: string) => void;
+  testPrefix?: string;
 }) {
   return (
     <ScrollView
@@ -290,6 +297,7 @@ function ChipRow({
       {options.map((o) => (
         <Pressable
           key={o.key}
+          testID={testPrefix ? `${testPrefix}-${o.key}` : undefined}
           accessibilityRole="button"
           accessibilityState={{ selected: o.on }}
           onPress={() => onPick(o.key)}
@@ -321,9 +329,10 @@ function Badge({ label, onClear }: { label: string; onClear: () => void }) {
   );
 }
 
-function Option({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function Option({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
