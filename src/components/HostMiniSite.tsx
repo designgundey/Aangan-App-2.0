@@ -1,4 +1,4 @@
-import { Diamond, Globe, NavigationArrow, Phone, SealCheck, WhatsappLogo } from 'phosphor-react-native';
+import { Globe, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
 import React from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -68,7 +68,7 @@ const ITEMS_TITLE: Record<string, StringKey> = {
 export function HostMiniSite({ data }: { data: MiniSiteData }) {
   const { t } = useI18n();
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
-  const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : null;
+  const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
   // Exact sizes: percentage widths inside a wrapping row left the photo tiles empty on Android.
   const { width } = useWindowDimensions();
@@ -119,7 +119,7 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
         {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
         <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <Diamond key={i} size={14} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
+            <Star key={i} size={15} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
           ))}
           <Txt size={12} color={colors.inkSoft} style={{ marginLeft: 6 }}>
             {data.reviewCount ? t('miniReviews', { count: data.reviewCount }) : t('miniNew')}

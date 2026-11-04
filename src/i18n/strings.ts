@@ -669,7 +669,7 @@ const en = {
   miniNotTaking: 'Not taking bookings',
   miniYourBusiness: 'Your business',
   miniVerified: 'Verified',
-  miniJoined: 'Joined aangan {date}',
+  miniJoined: 'Joined aangan on {date}',
   miniReviews: '{count} reviews',
   miniNew: 'New on aangan',
   miniCall: 'Call',
