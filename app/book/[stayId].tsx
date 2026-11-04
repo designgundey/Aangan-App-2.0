@@ -63,6 +63,7 @@ export default function BookScreen() {
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
   // A driver booking says which route (host dashboard km and places), as on the website.
   const [routeName, setRouteName] = useState<string>('');
+  const [services, setServices] = useState<string[]>([]);
 
   // Ask the server whether these nights are still free before the guest fills in the form, not
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
@@ -190,6 +191,7 @@ export default function BookScreen() {
           }),
       voucherId: selectedVoucherId ?? undefined,
       routeName: stay.listingType === 'driver' && routeName ? routeName : undefined,
+      services: stay.listingType === 'guide' && services.length ? services : undefined,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -325,8 +327,31 @@ export default function BookScreen() {
       .filter((r) => r.name)
     : [];
 
+  // A guide booking asks for some of the guide's services (board: "Asking for given items").
+  const guideServices: { name: string; price?: number }[] = stay.listingType === 'guide' && Array.isArray((stay as any).extras?.services)
+    ? ((stay as any).extras.services as any[])
+      .map((s) => ({ name: String(s?.name || '').trim(), price: Number(s?.price) || undefined }))
+      .filter((s) => s.name)
+    : [];
+
   const guestCard = (
     <Card style={styles.block}>
+      {guideServices.length ? (
+        <View style={{ marginBottom: 12 }} testID="booking-services">
+          <Slab size={10}>{t('bookingServices')}</Slab>
+          <View style={styles.routeRow}>
+            {guideServices.map((s) => (
+              <FilterPill
+                key={s.name}
+                label={s.price ? `${s.name} · ₹${s.price.toLocaleString('en-IN')}` : s.name}
+                active={services.includes(s.name)}
+                activeBackground={colors.button}
+                onPress={() => setServices((list) => (list.includes(s.name) ? list.filter((x) => x !== s.name) : [...list, s.name]))}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
       {driverRoutes.length ? (
         <View style={{ marginBottom: 12 }} testID="booking-route">
           <Slab size={10}>{t('bookingRoute')}</Slab>

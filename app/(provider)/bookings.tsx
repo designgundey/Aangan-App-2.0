@@ -157,6 +157,8 @@ export default function ProviderBookings() {
               value={top.guests != null ? String(top.guests) : '—'}
             />
             <DetailRow label={t('room')} value={top.room ?? '—'} />
+            {top.services?.length ? <DetailRow label="Asked for" value={top.services.join(', ')} /> : null}
+            {top.routeName ? <DetailRow label="Route" value={top.routeName} /> : null}
             <View style={styles.detailDivider} />
             <View style={styles.detailRow}>
               <Txt size={12.5} color={colors.textMuted}>
@@ -271,7 +273,7 @@ function ConfirmedRow({
           date: booking.checkIn,
           endDate: booking.checkOut,
           guests: booking.guests,
-          services: [{ name: booking.room || booking.title }],
+          services: booking.services?.length ? booking.services.map((name) => ({ name })) : [{ name: booking.room || booking.title }],
           meetingPoint: provider.location,
           phone: provider.contactPhone,
           notes: booking.message,

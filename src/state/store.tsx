@@ -85,6 +85,8 @@ export type Booking = {
   appliedDiscount?: number;
   /** A driver booking's route (host dashboard km and places). */
   routeName?: string;
+  /** A guide booking: the services asked for (board: "Asking for given items"). */
+  services?: string[];
   /** Board, after completion: finished trips ask for a review, then a trip story. */
   completed?: boolean;
   reviewed?: boolean;
@@ -614,6 +616,8 @@ export type BookingInput = {
   listingType?: string;
   /** A driver booking's route, from the driver's own routes. */
   routeName?: string;
+  /** A guide booking: which of the guide's services. */
+  services?: string[];
   /** Whether this rate confirms instantly or waits on the host. */
   instant?: boolean;
   /** Applied voucher id for checkout. */
@@ -996,6 +1000,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         voucherId: dto.voucher_id || local?.voucherId,
         appliedDiscount: dto.applied_discount || local?.appliedDiscount,
         routeName: dto.route_name ?? undefined,
+        services: dto.services ?? [],
         completed: dto.completed ?? false,
         reviewed: dto.reviewed ?? false,
       };
@@ -1040,6 +1045,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         notes: input.message,
         voucher_id: input.voucherId,
         route_name: input.routeName,
+        services: input.services?.length ? input.services : undefined,
       });
       // The voucher is spent from here on, whatever checkout says next.
       if (input.voucherId) {
@@ -1257,6 +1263,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         voucherId: dto.voucher_id || undefined,
         appliedDiscount: dto.applied_discount || undefined,
         routeName: dto.route_name ?? undefined,
+        services: dto.services ?? [],
         completed: dto.completed ?? false,
       };
     });

@@ -202,6 +202,8 @@ export async function createBooking(input: {
   voucher_id?: string;
   /** A driver booking's route, from the driver's own routes. */
   route_name?: string;
+  /** A guide booking: which of the guide's services. */
+  services?: string[];
 }): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>('/api/bookings', input, { auth: true });
   return res.booking;

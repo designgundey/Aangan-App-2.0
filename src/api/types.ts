@@ -85,6 +85,8 @@ export type BookingDTO = {
   applied_discount?: number | null;
   /** A driver booking's route. */
   route_name?: string | null;
+  /** A guide booking: the services the traveller asked for. */
+  services?: string[];
   /** Confirmed and the last day has gone by (India dates). */
   completed?: boolean;
   /** The traveller has reviewed this place (GET /api/bookings/me). */

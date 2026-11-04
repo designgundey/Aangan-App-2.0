@@ -56,6 +56,14 @@ export function RequestCard({ booking }: { booking: Booking }) {
           ? payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')
           : booking.amount.toLocaleString('en-IN')}
       </Txt>
+      {booking.services?.length ? (
+        <Txt size={12} color={colors.ink} style={{ marginTop: 3 }} testID={`request-asked-${booking.id}`}>
+          Asked for: {booking.services.join(', ')}
+        </Txt>
+      ) : null}
+      {booking.routeName ? (
+        <Txt size={12} color={colors.ink} style={{ marginTop: 3 }}>Route: {booking.routeName}</Txt>
+      ) : null}
 
       <View style={styles.actions}>
         <Touch

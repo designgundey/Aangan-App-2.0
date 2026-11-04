@@ -1341,6 +1341,7 @@ const en = {
   skipForNow: 'Skip for now',
   chipDetails: 'Travel details',
   bookingRoute: 'Which route?',
+  bookingServices: 'Which services would you like?',
   aanganPoints: 'Aangan Points',
   pointsRule: '50 per trip · 20 per review · 100 per friend who joins',
   aanganAwards: 'Aangan Awards',
