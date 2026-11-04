@@ -7,10 +7,10 @@ describe('price breakup', () => {
     expect(flowBreakup('provider_renewal').total).toBe(119880);
   });
 
-  it('adds GST only to traveller payments: ₹14.16 first pass, ₹116.82 after, ₹1.18 booking fee', () => {
-    expect(flowBreakup('platform_support')).toMatchObject({ base: 1200, gst: 216, platform_fee: 0, total: 1416 });
-    expect(flowBreakup('platform_support_renewal').total).toBe(11682);
-    expect(flowBreakup('booking_commission').total).toBe(118);
+  it('adds GST and the 2% platform fee to every payment: pass ₹14.40 then ₹118.80, booking fee ₹1.20', () => {
+    expect(flowBreakup('platform_support')).toMatchObject({ base: 1200, gst: 216, platform_fee: 24, total: 1440 });
+    expect(flowBreakup('platform_support_renewal').total).toBe(11880);
+    expect(flowBreakup('booking_commission').total).toBe(120);
   });
 
   it('writes paise as rupees the Indian way', () => {

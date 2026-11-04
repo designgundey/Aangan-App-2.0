@@ -236,8 +236,8 @@ export function cancelBooking(id: string) {
 /**
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
  * sent by the client; each is charged with 18% GST and a 2% platform fee on top (src/lib/prices.ts):
- *   platform_support      ₹12   — the aangan pass: first year (₹14.16 with GST), ₹99 after (₹116.82)
- *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.18 with GST)
+ *   platform_support      ₹12   — the aangan pass: first year (₹14.40 with GST and the 2% fee), ₹99 after (₹118.80)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20 with GST and the 2% platform fee)
  *   provider_registration ₹499  — a host's first year (₹598.80)
  *   provider_renewal      ₹999  — each year after that (₹1,198.80)
  */
@@ -308,8 +308,8 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
   provider_registration: [flowBreakup('provider_registration').total], // ₹598.80
   provider_renewal: [flowBreakup('provider_renewal').total], // ₹1,198.80
-  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹14.16 / ₹116.82
-  booking_commission: [flowBreakup('booking_commission').total], // ₹1.18
+  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹14.40 / ₹118.80
+  booking_commission: [flowBreakup('booking_commission').total], // ₹1.20
 };
 
 /**
@@ -378,7 +378,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
 }
 
-/** The ₹1 convenience fee (₹1.18 with GST) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+/** The ₹1 convenience fee (₹1.20 with GST and the 2% platform fee) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
 }

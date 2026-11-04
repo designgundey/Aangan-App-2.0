@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import { api, isApiEnabled } from '@/api/client';
 
 /**
- * What each payment costs, in paise: base + 18% GST, and on host plans also the 2% payment
- * gateway fee (both on the base). Traveller payments (the pass, the ₹1 booking fee) carry GST
- * only. The pass is ₹12 the first time and ₹99 every year after. The server owns the numbers (GET /api/payments/prices, backend lib/pricing.ts); the fallback is the
+ * What each payment costs, in paise: base + 18% GST + 2% platform fee (both on the base), for
+ * every payment - host plans, the pass and the ₹1 booking fee. The pass is ₹12 the first time and ₹99 every year after. The server owns the numbers (GET /api/payments/prices, backend lib/pricing.ts); the fallback is the
  * same rule, so the breakup still shows offline or on the bundled demo. Same as the website's
  * frontend/src/lib/prices.ts.
  */
@@ -37,7 +36,8 @@ export const BASE_PRICES: Record<PricedFlow, number> = {
 export const PASS_USUAL_BASE = BASE_PRICES.platform_support_renewal;
 
 /** Travellers pay GST only; hosts also pay the 2% gateway fee. */
-export const TRAVELLER_FLOWS: PricedFlow[] = ['platform_support', 'platform_support_renewal', 'booking_commission'];
+// Every payment is base + 18% GST + 2% platform fee (the pass ₹14.40, the booking fee ₹1.20).
+export const TRAVELLER_FLOWS: PricedFlow[] = [];
 export const feeRateFor = (flow: PricedFlow) => (TRAVELLER_FLOWS.includes(flow) ? 0 : 2);
 
 /** The breakup the server charges for a flow. */
