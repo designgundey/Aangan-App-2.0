@@ -1157,6 +1157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       booking_accepted: { icon: '✅', iconTone: 'green', accent: true },
       booking_confirmed: { icon: '✅', iconTone: 'green', accent: true },
       booking_cancelled: { icon: '😔', iconTone: 'orange' },
+      booking_expired: { icon: '⏳', iconTone: 'orange' },
     };
     dispatch({
       type: 'setNotifications',

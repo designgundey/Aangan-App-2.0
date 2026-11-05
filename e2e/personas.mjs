@@ -16,6 +16,7 @@ import {
   TINY_PNG,
   approveHost,
   call,
+  expectedTotal,
   listing,
   listings,
   me,
@@ -74,7 +75,7 @@ export async function homestayHost(t, ctx) {
 
   const fee = await payFlow(session.token, 'provider_registration', provider.id);
   ctx.mockPayments = fee.mock;
-  t.eq('registration fee is ₹1 (100 paise)', fee.amount, 100);
+  t.eq('registration is charged at the listed price', fee.amount, await expectedTotal('provider_registration'));
   if (!fee.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('registration settles', fee.settled);
 
@@ -395,14 +396,26 @@ export async function traveller(t, ctx) {
   const fresh = (await me(session.token)).user;
   t.eq('a new account has no pass', fresh.supportExpiresAt, null);
 
-  // The ₹1 gates the three things it is sold on: booking, saving, reviewing.
+  // Without the pass a traveller can still ask to book. Once the host accepts, confirming costs the
+  // small booking fee (402 fee_required) unless they take the pass. Saving and reviewing need the pass.
   const dates = stayDates(ctx.seq);
-  const gated = await raw('POST', '/api/bookings', {
+  const asked = await raw('POST', '/api/bookings', {
     token: session.token,
-    body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2, ...dates },
+    body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 2, ...stayDates(ctx.seq + 20) },
   });
-  t.eq('booking is refused without the pass', gated.status, 402);
-  t.eq('and says why in a code the app can key on', gated.body?.code, 'support_required');
+  t.eq('without the pass, a booking can still be requested', asked.status, 200);
+  t.eq('and it waits for the host first', asked.body?.booking?.awaiting_host, true);
+  if (asked.status === 200 && ctx.host) {
+    await call('PATCH', `/api/bookings/${asked.body.booking.id}/confirm`, { token: ctx.host.token });
+    const unpaid = await raw('POST', `/api/bookings/${asked.body.booking.id}/checkout`, { token: session.token });
+    t.eq('once accepted, confirming without the pass asks for the booking fee', unpaid.status, 402);
+    t.eq('and says why in a code the app can key on', unpaid.body?.code, 'fee_required');
+    await call('PATCH', `/api/bookings/${asked.body.booking.id}/cancel`, { token: session.token });
+  }
+
+  // The host's number is held back from a traveller without the pass.
+  const hidden = await call('GET', `/api/listings/${ctx.homestayId}`, { token: session.token });
+  t.eq('without the pass the host’s number is hidden', hidden.item.provider_phone, null);
 
   const gatedSave = await raw('POST', '/api/favorites', {
     token: session.token,
@@ -417,17 +430,16 @@ export async function traveller(t, ctx) {
   t.eq('reviewing is refused without the pass', gatedReview.status, 402);
 
   const pass = await payFlow(session.token, 'platform_support', session.user.id);
-  t.eq('the pass is ₹1 (100 paise)', pass.amount, 100);
+  t.eq('the pass is charged at the listed price', pass.amount, await expectedTotal('platform_support'));
   if (!pass.mock) return t.skip('live gateway — the rest of this persona needs the Razorpay sheet');
   t.ok('the pass settles', pass.settled);
 
   const member = (await me(session.token)).user;
   t.ok('the pass is now on the user row', Boolean(member.supportExpiresAt));
 
-  // The introduction is released by a confirmed booking, not by the pass: until then the number is
-  // held back even from a signed-in pass holder.
+  // The pass is the contact entitlement (backend lib/listingContact.ts): a pass holder can call.
   const before = await call('GET', `/api/listings/${ctx.homestayId}`, { token: session.token });
-  t.eq('a pass holder cannot read the host’s number before booking', before.item.provider_phone, null);
+  t.ok('a pass holder can read the host’s number', Boolean(before.item.provider_phone));
 
   const cafeBooking = await raw('POST', '/api/bookings', {
     token: session.token,
@@ -454,8 +466,12 @@ export async function traveller(t, ctx) {
     })
   ).booking;
   t.eq('a new booking starts unpaid', booking.status, 'pending_payment');
+  t.eq('and waits for the host to accept', booking.awaiting_host, true);
   ctx.bookingId = booking.id;
   ctx.bookingDates = dates;
+  const early = await raw('POST', `/api/bookings/${booking.id}/checkout`, { token: session.token });
+  t.eq('it cannot be confirmed before the host accepts', early.body?.code, 'awaiting_host');
+  if (ctx.host) await call('PATCH', `/api/bookings/${booking.id}/confirm`, { token: ctx.host.token });
 
   const checkout = await call('POST', `/api/bookings/${booking.id}/checkout`, {
     token: session.token,
@@ -482,6 +498,7 @@ export async function traveller(t, ctx) {
   ).booking;
   t.eq('a driver booking starts unpaid', ride.status, 'pending_payment');
   ctx.rideId = ride.id;
+  if (ctx.driver) await call('PATCH', `/api/bookings/${ride.id}/confirm`, { token: ctx.driver.token });
 
   const rideCheckout = await call('POST', `/api/bookings/${ride.id}/checkout`, {
     token: session.token,
@@ -649,6 +666,7 @@ export async function accountLifecycle(t, ctx) {
       body: { listing_id: ctx.homestayId, listing_type: 'homestay', guests: 1, ...dates },
     })
   ).booking;
+  if (ctx.host) await call('PATCH', `/api/bookings/${booking.id}/confirm`, { token: ctx.host.token });
   await call('POST', `/api/bookings/${booking.id}/checkout`, { token: session.token });
 
   const cancelled = await call('PATCH', `/api/bookings/${booking.id}/cancel`, {
@@ -832,6 +850,7 @@ export async function referralVouchers(t, ctx) {
   // Confirmed, then cancelled: the stay used its discount, so the voucher stays spent.
   const second = await book(rhea.token, voucherId, stayDates(ctx.seq + 62));
   t.eq('the restored voucher can be used again', second.status, 200);
+  if (ctx.host) await call('PATCH', `/api/bookings/${second.body.booking.id}/confirm`, { token: ctx.host.token });
   const confirmed = await raw('POST', `/api/bookings/${second.body.booking.id}/checkout`, { token: rhea.token });
   t.eq('the booking confirms', confirmed.status, 200);
   await raw('PATCH', `/api/bookings/${second.body.booking.id}/cancel`, { token: rhea.token });
@@ -875,7 +894,7 @@ export async function hostSignupPin(t, ctx) {
 
   const fee = await payFlow(session.token, 'provider_registration', pinned.body.provider.id);
   if (!fee.mock) return t.skip('live gateway — registration cannot be settled unattended');
-  t.eq('registration is ₹1', fee.amount, 100);
+  t.eq('registration is charged at the listed price', fee.amount, await expectedTotal('provider_registration'));
 
   const mine = (await call('GET', '/api/providers/me/profile', { token: session.token })).checklist ?? [];
   const location = mine.find((c) => c.kind === 'profile' && c.key === 'location');

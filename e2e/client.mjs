@@ -155,6 +155,23 @@ export async function approveHost(t, ctx, session, label) {
     return false;
   }
 
+  // A host's documents only go for approval once the mandatory profile is filled in (the host's
+  // name and photos of the place or car, or a priced service for a guide), as on the real app.
+  const type = (await call('GET', '/api/providers/me', { token: session.token })).provider.business_type;
+  const photos = (n) => Array.from({ length: n }, (_, i) => `https://example.com/e2e-photo-${i + 1}.jpg`);
+  const mandatory =
+    type === 'driver' ? { images: photos(6) }
+    : ['homestay', 'cafe', 'shop'].includes(type) ? { host_name: 'E2E Host', images: photos(8) }
+    : type === 'guide' ? { services: [{ name: 'Day hike', price: 1500, unit: 'day' }] }
+    : null;
+  if (mandatory) {
+    const filled = await raw('PATCH', '/api/providers/me', { token: session.token, body: { profile: mandatory } });
+    if (filled.status !== 200) {
+      t.ok(`${label} can complete its profile`, false, `got ${filled.status} ${JSON.stringify(filled.body)}`);
+      return false;
+    }
+  }
+
   const profile = await call('GET', '/api/providers/me/profile', { token: session.token });
   const required = profile.checklist.filter((c) => c.kind === 'kyc' && c.required);
   for (const item of required) {
@@ -222,4 +239,12 @@ export async function approveHost(t, ctx, session, label) {
   t.eq(`${label} is verified once an admin approves every required document`, after.kyc_status, 'verified');
   t.eq(`${label} is no longer awaiting approval`, after.approval_pending, false);
   return after.approval_pending === false;
+}
+
+let priceList = null;
+/** What the server charges for a payment flow, in paise (base + 18% GST + 2% platform fee), from
+ *  its own price list, so these checks follow a price change instead of going stale. */
+export async function expectedTotal(flow) {
+  priceList ??= (await call('GET', '/api/payments/prices')).prices;
+  return priceList?.[flow]?.total;
 }

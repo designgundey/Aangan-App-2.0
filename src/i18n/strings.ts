@@ -814,7 +814,7 @@ const en = {
   // ── request sent / confirmed ─────────────────────────────────────────────
   requestSentTitle: 'Request sent to',
   requestSentBody:
-    "We pinged the host's phone. We'll let you know the moment they confirm.",
+    "We sent it to the host. We'll let you know the moment they accept. If they do not answer within 48 hours, the request closes and nothing is charged.",
   stepSent: 'Request sent',
   stepHostConfirms: 'Host confirms',
   stepHostAccepted: 'Host accepted',
