@@ -149,6 +149,25 @@ export function deleteAccount() {
 
 /* ── Listings ────────────────────────────────────────────────────────────── */
 
+/** What the server's smart search understood (backend lib/search.ts). */
+export type SearchInterpretation = {
+  type: string | null;
+  max_price: number | null;
+  cheapest_first?: boolean;
+  terms: string[];
+  corrected: string | null;
+};
+
+/** A search: results best match first, and what the words were read as. */
+export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal }) {
+  const qs = new URLSearchParams({ q: params.q, limit: String(params.limit ?? 60) });
+  if (params.type) qs.set('type', params.type);
+  const res = await api.get<{ items: ListingDTO[]; search?: SearchInterpretation }>(`/api/listings?${qs}`, {
+    signal: params.signal,
+  });
+  return { items: res.items ?? [], search: res.search ?? null };
+}
+
 export async function listListings(params: {
   type?: string;
   q?: string;

@@ -20,6 +20,9 @@ import { findMeRoughly } from '@/location/live';
 import { distanceTo, kmLabel } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
 import { colors, gutter, radius, useLayout } from '@/theme';
+import { isApiEnabled } from '@/api/client';
+import { searchListings, type SearchInterpretation } from '@/api/endpoints';
+import { describeSearch } from '@/lib/searchText';
 
 /**
  * The site's category page (frontend/src/pages/Category.tsx) — one screen
@@ -216,6 +219,27 @@ export default function CategoryScreen() {
   );
 
   const { items, loading } = useListings(isAll ? '' : type, { limit: 60 });
+
+  // Smart search (server lib/search.ts): intent, budget, local spellings and typos, best match
+  // first. Asked a moment after typing stops; until it answers, the plain match below shows.
+  const [smart, setSmart] = useState<{ q: string; items: ListingDTO[]; search: SearchInterpretation | null } | null>(null);
+  useEffect(() => {
+    const term = filters.search.trim();
+    if (!term || !isApiEnabled()) {
+      setSmart(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      searchListings({ q: term, type: isAll ? undefined : type, signal: controller.signal })
+        .then((r) => setSmart({ q: term, ...r }))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [filters.search, isAll, type]);
   // Preserve the guest's original stay search when moving from results to a homestay. Without
   // this, the detail screen regenerated default dates and appeared to ignore the calendar.
   const staySearch = useMemo(() => {
@@ -260,8 +284,13 @@ export default function CategoryScreen() {
       });
     }
 
-    const needle = filters.search.trim().toLowerCase();
-    if (needle) {
+    const term = filters.search.trim();
+    const needle = term.toLowerCase();
+    if (term && smart?.q === term) {
+      // Server order is best match first; a driver trip still narrows it to the route.
+      const ids = new Set(list.map((it) => it.id));
+      list = type === 'driver' && (tripFrom || params.to) ? smart.items.filter((it) => ids.has(it.id)) : [...smart.items];
+    } else if (needle) {
       list = list.filter(
         (it) =>
           it.title?.toLowerCase().includes(needle) ||
@@ -317,7 +346,7 @@ export default function CategoryScreen() {
     }
 
     return list;
-  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm]);
+  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm, smart]);
 
   // Only the groups that have someone in them, counted before the service filter itself applies.
   const services = useMemo(
@@ -522,9 +551,25 @@ export default function CategoryScreen() {
           <Txt size={12} color={colors.danger} style={{ marginBottom: 10 }}>{nearError}</Txt>
         ) : null}
 
-        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: 14 }}>
+        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
           {loading ? t('categoryLoading') : t('categoryResults', { count: results.length })}
         </Txt>
+        {smart?.search && smart.q === filters.search.trim() ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">
+            {describeSearch(smart.search, isAll ? undefined : type).length ? (
+              <Txt size={12} font="bodyBold" color={colors.pine}>
+                {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
+              </Txt>
+            ) : null}
+            {smart.search.corrected ? (
+              <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
+                <Txt size={12} color={colors.inkSoft}>
+                  Did you mean <Txt size={12} font="bodyBold" color={colors.danger}>{smart.search.corrected}</Txt>
+                </Txt>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
