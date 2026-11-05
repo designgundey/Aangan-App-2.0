@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Trash, X } from 'phosphor-react-native';
+import { ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Smiley, Trash, X } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +19,7 @@ import {
   addPostComment,
   deletePostComment,
   fetchPostComments,
-  setPostLiked,
+  setPostReaction,
   type HostPostDTO,
   type PostCommentDTO,
   type PostEngagement,
@@ -31,6 +31,7 @@ import { Txt } from '@/components/Txt';
 import { Touch } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
+import { applyReaction, REACTIONS, topReactions, type ReactionKind } from '@/lib/reactions';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -55,19 +56,24 @@ export function PostActionBar({
   const toast = useToast();
   const { state } = useStore();
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const mine = engagement.my_reaction ?? (engagement.liked_by_me ? 'heart' : null);
+  const mineEmoji = REACTIONS.find((r) => r.kind === mine)?.emoji;
+  const top = topReactions(engagement);
 
-  const toggleLike = async () => {
+  // Board: more than one reaction. Picking one replaces yours; picking yours again takes it back.
+  const react = async (kind: ReactionKind | null) => {
     if (!state.signedIn || !isApiEnabled()) {
       router.push('/(onboarding)/login?next=%2Ffeed' as never);
       return;
     }
-    const next = !engagement.liked_by_me;
+    setPicking(false);
     const before = engagement;
     // Show it straight away; the server's count replaces it a moment later.
-    onEngagement({ ...engagement, liked_by_me: next, like_count: Math.max(0, engagement.like_count + (next ? 1 : -1)) });
+    onEngagement(applyReaction(engagement, kind));
     setBusy(true);
     try {
-      onEngagement(await setPostLiked(post.id, next));
+      onEngagement(await setPostReaction(post.id, kind));
     } catch {
       onEngagement(before);
       toast.error(t('feedLikeFailed'));
@@ -75,6 +81,7 @@ export function PostActionBar({
       setBusy(false);
     }
   };
+  const toggleLike = () => react(mine ? null : 'heart');
 
   const share = () => {
     void Share.share({ title: post.host.name, message: `${post.host.name}: ${post.body.slice(0, 120)}\n${postLink(post.id)}` });
@@ -82,17 +89,49 @@ export function PostActionBar({
 
   return (
     <View style={styles.bar} testID={`post-actions-${post.id}`}>
+      {picking ? (
+        <View style={styles.picker} testID={`post-reactions-${post.id}`}>
+          {REACTIONS.map((r) => (
+            <Touch
+              key={r.kind}
+              accessibilityRole="button"
+              accessibilityState={{ selected: mine === r.kind }}
+              onPress={() => void react(mine === r.kind ? null : r.kind)}
+              style={[styles.pick, mine === r.kind && styles.pickOn]}
+              testID={`post-reaction-${r.kind}-${post.id}`}
+            >
+              <Txt size={22}>{r.emoji}</Txt>
+            </Touch>
+          ))}
+        </View>
+      ) : null}
       <Touch
         accessibilityRole="button"
         accessibilityLabel={t('feedLike')}
-        accessibilityState={{ selected: engagement.liked_by_me }}
+        accessibilityState={{ selected: !!mine }}
         disabled={busy}
         onPress={() => void toggleLike()}
+        onLongPress={() => setPicking(true)}
         style={styles.barBtn}
         testID={`post-like-${post.id}`}
       >
-        <Heart size={21} weight={engagement.liked_by_me ? 'fill' : 'regular'} color={engagement.liked_by_me ? colors.danger : colors.ink} />
+        {mine && mine !== 'heart' ? (
+          <Txt size={19}>{mineEmoji}</Txt>
+        ) : (
+          <Heart size={21} weight={mine ? 'fill' : 'regular'} color={mine ? colors.danger : colors.ink} />
+        )}
+        {top.length > 1 ? <Txt size={13}>{top.join('')}</Txt> : null}
         {engagement.like_count ? <Txt font="bodyBold" size={13}>{engagement.like_count}</Txt> : null}
+      </Touch>
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel="Choose a reaction"
+        disabled={busy}
+        onPress={() => (state.signedIn ? setPicking((v) => !v) : void react('heart'))}
+        style={styles.barBtn}
+        testID={`post-react-${post.id}`}
+      >
+        <Smiley size={19} color={colors.textMuted} />
       </Touch>
       <Touch accessibilityRole="button" accessibilityLabel={t('feedComment')} onPress={onComment} style={styles.barBtn} testID={`post-comment-${post.id}`}>
         <ChatCircle size={21} color={colors.ink} />
@@ -273,6 +312,27 @@ export function PostViewer({
 }
 
 const styles = StyleSheet.create({
+  picker: {
+    position: 'absolute',
+    bottom: '100%',
+    left: 0,
+    zIndex: 10,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  pick: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  pickOn: { backgroundColor: colors.mist },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

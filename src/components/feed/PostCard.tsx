@@ -64,6 +64,8 @@ export function PostCard({
     like_count: post.like_count ?? 0,
     comment_count: post.comment_count ?? 0,
     liked_by_me: !!post.liked_by_me,
+    reactions: post.reactions,
+    my_reaction: post.my_reaction ?? null,
   });
   // Tapping the post opens the whole post with its comments, not only its photo.
   const [open, setOpen] = useState<false | 'post' | 'comment'>(false);

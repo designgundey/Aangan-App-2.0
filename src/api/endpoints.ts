@@ -21,6 +21,7 @@ import type {
   WeatherDTO,
 } from './types';
 import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
+import type { ReactionKind } from '@/lib/reactions';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -982,12 +983,20 @@ export type HostPostDTO = {
   like_count?: number;
   comment_count?: number;
   liked_by_me?: boolean;
+  reactions?: Partial<Record<ReactionKind, number>>;
+  my_reaction?: ReactionKind | null;
   /** Only on the host's own posts (GET /posts/me). */
   hidden?: boolean;
   hidden_reason?: string | null;
 };
 
-export type PostEngagement = { like_count: number; comment_count: number; liked_by_me: boolean };
+export type PostEngagement = {
+  like_count: number;
+  comment_count: number;
+  liked_by_me: boolean;
+  reactions?: Partial<Record<ReactionKind, number>>;
+  my_reaction?: ReactionKind | null;
+};
 
 export type PostCommentDTO = {
   id: string;
@@ -997,12 +1006,17 @@ export type PostCommentDTO = {
   can_delete: boolean;
 };
 
-/** Like a post, or take the like back. Returns the fresh counts. */
-export function setPostLiked(id: string, liked: boolean) {
+/** React to a post (heart, wow, clap, yum), or take the reaction back with null. Returns the fresh counts. */
+export function setPostReaction(id: string, kind: ReactionKind | null) {
   const path = `/api/posts/${encodeURIComponent(id)}/like`;
-  return liked
-    ? api.post<PostEngagement>(path, {}, { auth: true })
+  return kind
+    ? api.post<PostEngagement>(path, { kind }, { auth: true })
     : api.delete<PostEngagement>(path, { auth: true });
+}
+
+/** Like a post (a heart), or take it back. */
+export function setPostLiked(id: string, liked: boolean) {
+  return setPostReaction(id, liked ? 'heart' : null);
 }
 
 export async function fetchPostComments(id: string) {
