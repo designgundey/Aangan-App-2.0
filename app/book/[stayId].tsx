@@ -21,6 +21,7 @@ import {
   Txt,
 } from '@/components';
 import { Ticket } from 'phosphor-react-native';
+import { DateRangePicker } from '@/components/DateRangePicker';
 import { ApiError } from '@/api/client';
 import { BookingFeeRequired, listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
@@ -64,6 +65,10 @@ export default function BookScreen() {
   // A driver booking says which route (host dashboard km and places), as on the website.
   const [routeName, setRouteName] = useState<string>('');
   const [services, setServices] = useState<string[]>([]);
+  // A driver or guide request is for one day, so the host knows what they are accepting and a
+  // guide's seasons can be checked. Starts on the day the traveller searched for.
+  const [tripDate, setTripDate] = useState<string>(() => queryFromParams(params).checkIn);
+  const [pickingDate, setPickingDate] = useState(false);
 
   // Ask the server whether these nights are still free before the guest fills in the form, not
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
@@ -173,7 +178,7 @@ export default function BookScreen() {
       guests: query.adults + query.children,
       dates: isDriver ? undefined : formatRange(query.checkIn, query.checkOut),
       message: message.trim() || undefined,
-      checkIn: isDriver ? undefined : query.checkIn,
+      checkIn: isDriver ? tripDate : query.checkIn,
       checkOut: isDriver ? undefined : query.checkOut,
       nights: isDriver ? undefined : nights,
       listingType: stay.listingType ?? 'homestay',
@@ -299,6 +304,37 @@ export default function BookScreen() {
         </View>
       </View>
       )}
+
+      {isDriver ? (
+        <View style={{ marginTop: 12 }} testID="book-trip-date">
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Slab size={9.5}>Date</Slab>
+              <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
+                {formatDateLong(tripDate)}
+              </Txt>
+            </View>
+            <Touch onPress={() => setPickingDate((v) => !v)} testID="book-trip-date-change">
+              <Txt font="bodyBold" size={12.5} color={colors.green}>
+                {pickingDate ? 'Done' : 'Change'}
+              </Txt>
+            </Touch>
+          </View>
+          {pickingDate ? (
+            <View style={{ marginTop: 8 }}>
+              <DateRangePicker
+                checkIn={tripDate}
+                checkOut={tripDate}
+                months={1}
+                onChange={({ checkIn }) => {
+                  setTripDate(checkIn);
+                  setPickingDate(false);
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {!isDriver ? <View style={styles.roomRow}>
         <View style={{ flex: 1 }}>
