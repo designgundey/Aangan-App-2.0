@@ -7,6 +7,9 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
+import { travellerPointsRows } from '@/lib/pointsRules';
+
+import { PointsRules } from './PointsRules';
 import { useToast } from './Toast';
 import { Txt } from './Txt';
 import { Card, Touch } from './ui';
@@ -21,6 +24,8 @@ type Dashboard = {
   points: number;
   awards: { id: string; earned: boolean; progress: number; goal: number }[];
   totals: { trips: number; homestays: number; cafes: number; shops: number };
+  points_rules?: Parameters<typeof travellerPointsRows>[0];
+  points_breakdown?: Parameters<typeof travellerPointsRows>[1];
 };
 
 const AWARD_TEXT: Record<string, { title: string; how: string }> = {
@@ -104,9 +109,13 @@ export function TravellerPanels() {
             <Txt font="displayBlack" size={34} color="#0E4A4F" style={{ marginTop: 4 }}>
               {data.points.toLocaleString('en-IN')}
             </Txt>
-            <Txt size={12} color="#0E4A4F">
-              {t('pointsRule')}
-            </Txt>
+            {data.points_rules ? (
+              <PointsRules rows={travellerPointsRows(data.points_rules, data.points_breakdown)} color="#0E4A4F" testID="panel-points-rules" />
+            ) : (
+              <Txt size={12} color="#0E4A4F">
+                {t('pointsRule')}
+              </Txt>
+            )}
           </View>
 
           <View style={styles.totals} testID="panel-totals">

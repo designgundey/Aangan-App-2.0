@@ -811,6 +811,9 @@ export type ProviderStatsDTO = {
   unknown_route_trips?: number;
   recent_reviews?: { rating: number; comment: string; author: string; created_at: string; listing_title: string }[];
   points?: number;
+  /** What each way of earning is worth, and what was earned so far ("How points work"). */
+  points_rules?: Partial<Record<'completedBooking' | 'review' | 'fiveStarReview' | 'verified' | 'profileComplete', number>>;
+  points_breakdown?: Partial<Record<'bookings' | 'reviews' | 'verified' | 'profile', number>>;
 };
 
 /** A host's public page: the mini-site, their listings, reviews and contact line. */

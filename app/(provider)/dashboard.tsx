@@ -8,6 +8,8 @@ import type { ProviderDTO } from '@/api/types';
 import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
+import { PointsRules } from '@/components/PointsRules';
+import { hostPointsRows } from '@/lib/pointsRules';
 
 type DashboardKind = 'guide' | 'driver' | 'business';
 
@@ -125,6 +127,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             </View>
           </View>
         </View>
+
+        <PointsRules rows={hostPointsRows(remoteStats?.points_rules, remoteStats?.points_breakdown)} color={colors.ink} testID="host-points-rules" />
 
         <View style={styles.grid} testID="host-figures">
           {stats.map(([label, value, Icon]) => (
