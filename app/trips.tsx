@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Star } from 'phosphor-react-native';
+import { ArrowRight, Compass, Phone, Star, Storefront, Ticket } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -9,7 +9,9 @@ import {
   CancelBookingSheet,
   Card,
   MyDeliveries,
+  FilterPill,
   PrimaryButton,
+  SecondaryButton,
   ReviewSheet,
   ShareStoryButton,
   Screen,
@@ -32,41 +34,44 @@ export default function TripsScreen() {
   const { state, syncBookings } = useStore();
   const plans = state.plans ?? [];
   // The three cards double as the filter, as on the website's My Trips.
-  const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed' | 'cancelled'>('all');
   const { isWide } = useLayout();
 
-  const { upcoming, past, completed } = useMemo(() => {
+  const { upcoming, past, completed, cancelled } = useMemo(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     // A trip is over when it checks out, not when it checks in: someone mid-stay is not "past".
     const endOf = (booking: Booking) => booking.checkOut ?? booking.checkIn;
-    const active = state.bookings.filter(
-      (booking) =>
-        (booking.status === 'confirmed' ||
-          booking.status === 'accepted' ||
-          booking.status === 'pending' ||
-          booking.status === 'ticket') &&
-        (!endOf(booking) || new Date(endOf(booking)!) >= startOfToday),
-    );
-    const completedTrips = state.bookings.filter(
-      (booking) =>
-        booking.status !== 'cancelled' &&
-        booking.status !== 'declined' &&
-        (booking.completed || (!!endOf(booking) && new Date(endOf(booking)!) < startOfToday)),
-    );
-    const closed = state.bookings.filter(
-      (booking) => booking.status === 'cancelled' || booking.status === 'declined' || completedTrips.includes(booking),
-    );
-    return { upcoming: active, past: closed, completed: completedTrips };
+    // Same rule as the server (lib/travellerDashboard.ts isCompleted) and the website's My Trips:
+    // only a confirmed booking is completed, once its last day has gone by or when it has no date.
+    // A request the host never answered is not a completed trip. Everything else that is not
+    // cancelled is still ahead, so the cards add up to the total.
+    const isCompleted = (b: Booking) =>
+      b.completed === true ||
+      ((b.status === 'confirmed' || b.status === 'ticket') && (!endOf(b) || new Date(endOf(b)!) < startOfToday));
+    const isCancelled = (b: Booking) => b.status === 'cancelled' || b.status === 'declined';
+    const completedTrips = state.bookings.filter((b) => !isCancelled(b) && isCompleted(b));
+    const cancelledTrips = state.bookings.filter(isCancelled);
+    const active = state.bookings.filter((b) => !isCancelled(b) && !isCompleted(b));
+    return { upcoming: active, past: [...completedTrips, ...cancelledTrips], completed: completedTrips, cancelled: cancelledTrips };
   }, [state.bookings]);
-  const list = filter === 'upcoming' ? upcoming : filter === 'completed' ? completed : [...upcoming, ...past];
+  const list = filter === 'upcoming' ? upcoming : filter === 'completed' ? completed : filter === 'cancelled' ? cancelled : [...upcoming, ...past];
 
   return (
     <Screen>
       <ScreenHeader />
       <View style={styles.header}>
-        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5 }}>
+        <View style={styles.eyebrow}>
+          <Ticket size={13} color={colors.flag} weight="bold" />
+          <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>
+            {t('tripsEyebrow').toUpperCase()}
+          </Txt>
+        </View>
+        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5, marginTop: 4 }}>
           {t('tripsTitle')}
+        </Txt>
+        <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 4 }}>
+          {t('tripsLead')}
         </Txt>
         <View style={[styles.summary, isWide && styles.summaryWide]}>
           <TripStat value={state.bookings.length} label={t('tripsTotal')} tone="total"
@@ -76,24 +81,55 @@ export default function TripsScreen() {
           <TripStat value={completed.length} label={t('tripsCompleted')} tone="completed"
             active={filter === 'completed'} onPress={() => setFilter('completed')} />
         </View>
+        {/* The website's tabs, with counts, under the three cards. */}
+        <View style={styles.tabs} testID="trips-tabs">
+          {([
+            ['all', t('tripsTabAll'), state.bookings.length],
+            ['upcoming', t('tabUpcoming'), upcoming.length],
+            ['completed', t('tripsCompleted'), completed.length],
+            ['cancelled', t('tripsTabCancelled'), cancelled.length],
+          ] as const).map(([key, label, count]) => (
+            <FilterPill key={key} label={`${label} (${count})`} active={filter === key} onPress={() => setFilter(key)} />
+          ))}
+        </View>
       </View>
 
       <Body bottomPad={30} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
         {list.length === 0 ? (
-          <Txt size={13} color={colors.textMuted} center style={{ paddingVertical: 40 }}>
-            {t('tripsEmpty')}
-          </Txt>
+          <View style={{ alignItems: 'center', paddingVertical: 28, gap: 6 }} testID="trips-empty">
+            <Txt font="displayBold" size={17} color={colors.ink}>{t('tripsEmptyTitle')}</Txt>
+            <Txt size={13} color={colors.textMuted} center>{t('tripsEmpty')}</Txt>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <PrimaryButton label={t('tripsBrowseHomestays')} onPress={() => router.push('/category/homestay' as never)} />
+              <SecondaryButton label={t('tripsFindDriver')} onPress={() => router.push('/category/driver' as never)} />
+            </View>
+          </View>
         ) : (
           list.map((b) => <TripCard key={b.id} booking={b} onReviewed={() => void syncBookings().catch(() => {})} />)
         )}
 
-        {filter !== 'completed' && list.length > 0 ? (
-          <Txt font="bodySemi" size={12} color={colors.green} center style={{ paddingVertical: 4 }}>
-            {t('addDeal')}
-          </Txt>
-        ) : null}
-
         <MyDeliveries />
+
+        {/* The website's "Explore more in Darjeeling" under the trips. */}
+        <View style={{ marginTop: 10 }} testID="trips-explore-more">
+          <View style={styles.eyebrow}>
+            <Compass size={18} color={colors.pine} weight="bold" />
+            <Txt font="displayBold" size={17} color={colors.ink}>{t('tripsExploreMore')}</Txt>
+          </View>
+          <View style={styles.exploreGrid}>
+            {([
+              [t('tripsExploreHomestays'), '/category/homestay', Compass],
+              [t('tripsExploreDrivers'), '/category/driver', Phone],
+              [t('tripsExploreCafes'), '/category/cafe', Storefront],
+              [t('tripsExploreEvents'), '/category/event', Ticket],
+            ] as const).map(([label, href, Icon]) => (
+              <Touch key={href} accessibilityRole="link" onPress={() => router.push(href as never)} style={styles.exploreTile}>
+                <View style={styles.exploreIcon}><Icon size={18} color={colors.pine} /></View>
+                <Txt font="displayBold" size={13.5} color={colors.ink}>{label}</Txt>
+              </Touch>
+            ))}
+          </View>
+        </View>
 
         {filter !== 'completed' ? (
           <View style={{ gap: 10, marginTop: 6 }}>
@@ -236,10 +272,8 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
   // `accepted` (the host said yes, the booking is not yet confirmed) used to fall through to the
   // last branch below and be drawn as DECLINED.
   if (booking.status === 'pending' || booking.status === 'accepted') {
-    const sentAt = new Date(booking.createdAt).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+    // The day it was asked for, as the website's "Booked": a time alone hides an old request.
+    const sentOn = new Date(booking.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     return (
       <Touch
         accessibilityRole="button"
@@ -254,7 +288,7 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
               color={booking.status === 'accepted' ? colors.green : colors.orangeInk}
             />
             <Txt size={11} color={colors.textFaint}>
-              sent {sentAt}
+              {t('tripBookedOn', { date: sentOn })}
             </Txt>
           </View>
           <Txt font="displayBold" size={15} style={{ marginTop: 9 }}>
@@ -264,9 +298,7 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
             {booking.subtitle}
           </Txt>
           <Txt size={11.5} color={booking.status === 'accepted' ? colors.green : colors.textFaint} style={{ marginTop: 9 }}>
-            {booking.status === 'accepted'
-              ? t('stepHostAcceptedMeta')
-              : `${booking.providerFirstName ?? ''} ${t('usuallyConfirms').toLowerCase()}`}
+            {booking.status === 'accepted' ? t('tripAcceptedNote') : t('tripWaitingNote')}
           </Txt>
         </Card>
       </Touch>
@@ -362,7 +394,12 @@ function TripStat({
 const styles = StyleSheet.create({
   afterTrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -4 },
   ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.button },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   header: { paddingHorizontal: gutter, paddingTop: 6 },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  exploreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  exploreTile: { flexBasis: '47%', flexGrow: 1, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  exploreIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mist, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   summary: { flexDirection: 'row', gap: 8, marginTop: 14 },
   summaryWide: { maxWidth: 430 },
   summaryCard: { flex: 1, minHeight: 70, paddingHorizontal: 11, paddingVertical: 10, borderRadius: radius.card },

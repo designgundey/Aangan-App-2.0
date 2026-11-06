@@ -16,7 +16,7 @@ import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
 import { nextStepAfterCreate } from '@/lib/bookingApproval';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
-import { nightsBetween } from '@/data/search';
+import { formatTripDates, nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type { TripPlan } from '@/lib/tripPlanner';
@@ -975,9 +975,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         listingType: dto.listing_type ?? local?.listingType,
         subjectId: dto.listing_id,
         title: dto.listing_title,
+        // A booking made on this phone keeps its own line ("12–14 Apr · 2 nights · 2 guests").
+        // One saved by an older version as raw dates ("2026-11-20 – 2026-11-22") is rewritten
+        // the website's way ("20 - 22 Nov 2026").
         subtitle:
-          local?.subtitle ??
-          ([dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`),
+          local?.subtitle && !/^\d{4}-\d{2}-\d{2}/.test(local.subtitle)
+            ? local.subtitle
+            : formatTripDates(dto.check_in, dto.check_out) || `${dto.guests} guests`,
         providerName: local?.providerName ?? 'Host',
         providerFirstName: local?.providerFirstName ?? 'the host',
         // The provider's own price for the stay, for reference. It is not money that moved
@@ -1267,7 +1271,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         listingType: dto.listing_type,
         subjectId: dto.listing_id,
         title: dto.listing_title,
-        subtitle: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`,
+        subtitle: formatTripDates(dto.check_in, dto.check_out) || `${dto.guests} guests`,
         // From the provider's side the counterparty is the guest, so that is who these name.
         providerName: guest,
         providerFirstName: guest.split(' ')[0],
@@ -1281,7 +1285,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         checkOut: dto.check_out ?? undefined,
         nights,
         message: dto.notes ?? undefined,
-        dates: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || undefined,
+        dates: formatTripDates(dto.check_in, dto.check_out) || undefined,
         guestName: guest,
         guestPhone: dto.customer?.phone,
         voucherId: dto.voucher_id || undefined,

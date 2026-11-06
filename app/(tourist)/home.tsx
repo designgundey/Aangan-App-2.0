@@ -15,6 +15,7 @@ import {
   HomeHero,
   HomestayGrid,
   PlanBanner,
+  RouteFareCard,
   ProviderBanner,
   SectionHead,
   SpotRail,
@@ -43,7 +44,8 @@ import { colors, gutter, useLayout } from '@/theme';
 const FEED_PAGE_SIZE = 6;
 
 /** The canonical category order, used to keep the filter row stable. */
-const TYPE_ORDER = ['homestay', 'spot', 'cafe', 'biodiversity', 'driver', 'shop', 'event'];
+// The website's order (Discover filter row): Spots, Homestays, Drivers, Shops, Cafes, Events, Biodiversity.
+const TYPE_ORDER = ['spot', 'homestay', 'driver', 'shop', 'cafe', 'event', 'biodiversity'];
 
 const TYPE_LABEL: Record<string, string> = {
   homestay: 'navHomestays',
@@ -200,6 +202,12 @@ export default function HomeScreen() {
           <DealsStrip />
         </View>
 
+        {/* The website's Route & Driver Fare Guide, in the same place (after Trending). */}
+        <View style={styles.section}>
+          <RouteFareCard />
+        </View>
+
+        {/* App-only: the day-by-day trip planner. */}
         <View style={styles.section}>
           <PlanBanner />
         </View>

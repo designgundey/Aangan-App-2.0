@@ -47,42 +47,6 @@ const TITLE: Record<string, StringKey> = {
 };
 
 /**
- * A line or two at the top of each category saying what is in it. Plain descriptions of the
- * region only: nothing here claims anything about a particular listing, host or driver, since
- * none of it is checked against the listings below.
- */
-const CATEGORY_INTRO: Record<string, { line: string; note: string }> = {
-  homestay: {
-    line: 'Rooms in family homes across the hills, often with home-cooked meals.',
-    note: 'October to May usually brings the clearest mountain views.',
-  },
-  spot: {
-    line: 'Viewpoints, monasteries, tea estates and lakes around Darjeeling.',
-    note: 'Go early: the mountains are usually clearest before the midday cloud.',
-  },
-  driver: {
-    line: 'Local drivers for sightseeing, station and airport runs, and longer trips.',
-    note: 'Agree the fare and the stops with the driver before you set off.',
-  },
-  cafe: {
-    line: 'Tea rooms, bakeries and small kitchens in town and along the ridge.',
-    note: 'Many close early in the evening, so check hours before you go.',
-  },
-  shop: {
-    line: 'Tea, woollens and local crafts from the people who make or sell them.',
-    note: 'For tea, look for the Darjeeling GI logo on the pack.',
-  },
-  biodiversity: {
-    line: 'Forests, birds and wildlife around Singalila, Senchal and beyond.',
-    note: 'Rhododendrons flower from March to May.',
-  },
-  event: {
-    line: 'Festivals, fairs and gatherings through the year.',
-    note: 'Dates move from year to year, so confirm before you plan around one.',
-  },
-};
-
-/**
  * Drivers grouped by the kind of trip they offer, read from their listing tags. A driver can sit
  * in more than one group. A group with nobody in it is not offered.
  */
@@ -395,7 +359,6 @@ export default function CategoryScreen() {
 
   const tileW = Math.floor((width - gutter * 2 - 12) / 2);
   const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
-  const intro = CATEGORY_INTRO[type];
   const offbeatFirst = params.section === 'offbeat';
 
   const offbeatCardW = Math.min(220, Math.max(190, Math.round((width - gutter * 2) * 0.65)));
@@ -470,47 +433,35 @@ export default function CategoryScreen() {
     <Screen>
       <ScreenHeader title={title} onBack={goBack} />
       <Body contentContainerStyle={{ paddingTop: 4 }}>
-        {intro && !routeTrip ? (
-          <View style={styles.intro}>
-            <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink}>
-              {intro.line}
-            </Txt>
-            <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginTop: 4 }}>
-              {intro.note}
-            </Txt>
+        {/* The website's order (Category.tsx): count, search and filters, Near me, then the list. */}
+        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
+          {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
+          {loading
+            ? t('categoryLoading')
+            : type === 'spot' && !filters.search.trim()
+              ? results.length === 1
+                ? t('categorySpotListed')
+                : t('categorySpotsListed', { count: results.length })
+              : t('categoryResults', { count: results.length })}
+        </Txt>
+        {smart?.search && smart.q === filters.search.trim() ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">
+            {describeSearch(smart.search, isAll ? undefined : type).length ? (
+              <Txt size={12} font="bodyBold" color={colors.pine}>
+                {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
+              </Txt>
+            ) : null}
+            {smart.search.corrected ? (
+              <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
+                <Txt size={12} color={colors.inkSoft}>
+                  Did you mean <Txt size={12} font="bodyBold" color={colors.danger}>{smart.search.corrected}</Txt>
+                </Txt>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
-        {offbeatFirst ? offbeat : null}
-
-        {services.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -gutter, marginBottom: 14 }}
-            contentContainerStyle={styles.services}
-          >
-            {[{ key: 'all', label: 'All drivers', count: items.length }, ...services].map((g) => {
-              const on = service === g.key;
-              return (
-                <Pressable
-                  key={g.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setService(g.key)}
-                  style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
-                >
-                  <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
-                    {g.label}
-                  </Txt>
-                  <Txt font="displayBlack" size={11} color={on ? 'rgba(44,94,59,0.65)' : colors.textFaint}>
-                    {g.count}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : null}
+        <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
         <ScrollView
           horizontal
@@ -555,34 +506,38 @@ export default function CategoryScreen() {
           <Txt size={12} color={colors.danger} style={{ marginBottom: 10 }}>{nearError}</Txt>
         ) : null}
 
-        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
-          {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
-          {loading
-            ? t('categoryLoading')
-            : type === 'spot' && !filters.search.trim()
-              ? results.length === 1
-                ? t('categorySpotListed')
-                : t('categorySpotsListed', { count: results.length })
-              : t('categoryResults', { count: results.length })}
-        </Txt>
-        {smart?.search && smart.q === filters.search.trim() ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">
-            {describeSearch(smart.search, isAll ? undefined : type).length ? (
-              <Txt size={12} font="bodyBold" color={colors.pine}>
-                {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
-              </Txt>
-            ) : null}
-            {smart.search.corrected ? (
-              <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
-                <Txt size={12} color={colors.inkSoft}>
-                  Did you mean <Txt size={12} font="bodyBold" color={colors.danger}>{smart.search.corrected}</Txt>
-                </Txt>
-              </Pressable>
-            ) : null}
-          </View>
+        {offbeatFirst ? offbeat : null}
+
+        {/* App-only: the driver service tabs (no website equivalent). */}
+        {services.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -gutter, marginBottom: 14 }}
+            contentContainerStyle={styles.services}
+          >
+            {[{ key: 'all', label: 'All drivers', count: items.length }, ...services].map((g) => {
+              const on = service === g.key;
+              return (
+                <Pressable
+                  key={g.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setService(g.key)}
+                  style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
+                >
+                  <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
+                    {g.label}
+                  </Txt>
+                  <Txt font="displayBlack" size={11} color={on ? 'rgba(44,94,59,0.65)' : colors.textFaint}>
+                    {g.count}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         ) : null}
 
-        <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
         {!loading && results.length === 0 ? (
           <>

@@ -63,6 +63,33 @@ export function formatRange(checkIn: string, checkOut: string): string {
     : `${formatDate(checkIn)} – ${formatDate(checkOut)}`;
 }
 
+/**
+ * A booking's dates for cards, as the website's formatTripDates: `20 - 22 Aug 2026`,
+ * `28 Aug - 2 Sep 2026`, or one day `20 Aug 2026`. Full ISO timestamps are fine (only the date
+ * part is used). Empty when there is no check-in; the raw value when it cannot be read.
+ */
+export function formatTripDates(checkIn?: string | null, checkOut?: string | null): string {
+  const a = (checkIn || '').slice(0, 10);
+  const b = (checkOut || '').slice(0, 10);
+  const parse = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    const t = new Date(y, m - 1, d);
+    return Number.isNaN(t.getTime()) ? null : t;
+  };
+  const start = parse(a);
+  if (!start) return checkIn || '';
+  const end = b && b !== a ? parse(b) : null;
+  const month = (t: Date) => t.toLocaleDateString('en-IN', { month: 'short' });
+  const day = (t: Date) => `${t.getDate()} ${month(t)}`;
+  const body = !end
+    ? day(start)
+    : start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
+      ? `${start.getDate()} - ${end.getDate()} ${month(start)}`
+      : `${day(start)} - ${day(end)}`;
+  return `${body} ${(end ?? start).getFullYear()}`;
+}
+
 /* ── Query ───────────────────────────────────────────────────────────────── */
 
 export type SortId = 'popular' | 'priceLow' | 'priceHigh' | 'rating' | 'distance';

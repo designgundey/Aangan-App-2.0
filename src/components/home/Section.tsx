@@ -16,7 +16,8 @@ export function SectionHead({
   title,
   seeAll,
 }: {
-  eyebrow: string;
+  /** The small red line above the title; omitted for a plain heading (website: "From our hosts"). */
+  eyebrow?: string;
   title: string;
   /** Route for the "See all" link. Omitted, the link is not rendered. */
   seeAll?: string;
@@ -26,9 +27,11 @@ export function SectionHead({
   return (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
-        <Txt font="displayBlack" size={11} color={colors.flag} style={styles.eyebrow}>
-          {eyebrow.toUpperCase()}
-        </Txt>
+        {eyebrow ? (
+          <Txt font="displayBlack" size={11} color={colors.flag} style={styles.eyebrow}>
+            {eyebrow.toUpperCase()}
+          </Txt>
+        ) : null}
         <Txt font="displayBlack" size={26} color={colors.ink} style={{ marginTop: 2 }}>
           {title}
         </Txt>

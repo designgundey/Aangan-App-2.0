@@ -22,13 +22,13 @@ export function HostPageCard({ path, live }: { path?: string | null; live: boole
   const url = `${WEB_BASE}${path}`;
   return (
     <View style={styles.card} testID="host-page-card">
-      <Txt font="bodyBold" size={10.5} color={colors.textMuted}>YOUR PAGE</Txt>
+      <Txt font="bodyBold" size={10.5} color={colors.textMuted}>YOUR PAGE ON AANGAN</Txt>
       <Txt font="bodyBold" size={14} style={{ marginTop: 2 }} numberOfLines={1}>{url.replace(/^https?:\/\//, '')}</Txt>
       {!live ? <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>Travellers can see it once your plan is live and approved.</Txt> : null}
       <View style={styles.row}>
         <Touch accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={styles.pill} testID="host-page-open">
           <ArrowSquareOut size={14} color={colors.pine} weight="bold" />
-          <Txt font="bodyBold" size={12} color={colors.pine}>Open</Txt>
+          <Txt font="bodyBold" size={12} color={colors.pine}>Open my page</Txt>
         </Touch>
         <Touch accessibilityRole="button" onPress={() => void Share.share({ message: url })} style={styles.pill}>
           <ShareNetwork size={14} color={colors.pine} weight="bold" />
@@ -36,7 +36,7 @@ export function HostPageCard({ path, live }: { path?: string | null; live: boole
         </Touch>
         <Touch accessibilityRole="link" onPress={() => void Linking.openURL(waShare(`See my page on aangan: ${url}`))} style={[styles.pill, styles.wa]}>
           <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
-          <Txt font="bodyBold" size={12} color="#FFFFFF">WhatsApp</Txt>
+          <Txt font="bodyBold" size={12} color="#FFFFFF">Share on WhatsApp</Txt>
         </Touch>
       </View>
     </View>
@@ -90,13 +90,28 @@ const STATUS: Record<string, string> = {
 
 /** Home delivery requests for a café, shop or homestay. */
 export function DeliveryRequestsPanel() {
-  const [items, setItems] = useState<DeliveryRequestDTO[]>([]);
+  // Null until the first answer, so the empty line does not flash before the list.
+  const [items, setItems] = useState<DeliveryRequestDTO[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const load = () => hostDeliveries().then(setItems).catch(() => {});
+  const load = () => hostDeliveries().then(setItems).catch(() => setItems((prev) => prev ?? []));
   useEffect(() => {
     if (isApiEnabled()) void load();
   }, []);
-  if (!items.length) return null;
+  if (!items) return null;
+  // Empty, the panel still says how requests arrive, as on the website.
+  if (!items.length) {
+    return (
+      <View style={styles.card} testID="host-deliveries">
+        <View style={styles.row}>
+          <Package size={16} color="#007C85" weight="bold" />
+          <Txt font="bodyBold" size={14}>Home delivery requests</Txt>
+        </View>
+        <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginTop: 6 }}>
+          No requests yet. Guests can ask from your listing page while home delivery is on.
+        </Txt>
+      </View>
+    );
+  }
 
   const answer = async (id: string, status: 'accepted' | 'declined' | 'delivered') => {
     setBusy(id);

@@ -52,6 +52,7 @@ import { PrimaryButton, Touch } from './ui';
 import { useNavClearance } from './useNavClearance';
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { groupPhotos } from '@/lib/photoGroups';
 import { AudioGuide } from './AudioGuide';
 
 /**
@@ -260,13 +261,13 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
   return (
     <DetailSection tone="bg">
       <SectionHead label={label} title={title} />
+      {/* The listing read aloud, before the text, as on the website (AboutSection's audioComponent). */}
+      <AudioGuide title={title} about={about} />
       {about ? (
         <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
           {about}
         </Txt>
       ) : null}
-      {/* The listing read aloud, as on the website (AboutSection's audioComponent). */}
-      <AudioGuide title={title} about={about} />
       {tags.length ? (
         <View style={styles.tagRow}>
           {tags.map((tag) => (
@@ -395,26 +396,53 @@ export function OffersSection({ offers, title }: { offers: Offer[]; title: strin
   );
 }
 
-export function StayGallerySection({ images }: { images: string[] }) {
+const PHOTO_GROUP_TITLE = {
+  front: 'photoGroupFront',
+  outside: 'photoGroupOutside',
+  room: 'photoGroupRoom',
+  other: 'photoGroupOther',
+} as const;
+
+/**
+ * "Explore the Stay": the homestay's photos, grouped by what the host labelled them (the front,
+ * outside, rooms, more photos), as the website's StayGallerySection. A host who labelled nothing
+ * gets one untitled group.
+ */
+export function StayGallerySection({ images, kinds }: { images: string[]; kinds?: Record<string, string> }) {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const tile = (Math.min(width, 760) - 48) / 2;
+  const groups = groupPhotos(images, kinds);
+  const titled = groups.length > 1 || groups[0]?.kind !== 'other';
+  let n = 0;
   return (
     <DetailSection tone="white">
       <SectionHead label={t('detailPhotosLabel')} title={t('detailStayGalleryTitle')} />
-      <View style={styles.galleryGrid}>
-        {images.map((uri, i) => (
-          <Photo
-            key={uri}
-            uri={uri}
-            label={t('photoOf', { n: i + 1, total: images.length })}
-            height={Math.round(tile * 0.75)}
-            width={tile}
-            radius={radius.panel}
-            style={styles.photoBorder}
-          />
-        ))}
-      </View>
+      {groups.map(({ kind, urls }) => (
+        <View key={kind} style={{ marginTop: titled ? 28 : 0 }} testID={`gallery-group-${kind}`}>
+          {titled ? (
+            <Txt font="displayBold" size={17} color={colors.ink} style={{ marginBottom: 12 }}>
+              {t(PHOTO_GROUP_TITLE[kind])}
+            </Txt>
+          ) : null}
+          <View style={[styles.galleryGrid, titled && { marginTop: 0 }]}>
+            {urls.map((uri) => {
+              n += 1;
+              return (
+                <Photo
+                  key={uri}
+                  uri={uri}
+                  label={t('photoOf', { n, total: images.length })}
+                  height={Math.round(tile * 0.75)}
+                  width={tile}
+                  radius={radius.panel}
+                  style={styles.photoBorder}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
     </DetailSection>
   );
 }
@@ -711,6 +739,7 @@ export function ReviewsSection({
   count,
   average,
   myUserId,
+  signedIn = true,
   onWrite,
   onReportReview,
   onReportListing,
@@ -719,6 +748,8 @@ export function ReviewsSection({
   count: number;
   average: number;
   myUserId: string;
+  /** Signed out: show the website's "Been here? Sign in…" prompt instead of the form. */
+  signedIn?: boolean;
   onWrite: () => void;
   onReportReview: (r: ReviewDTO, name: string) => void;
   onReportListing: () => void;
@@ -739,6 +770,14 @@ export function ReviewsSection({
         </View>
       ) : null}
 
+      {!signedIn ? (
+        <ActionCard>
+          <Txt size={14} color={colors.inkSoft}>
+            {t('reviewSignInPrompt')}
+          </Txt>
+          <PrimaryButton label={t('reviewSignIn')} onPress={onWrite} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
+        </ActionCard>
+      ) : (
       <ActionCard>
         <Txt font="displayBold" size={18} color={colors.ink}>
           {t('writeReview')}
@@ -757,6 +796,7 @@ export function ReviewsSection({
         </Touch>
         <PrimaryButton label={t('detailPostReview')} onPress={onWrite} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
       </ActionCard>
+      )}
 
       {reviews.length === 0 ? (
         <Txt size={14} color={colors.inkSoft} style={{ marginTop: 20 }}>

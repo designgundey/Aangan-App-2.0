@@ -130,6 +130,11 @@ export default function EditProfile() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {isSetup ? null : (
+            <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginBottom: 12 }}>
+              {t('profileEditLead')}
+            </Txt>
+          )}
           <Touch
             accessibilityRole="button"
             accessibilityLabel={state.user.avatar ? t('profilePhotoChange') : t('profilePhotoAdd')}
@@ -156,27 +161,11 @@ export default function EditProfile() {
 
           <Card style={styles.field}>
             <View style={{ flex: 1 }}>
-              <Slab size={10}>{t('fieldName')}</Slab>
+              <Slab size={10}>{t('profileFieldName')}</Slab>
               <TextInput
                 value={name}
                 onChangeText={touch(setName)}
-                accessibilityLabel={t('fieldName')}
-                style={styles.input}
-              />
-            </View>
-          </Card>
-
-          <Card style={styles.field}>
-            <View style={{ flex: 1 }}>
-              <Slab size={10}>{t('fieldEmail')}</Slab>
-              <TextInput
-                value={email}
-                onChangeText={touch(setEmail)}
-                accessibilityLabel={t('fieldEmail')}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholder={t('fieldEmailOptional')}
-                placeholderTextColor={colors.textFaint}
+                accessibilityLabel={t('profileFieldName')}
                 style={styles.input}
               />
             </View>
@@ -184,13 +173,13 @@ export default function EditProfile() {
 
           <Card style={[styles.field, styles.readOnly]}>
             <View style={{ flex: 1 }}>
-              <Slab size={10}>{t('fieldPhone')}</Slab>
+              <Slab size={10}>{t('profileFieldPhone')}</Slab>
               <Txt font="bodyBold" size={14} color={colors.textMuted} style={{ marginTop: 3 }}>
                 {state.user.phone}
               </Txt>
             </View>
             <Txt size={11} color={colors.textFaint}>
-              {t('phoneNotEditable')}
+              {t('profilePhoneNote')}
             </Txt>
           </Card>
 
@@ -276,6 +265,22 @@ export default function EditProfile() {
             {pinBad ? <Txt size={11.5} color={colors.danger} style={{ marginTop: 4 }}>{t('pincodeSix')}</Txt> : null}
           </Card>
 
+          <Card style={styles.field}>
+            <View style={{ flex: 1 }}>
+              <Slab size={10}>{t('profileFieldEmail')}</Slab>
+              <TextInput
+                value={email}
+                onChangeText={touch(setEmail)}
+                accessibilityLabel={t('profileFieldEmail')}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="you@example.com"
+                placeholderTextColor={colors.textFaint}
+                style={styles.input}
+              />
+            </View>
+          </Card>
+
           <Txt font="displayBold" size={16} style={{ marginTop: 22 }}>
             {t('howYouTravel')}
           </Txt>
@@ -318,7 +323,7 @@ export default function EditProfile() {
 
           <View style={{ marginTop: 20 }}>
             <PrimaryButton
-              label={saving ? t('savingListing') : t('saveChanges')}
+              label={saving ? t('savingListing') : t('profileSave')}
               onPress={save}
               disabled={!valid || saving}
               haptic="success"

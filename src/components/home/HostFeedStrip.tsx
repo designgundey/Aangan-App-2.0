@@ -47,7 +47,7 @@ export function HostFeedStrip() {
     // Before the first post the section stays, as a way into the feed, so it never looks missing.
     return (
       <View style={{ paddingHorizontal: gutter }}>
-        <SectionHead eyebrow={t('feedStripEyebrow')} title={t('feedStripTitle')} seeAll="/feed" />
+        <SectionHead title={t('feedStripTitle')} seeAll="/feed" />
         <Card style={styles.empty}>
           <Txt size={13} lineHeight={19} color={colors.textMuted}>
             {t('feedStripEmpty')}
@@ -66,7 +66,7 @@ export function HostFeedStrip() {
   return (
     <View>
       <View style={{ paddingHorizontal: gutter }}>
-        <SectionHead eyebrow={t('feedStripEyebrow')} title={t('feedStripTitle')} seeAll="/feed" />
+        <SectionHead title={t('feedStripTitle')} seeAll="/feed" />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
         {posts.map((p) => {

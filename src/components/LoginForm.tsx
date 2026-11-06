@@ -259,7 +259,10 @@ export function LoginForm({
             );
           })}
         </View>
-        <View style={styles.phoneRow}>
+        <Slab size={9.5} color={colors.textMuted} style={{ marginTop: 16 }}>
+          {t('loginPhoneLabel').toUpperCase()}
+        </Slab>
+        <View style={[styles.phoneRow, { marginTop: 6 }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Country code ${country.country} ${country.code}. Change`}
@@ -313,22 +316,9 @@ export function LoginForm({
           </View>
         ) : null}
 
-        <View style={[styles.inputBox, styles.inviteBox]}>
-          <Slab size={9.5} color={colors.textMuted}>
-            REFERRAL CODE (IF YOU HAVE ONE)
-          </Slab>
-          <TextInput
-            value={invite}
-            onChangeText={(v) => setInvite(v.toUpperCase())}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={12}
-            placeholder="ANG26-XXXXXX"
-            placeholderTextColor={colors.textFaint}
-            accessibilityLabel="Referral code"
-            style={styles.inviteInput}
-          />
-        </View>
+        <Txt size={11.5} lineHeight={16} color={colors.textMuted} style={{ marginTop: 8 }}>
+          {t('loginPhoneHint')}
+        </Txt>
 
         {error ? <ErrorText>{error}</ErrorText> : null}
 
@@ -434,7 +424,7 @@ export function LoginForm({
       {isNew ? (
         <View style={[styles.inputBox, styles.inviteBox, { marginTop: 16 }]}>
           <Slab size={9.5} color={colors.textMuted}>
-            YOUR NAME
+            {t('loginNameLabel').toUpperCase()}
           </Slab>
           <TextInput
             value={name}
@@ -442,9 +432,27 @@ export function LoginForm({
             autoCapitalize="words"
             textContentType="name"
             autoComplete="name"
-            placeholder="So hosts know who is coming"
+            placeholder={t('loginNamePlaceholder')}
             placeholderTextColor={colors.textFaint}
             accessibilityLabel="Your name"
+            style={styles.inviteInput}
+          />
+        </View>
+      ) : null}
+      {isNew ? (
+        <View style={[styles.inputBox, styles.inviteBox, { marginTop: 12 }]}>
+          <Slab size={9.5} color={colors.textMuted}>
+            {t('loginReferralLabel').toUpperCase()}
+          </Slab>
+          <TextInput
+            value={invite}
+            onChangeText={(v) => setInvite(v.toUpperCase())}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={12}
+            placeholder="ANG26-XXXXXX"
+            placeholderTextColor={colors.textFaint}
+            accessibilityLabel="Referral code"
             style={styles.inviteInput}
           />
         </View>

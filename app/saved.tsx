@@ -78,8 +78,14 @@ export default function SavedScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('rowSaved')} />
+      <ScreenHeader title={t('savedTitle')} />
       <Body bottomPad={28} contentContainerStyle={{ gap: 11, paddingTop: 8 }}>
+        {/* As the website: how many places, under the title. */}
+        {!loading && !error ? (
+          <Txt size={13} color={colors.textMuted}>
+            {shown.length === 1 ? t('savedCountOne') : t('savedCountOther', { count: shown.length })}
+          </Txt>
+        ) : null}
         {loading ? <ActivityIndicator color={colors.green} style={{ marginTop: 24 }} /> : null}
 
         {!loading && error ? (

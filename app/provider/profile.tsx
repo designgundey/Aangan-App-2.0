@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Camera, Eye, Plus, Trash, VideoCamera, WarningCircle, CheckCircle, X } from 'phosphor-react-native';
+import { Camera, Eye, MagnifyingGlass, Plus, Trash, VideoCamera, WarningCircle, CheckCircle, X } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { listListings, myProvider, providerStats, saveBusinessProfile, uploadIntroVideo, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
-import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
+import { Photo, PrimaryButton, Screen, ScreenHeader, Sheet, Touch, Txt, useToast } from '@/components';
 import { guideTypeKey, seasonKey, unitKey } from '@/components/listingDetail';
 import { OwnersCard } from '@/provider/OwnersCard';
 import { HostMiniSite, type MiniSiteData } from '@/components/HostMiniSite';
@@ -17,6 +17,15 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { pickImage, pickVideo, PickCancelled } from '@/media/pick';
 import { useStore } from '@/state/store';
 import { colors, formMax, radius } from '@/theme';
+import { CAFE_AMENITIES, HOMESTAY_AMENITIES } from '@/provider/amenityPresets';
+import { PHOTO_KINDS, photoKindsFrom, type PhotoKind } from '@/lib/photoGroups';
+
+const KIND_LABEL = {
+  front: 'photoKindFront',
+  outside: 'photoKindOutside',
+  room: 'photoKindRoom',
+  other: 'photoKindOther',
+} as const;
 
 /**
  * The host's business profile — the website's /provider/profile (pages/ProviderProfile.tsx) for
@@ -76,7 +85,10 @@ export default function BusinessProfile() {
   const [rooms, setRooms] = useState<Row[]>([]);
   const [meals, setMeals] = useState<Row[]>([]);
   const [capacity, setCapacity] = useState('');
-  const [amenities, setAmenities] = useState('');
+  const [amenities, setAmenities] = useState<string[]>([]);
+  // Homestays label each photo (front, outside, room, other); the stay page groups them.
+  const [photoKinds, setPhotoKinds] = useState<Record<string, PhotoKind>>({});
+  const [labelling, setLabelling] = useState<string | null>(null);
   const [recommended, setRecommended] = useState<string[]>([]);
   const [homeDelivery, setHomeDelivery] = useState(false);
   const [age, setAge] = useState('');
@@ -114,7 +126,8 @@ export default function BusinessProfile() {
     setRooms(rowsFrom(e.rooms, 'name', 'night'));
     setMeals(rowsFrom(e.meals, 'name', 'meal'));
     setCapacity(numStr(e.capacity));
-    setAmenities((Array.isArray(e.amenities) ? e.amenities : []).join(', '));
+    setAmenities((Array.isArray(e.amenities) ? e.amenities : []).map(String).filter(Boolean));
+    setPhotoKinds(photoKindsFrom(e.photo_kinds, false));
     setRecommended(Array.isArray(e.recommended_drivers) ? e.recommended_drivers : []);
     setHomeDelivery(e.home_delivery === true);
     setAge(numStr(e.age));
@@ -208,9 +221,11 @@ export default function BusinessProfile() {
         host_name: hostName.trim(),
         rooms: rowsOut(rooms),
         meals: rowsOut(meals),
-        amenities: amenities.split(',').map((s) => s.trim()).filter(Boolean),
+        amenities,
         recommended_drivers: recommended,
         home_delivery: homeDelivery,
+        // Only labels for photos still in the gallery, as the website saves them.
+        photo_kinds: Object.fromEntries(Object.entries(photoKinds).filter(([url, k]) => k && images.includes(url))),
       });
       if (num(capacity) !== undefined) profile.capacity = num(capacity);
     } else if (type === 'guide') {
@@ -221,7 +236,7 @@ export default function BusinessProfile() {
       Object.assign(profile, {
         host_name: hostName.trim(),
         menu: rowsOut(menu),
-        amenities: amenities.split(',').map((s) => s.trim()).filter(Boolean),
+        amenities,
         recommended_drivers: recommended,
         home_delivery: homeDelivery,
       });
@@ -473,13 +488,14 @@ export default function BusinessProfile() {
           ) : null}
 
           {type === 'homestay' ? (
-            <Card title={t('hpRoomsFood')} testID="profile-homestay">
+            <Card title={t('hpRoomsFood')} note={t('hpRoomsFoodNote')} testID="profile-homestay">
               <Label text={t('profileRooms')} />
               <RowsEditor rows={rooms} onChange={setRooms} units={['night', 'head']} placeholder={t('hpRoomPh')} addLabel={t('hpAddRoom')} testID="profile-rooms" />
               <Label text={t('profileMeals')} />
               <RowsEditor rows={meals} onChange={setMeals} units={['meal', 'day', 'head']} placeholder={t('hpMealPh')} addLabel={t('hpAddMeal')} testID="profile-meals" />
               <Field label={t('hpCapacity')} value={capacity} onChange={setCapacity} keyboard="number-pad" />
-              <Field label={t('hpAmenities')} hint={t('hpAmenitiesHint')} value={amenities} onChange={setAmenities} />
+              <Label text={t('hpAmenities')} />
+              <AmenityPicker presets={HOMESTAY_AMENITIES} selected={amenities} onChange={setAmenities} />
               <DriverChips drivers={drivers} selected={recommended} onChange={setRecommended} />
             </Card>
           ) : null}
@@ -498,7 +514,8 @@ export default function BusinessProfile() {
           {type === 'cafe' ? (
             <Card title={t('hpMenu')} note={t('hpMenuNote')} testID="profile-cafe">
               <RowsEditor rows={menu} onChange={setMenu} units={MENU_UNITS} placeholder={t('hpMenuPh')} addLabel={t('hpAddMenu')} testID="profile-menu" />
-              <Field label={t('hpAmenities')} hint={t('hpAmenitiesHint')} value={amenities} onChange={setAmenities} />
+              <Label text={t('hpAmenities')} />
+              <AmenityPicker presets={CAFE_AMENITIES} selected={amenities} onChange={setAmenities} />
               <Field label={t('hpCapacityCafe')} value={capacity} onChange={setCapacity} keyboard="number-pad" testID="profile-capacity" />
               <DriverChips drivers={drivers} selected={recommended} onChange={setRecommended} />
             </Card>
@@ -547,13 +564,63 @@ export default function BusinessProfile() {
                   >
                     <Trash size={14} color="#FFFFFF" />
                   </Touch>
+                  {type === 'homestay' ? (
+                    <Touch
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('photoKindLabel')}: ${photoKinds[uri] ? t(KIND_LABEL[photoKinds[uri]]) : t('photoKindNone')}`}
+                      onPress={() => setLabelling(uri)}
+                      style={styles.kindPill}
+                      testID={`photo-kind-${i}`}
+                    >
+                      <Txt font="bodyBold" size={10} color="#FFFFFF" numberOfLines={1}>
+                        {photoKinds[uri] ? t(KIND_LABEL[photoKinds[uri]]) : t('photoKindPick')} ▾
+                      </Txt>
+                    </Touch>
+                  ) : null}
                 </View>
               ))}
               <Touch accessibilityRole="button" accessibilityLabel={t('hpAddPhotos')} onPress={() => void upload('gallery')} style={styles.addPhoto}>
                 {uploading === 'gallery' ? <ActivityIndicator color={colors.pine} /> : <Plus size={22} color={colors.inkSoft} />}
               </Touch>
             </View>
+            {type === 'homestay' ? (
+              <Txt size={12} lineHeight={17} color={colors.inkSoft}>{t('photoKindHint')}</Txt>
+            ) : null}
           </Card>
+
+          {/* "What this photo shows": the website's label menu on each gallery photo. */}
+          <Sheet visible={labelling !== null} onClose={() => setLabelling(null)} title={t('photoKindLabel')}>
+            <View style={{ gap: 8 }}>
+              {([...PHOTO_KINDS, null] as const).map((kind) => {
+                const on = labelling !== null && (photoKinds[labelling] ?? null) === kind;
+                return (
+                  <Touch
+                    key={kind ?? 'none'}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      const url = labelling;
+                      if (url !== null) {
+                        setPhotoKinds((prev) => {
+                          const next = { ...prev };
+                          if (kind) next[url] = kind;
+                          else delete next[url];
+                          return next;
+                        });
+                      }
+                      setLabelling(null);
+                    }}
+                    style={[styles.kindOption, on && styles.kindOptionOn]}
+                    testID={`photo-kind-option-${kind ?? 'none'}`}
+                  >
+                    <Txt font="bodyBold" size={14} color={on ? colors.button : colors.ink}>
+                      {kind ? t(KIND_LABEL[kind]) : t('photoKindNone')}
+                    </Txt>
+                  </Touch>
+                );
+              })}
+            </View>
+          </Sheet>
 
           <OwnersCard
             onLeft={() => {
@@ -582,19 +649,53 @@ export default function BusinessProfile() {
 /* ── Pieces ───────────────────────────────────────────────────────────────── */
 
 /** Up to ten drivers a homestay, cafe or shop recommends to its guests. */
+/**
+ * Recommended drivers, as the website's picker: search by name or area, up to 12 matches as cards,
+ * up to 10 picked, and how many are picked.
+ */
 function DriverChips({ drivers, selected, onChange }: { drivers: ListingDTO[]; selected: string[]; onChange: (ids: string[]) => void }) {
   const { t } = useI18n();
-  if (!drivers.length) return null;
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const shown = drivers.filter((d) => !needle || `${d.title ?? ''} ${d.location ?? ''}`.toLowerCase().includes(needle)).slice(0, 12);
+  const toggle = (id: string) =>
+    onChange(selected.includes(id) ? selected.filter((x) => x !== id) : selected.length < 10 ? [...selected, id] : selected);
   return (
-    <>
+    <View testID="recommended-drivers">
       <Label text={t('hpRecommended')} />
-      <Chips
-        options={drivers.map((d) => d.id)}
-        selected={selected}
-        onChange={(v) => onChange(v.slice(0, 10))}
-        label={(id) => drivers.find((d) => d.id === id)?.title ?? id}
-      />
-    </>
+      <View style={styles.driverSearch}>
+        <MagnifyingGlass size={16} color={colors.inkSoft} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={t('hpFindDriver')}
+          placeholderTextColor={colors.textFaint}
+          style={styles.driverSearchInput}
+          testID="recommended-drivers-search"
+        />
+      </View>
+      <View style={{ gap: 8, marginTop: 10 }}>
+        {shown.map((d) => {
+          const on = selected.includes(d.id);
+          return (
+            <Touch
+              key={d.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => toggle(d.id)}
+              style={[styles.driverCard, on && styles.driverCardOn]}
+              testID={`recommended-driver-${d.id}`}
+            >
+              <Txt font="bodyBold" size={13.5} color={colors.ink} numberOfLines={1}>{d.title}</Txt>
+              {d.location ? <Txt size={12.5} color={colors.inkSoft} numberOfLines={1}>{d.location}</Txt> : null}
+            </Touch>
+          );
+        })}
+      </View>
+      <Txt size={12} color={colors.inkSoft} style={{ marginTop: 8 }} testID="recommended-drivers-count">
+        {t(selected.length === 1 ? 'hpDriversSelectedOne' : 'hpDriversSelectedOther', { count: selected.length })}
+      </Txt>
+    </View>
   );
 }
 
@@ -687,6 +788,31 @@ function ToggleRow({ label, note, value, onChange, testID }: { label: string; no
         trackColor={{ true: colors.button, false: colors.line }}
         thumbColor="#FFFFFF"
       />
+    </View>
+  );
+}
+
+/** The website's AmenityPicker: tick the presets, or add your own. */
+function AmenityPicker({ presets, selected, onChange }: { presets: string[]; selected: string[]; onChange: (v: string[]) => void }) {
+  const { t } = useI18n();
+  const [custom, setCustom] = useState('');
+  const options = [...presets, ...selected.filter((a) => !presets.includes(a))];
+  const add = () => {
+    const v = custom.trim();
+    if (v && !selected.includes(v)) onChange([...selected, v]);
+    setCustom('');
+  };
+  return (
+    <View testID="profile-amenities">
+      <Chips options={options} selected={selected} onChange={onChange} label={(o) => o} />
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Field label={t('hpAmenityCustom')} value={custom} onChange={setCustom} placeholder={t('hpAmenityCustomPh')} testID="profile-amenity-custom" />
+        </View>
+        <Touch accessibilityRole="button" onPress={add} style={styles.addAmenity} testID="profile-amenity-add">
+          <Txt font="bodyBold" size={13} color={colors.cream}>{t('hpAmenityAdd')}</Txt>
+        </Touch>
+      </View>
     </View>
   );
 }
@@ -839,6 +965,14 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 15,
   },
+  driverSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingHorizontal: 14, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  driverSearchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: 10 },
+  driverCard: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  driverCardOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.08)' },
+  kindPill: { position: 'absolute', left: 4, bottom: 4, maxWidth: 76, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(20,32,26,0.7)' },
+  kindOption: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
+  addAmenity: { alignSelf: 'flex-end', height: 44, paddingHorizontal: 16, borderRadius: radius.input, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, maxWidth: '100%' },
   chipOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },

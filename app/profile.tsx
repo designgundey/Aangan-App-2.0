@@ -225,7 +225,7 @@ function PassCard() {
     : limited
       ? t('passLimitedTitle', { date: state.passUntil })
       : t('passInactiveTitle');
-  const body = forLife ? t('passActiveBody') : limited ? t('passLimitedBody') : t('passInactiveBody');
+  const body = forLife ? t('passActiveBody') : limited ? t('passLimitedBody', { date: state.passUntil }) : t('passInactiveBody');
 
   return (
     <View style={styles.darkCard}>
@@ -244,10 +244,10 @@ function PassCard() {
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
         <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
           <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream}>
-            {forLife ? t('passCtaView') : t('passCtaGet')}
+            {active ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
-        {forLife ? null : (
+        {active ? null : (
           <View style={{ alignItems: 'flex-end' }}>
             <Txt font="displayBlack" size={18} color={colors.cream}>
               {t('passPrice')}

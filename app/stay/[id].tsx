@@ -34,6 +34,7 @@ import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { hostFor, offersFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { photoKindsFrom } from '@/lib/photoGroups';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
@@ -171,13 +172,16 @@ export default function StayDetail() {
   const share = () =>
     void Share.share({ title: stay.name, message: `${stay.name}\n${WEB_BASE}/listing/${encodeURIComponent(stay.id)}` });
 
+  // A homestay with its own host is a request the host accepts first; a team-run one books at once.
+  const asksHost = !!stay.providerId && stay.providerId !== 'admin-seed-provider';
+
   return (
     <Screen edges="none">
       <DetailPage
         sticky={
           ownPreview || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
-            ctaLabel={t('ctaBookNow')}
+            ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
             onPress={goBook}
             disabled={unpriced}
             warning={datesTaken ? t('datesTakenShort') : undefined}
@@ -205,6 +209,10 @@ export default function StayDetail() {
         />
 
         <DetailBody>
+          {/* "See the host's page" and home delivery first, as on the website. */}
+          {ownPreview ? null : (
+            <ListingHostLinks listingId={stay.id} place={stay.name} type="homestay" hostPagePath={stay.hostPagePath} extras={ex} />
+          )}
           <AboutSection
             label={t('detailAbout')}
             title={stay.name}
@@ -213,8 +221,9 @@ export default function StayDetail() {
           />
           {stayImages.length ? <PhotosSection images={stayImages} /> : null}
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
+          {/* Website order: the grouped gallery, then rooms and food. */}
+          {stayImages.length ? <StayGallerySection images={stayImages} kinds={photoKindsFrom(ex.photo_kinds)} /> : null}
           <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true} />
-          {stayImages.length ? <StayGallerySection images={stayImages} /> : null}
           {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
           {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
@@ -284,7 +293,7 @@ export default function StayDetail() {
                 </Touch>
               </View>
 
-              <PrimaryButton label={t('ctaBookNow')} arrow onPress={goBook} disabled={unpriced} style={{ marginTop: 16 }} />
+              <PrimaryButton label={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')} arrow onPress={goBook} disabled={unpriced} style={{ marginTop: 16 }} />
               {/* Contact and the exact pin unlock only once a booking is confirmed. */}
               <Txt size={12} lineHeight={18} color={colors.inkSoft} center style={{ marginTop: 12 }}>
                 {t('bookingPrivacyBody')}
@@ -294,16 +303,14 @@ export default function StayDetail() {
           </DetailSection>
           )}
 
-          {ownPreview ? null : (
-            <ListingHostLinks listingId={stay.id} place={stay.name} type="homestay" hostPagePath={stay.hostPagePath} extras={ex} />
-          )}
 
           <ReviewsSection
             reviews={reviews}
             count={summary?.count ?? stay.reviews}
             average={summary?.count ? summary.average : stay.rating}
             myUserId={state.user.id}
-            onWrite={() => setReviewOpen(true)}
+            signedIn={state.signedIn}
+            onWrite={() => (state.signedIn ? setReviewOpen(true) : router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never))}
             onReportReview={(r, name) => setReportTarget({ type: 'review', id: r.id, authorId: r.user_id, authorName: name })}
             onReportListing={() => setReportTarget({ type: 'listing', id: stay.id })}
           />

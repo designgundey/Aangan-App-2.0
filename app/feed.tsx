@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { PencilSimpleLine } from 'phosphor-react-native';
+import { Newspaper, PencilSimpleLine } from 'phosphor-react-native';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import {
   type CanPostReason,
   type HostPostDTO,
 } from '@/api/endpoints';
-import { Card, PrimaryButton, ReportSheet, Screen, ScreenHeader, Txt, useToast } from '@/components';
+import { Card, PrimaryButton, ReportSheet, Screen, Txt, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import { PostCard } from '@/components/feed/PostCard';
 import { useNavClearance } from '@/components/useNavClearance';
@@ -126,9 +126,25 @@ export default function FeedScreen() {
   const isMine = (p: HostPostDTO) => signedIn && p.author_user_id === state.user.id;
   const edit = (p: HostPostDTO) => router.push(`/feed-compose?id=${p.id}` as never);
 
+  // The website's feed heading: "From our hosts" over "Host feed", then the line under it.
+  const heading = (
+    <View testID="feed-heading">
+      <View style={styles.eyebrow}>
+        <Newspaper size={14} color={colors.flag} weight="bold" />
+        <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>
+          {t('feedStripEyebrow').toUpperCase()}
+        </Txt>
+      </View>
+      <Txt font="displayBlack" size={26} style={{ letterSpacing: -0.6, marginTop: 6 }}>
+        {t('feedTitle')}
+      </Txt>
+    </View>
+  );
+
   const header = (
     <View>
-      <Txt size={13} lineHeight={19} color={colors.textMuted}>
+      {heading}
+      <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 6 }}>
         {t('feedSubtitle')}
       </Txt>
       {business && canPost ? (
@@ -155,11 +171,13 @@ export default function FeedScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('feedTitle')} />
       {loading ? (
-        <View style={styles.centre}>
-          <ActivityIndicator color={colors.green} />
-        </View>
+        <>
+          <View style={[styles.list, { paddingTop: 14 }]}>{heading}</View>
+          <View style={styles.centre}>
+            <ActivityIndicator color={colors.green} />
+          </View>
+        </>
       ) : (
         <FlatList
           data={posts}
@@ -186,7 +204,15 @@ export default function FeedScreen() {
               </Txt>
             </View>
           }
-          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.green} style={{ marginTop: 16 }} /> : null}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.green} style={{ marginTop: 16 }} /> : !signedIn ? (
+            // As the website's feed: an invitation for visitors who run a business.
+            <Txt size={13} color={colors.textMuted} center style={{ marginTop: 22 }}>
+              {t('feedHostCta')}{' '}
+              <Txt font="bodyBold" size={13} color={colors.pine} style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/provider/join' as never)}>
+                {t('feedHostCtaLink')}
+              </Txt>
+            </Txt>
+          ) : null}
           onEndReached={() => void more()}
           onEndReachedThreshold={0.5}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.green} />}
@@ -205,7 +231,8 @@ export default function FeedScreen() {
 
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: gutter, paddingTop: 6, width: '100%', maxWidth: readingMax, alignSelf: 'center' },
+  list: { paddingHorizontal: gutter, paddingTop: 14, width: '100%', maxWidth: readingMax, alignSelf: 'center' },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { marginTop: 14, padding: 14 },
   empty: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 },
 });

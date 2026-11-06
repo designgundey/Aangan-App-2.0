@@ -1,11 +1,11 @@
 import { Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CalendarBlank, CaretRight, CheckCircle, CurrencyInr, MapPin, Car, Star, UsersThree } from 'phosphor-react-native';
+import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, Clock, CurrencyInr, MapPin, Car, SealCheck, Star, UsersThree } from 'phosphor-react-native';
 
-import { myProvider, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
-import type { ProviderDTO } from '@/api/types';
-import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, RequestCard, Screen, Touch, Txt } from '@/components';
+import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
+import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
+import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
@@ -40,9 +40,11 @@ export default function ProviderDashboard() {
 
 function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const router = useRouter();
-  const { state, pendingRequests } = useStore();
+  const { state, pendingRequests, setMode } = useStore();
   const [remoteStats, setRemoteStats] = useState<ProviderStatsDTO | null>(null);
   const [me, setMe] = useState<ProviderDTO | null>(null);
+  // Documents and profile checklist: the website's "Complete your profile" card and Verified badge.
+  const [kyc, setKyc] = useState<ProviderProfileDTO | null>(null);
   const palette = PALETTES[kind];
   const provider = state.provider!;
   // One listing at a time, as the website's "All listings" chips: the figures and requests
@@ -56,6 +58,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
     const controller = new AbortController();
     providerStats(controller.signal).then(setRemoteStats).catch(() => {});
     myProvider(controller.signal).then(setMe).catch(() => {});
+    providerProfile(controller.signal).then(setKyc).catch(() => {});
     return () => controller.abort();
   }, [state.signedIn]);
 
@@ -123,23 +126,41 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   return (
     <Screen>
       <Body contentContainerStyle={styles.body}>
-        <View style={styles.heading}>
-          <View style={{ flex: 1 }}>
-            <Txt size={12} color={colors.textMuted}>{roleName}</Txt>
-            <Txt font="displayBlack" size={25} style={styles.title}>{title}</Txt>
+        <View>
+          <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>PROVIDER DASHBOARD</Txt>
+          <Txt font="displayBlack" size={25} style={styles.title}>{me?.business_name || title}</Txt>
+          <Txt size={12} color={colors.textMuted}>{roleName}{me?.location ? ` · ${me.location}` : ''}</Txt>
+        </View>
+        {/* The website's header buttons: back to the traveller side, and the business status. */}
+        <View style={styles.headActions}>
+          <Touch accessibilityRole="button" onPress={() => { setMode('tourist'); router.replace('/profile' as never); }}
+            style={styles.switchPill} testID="dashboard-switch-traveller">
+            <Txt font="bodyBold" size={11.5} color={colors.pine}>Switch to Traveller</Txt>
+          </Touch>
+          <View style={[styles.status, provider.approvalPending ? styles.statusPending : styles.statusActive]} testID="provider-status">
+            {provider.approvalPending
+              ? <Clock size={13} color="#8A6B04" weight="bold" />
+              : <CheckCircle size={13} color={colors.pine} weight="bold" />}
+            <Txt font="bodyBold" size={11.5} color={provider.approvalPending ? '#8A6B04' : colors.pine}>
+              {provider.approvalPending ? 'Pending review' : 'Active'}
+            </Txt>
           </View>
-          <View style={[styles.live, { backgroundColor: palette.tint }]}>
-            <View style={[styles.dot, { backgroundColor: palette.accent }]} />
-            <Txt font="bodyBold" size={11} color={palette.icon}>{provider.approvalPending ? 'Pending review' : 'Live'}</Txt>
-          </View>
+          {(kyc?.kyc_status ?? provider.kycStatus) === 'verified' ? (
+            <View style={[styles.status, styles.statusActive]} testID="provider-verified">
+              <SealCheck size={14} color={colors.pine} weight="bold" />
+              <Txt font="bodyBold" size={11.5} color={colors.pine}>Verified</Txt>
+            </View>
+          ) : null}
         </View>
 
         <ApprovalNotice />
 
         <View style={[styles.summary, { backgroundColor: palette.tint }]}>
           <View style={{ flex: 1 }}>
-            <Txt font="displayBold" size={16} color={colors.ink}>{active ? active.title : kind === 'guide' ? 'Your guiding at a glance' : kind === 'driver' ? 'Your driving at a glance' : 'Your business at a glance'}</Txt>
-            <Txt size={12} color={colors.textBody} style={{ marginTop: 3 }}>Live figures from your bookings.</Txt>
+            <Txt font="bodyBold" size={10.5} color={palette.icon} letterSpacing={1.6}>
+              {kind === 'driver' ? 'DRIVER OPERATIONS' : kind === 'guide' ? 'GUIDE ACTIVITY' : 'BUSINESS OVERVIEW'}
+            </Txt>
+            <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 3 }}>{active ? active.title : kind === 'guide' ? 'Your next guest experience.' : kind === 'driver' ? 'Every ride, in one place.' : 'Your business, at a glance.'}</Txt>
           </View>
           <View style={[styles.points, { backgroundColor: palette.accent }]} testID="dashboard-points">
             <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.8)">AANGAN POINTS</Txt>
@@ -151,8 +172,6 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
         </View>
 
         <PointsRules rows={hostPointsRows(remoteStats?.points_rules, remoteStats?.points_breakdown)} color={colors.ink} testID="host-points-rules" />
-
-        <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="host-listing-filter" />
 
         <View style={styles.grid} testID="host-figures">
           {stats.map(([label, value, Icon]) => (
@@ -169,6 +188,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
         {kind === 'driver' && remoteStats?.unknown_route_trips ? (
           <Txt size={11} color={colors.textFaint}>{remoteStats.unknown_route_trips} trip{remoteStats.unknown_route_trips === 1 ? '' : 's'} had no route, so their km are not counted.</Txt>
         ) : null}
+        {/* Under the figures, as on the website. */}
+        <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="host-listing-filter" />
 
         {(kind === 'guide' || kind === 'driver') && shownRequests.length ? (
           <>
@@ -178,21 +199,35 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
         ) : null}
 
         {/* The membership card: the host's yearly plan, with reviews. Renewal lives on Profile. */}
-        <Touch accessibilityRole="button" accessibilityLabel="Membership card" onPress={() => router.push('/profile' as never)}
-          style={[styles.action, { borderColor: palette.soft }]} testID="dashboard-membership">
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={10.5} color={colors.textMuted}>MEMBERSHIP CARD</Txt>
-            <Txt font="bodyBold" size={14} style={{ marginTop: 2 }}>{planLine(provider.planExpiresAt, provider.approvalPending)}</Txt>
-            <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>{reviewLabel(remoteStats)}</Txt>
-          </View>
-          <CaretRight size={20} color={palette.icon} weight="bold" />
-        </Touch>
+        <MembershipCard reviews={remoteStats ? { count: remoteStats.review_count, average: remoteStats.average_rating } : null} />
 
         <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} />
         <HostReviewsCard stats={remoteStats} />
         {role === 'cafe' || role === 'shop' || role === 'homestay' ? <DeliveryRequestsPanel /> : null}
 
         <BusinessProfileCard />
+
+        {/* Hosts who went live before approval was required: what is left of documents and profile. */}
+        {!provider.approvalPending && kyc && kyc.completion_percent < 100 ? (() => {
+          const left = kyc.checklist.filter((c) => c.state === 'missing' || c.state === 'rejected').length;
+          return (
+            <View style={styles.kyc} testID="kyc-progress-card">
+              <Txt font="displayBold" size={16} color={colors.ink}>{left ? 'Complete your profile' : 'Verification in progress'}</Txt>
+              <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
+                {left ? `${left} item${left === 1 ? '' : 's'} remaining` : 'Your documents are under review - no action is needed right now.'}
+              </Txt>
+              <View style={styles.kycBar}>
+                <Txt size={11.5} color={colors.inkSoft}>Profile completion</Txt>
+                <Txt font="bodyBold" size={11.5} color={colors.ink}>{kyc.completion_percent}%</Txt>
+              </View>
+              <ProgressBar value={kyc.completion_percent / 100} height={6} color={colors.pine} />
+              <Touch accessibilityRole="button" onPress={() => router.push('/provider/kyc' as never)} style={styles.kycCta} testID="kyc-complete-profile-cta">
+                <Txt font="bodyBold" size={12} color="#FFFFFF">{left ? 'Complete profile' : 'View status'}</Txt>
+                <ArrowRight size={13} color="#FFFFFF" weight="bold" />
+              </Touch>
+            </View>
+          );
+        })() : null}
 
         <Touch accessibilityRole="button" accessibilityLabel="View bookings" onPress={() => router.push('/provider/bookings' as never)} style={[styles.action, { borderColor: palette.soft }]}>
           <View><Txt font="bodyBold" size={14}>View bookings</Txt><Txt size={11.5} color={colors.textMuted}>Manage requests and confirmed guests</Txt></View>
@@ -209,25 +244,17 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   );
 }
 
-function reviewLabel(stats: ProviderStatsDTO | null) {
-  return stats && stats.review_count > 0
-    ? `★ ${stats.average_rating.toFixed(1)} · ${stats.review_count} review${stats.review_count === 1 ? '' : 's'}`
-    : 'No reviews yet';
-}
-
-/** "Live until 3 Nov 2027", or "Plan paid until …" while the team is still reviewing. */
-function planLine(expiresAt: string | null | undefined, pending?: boolean) {
-  if (!expiresAt) return 'Host plan';
-  const date = new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  return pending ? `Plan paid until ${date}` : `Live until ${date}`;
-}
-
 const styles = StyleSheet.create({
   body: { gap: 12, paddingTop: 14 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { letterSpacing: -0.6, marginTop: 1 },
-  live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.chip },
-  dot: { width: 7, height: 7, borderRadius: 4 },
+  headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -2 },
+  switchPill: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: radius.chip, borderWidth: 1, borderColor: 'rgba(0,124,133,0.3)' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.chip },
+  statusActive: { backgroundColor: 'rgba(0,124,133,0.1)' },
+  statusPending: { backgroundColor: 'rgba(240,185,11,0.2)' },
+  kyc: { padding: 16, borderRadius: radius.cardXs, backgroundColor: colors.mist },
+  kycBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 6 },
+  kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: colors.button },
   summary: { borderRadius: radius.cardXs, padding: 15, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },
   points: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
