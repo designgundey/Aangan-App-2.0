@@ -33,6 +33,8 @@ function priceBadge(item: ListingDTO, t: (k: StringKey) => string): string {
   if (item.type === 'spot' || item.type === 'biodiversity' || item.type === 'event') {
     return t('entryVaries');
   }
+  // A host who has not set a rate yet (website: common.price_on_request).
+  if (item.type === 'homestay' || item.type === 'driver' || item.type === 'guide') return t('priceOnRequest');
   return '';
 }
 

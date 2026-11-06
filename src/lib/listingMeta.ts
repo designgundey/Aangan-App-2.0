@@ -151,6 +151,8 @@ export function offersFor(item: Source, max = 8): Offer[] {
 }
 
 export type Host = {
+  /** False for a team-added listing with no host on record: "Meet your host" is left out. */
+  known: boolean;
   name: string;
   initial: string;
   verified: boolean;
@@ -164,9 +166,10 @@ export function hostFor(item: Source): Host {
   const e = item.extras ?? {};
   const isRealProvider = !!item.provider_id && item.provider_id !== 'admin-seed-provider';
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
-  const name = text(e.host_name) || (isRealProvider ? item.title ?? '' : '') || 'Your local host';
+  const name = text(e.host_name) || (isRealProvider ? item.title ?? '' : '');
   const languages = strings(e.languages);
   return {
+    known: !!name,
     name,
     initial: name.charAt(0).toUpperCase(),
     verified: !!item.provider_verified,

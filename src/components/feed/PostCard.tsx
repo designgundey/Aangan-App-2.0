@@ -43,6 +43,7 @@ export function useAgo() {
 export function PostCard({
   post,
   isMine,
+  ownBusiness,
   canReport,
   onReport,
   onEdit,
@@ -50,6 +51,8 @@ export function PostCard({
 }: {
   post: HostPostDTO;
   isMine?: boolean;
+  /** The viewer's own business post, seen from the traveller side: tagged, not editable here. */
+  ownBusiness?: boolean;
   canReport?: boolean;
   onReport?: (post: HostPostDTO) => void;
   onEdit?: (post: HostPostDTO) => void;
@@ -113,6 +116,12 @@ export function PostCard({
             <Touch accessibilityRole="button" accessibilityLabel={t('feedDelete')} hitSlop={8} onPress={() => onDelete?.(post)} style={styles.iconBtn}>
               <Trash size={16} color={colors.danger} />
             </Touch>
+          </View>
+        ) : ownBusiness ? (
+          <View style={styles.ownTag} testID={`post-own-${post.id}`}>
+            <Txt font="bodyBold" size={11} color={colors.pine}>
+              {t('feedYourBusiness')}
+            </Txt>
           </View>
         ) : canReport ? (
           <Touch accessibilityRole="button" accessibilityLabel={t('reportPostTitle')} hitSlop={10} onPress={() => onReport?.(post)}>
@@ -185,6 +194,7 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ownTag: { borderRadius: 999, backgroundColor: colors.mist, paddingHorizontal: 10, paddingVertical: 4 },
   actions: { flexDirection: 'row', gap: 4 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6, marginTop: 10 },

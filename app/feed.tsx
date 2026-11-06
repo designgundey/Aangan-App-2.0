@@ -17,6 +17,7 @@ import { PostCard } from '@/components/feed/PostCard';
 import { useNavClearance } from '@/components/useNavClearance';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
+import { useAudience } from '@/lib/audience';
 import { colors, gutter, readingMax } from '@/theme';
 
 /**
@@ -32,6 +33,9 @@ export default function FeedScreen() {
   const navClear = useNavClearance();
   const { state } = useStore();
   const signedIn = state.signedIn && isApiEnabled();
+  // Posting and editing are business-side actions (website: pages/Feed.tsx). A host browsing as a
+  // traveller sees the feed as travellers do; their own posts are tagged instead.
+  const business = useAudience().side === 'business';
 
   const [posts, setPosts] = useState<HostPostDTO[]>([]);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
@@ -127,20 +131,20 @@ export default function FeedScreen() {
       <Txt size={13} lineHeight={19} color={colors.textMuted}>
         {t('feedSubtitle')}
       </Txt>
-      {canPost ? (
+      {business && canPost ? (
         <PrimaryButton
           label={t('feedCompose')}
           onPress={() => router.push('/feed-compose' as never)}
           style={{ marginTop: 14 }}
         />
-      ) : signedIn && (reason === 'not_verified' || reason === 'plan_not_live') ? (
+      ) : business && signedIn && (reason === 'not_verified' || reason === 'plan_not_live') ? (
         <Card style={styles.note}>
           <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
             {reason === 'not_verified' ? t('feedCannotPostUnverified') : t('feedCannotPostPlan')}
           </Txt>
         </Card>
       ) : null}
-      {myHidden.map((p) => (
+      {(business ? myHidden : []).map((p) => (
         <View key={p.id} style={{ marginTop: 12 }}>
           <PostCard post={p} isMine onEdit={edit} onDelete={confirmDelete} />
         </View>
@@ -166,7 +170,8 @@ export default function FeedScreen() {
           renderItem={({ item }) => (
             <PostCard
               post={item}
-              isMine={isMine(item)}
+              isMine={business && isMine(item)}
+              ownBusiness={!business && isMine(item)}
               canReport={signedIn && !isMine(item)}
               onEdit={edit}
               onDelete={confirmDelete}

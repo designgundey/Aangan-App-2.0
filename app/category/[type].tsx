@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
-import { Body, Photo, Screen, ScreenHeader, Txt } from '@/components';
+import { Body, Photo, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Txt } from '@/components';
+import { openLegal } from '@/lib/legal';
 import {
   ALL_LOCATIONS,
   CategoryFilters,
@@ -145,6 +146,9 @@ const OFFBEAT_PLACES: { name: string; line: string; tag: string; image: string }
     image: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&q=80',
   },
 ];
+
+/** Categories a business can list itself in (the rest are curated by our team). */
+const HOST_TYPES = new Set<string>(['homestay', 'driver', 'guide', 'cafe', 'shop']);
 
 export default function CategoryScreen() {
   const { t } = useI18n();
@@ -581,6 +585,15 @@ export default function CategoryScreen() {
                   ? t('categoryNoneInCategory', { category: title, query: fallbackTerm })
                   : t('categoryEmpty')}
               </Txt>
+              {/* An empty category (no guides live yet, say) is not a dead end (website: Category.tsx). */}
+              {!fallbackTerm ? (
+                <View style={{ marginTop: 16, gap: 10, alignSelf: 'stretch' }}>
+                  <PrimaryButton label={t('categoryEmptyAsk')} onPress={() => void openLegal('contact', t('legalOpenFailed'))} />
+                  {HOST_TYPES.has(type) ? (
+                    <SecondaryButton label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} />
+                  ) : null}
+                </View>
+              ) : null}
             </View>
 
             {elsewhere.length > 0 ? (
@@ -672,7 +685,11 @@ function DriverCard({ item }: { item: ListingDTO }) {
               {t('perDay')}
             </Txt>
           </Txt>
-        ) : null}
+        ) : (
+          <Txt font="bodyBold" size={12} color={colors.textMuted}>
+            {t('priceOnRequest')}
+          </Txt>
+        )}
         <View style={styles.driverGo}>
           <ArrowRight size={14} color={colors.cream} weight="bold" />
         </View>

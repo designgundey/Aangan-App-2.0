@@ -157,8 +157,13 @@ export function TravellerPanels() {
                       {text.how}
                     </Txt>
                     {!a.earned && a.goal > 1 ? (
-                      <View style={styles.bar}>
-                        <View style={[styles.barFill, { width: `${(a.progress / a.goal) * 100}%` }]} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                        <View style={[styles.bar, { flex: 1, marginTop: 0 }]}>
+                          <View style={[styles.barFill, { width: `${(a.progress / a.goal) * 100}%` }]} />
+                        </View>
+                        <Txt font="bodyBold" size={10.5} color={colors.textMuted}>
+                          {a.progress}/{a.goal}
+                        </Txt>
                       </View>
                     ) : null}
                   </View>

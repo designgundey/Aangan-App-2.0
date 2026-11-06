@@ -215,7 +215,7 @@ export default function StayDetail() {
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
           <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true} />
           {stayImages.length ? <StayGallerySection images={stayImages} /> : null}
-          <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} />
+          {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
           {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
             <LocationSection
