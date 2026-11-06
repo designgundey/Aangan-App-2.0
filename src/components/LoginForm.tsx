@@ -11,13 +11,13 @@ import { ApiError, isApiEnabled } from '@/api/client';
 import { appleSignIn, googleSignIn, myProvider, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { openLegal } from '@/lib/legal';
 import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
 import { PrimaryButton } from './ui';
 import { Slab, Txt } from './Txt';
+import { openLegal } from '@/lib/legal';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -83,7 +83,9 @@ export function LoginForm({
   };
 
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
-  const [country] = useState<OtpCountry>(OTP_COUNTRIES[0]);
+  // India, Nepal, Bangladesh or Bhutan, as on the website's sign-in.
+  const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
+  const [pickingCountry, setPickingCountry] = useState(false);
   const [phone, setPhone] = useState('');
   const [invite, setInvite] = useState('');
   const [isNew, setIsNew] = useState(false);
@@ -258,11 +260,18 @@ export function LoginForm({
           })}
         </View>
         <View style={styles.phoneRow}>
-          <View style={styles.dialCode}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Country code ${country.country} ${country.code}. Change`}
+            accessibilityState={{ expanded: pickingCountry }}
+            onPress={() => setPickingCountry((v) => !v)}
+            style={styles.dialCode}
+            testID="login-country"
+          >
             <Txt font="bodyBold" size={15} color={colors.ink}>
-              {country.iso} {country.code}
+              {country.iso} {country.code} ▾
             </Txt>
-          </View>
+          </Pressable>
           <View style={styles.inputBox}>
             <TextInput
               value={phone}
@@ -278,6 +287,31 @@ export function LoginForm({
             />
           </View>
         </View>
+
+        {pickingCountry ? (
+          <View style={styles.countryList} testID="login-country-list">
+            {OTP_COUNTRIES.map((c) => (
+              <Pressable
+                key={c.iso}
+                accessibilityRole="button"
+                accessibilityState={{ selected: c.iso === country.iso }}
+                onPress={() => {
+                  setCountry(c);
+                  setPhone((v) => formatPhone(v, c.digits, c.code));
+                  setPickingCountry(false);
+                }}
+                style={[styles.countryRow, c.iso === country.iso && styles.countryRowOn]}
+              >
+                <Txt size={14} color={colors.ink}>
+                  {c.flag} {c.country}
+                </Txt>
+                <Txt font="bodyBold" size={14} color={colors.textMuted}>
+                  {c.code}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
         <View style={[styles.inputBox, styles.inviteBox]}>
           <Slab size={9.5} color={colors.textMuted}>
@@ -493,6 +527,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mist,
   },
   phoneRow: { flexDirection: 'row', gap: 10 },
+
+  countryList: { marginTop: 8, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' },
+  countryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 },
+  countryRowOn: { backgroundColor: colors.mist },
   dialCode: {
     height: 52,
     paddingHorizontal: 14,
