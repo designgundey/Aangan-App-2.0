@@ -19,6 +19,8 @@ import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { guideTripMessage, waLink } from '@/lib/tripMessages';
 import { useStore, type Booking } from '@/state/store';
+import { ListingFilterChips } from '@/components/ListingFilterChips';
+import { useMyListings } from '@/data/useMyListings';
 import { colors, gutter, radius } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
@@ -36,10 +38,18 @@ export default function ProviderBookings() {
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [declining, setDeclining] = useState(false);
 
-  const top = pendingRequests[0];
-  const confirmed = state.providerLive
+  // One listing at a time, as the website dashboard's "All listings" chips.
+  const { listings } = useMyListings();
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const inScope = (b: Booking) => !activeId || b.subjectId === activeId;
+  const chips = (
+    <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="bookings-listing-filter" />
+  );
+
+  const top = pendingRequests.filter(inScope)[0];
+  const confirmed = (state.providerLive
     ? state.providerRequests.filter((b) => b.status === 'confirmed')
-    : state.bookings.filter((b) => b.status === 'confirmed');
+    : state.bookings.filter((b) => b.status === 'confirmed')).filter(inScope);
 
   if (!top) {
     return (
@@ -53,6 +63,7 @@ export default function ProviderBookings() {
           </Txt>
         </View>
         <Body bottomPad={24} contentContainerStyle={{ gap: 11, paddingTop: 14 }}>
+          {chips}
           <Card style={styles.emptyCard}>
             <Txt size={13} color={colors.textMuted} center>
               {t('noRequests')}
@@ -118,6 +129,7 @@ export default function ProviderBookings() {
       {/* Sheet */}
       <View style={styles.sheet}>
         <Body bottomPad={16} padded={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+          <View style={{ marginBottom: 12 }}>{chips}</View>
           <View style={styles.guestRow}>
             <Monogram
               letter={(guestName.trim()[0] ?? 'G').toUpperCase()}

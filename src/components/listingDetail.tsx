@@ -52,6 +52,7 @@ import { PrimaryButton, Touch } from './ui';
 import { useNavClearance } from './useNavClearance';
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { AudioGuide } from './AudioGuide';
 
 /**
  * The website's listing detail page (frontend/src/components/listing-detail), rebuilt for the
@@ -264,6 +265,8 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
           {about}
         </Txt>
       ) : null}
+      {/* The listing read aloud, as on the website (AboutSection's audioComponent). */}
+      <AudioGuide title={title} about={about} />
       {tags.length ? (
         <View style={styles.tagRow}>
           {tags.map((tag) => (

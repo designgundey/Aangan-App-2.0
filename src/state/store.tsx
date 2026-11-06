@@ -1271,7 +1271,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // From the provider's side the counterparty is the guest, so that is who these name.
         providerName: guest,
         providerFirstName: guest.split(' ')[0],
-        amount: bookingAmount(dto.listing_type, price, dto.guests, nights),
+        // The server's figure when it sends one (the same rule as its revenue total).
+        amount: typeof dto.amount === 'number' ? dto.amount : bookingAmount(dto.listing_type, price, dto.guests, nights),
         status: mapStatus(dto.status),
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,

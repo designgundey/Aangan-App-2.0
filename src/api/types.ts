@@ -212,6 +212,8 @@ export type ProviderDTO = {
 export type ProviderBookingDTO = BookingDTO & {
   customer: { name: string; phone: string } | null;
   listing: Partial<ListingDTO> | null;
+  /** What the booking is worth to the host, from the server (older servers omit it). */
+  amount?: number;
 };
 
 /** GET /api/bookings/provider */

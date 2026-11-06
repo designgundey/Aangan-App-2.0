@@ -9,6 +9,9 @@ import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostF
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
+import { ListingFilterChips } from '@/components/ListingFilterChips';
+import { useMyListings } from '@/data/useMyListings';
+import { isFinished, isOngoing, isUpcoming, sumGuests } from '@/lib/tripMessages';
 import { hostPointsRows } from '@/lib/pointsRules';
 
 type DashboardKind = 'guide' | 'driver' | 'business';
@@ -42,6 +45,11 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const [me, setMe] = useState<ProviderDTO | null>(null);
   const palette = PALETTES[kind];
   const provider = state.provider!;
+  // One listing at a time, as the website's "All listings" chips: the figures and requests
+  // below follow it. Null is every listing.
+  const { listings } = useMyListings();
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = listings.find((l) => l.id === activeId) ?? null;
 
   useEffect(() => {
     if (!state.signedIn) return;
@@ -67,8 +75,21 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   // finished, ongoing (in progress today) and upcoming trips by India dates; older servers fall
   // back to the local inbox.
   const stats = useMemo(() => {
-    const value = `₹${revenue.toLocaleString('en-IN')}`;
-    const s = remoteStats;
+    // For one listing the server totals do not apply: count that listing's own bookings with the
+    // same rules (lib/tripMessages.ts = server lib/hostStats.ts). Km and places stay whole-business.
+    const mine = active ? bookings.filter((b) => b.subjectId === active.id).map((b) => ({
+      status: b.status, check_in: b.checkIn ?? null, check_out: b.checkOut ?? null, guests: b.guests ?? 1, amount: b.amount ?? 0,
+    })) : null;
+    const scoped = mine ? {
+      completed: mine.filter((b) => isFinished(b)).length,
+      ongoing: mine.filter((b) => isOngoing(b)).length,
+      guests_served: sumGuests(mine.filter((b) => isFinished(b))),
+      upcoming_guests: sumGuests(mine.filter((b) => isUpcoming(b))),
+      ongoing_guests: sumGuests(mine.filter((b) => isOngoing(b))),
+      value: mine.filter((b) => b.status === 'confirmed').reduce((a, b) => a + b.amount, 0),
+    } : null;
+    const value = `₹${(scoped ? scoped.value : revenue).toLocaleString('en-IN')}`;
+    const s = scoped ?? remoteStats;
     const done = String(s?.completed ?? confirmed.length);
     const guests = String(s?.guests_served ?? coveredGuests);
     const ongoing = String(s?.ongoing ?? 0);
@@ -84,8 +105,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Completed rides', done, CheckCircle],
       ['Ongoing', ongoing, CalendarBlank],
       ['Passengers covered', guests, UsersThree],
-      ['Km covered', `${(s?.km_covered ?? 0).toLocaleString('en-IN')} km`, Car],
-      ['Locations covered', String(s?.locations_covered?.length ?? 0), MapPin],
+      ['Km covered', scoped ? '–' : `${(remoteStats?.km_covered ?? 0).toLocaleString('en-IN')} km`, Car],
+      ['Locations covered', scoped ? '–' : String(remoteStats?.locations_covered?.length ?? 0), MapPin],
       ['Booking value', value, CurrencyInr],
     ] as Tile[];
     return [
@@ -94,8 +115,9 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Guests served', guests, UsersThree],
       ['Booking value', value, CurrencyInr],
     ] as Tile[];
-  }, [confirmed.length, coveredGuests, kind, revenue, upcoming.length, remoteStats]);
+  }, [active, bookings, confirmed.length, coveredGuests, kind, revenue, upcoming.length, remoteStats]);
   const places = remoteStats?.locations_covered ?? [];
+  const shownRequests = active ? pendingRequests.filter((b) => b.subjectId === active.id) : pendingRequests;
   const role = provider.role;
 
   return (
@@ -116,7 +138,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
 
         <View style={[styles.summary, { backgroundColor: palette.tint }]}>
           <View style={{ flex: 1 }}>
-            <Txt font="displayBold" size={16} color={colors.ink}>{kind === 'guide' ? 'Your guiding at a glance' : kind === 'driver' ? 'Your driving at a glance' : 'Your business at a glance'}</Txt>
+            <Txt font="displayBold" size={16} color={colors.ink}>{active ? active.title : kind === 'guide' ? 'Your guiding at a glance' : kind === 'driver' ? 'Your driving at a glance' : 'Your business at a glance'}</Txt>
             <Txt size={12} color={colors.textBody} style={{ marginTop: 3 }}>Live figures from your bookings.</Txt>
           </View>
           <View style={[styles.points, { backgroundColor: palette.accent }]} testID="dashboard-points">
@@ -130,6 +152,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
 
         <PointsRules rows={hostPointsRows(remoteStats?.points_rules, remoteStats?.points_breakdown)} color={colors.ink} testID="host-points-rules" />
 
+        <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="host-listing-filter" />
+
         <View style={styles.grid} testID="host-figures">
           {stats.map(([label, value, Icon]) => (
             <Card key={label} style={styles.metric}>
@@ -139,17 +163,17 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             </Card>
           ))}
         </View>
-        {kind === 'driver' && places.length ? (
+        {kind === 'driver' && !active && places.length ? (
           <Txt size={11.5} color={colors.textMuted} testID="host-places">Places: {places.join(', ')}</Txt>
         ) : null}
         {kind === 'driver' && remoteStats?.unknown_route_trips ? (
           <Txt size={11} color={colors.textFaint}>{remoteStats.unknown_route_trips} trip{remoteStats.unknown_route_trips === 1 ? '' : 's'} had no route, so their km are not counted.</Txt>
         ) : null}
 
-        {(kind === 'guide' || kind === 'driver') && pendingRequests.length ? (
+        {(kind === 'guide' || kind === 'driver') && shownRequests.length ? (
           <>
             <Txt font="bodyBold" size={14} style={styles.section}>Requests needing your response</Txt>
-            {pendingRequests.map((booking) => <RequestCard key={booking.id} booking={booking} />)}
+            {shownRequests.map((booking) => <RequestCard key={booking.id} booking={booking} />)}
           </>
         ) : null}
 
