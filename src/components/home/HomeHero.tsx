@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
+import { colors, touch } from '@/theme';
 
 import { Txt } from '../Txt';
 import { Wordmark } from '../Wordmark';
@@ -170,17 +170,17 @@ const styles = StyleSheet.create({
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The website's header control: a 32px Log in pill.
   loginBtn: {
-    height: 32,
+    height: touch,
     paddingHorizontal: 14,
-    borderRadius: 16,
+    borderRadius: touch / 2,
     backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     overflow: 'hidden',
     backgroundColor: colors.button,
     borderWidth: 2,

@@ -38,7 +38,7 @@ import { photoKindsFrom } from '@/lib/photoGroups';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /**
  * 02 · HOMESTAY DETAIL — the website's listing page for a homestay (frontend/src/pages/
@@ -286,7 +286,7 @@ export default function StayDetail() {
                 <Txt font="bodyBold" size={14} color={colors.pine}>
                   {t('detailFree')}
                 </Txt>
-                <Touch accessibilityRole="link" onPress={() => router.push('/legal' as never)} style={{ marginTop: 8 }}>
+                <Touch accessibilityRole="link" onPress={() => router.push('/legal' as never)} style={{ marginTop: 2, alignSelf: 'flex-start', minHeight: touch, justifyContent: 'center' }}>
                   <Txt font="bodySemi" size={12} color={colors.pine} style={{ textDecorationLine: 'underline' }}>
                     {t('detailFeesLink')}
                   </Txt>

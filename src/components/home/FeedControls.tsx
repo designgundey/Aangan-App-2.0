@@ -12,9 +12,9 @@ import {
   type Icon,
 } from 'phosphor-react-native';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -90,10 +90,13 @@ export function FeedTabs({
  * Page numbers to render, with `null` standing in for a gap. Everything fits
  * while there are few pages; past that it stays a fixed width by windowing
  * around the current page, so the control never wraps on a phone.
+ * `compact` (phones, as on the website): page buttons are 44 wide, so only five
+ * fit - past three pages it shows the first, current and last page only.
  */
-export function pageWindow(current: number, count: number): (number | null)[] {
-  if (count <= 7) return Array.from({ length: count }, (_, i) => i);
-  const around = [current - 1, current, current + 1].filter((p) => p > 0 && p < count - 1);
+export function pageWindow(current: number, count: number, compact = false): (number | null)[] {
+  if (count <= (compact ? 3 : 7)) return Array.from({ length: count }, (_, i) => i);
+  const near = compact ? [current] : [current - 1, current, current + 1];
+  const around = near.filter((p) => p > 0 && p < count - 1);
   const pages = Array.from(new Set([0, ...around, count - 1])).sort((a, b) => a - b);
   return pages.flatMap((p, i) => (i > 0 && p - pages[i - 1] > 1 ? [null, p] : [p]));
 }
@@ -107,15 +110,17 @@ export function FeedPagination({
   pageCount: number;
   onGo: (next: number) => void;
 }) {
+  const { width } = useWindowDimensions();
+  const compact = width < 640;
   if (pageCount <= 1) return null;
 
   return (
-    <View style={styles.pager}>
+    <View style={[styles.pager, compact && styles.pagerCompact]}>
       <Arrow dir="prev" disabled={page === 0} onPress={() => onGo(page - 1)} />
 
-      {pageWindow(page, pageCount).map((p, i) =>
+      {pageWindow(page, pageCount, compact).map((p, i) =>
         p === null ? (
-          <Txt key={`gap-${i}`} color={colors.inkSoft} style={styles.gap}>
+          <Txt key={`gap-${i}`} color={colors.inkSoft} style={[styles.gap, compact && styles.gapCompact]}>
             …
           </Txt>
         ) : (
@@ -170,7 +175,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingLeft: 14,
     paddingRight: 8,
-    height: 42,
+    height: touch,
     borderRadius: radius.pill,
   },
   // Selected is a solid pine pill with a lifted shadow; the rest are white chips with a soft one.
@@ -208,9 +213,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  pagerCompact: { gap: 4 },
   page: {
-    width: 40,
-    height: 40,
+    width: touch,
+    height: touch,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -219,5 +225,6 @@ const styles = StyleSheet.create({
   pageOn: { backgroundColor: colors.pine, borderColor: colors.pine },
   pageOff: { backgroundColor: colors.surface, borderColor: colors.line },
   gap: { width: 24, textAlign: 'center' },
+  gapCompact: { width: 16 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
 });

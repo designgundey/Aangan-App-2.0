@@ -38,7 +38,7 @@ import { renewalState } from '@/lib/hostPlan';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius, touch } from '@/theme';
 
 /**
  * 14 · PROFILE.
@@ -754,6 +754,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    minHeight: touch,
   },
   avatarWrap: { width: 60, height: 60 },
   avatarBusy: {
@@ -799,6 +800,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
+    minHeight: touch,
   },
 
   darkCard: {

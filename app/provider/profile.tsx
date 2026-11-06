@@ -16,7 +16,7 @@ import type { StringKey } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { pickImage, pickVideo, PickCancelled } from '@/media/pick';
 import { useStore } from '@/state/store';
-import { colors, formMax, radius } from '@/theme';
+import { colors, formMax, radius, touch } from '@/theme';
 import { CAFE_AMENITIES, HOMESTAY_AMENITIES } from '@/provider/amenityPresets';
 import { PHOTO_KINDS, photoKindsFrom, type PhotoKind } from '@/lib/photoGroups';
 
@@ -561,6 +561,8 @@ export default function BusinessProfile() {
                     accessibilityLabel="Remove photo"
                     onPress={() => setImages((prev) => prev.filter((_, j) => j !== i))}
                     style={styles.removePhoto}
+                    // The badge stays small so it doesn't hide the photo; the tap area is 44.
+                    hitSlop={10}
                   >
                     <Trash size={14} color="#FFFFFF" />
                   </Touch>
@@ -974,9 +976,9 @@ const styles = StyleSheet.create({
   kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
   addAmenity: { alignSelf: 'flex-end', height: 44, paddingHorizontal: 16, borderRadius: radius.input, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, maxWidth: '100%' },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, maxWidth: '100%', minHeight: touch, justifyContent: 'center' },
   chipOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
-  smallBtn: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  smallBtn: { paddingHorizontal: 16, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   avatarEmpty: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
   coverEmpty: { width: 128, height: 72, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.surface },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

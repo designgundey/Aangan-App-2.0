@@ -36,12 +36,20 @@ export const radius = {
 /**
  * Button sizes, the same on the website (index.css, "Button sizes").
  * main  - page actions: Reserve, Sign in, Pay, Call. 50 tall, 15 bold label.
- * small - buttons inside cards and lists: View details, Confirm. 40 tall, 13 bold label.
+ * small - buttons inside cards and lists: View details, Confirm. 44 tall, 13 bold label
+ *         (the website's phone size, `--btn-small`).
  */
 export const button = {
   main: { height: 50, font: 15, padX: 20 },
-  small: { height: 40, font: 13, padX: 14 },
+  small: { height: 44, font: 13, padX: 14 },
 } as const;
+
+/**
+ * The smallest thing a thumb should have to hit: chips, pills, icon buttons, close and back
+ * buttons are at least this tall (and round icon buttons this wide). Apple's minimum touch
+ * target; the website uses the same 44px on phones.
+ */
+export const touch = 44;
 
 /** Horizontal gutter used by nearly every screen in the design (22px). */
 export const gutter = 22;

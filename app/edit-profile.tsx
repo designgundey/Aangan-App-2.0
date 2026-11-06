@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { hasRealName } from '@/lib/profile';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { useStore } from '@/state/store';
-import { colors, formMax } from '@/theme';
+import { colors, formMax, touch as touchSize } from '@/theme';
 
 /**
  * 14B · EDIT PROFILE — and, with ?setup=1, the first-time Profile Setup after signing up (board:
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   bad: { borderColor: colors.danger },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, minHeight: touchSize },
   check: {
     width: 20,
     height: 20,

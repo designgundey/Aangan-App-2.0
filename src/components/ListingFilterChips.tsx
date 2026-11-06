@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
-import { colors } from '@/theme';
+import { colors, touch } from '@/theme';
 import { Touch } from './ui';
 import { Txt } from './Txt';
 
@@ -62,6 +62,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    minHeight: touch,
+    justifyContent: 'center',
   },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
 });

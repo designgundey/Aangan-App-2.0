@@ -20,7 +20,7 @@ import { useI18n, type StringKey } from '@/i18n';
 import { findMeRoughly } from '@/location/live';
 import { distanceTo, kmLabel } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { colors, gutter, radius, useLayout, touch } from '@/theme';
 import { isApiEnabled } from '@/api/client';
 import { searchListings, type SearchInterpretation } from '@/api/endpoints';
 import { describeSearch } from '@/lib/searchText';
@@ -680,6 +680,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: radius.pill,
     borderWidth: 1,
+    minHeight: touch,
   },
   serviceOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
   serviceOff: { backgroundColor: colors.surface, borderColor: colors.line },

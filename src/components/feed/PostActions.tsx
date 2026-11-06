@@ -34,7 +34,7 @@ import { WEB_BASE } from '@/lib/legal';
 import { applyReaction, REACTIONS, topReactions, type ReactionKind } from '@/lib/reactions';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /** The link that opens one post on the website's feed. */
 export const postLink = (id: string) => `${WEB_BASE}/feed?post=${encodeURIComponent(id)}`;
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  pick: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  pick: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
   pickOn: { backgroundColor: colors.mist },
   bar: {
     flexDirection: 'row',
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  barBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 38, paddingHorizontal: 8, borderRadius: 19 },
+  barBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, height: touch, paddingHorizontal: 8, borderRadius: touch / 2 },
   viewer: { flex: 1, backgroundColor: colors.surface },
   viewerHead: {
     flexDirection: 'row',
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  close: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  close: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
   comment: { flexDirection: 'row', gap: 10, marginTop: 12 },
   deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4, alignSelf: 'flex-start' },
   inputRow: {

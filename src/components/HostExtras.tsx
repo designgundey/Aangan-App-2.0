@@ -6,7 +6,7 @@ import { isApiEnabled } from '@/api/client';
 import { answerDelivery, hostDeliveries, type DeliveryRequestDTO, type ProviderStatsDTO } from '@/api/endpoints';
 import { WEB_BASE } from '@/lib/legal';
 import { waLink, waShare } from '@/lib/tripMessages';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -178,7 +178,7 @@ function SmallButton({ label, onPress, disabled, primary }: { label: string; onP
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, marginTop: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, marginTop: 10, minHeight: touch },
   wa: { backgroundColor: '#25D366', borderColor: '#25D366' },
   review: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10 },
 });

@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
+import { colors, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Monogram, Touch } from './ui';
@@ -58,9 +58,9 @@ export function HomeHeaderActions() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -8,7 +8,7 @@ import { cancelDelivery, myDeliveries, myInviteCode, requestDelivery, type Deliv
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { tripStoryMessage, waShare } from '@/lib/tripMessages';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { Sheet } from './Sheet';
 import { Slab, Txt } from './Txt';
@@ -219,10 +219,10 @@ export function MyDeliveries() {
 
 const styles = StyleSheet.create({
   linksRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start', minHeight: touch },
   tick: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
-  step: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  step: { width: touch, height: touch, borderRadius: touch / 2, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   input: { fontFamily: 'DMSans_500Medium', fontSize: 14, color: colors.text, marginTop: 6, minHeight: 44, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.tile, paddingHorizontal: 13, paddingVertical: 10 },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 15, marginTop: 14 },
   entry: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10 },

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { useI18n, type StringKey } from '@/i18n';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 import { Sheet } from '../Sheet';
 import { Txt } from '../Txt';
@@ -383,13 +383,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mist,
     borderWidth: 1,
     borderColor: colors.line,
+    minHeight: touch,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.flag },
 
   kicker: { letterSpacing: 1.2 },
   chipRow: { alignItems: 'center', gap: 6, paddingHorizontal: gutter, paddingTop: 12 },
   chipLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 2 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.button, borderColor: colors.button },
   chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
 
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
   },
 
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  option: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1 },
+  option: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
   optionOn: { backgroundColor: colors.pine, borderColor: colors.pine },
   optionOff: { backgroundColor: colors.surface, borderColor: colors.line },
 

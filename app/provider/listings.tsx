@@ -19,7 +19,7 @@ import { useMyListings } from '@/data/useMyListings';
 import { ListingJourney } from '@/components/ListingJourney';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /**
  * P8 · MY LISTINGS — the provider's own inventory, editable from the phone. Same order and wording
@@ -217,8 +217,8 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.chip },
   statusActive: { backgroundColor: 'rgba(0,124,133,0.1)' },
   statusPending: { backgroundColor: 'rgba(240,185,11,0.2)' },
-  addPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.chip, backgroundColor: colors.button },
-  outlinePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  addPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.chip, backgroundColor: colors.button, minHeight: touch },
+  outlinePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minHeight: touch },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   figure: { flexGrow: 1, flexBasis: '45%', padding: 14, borderRadius: 16 },
   figureWide: { flexBasis: '100%' },
@@ -232,5 +232,5 @@ const styles = StyleSheet.create({
   cardBody: { padding: 16, paddingBottom: 8 },
   place: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   cardActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(230,232,227,0.5)', marginHorizontal: 16, paddingVertical: 12 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, minHeight: touch },
 });

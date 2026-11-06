@@ -9,7 +9,7 @@ import { Body, HostMiniSite, ListingHostLinks, Screen, ScreenHeader, Stars, Touc
 import { WEB_BASE } from '@/lib/legal';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { waLink, waShare } from '@/lib/tripMessages';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /**
  * A host's public page: aanganerp.in/<type>/<business-name>, the same as the website's
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { backgroundColor: colors.orangeSoft, borderRadius: radius.cardXs, padding: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, minHeight: touch },
   wa: { backgroundColor: '#25D366', borderColor: '#25D366' },
   listing: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 10 },
   thumb: { width: 64, height: 64, borderRadius: 12 },

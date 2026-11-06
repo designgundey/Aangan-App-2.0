@@ -10,7 +10,7 @@ import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { prettyPhone } from '@/lib/prettyPhone';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { ProgressBar, Touch } from './ui';
@@ -189,5 +189,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: buttonSize.small.padX,
     justifyContent: 'center',
   },
-  supportCta: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 6, paddingVertical: 4 },
+  supportCta: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 6, paddingVertical: 4, minHeight: touch, justifyContent: 'center' },
 });

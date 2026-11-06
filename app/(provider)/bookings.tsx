@@ -21,7 +21,7 @@ import { guideTripMessage, waLink } from '@/lib/tripMessages';
 import { useStore, type Booking } from '@/state/store';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
 import { useMyListings } from '@/data/useMyListings';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
 export default function ProviderBookings() {
@@ -356,6 +356,6 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: 'row', gap: 10 },
   emptyCard: { paddingHorizontal: 16, paddingVertical: 24 },
   confirmedCard: { paddingHorizontal: 16, paddingVertical: 14 },
-  waBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#25D366' },
+  waBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#25D366', minHeight: touch },
   confirmedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

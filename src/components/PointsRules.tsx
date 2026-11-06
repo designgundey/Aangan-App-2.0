@@ -6,6 +6,7 @@ import type { PointsRow } from '@/lib/pointsRules';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
+import { touch } from '@/theme';
 
 /** A "How points work" toggle with the list under it (rows from lib/pointsRules.ts). */
 export function PointsRules({ rows, color, testID }: { rows: PointsRow[]; color: string; testID?: string }) {
@@ -34,6 +35,6 @@ export function PointsRules({ rows, color, testID }: { rows: PointsRow[]; color:
 }
 
 const styles = StyleSheet.create({
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2, minHeight: touch },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 5, marginTop: 5 },
 });

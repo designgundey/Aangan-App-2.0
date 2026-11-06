@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 import { api, isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { travellerPointsRows } from '@/lib/pointsRules';
 
@@ -245,9 +245,9 @@ const styles = StyleSheet.create({
   send: {
     marginTop: 10,
     alignSelf: 'flex-start',
-    height: 40,
+    height: touch,
     paddingHorizontal: 18,
-    borderRadius: 20,
+    borderRadius: touch / 2,
     backgroundColor: colors.button,
     alignItems: 'center',
     justifyContent: 'center',

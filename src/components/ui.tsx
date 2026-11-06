@@ -13,7 +13,7 @@ import {
 
 import { ArrowRight } from 'phosphor-react-native';
 
-import { button as buttonSize, colors, radius, shadow } from '@/theme';
+import { button as buttonSize, colors, radius, shadow, touch } from '@/theme';
 
 import { Txt, type FontToken } from './Txt';
 
@@ -414,6 +414,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: touch,
+    justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center' },
 });

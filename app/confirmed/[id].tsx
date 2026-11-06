@@ -20,7 +20,7 @@ import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useBooking, useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius, readingMax } from '@/theme';
+import { colors, radius, readingMax, touch } from '@/theme';
 
 /** 11 · TOURIST GETS CONFIRMATION */
 export default function Confirmed() {
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     maxWidth: readingMax,
     alignSelf: 'center',
   },
-  cancelLink: { marginTop: 16, paddingVertical: 10 },
+  cancelLink: { marginTop: 16, paddingVertical: 10, minHeight: touch, justifyContent: 'center' },
   cancelledNote: {
     marginTop: 18,
     backgroundColor: colors.orangeSoft,

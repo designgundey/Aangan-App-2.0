@@ -7,7 +7,7 @@ import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } fro
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
 import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
 import { useMyListings } from '@/data/useMyListings';
@@ -248,13 +248,13 @@ const styles = StyleSheet.create({
   body: { gap: 12, paddingTop: 14 },
   title: { letterSpacing: -0.6, marginTop: 1 },
   headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -2 },
-  switchPill: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: radius.chip, borderWidth: 1, borderColor: 'rgba(0,124,133,0.3)' },
+  switchPill: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: radius.chip, borderWidth: 1, borderColor: 'rgba(0,124,133,0.3)', minHeight: touch, justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.chip },
   statusActive: { backgroundColor: 'rgba(0,124,133,0.1)' },
   statusPending: { backgroundColor: 'rgba(240,185,11,0.2)' },
   kyc: { padding: 16, borderRadius: radius.cardXs, backgroundColor: colors.mist },
   kycBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 6 },
-  kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: colors.button },
+  kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: colors.button, minHeight: touch },
   summary: { borderRadius: radius.cardXs, padding: 15, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },
   points: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },

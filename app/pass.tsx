@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, formMax, radius } from '@/theme';
+import { colors, formMax, radius, touch } from '@/theme';
 
 /**
  * 08 · TOURIST PASS — the website's /support "invitation": what the pass costs and what it does,
@@ -126,7 +126,7 @@ export default function PassScreen() {
           ) : null}
 
           {owned ? null : (
-            <Touch accessibilityRole="button" onPress={leave} style={{ marginTop: 22, alignSelf: 'center' }} testID="support-skip">
+            <Touch accessibilityRole="button" onPress={leave} style={{ marginTop: 12, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }} testID="support-skip">
               <Txt size={12.5} color={colors.inkSoft} style={styles.underline}>
                 {t('passSkip')}
               </Txt>
@@ -136,7 +136,7 @@ export default function PassScreen() {
           <Touch
             accessibilityRole="link"
             onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
-            style={{ marginTop: 20, alignSelf: 'center' }}
+            style={{ marginTop: 10, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }}
           >
             <Txt size={12} color={colors.inkSoft} style={styles.underline}>
               {t('passPrivacy')}

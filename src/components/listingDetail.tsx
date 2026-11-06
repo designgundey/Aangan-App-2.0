@@ -44,7 +44,7 @@ import { isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import type { Host, Offer } from '@/lib/listingMeta';
-import { colors, radius, shadow } from '@/theme';
+import { colors, radius, shadow, touch } from '@/theme';
 import { LocationCard } from './LocationCard';
 import { Photo } from './Photo';
 import { Txt } from './Txt';
@@ -847,7 +847,7 @@ export function ReviewsSection({
         })}
       </View>
       {isApiEnabled() ? (
-        <Touch accessibilityRole="button" onPress={onReportListing} style={{ marginTop: 24, alignSelf: 'flex-start' }}>
+        <Touch accessibilityRole="button" onPress={onReportListing} style={{ marginTop: 14, alignSelf: 'flex-start', minHeight: touch, justifyContent: 'center' }}>
           <Txt font="bodyBold" size={12} color={colors.inkSoft} style={{ textDecorationLine: 'underline' }}>
             {t('reportListingLink')}
           </Txt>
@@ -1279,11 +1279,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
+    minHeight: touch,
   },
   socialBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,

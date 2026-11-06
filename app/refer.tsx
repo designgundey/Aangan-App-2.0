@@ -12,7 +12,7 @@ import { REFERRAL_TIERS, tierFor, type ReferralTier } from '@/data/referralTiers
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /** WhatsApp's own green, for the one button that opens WhatsApp. */
 const WHATSAPP = '#1F8F6A';
@@ -420,6 +420,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: touch,
   },
   signInBtn: {
     alignSelf: 'flex-start',
@@ -427,6 +428,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: touch,
+    justifyContent: 'center',
   },
 
   shareRow: { flexDirection: 'row', gap: 10, marginTop: 14 },

@@ -25,7 +25,7 @@ import { sightCount, type TripPlan } from '@/lib/tripPlanner';
 import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useStore, type Booking } from '@/state/store';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { colors, gutter, radius, useLayout, touch } from '@/theme';
 
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
@@ -393,7 +393,7 @@ function TripStat({
 
 const styles = StyleSheet.create({
   afterTrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -4 },
-  ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.button },
+  ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.button, minHeight: touch },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   header: { paddingHorizontal: gutter, paddingTop: 6 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -420,5 +420,5 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
   },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cancelLink: { marginTop: 10, paddingVertical: 4 },
+  cancelLink: { marginTop: 10, paddingVertical: 4, minHeight: touch, justifyContent: 'center' },
 });

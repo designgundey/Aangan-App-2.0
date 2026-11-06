@@ -31,7 +31,7 @@ import type { ListingDTO } from '@/api/types';
 import { addDays, formatRange, startOfDay, toISODate } from '@/data/search';
 
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { DateRangePicker } from '../DateRangePicker';
 import { Txt } from '../Txt';
@@ -637,12 +637,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: radius.pill,
+    minHeight: touch,
   },
   tabOn: { backgroundColor: colors.ctaTo },
   close: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -660,6 +661,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
     backgroundColor: 'rgba(0,0,0,0.3)',
+    minHeight: touch,
   },
   input: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 14, padding: 0 },
 
@@ -679,9 +681,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
     backgroundColor: 'rgba(255,255,255,0.1)',
+    minHeight: touch,
+    justifyContent: 'center',
   },
   matchHead: { marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-  match: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  match: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, minHeight: touch },
 
   stepper: {
     marginTop: 4,
@@ -696,9 +700,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
   },
   step: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.12)',

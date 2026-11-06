@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 import { Touch } from './ui';
 import { Txt } from './Txt';
 
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
   headIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
-  play: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+  play: { width: touch, height: touch, borderRadius: touch / 2, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden', marginTop: 5 },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.button },
-  mute: { padding: 6 },
+  mute: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

@@ -25,7 +25,7 @@ import { isApiEnabled } from '@/api/client';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
 import { FROM_CATEGORIES } from '@/state/categorySheet';
-import { bottomNavH, colors, radius } from '@/theme';
+import { bottomNavH, colors, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -342,9 +342,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     backgroundColor: colors.mist,
     borderWidth: 1,
     borderColor: colors.border,
