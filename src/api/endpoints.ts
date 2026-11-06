@@ -202,11 +202,12 @@ export async function listingAvailability(
   from: string,
   to: string,
   signal?: AbortSignal
-): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold' }[]> {
+): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold'; mine?: boolean }[]> {
   const qs = new URLSearchParams({ from, to });
+  // Signed in, the server marks the traveller's own held nights `mine`.
   const res = await api.get<{
-    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold' }[];
-  }>(`/api/listings/${id}/availability?${qs}`, { signal });
+    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold'; mine?: boolean }[];
+  }>(`/api/listings/${id}/availability?${qs}`, { signal, auth: true });
   return res.ranges ?? [];
 }
 

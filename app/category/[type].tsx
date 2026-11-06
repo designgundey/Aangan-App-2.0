@@ -556,7 +556,14 @@ export default function CategoryScreen() {
         ) : null}
 
         <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
-          {loading ? t('categoryLoading') : t('categoryResults', { count: results.length })}
+          {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
+          {loading
+            ? t('categoryLoading')
+            : type === 'spot' && !filters.search.trim()
+              ? results.length === 1
+                ? t('categorySpotListed')
+                : t('categorySpotsListed', { count: results.length })
+              : t('categoryResults', { count: results.length })}
         </Txt>
         {smart?.search && smart.q === filters.search.trim() ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">

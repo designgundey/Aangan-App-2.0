@@ -62,6 +62,8 @@ export default function BookScreen() {
   const bookingFee = usePrice('booking_commission');
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
+  // These nights are held by this traveller's own earlier request: the way on is My Trips.
+  const [ownRequest, setOwnRequest] = useState(false);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
   // A driver booking says which route (host dashboard km and places), as on the website.
   const [routeName, setRouteName] = useState<string>('');
@@ -83,6 +85,16 @@ export default function BookScreen() {
     listingAvailability(stayId, query.checkIn, query.checkOut, controller.signal)
       .then((ranges) => {
         if (ranges.length === 0) return;
+        // The calendar does not say whose nights they are. If this traveller already asked for
+        // them, say so (the server answers already_requested too) rather than "someone else".
+        const mine = ranges.some((r) => r.mine) || state.bookings.some((b) =>
+          b.subjectId === stayId && b.status !== 'cancelled' && !!b.checkIn && !!b.checkOut &&
+          b.checkIn < query.checkOut && b.checkOut > query.checkIn);
+        if (mine) {
+          setSubmitError(t('bookAlreadyRequested'));
+          setOwnRequest(true);
+          return;
+        }
         setSubmitError(t('bookDatesGoneBody'));
         setDatesGone(true);
       })
@@ -231,6 +243,7 @@ export default function BookScreen() {
         } else if (err instanceof ApiError && err.code === 'already_requested') {
           // These nights are held by this traveller's own earlier request: point them to it.
           setSubmitError(t('bookAlreadyRequested'));
+          setOwnRequest(true);
         } else if (err instanceof ApiError && err.isConflict) {
           // Someone else took these nights while this screen was open. Sending them back to the
           // stay is the only useful move: the dates on this screen can no longer be booked.
@@ -552,11 +565,11 @@ export default function BookScreen() {
     <View>
       <PrimaryButton
         label={
-          datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
+          ownRequest ? t('bookSeeTrips') : datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
         }
         // Once the nights are gone, the only useful action is picking new ones — so the button
         // stops being "book" and becomes the way back to the stay.
-        onPress={datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
+        onPress={ownRequest ? () => router.replace('/trips' as never) : datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
         disabled={submitting || (!datesGone && tooManyGuests)}
         haptic="success"
       />

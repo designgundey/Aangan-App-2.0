@@ -477,6 +477,8 @@ const en = {
   // ── category listing ────────────────────────────────────────────────────
   categoryLoading: 'Loading…',
   categoryResults: '{count} results',
+  categorySpotsListed: '{count} spots listed below',
+  categorySpotListed: '1 spot listed below',
   categoryEmpty: 'No listings here yet. We are adding new places and people every week.',
   categoryEmptyAsk: 'Ask us to find one',
   categoryEmptyList: 'List your business here',
@@ -1300,6 +1302,7 @@ const en = {
   booking: 'Booking…',
   bookDatesGoneBody: 'Those nights were just booked by someone else. Pick new dates to carry on.',
   datesTakenShort: 'These nights are already booked',
+  bookSeeTrips: 'See it in My Trips →',
   bookAlreadyRequested: 'You already asked for these dates. Find the request in My Trips.',
   bookTooManyGuests: 'This place takes up to {max} guests. Go back and change the number of guests.',
   bookDatesGoneCta: 'Choose new dates →',
