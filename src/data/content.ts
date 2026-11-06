@@ -70,6 +70,8 @@ export type Stay = {
   locationVerified?: boolean;
   /** The backend's own `type` discriminator, kept for the booking payload. */
   listingType?: string;
+  /** Most guests one booking can be for; the server refuses more. */
+  maxGuests?: number;
   /** ── what the detail screen shows, as the website does (backend stays only) ── */
   /** Every tag, not just the five the cards show. */
   tags?: string[];

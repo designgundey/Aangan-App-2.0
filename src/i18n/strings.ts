@@ -1296,6 +1296,8 @@ const en = {
   booking: 'Booking…',
   bookDatesGoneBody: 'Those nights were just booked by someone else. Pick new dates to carry on.',
   datesTakenShort: 'These nights are already booked',
+  bookAlreadyRequested: 'You already asked for these dates. Find the request in My Trips.',
+  bookTooManyGuests: 'This place takes up to {max} guests. Go back and change the number of guests.',
   bookDatesGoneCta: 'Choose new dates →',
   sendCode: 'Send WhatsApp code',
   sending: 'Sending…',

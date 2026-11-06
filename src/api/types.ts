@@ -31,6 +31,8 @@ export type ListingDTO = {
   longitude: number | null;
   /** Single flat price in rupees. The backend has no per-room rate model. */
   price: number;
+  /** How many people one booking can be for (server lib/bookingRules.ts). Older servers omit it. */
+  max_guests?: number;
   image: string;
   tags: string[];
   provider_id: string;

@@ -10,6 +10,7 @@ import {
 import type { ListingDTO } from './types';
 import { stayImagesFor } from '@/lib/listingMeta';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { maxGuestsFor } from '@/lib/guestLimit';
 
 /**
  * Translates a backend listing into the app's `Stay`.
@@ -124,6 +125,7 @@ export function listingToStay(dto: ListingDTO): Stay {
     distanceKm,
     photo: fixMediaUrl(dto.image) || undefined,
     listingType: dto.type,
+    maxGuests: maxGuestsFor(dto),
     providerPhone: dto.provider_phone ?? null,
     latitude: dto.latitude,
     longitude: dto.longitude,

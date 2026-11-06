@@ -220,8 +220,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 32,
     overflow: 'hidden',
+    // Dark enough to see on a white page or a white card behind the bar (website: border-[rgba(20,32,26,0.3)]).
     borderWidth: 1,
-    borderColor: 'rgba(20,32,26,0.12)',
+    borderColor: 'rgba(20,32,26,0.3)',
     backgroundColor: 'rgba(255,255,255,0.96)',
   },
   // Five equal columns, as the site's `grid-cols-5`.

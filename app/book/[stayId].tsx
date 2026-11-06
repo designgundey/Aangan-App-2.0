@@ -34,6 +34,7 @@ import {
 } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
+import { maxGuestsFor } from '@/lib/guestLimit';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { rupees, usePrice } from '@/lib/prices';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
@@ -147,7 +148,11 @@ export default function BookScreen() {
   // The website asks for dates, guests and a note — nothing else, because the account already
   // says who is booking. The name/phone/email form that used to sit here was validated on
   // every keystroke and then dropped on the floor: none of it was ever sent.
-  const valid = (isDriver || nights > 0) && query.adults >= 1;
+  // The server refuses more people than the listing takes (lib/bookingRules.ts); say so here
+  // instead of letting the request fail.
+  const maxGuests = stay.maxGuests ?? maxGuestsFor({ type: stay.listingType, extras: stay.extras });
+  const tooManyGuests = query.adults + query.children > maxGuests;
+  const valid = (isDriver || nights > 0) && query.adults >= 1 && !tooManyGuests;
 
   const submit = async () => {
     setSubmitError(null);
@@ -220,6 +225,9 @@ export default function BookScreen() {
         } else if (err instanceof ApiError && err.isSupportRequired) {
           // The guest cannot pay from here, so send them where they can — and bring them back.
           router.push(`/pass?next=${encodeURIComponent(here)}`);
+        } else if (err instanceof ApiError && err.code === 'already_requested') {
+          // These nights are held by this traveller's own earlier request: point them to it.
+          setSubmitError(t('bookAlreadyRequested'));
         } else if (err instanceof ApiError && err.isConflict) {
           // Someone else took these nights while this screen was open. Sending them back to the
           // stay is the only useful move: the dates on this screen can no longer be booked.
@@ -546,12 +554,12 @@ export default function BookScreen() {
         // Once the nights are gone, the only useful action is picking new ones — so the button
         // stops being "book" and becomes the way back to the stay.
         onPress={datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
-        disabled={submitting}
+        disabled={submitting || (!datesGone && tooManyGuests)}
         haptic="success"
       />
-      {submitError ? (
-        <Txt size={11.5} color={colors.danger} center style={{ marginTop: 8 }}>
-          {submitError}
+      {submitError || tooManyGuests ? (
+        <Txt size={11.5} color={colors.danger} center style={{ marginTop: 8 }} testID="book-error">
+          {submitError ?? t('bookTooManyGuests', { max: maxGuests })}
         </Txt>
       ) : (
         <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
