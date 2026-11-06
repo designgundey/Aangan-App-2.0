@@ -86,11 +86,11 @@ function RotatingSearchHint() {
   }, [words.length, y]);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, overflow: 'hidden' }} testID="search-hint">
-      <Txt font="bodyBold" size={14} color="#FFFFFF">
+      <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
         {t('heroSearchPrefix')}
       </Txt>
       <Animated.View style={{ transform: [{ translateY: y }], flexShrink: 1 }}>
-        <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+        <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
           {words[i]}
         </Txt>
       </Animated.View>
@@ -242,13 +242,10 @@ export function HeroSearch() {
             onPress={openSheet}
             style={styles.searchLeft}
           >
-            <MapPin size={18} color="rgba(255,255,255,0.7)" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt font="bodySemi" size={12} color="rgba(255,255,255,0.6)" letterSpacing={0.6}>
-                {t('widgetSearch').toUpperCase()}
-              </Txt>
+            {/* One line only, as the website: the rotating hint already says "Search …". */}
+            <View style={{ flex: 1, minWidth: 0, paddingLeft: 4 }}>
               {summary ? (
-                <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
                   {summary}
                 </Txt>
               ) : (

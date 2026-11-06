@@ -225,6 +225,9 @@ export default function BookScreen() {
         } else if (err instanceof ApiError && err.isSupportRequired) {
           // The guest cannot pay from here, so send them where they can — and bring them back.
           router.push(`/pass?next=${encodeURIComponent(here)}`);
+        } else if (err instanceof ApiError && err.code === 'too_many_requests') {
+          // Too many requests waiting on hosts: the server says how to free a place.
+          setSubmitError((err as Error).message);
         } else if (err instanceof ApiError && err.code === 'already_requested') {
           // These nights are held by this traveller's own earlier request: point them to it.
           setSubmitError(t('bookAlreadyRequested'));
