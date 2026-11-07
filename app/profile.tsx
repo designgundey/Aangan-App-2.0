@@ -36,6 +36,7 @@ import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { hostGate } from '@/lib/hostGate';
 import { renewalState } from '@/lib/hostPlan';
 import { graceLeft } from '@/lib/hostQuickFill';
+import { useHostSignupInfo } from '@/provider/form/QuickFill';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -124,6 +125,8 @@ function TravellerSide({ identified }: { identified: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
+  // Hosts start free, so the invitation leads with that (as on the website's banner).
+  const signupInfo = useHostSignupInfo();
 
   const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
   const provider = state.provider;
@@ -148,7 +151,7 @@ function TravellerSide({ identified }: { identified: boolean }) {
               <Txt font="displayBold" size={15} color={colors.ink}>
                 {t('hostPromoTitle')}
               </Txt>
-              <Pill label={t('hostPromoBadge')} tone="gold" />
+              <Pill label={t('freeChip', { count: signupInfo.grace_bookings })} tone="gold" />
             </View>
             <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
               {t('hostPromoBody')}
