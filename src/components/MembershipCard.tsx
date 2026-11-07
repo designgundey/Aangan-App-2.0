@@ -3,6 +3,9 @@ import { CalendarCheck, CaretRight, Star, WarningCircle } from 'phosphor-react-n
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
+import { graceLeft } from '@/lib/hostQuickFill';
+import { rupees, usePrice } from '@/lib/prices';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 import { Touch } from './ui';
@@ -18,8 +21,42 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function MembershipCard({ reviews }: { reviews?: { count: number; average: number } | null }) {
   const router = useRouter();
   const { state } = useStore();
+  const { t } = useI18n();
+  const firstYear = usePrice('provider_registration');
   const provider = state.provider;
   if (!provider) return null;
+
+  // The free start (server lib/hostGrace.ts): live without paying until the first bookings.
+  const grace = provider.planActive ? provider.grace ?? null : null;
+  if (grace) {
+    const paused = grace.paused;
+    const Mark = paused ? WarningCircle : CalendarCheck;
+    return (
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel="Membership card"
+        onPress={() => router.push('/profile' as never)}
+        style={[styles.card, paused ? styles.lapsed : styles.free]}
+        testID="membership-card"
+      >
+        <Mark size={22} color={paused ? colors.flag : colors.pine} weight="bold" />
+        <View style={{ flex: 1 }}>
+          <Txt font="bodyBold" size={10.5} color={colors.inkSoft} letterSpacing={1.2}>
+            {t('graceLabel').toUpperCase()}
+          </Txt>
+          <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 2 }} testID="membership-grace-title">
+            {paused ? t('gracePausedTitle') : t('graceTitle', { used: grace.used, limit: grace.limit })}
+          </Txt>
+          <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 2 }}>
+            {paused
+              ? t('gracePausedBody', { total: rupees(firstYear.total) })
+              : t('graceBody', { count: graceLeft(grace), total: rupees(firstYear.total) })}
+          </Txt>
+        </View>
+        <CaretRight size={18} color={colors.inkSoft} weight="bold" />
+      </Touch>
+    );
+  }
 
   const expiresAt = provider.planExpiresAt ?? null;
   const pending = !expiresAt;
@@ -88,5 +125,6 @@ const styles = StyleSheet.create({
   },
   warn: { borderColor: 'rgba(240,185,11,0.4)', backgroundColor: 'rgba(240,185,11,0.1)' },
   lapsed: { borderColor: 'rgba(196,46,46,0.3)', backgroundColor: 'rgba(196,46,46,0.05)' },
+  free: { borderColor: 'rgba(31,102,86,0.3)', backgroundColor: 'rgba(31,102,86,0.05)' },
   reviews: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
 });

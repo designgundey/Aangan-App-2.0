@@ -450,6 +450,16 @@ export async function myProvider(signal?: AbortSignal): Promise<ProviderDTO | nu
   return res.provider ?? null;
 }
 
+/**
+ * The free start: turns the caller's unpaid sign-up into a live host with no payment. The listing
+ * still waits for document approval. After the first bookings (the server's HOST_GRACE_BOOKINGS)
+ * new bookings pause until the host pays the first year. Safe to call twice.
+ */
+export async function startFree(): Promise<ProviderDTO> {
+  const res = await api.post<{ provider: ProviderDTO }>('/api/providers/me/start-free', {}, { auth: true });
+  return res.provider;
+}
+
 /** The ₹499 first year (₹598.80 with GST and fee). Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
@@ -952,6 +962,13 @@ export type AppVersionPolicy = {
 /** The oldest app version the server still supports, and where to get a newer one. */
 export function getAppVersionPolicy(signal?: AbortSignal) {
   return api.get<AppVersionPolicy>('/api/app/version', { signal });
+}
+
+/** What the host sign-up needs: the team's help number (null when unset) and the free bookings. */
+export type HostSignupInfo = { support_phone: string | null; grace_bookings: number };
+
+export function getHostSignupInfo(signal?: AbortSignal) {
+  return api.get<HostSignupInfo>('/api/app/host-signup', { signal });
 }
 
 /* ── Reports & blocks ────────────────────────────────────────────────────── */

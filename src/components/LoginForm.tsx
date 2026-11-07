@@ -18,6 +18,7 @@ import { colors, radius } from '@/theme';
 import { PrimaryButton } from './ui';
 import { Slab, Txt } from './Txt';
 import { openLegal } from '@/lib/legal';
+import { getPendingInvite } from '@/provider/pendingInvite';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -87,7 +88,8 @@ export function LoginForm({
   const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
   const [pickingCountry, setPickingCountry] = useState(false);
   const [phone, setPhone] = useState('');
-  const [invite, setInvite] = useState('');
+  // Filled in when the host came from a shortcut link with an invite code.
+  const [invite, setInvite] = useState(() => getPendingInvite());
   const [isNew, setIsNew] = useState(false);
   const [name, setName] = useState('');
   const [otp, setOtp] = useState('');

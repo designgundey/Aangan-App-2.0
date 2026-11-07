@@ -45,6 +45,8 @@ export type ListingDTO = {
   /** The host's public page (/driver/<slug> etc.), on GET /api/listings/:id. */
   host_page_path?: string | null;
   provider_member?: boolean;
+  /** The host's free start is used up and unpaid: the page is up, new bookings are refused. */
+  bookings_paused?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
    * provider row matches. This is what the whole product turns on: 1 Darjeeling introduces a
@@ -206,6 +208,11 @@ export type ProviderDTO = {
   page_path?: string | null;
   /** Member = paid plan live; verified = documents checked (blue tick). */
   badges?: { member: boolean; verified: boolean };
+  /**
+   * The free start (server lib/hostGrace.ts): bookings used, the limit, and whether new bookings
+   * are paused until the host pays. Null once paid; absent on older servers.
+   */
+  grace?: { used: number; limit: number; paused: boolean } | null;
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */

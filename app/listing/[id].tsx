@@ -158,7 +158,9 @@ export default function ListingDetail() {
   const type = item.type;
   const behaviour = behaviourFor(type);
   // A host who switched availability off takes no bookings (the server refuses them too).
-  const available = (item.extras as Record<string, unknown> | undefined)?.available !== false;
+  // Off when the host switched availability off, or their free start is used up and not paid yet
+  // (server lib/hostGrace.ts); the page stays up either way.
+  const available = (item.extras as Record<string, unknown> | undefined)?.available !== false && item.bookings_paused !== true;
   const bookable = !ownPreview && available && behaviour.kind === 'book';
   const reservable = !ownPreview && behaviour.kind === 'book';
   const contactable = !ownPreview && behaviour.kind === 'contact';
@@ -299,7 +301,7 @@ export default function ListingDetail() {
             <PriceListSection
               kind={type === 'cafe' ? 'menu' : 'goods'}
               rows={priceList(type === 'cafe' ? extras.menu : extras.goods)}
-              homeDelivery={extras.home_delivery === true}
+              homeDelivery={extras.home_delivery === true && item.bookings_paused !== true}
               capacity={Number(extras.capacity) || 0}
               shopKind={type === 'shop' && typeof extras.shop_kind === 'string' ? extras.shop_kind : undefined}
             />

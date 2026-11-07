@@ -136,6 +136,7 @@ export function listingToStay(dto: ListingDTO): Stay {
     providerId: dto.provider_id,
     providerVerified: dto.provider_verified,
     hostPagePath: dto.host_page_path ?? null,
+    bookingsPaused: dto.bookings_paused === true,
   };
 }
 

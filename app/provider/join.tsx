@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, PrimaryButton, Screen, ScreenHeader, Tag, Touch, Txt } from '@/components';
@@ -7,6 +7,9 @@ import { PROVIDER_ROLES, type ProviderRoleId } from '@/data/content';
 import { useI18n, type StringKey } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
+import { readHostLink } from '@/lib/hostQuickFill';
+import { setPendingInvite } from '@/provider/pendingInvite';
+import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 
 const ROLE_STRINGS: Record<ProviderRoleId, { title: StringKey; meta: StringKey }> = {
   homestay: { title: 'roleHomestay', meta: 'roleHomestayMeta' },
@@ -21,7 +24,14 @@ export default function ProviderJoin() {
   const router = useRouter();
   const { t } = useI18n();
   const { state, setProvider } = useStore();
-  const [role, setRole] = useState<ProviderRoleId>(state.provider?.role ?? 'homestay');
+  // A shortcut link from a poster or a field agent: /provider/join?type=homestay&ref=CODE.
+  const params = useLocalSearchParams<{ type?: string; ref?: string }>();
+  const link = readHostLink(params);
+  const [role, setRole] = useState<ProviderRoleId>(link.type ?? state.provider?.role ?? 'homestay');
+  const { grace_bookings } = useHostSignupInfo();
+  useEffect(() => {
+    if (link.ref) setPendingInvite(link.ref);
+  }, [link.ref]);
 
   const next = () => {
     setProvider({
@@ -41,7 +51,7 @@ export default function ProviderJoin() {
     <Screen>
       <ScreenHeader />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Tag label={t('providerTag')} />
+        <Tag label={t('freeChip', { count: grace_bookings })} />
         <Txt font="displayBlack" size={27} lineHeight={30} style={styles.title}>
           {t('providerTitle')}
         </Txt>
@@ -83,6 +93,7 @@ export default function ProviderJoin() {
             );
           })}
         </View>
+        <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
       </ScrollView>
 
       <View style={styles.footer}>

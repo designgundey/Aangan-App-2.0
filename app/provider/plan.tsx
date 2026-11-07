@@ -2,14 +2,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip, PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
+import { Chip, PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Touch, Txt } from '@/components';
 import { rupees, usePrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
 import { clearOnboardingPhoto, getOnboardingPhoto } from '@/provider/onboardingPhoto';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
+import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 
 /** P3 · PROVIDER YEARLY PLAN */
 export default function ProviderPlan() {
@@ -35,12 +36,18 @@ export default function ProviderPlan() {
     `🌿 ${t('roleGuide').split(' /')[0]}`,
   ];
 
+  const { grace_bookings } = useHostSignupInfo();
+
   /**
+   * `free` (the main button) registers the business on the free start: live once the documents
+   * are approved, no payment until the first bookings (server lib/hostGrace.ts). `pay` registers
+   * it and settles the ₹499 first year now.
+   *
    * Registers the business and settles the ₹499 first year. Both matter: the row lands as
    * `pending_payment` and only the settled payment makes it `active`, which is what puts the
    * listing on the website and exempts the owner from the pass. Each year after costs ₹999.
    */
-  const join = async () => {
+  const join = async (mode: 'free' | 'pay') => {
     setError(null);
 
     if (!usingApi) {
@@ -78,6 +85,7 @@ export default function ProviderPlan() {
         // Only a driver reaches here with these; the server drops them for anyone else.
         vehicle: vehicle || undefined,
         vehicleNumber: plate || undefined,
+        mode,
       });
       // Publishing is permitted only after payment settlement, so retain the selected setup
       // photo until now and make it part of the provider's first real listing.
@@ -124,7 +132,7 @@ export default function ProviderPlan() {
     <Screen tone="ink">
       <ScreenHeader tone="dark" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Tag label={t('planTag')} />
+        <Tag label={t('freeChip', { count: grace_bookings })} />
 
         <Txt font="displayBlack" size={32} lineHeight={35} color={colors.cream} style={styles.title}>
           {t('planTitle')}
@@ -180,6 +188,15 @@ export default function ProviderPlan() {
           <PriceBreakup breakup={firstYear} label={t('priceHostFirstYear')} wasBase={99_900} tone="dark" style={{ marginTop: 16 }} />
         </View>
 
+        <View style={styles.free} testID="plan-free-note">
+          <Txt font="displayBold" size={16} color={colors.cream}>
+            {t('freeTitle')}
+          </Txt>
+          <Txt size={13} lineHeight={19} color={colors.textOnDarkSoft} style={{ marginTop: 4 }}>
+            {t('freeNote', { count: grace_bookings, total: rupees(firstYear.total) })}
+          </Txt>
+        </View>
+
         <View style={styles.chips}>
           {kinds.map((k) => (
             <Chip
@@ -199,14 +216,27 @@ export default function ProviderPlan() {
           </Txt>
         ) : null}
         <PrimaryButton
-          label={busy ? t('planJoining') : t('planCta', { total: rupees(firstYear.total) })}
+          label={busy ? t('planJoining') : t('freeCta')}
           haptic="success"
           disabled={busy}
-          onPress={join}
+          onPress={() => void join('free')}
         />
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={t('freePayNow', { total: rupees(firstYear.total) })}
+          disabled={busy}
+          onPress={() => void join('pay')}
+          style={styles.payNow}
+          testID="plan-pay-now"
+        >
+          <Txt font="bodyBold" size={13.5} color={colors.cream}>
+            {t('freePayNow', { total: rupees(firstYear.total) })}
+          </Txt>
+        </Touch>
         <Txt size={12} color={colors.textOnDarkFaint} center style={{ marginTop: 10 }}>
           {t('planFooter')}
         </Txt>
+        <HelpWhatsApp type={state.provider?.role} name={state.user.name} phone={state.user.phone} />
       </View>
     </Screen>
   );
@@ -228,4 +258,13 @@ const styles = StyleSheet.create({
   perks: { gap: 9, marginTop: 14 },
   chips: { flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' },
   footer: { paddingHorizontal: 26, paddingBottom: 34, paddingTop: 8 },
+  free: {
+    marginTop: 14,
+    borderRadius: radius.cardSm,
+    borderWidth: 1,
+    borderColor: colors.limeGlow,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  payNow: { minHeight: touch, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });
