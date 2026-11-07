@@ -856,7 +856,7 @@ const en = {
    */
   viewDetails: 'View details',
   providerOnboardTitle: 'List your business',
-  providerOnboardSub: 'Reach thousands of travellers. ₹499 for your first year (usually ₹999), then ₹999 a year, plus 18% GST and a 2% platform fee.',
+  providerOnboardSub: 'Reach thousands of travellers. Listing is free until your first bookings. After that it is ₹499 for the first year (usually ₹999), then ₹999 a year, plus 18% GST and a 2% platform fee.',
   mostLoved: 'MOST LOVED ✦',
   natureEmpty: 'Nothing listed here yet.',
   cafesListed: 'cafés listed',
@@ -1056,7 +1056,7 @@ const en = {
   rowHelp: '🛟 Help & SOS contacts',
   joined: 'joined',
   providerPromptTitle: 'Run a homestay, taxi or shop?',
-  providerPromptBody: 'List it for ₹499 for the first year (usually ₹999), then ₹999 a year, plus 18% GST and a 2% platform fee',
+  providerPromptBody: 'List it for free until your first bookings. After that it is ₹499 for the first year (usually ₹999), then ₹999 a year, plus 18% GST and a 2% platform fee',
 
   // ── pass ─────────────────────────────────────────────────────────────────
   passName: '1 Darjeeling Pass',

@@ -141,7 +141,9 @@ export default function ProviderListing() {
                 {t('providerPlanLabel')}
               </Slab>
               <Txt font="displayBold" size={13.5} color={colors.lime} style={{ marginTop: 3 }}>
-                {t('hostPlanShort')} · {provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}
+                {provider?.grace
+                ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
+                : `${t('hostPlanShort')} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
               </Txt>
             </View>
             {provider && renewalState(provider) !== 'closed' ? (
