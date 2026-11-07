@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import { postReview } from '@/api/endpoints';
+import { postReview, suggestionForAangan } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 
@@ -30,6 +30,7 @@ export function ReviewSheet({
   onPosted,
   onNeedsPass,
   onNeedsAccount,
+  bookingId,
 }: {
   listingId: string;
   listingTitle: string;
@@ -38,17 +39,21 @@ export function ReviewSheet({
   onPosted?: () => void;
   onNeedsPass?: () => void;
   onNeedsAccount?: () => void;
+  /** After a finished trip: also ask for a suggestion for aangan, tied to this booking. */
+  bookingId?: string;
 }) {
   const { t } = useI18n();
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [suggestion, setSuggestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
     setRating(0);
     setComment('');
+    setSuggestion('');
     setError(null);
   };
 
@@ -58,6 +63,9 @@ export function ReviewSheet({
     setError(null);
     try {
       await postReview({ listing_id: listingId, rating, comment: comment.trim() || undefined });
+      if (bookingId && suggestion.trim().length >= 5) {
+        await suggestionForAangan(suggestion.trim(), bookingId).catch(() => {});
+      }
       reset();
       onClose();
       onPosted?.();
@@ -134,6 +142,24 @@ export function ReviewSheet({
         <Txt size={11} color={colors.textFaint} style={{ marginTop: 4, textAlign: 'right' }}>
           {comment.length}/{MAX_COMMENT}
         </Txt>
+
+        {bookingId ? (
+          <>
+            <Slab size={10} style={{ marginTop: 14 }}>
+              {t('afterTripSuggestion')}
+            </Slab>
+            <TextInput
+              value={suggestion}
+              onChangeText={(v) => setSuggestion(v.slice(0, 2000))}
+              placeholder={t('afterTripSuggestionHint')}
+              placeholderTextColor={colors.textFaint}
+              accessibilityLabel={t('afterTripSuggestion')}
+              multiline
+              style={[styles.input, { minHeight: 64 }]}
+              testID="rate-suggestion"
+            />
+          </>
+        ) : null}
 
         {error ? (
           <Txt size={12} lineHeight={18} color={colors.danger} style={{ marginTop: 8 }}>

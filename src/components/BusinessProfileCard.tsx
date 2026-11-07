@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { isApiEnabled } from '@/api/client';
 import { myProvider } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
+import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
 import { Txt } from './Txt';
@@ -31,6 +32,8 @@ export function BusinessProfileCard() {
   }, []);
 
   const needs = missing.length > 0;
+  const { state } = useStore();
+  const live = !!state.provider && !state.provider.approvalPending;
   return (
     <Touch
       accessibilityRole="button"
@@ -41,7 +44,7 @@ export function BusinessProfileCard() {
     >
       <View style={{ flex: 1 }}>
         <Txt font="displayBold" size={16} color={colors.ink}>
-          {needs ? t('hpRequiredTitle') : t('hpOpen')}
+          {needs ? (live ? t('hpCompleteTitle') : t('hpRequiredTitle')) : t('hpOpen')}
         </Txt>
         {needs ? (
           missing.map((m) => (
@@ -54,8 +57,12 @@ export function BusinessProfileCard() {
             {t('hpOpenSub')}
           </Txt>
         )}
+        {/* One link under the text, as on the website (no second arrow on the side). */}
+        <View style={styles.cta}>
+          <Txt font="bodyBold" size={13} color={colors.pine}>{t('hpCompleteCta')}</Txt>
+          <ArrowRight size={15} color={colors.pine} weight="bold" />
+        </View>
       </View>
-      <ArrowRight size={18} color={colors.pine} weight="bold" />
     </Touch>
   );
 }
@@ -73,4 +80,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   warn: { borderColor: '#F0B90B', backgroundColor: '#FFF8E1' },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
 });

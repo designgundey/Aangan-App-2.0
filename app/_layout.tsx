@@ -14,10 +14,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, BusinessModeNotice, CategorySheet, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
+import { BottomNav, BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
 import { I18nProvider } from '@/i18n';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
-import { onReopenCategorySheet } from '@/state/categorySheet';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
 import { button as buttonSize, colors, useLayout } from '@/theme';
@@ -118,37 +117,12 @@ function BusinessGate() {
 function PhoneNav() {
   const { isWide } = useLayout();
   const pathname = usePathname();
-  const [typeOpen, setTypeOpen] = useState(false);
-
-  // An open category sheet belongs to the route it was opened from; leaving closes it. The one
-  // exception is coming back from a category the sheet opened: that returns to the sheet.
-  const reopenSheet = useRef(false);
-  useEffect(
-    () =>
-      onReopenCategorySheet(() => {
-        reopenSheet.current = true;
-      }),
-    [],
-  );
-  useEffect(() => {
-    setTypeOpen(reopenSheet.current);
-    reopenSheet.current = false;
-  }, [pathname]);
-
   if (isWide || pathname === '/' || OWN_FOOTER_ROUTES.some((re) => re.test(pathname))) return null;
 
-  // The sheet is a sibling of the nav bar, not a child: its absolute
-  // fill has to resolve against the whole screen, and it is painted first so
-  // the bar stays on top and the Categories tab can close it. It renders even
-  // while the bar is tucked away on the home hero, so going back from a
-  // category can land on it there too.
   return (
-    <>
-      <CategorySheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
-      <View style={styles.phoneNav}>
-        <BottomNav typeOpen={typeOpen} setTypeOpen={setTypeOpen} />
-      </View>
-    </>
+    <View style={styles.phoneNav}>
+      <BottomNav />
+    </View>
   );
 }
 

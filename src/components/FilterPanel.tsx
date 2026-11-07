@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AMENITIES, type AmenityId, type PropertyType } from '@/data/content';
 import { PRICE_CEIL, PRICE_FLOOR, inr, type Filters } from '@/data/search';
 import { useI18n } from '@/i18n';
-import { colors } from '@/theme';
+import { colors, touch } from '@/theme';
 
 import { Slab, Txt } from './Txt';
 import { Touch } from './ui';
@@ -157,7 +157,7 @@ export function priceBandLabel(f: Filters): string | null {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, minHeight: touch },
   box: {
     width: 19,
     height: 19,

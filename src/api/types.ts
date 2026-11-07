@@ -31,6 +31,8 @@ export type ListingDTO = {
   longitude: number | null;
   /** Single flat price in rupees. The backend has no per-room rate model. */
   price: number;
+  /** How many people one booking can be for (server lib/bookingRules.ts). Older servers omit it. */
+  max_guests?: number;
   image: string;
   tags: string[];
   provider_id: string;
@@ -40,6 +42,9 @@ export type ListingDTO = {
   rating: number;
   review_count: number;
   provider_verified: boolean;
+  /** The host's public page (/driver/<slug> etc.), on GET /api/listings/:id. */
+  host_page_path?: string | null;
+  provider_member?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
    * provider row matches. This is what the whole product turns on: 1 Darjeeling introduces a
@@ -76,10 +81,23 @@ export type BookingDTO = {
   confirmed_at?: string | null;
   /** When the host accepted. Null on an instant booking, which no host ever saw. */
   accepted_at?: string | null;
+  /**
+   * A request waiting for its host (drivers, homestays and guides run by a real host). The guest
+   * cannot confirm it - checkout answers 409 `awaiting_host` - until the host accepts.
+   */
+  awaiting_host?: boolean;
   /** Only present on GET /api/bookings/me. */
   listing?: ListingDTO | null;
   voucher_id?: string | null;
   applied_discount?: number | null;
+  /** A driver booking's route. */
+  route_name?: string | null;
+  /** A guide booking: the services the traveller asked for. */
+  services?: string[];
+  /** Confirmed and the last day has gone by (India dates). */
+  completed?: boolean;
+  /** The traveller has reviewed this place (GET /api/bookings/me). */
+  reviewed?: boolean;
 };
 
 /**
@@ -102,6 +120,15 @@ export type UserDTO = {
   supportExpiresAt?: string | null;
   /** What the traveller picked on the vibe screen. Absent on a server that predates the column. */
   interests?: string[];
+  /** The traveller profile (board: Profile Setup). Absent on a server that predates it. */
+  whatsapp?: string | null;
+  gender?: string | null;
+  birthYear?: number | null;
+  address?: string | null;
+  pincode?: string | null;
+  likedFoods?: string[];
+  travellerType?: string | null;
+  diet?: string | null;
 };
 
 /** GET /api/users/me/vouchers */
@@ -174,12 +201,19 @@ export type ProviderDTO = {
   approval_pending?: boolean;
   /** 'co_owner' when this person runs the business for its main owner. */
   access?: 'owner' | 'co_owner';
+  /** The public page: aanganerp.in/<type>/<slug>. */
+  slug?: string | null;
+  page_path?: string | null;
+  /** Member = paid plan live; verified = documents checked (blue tick). */
+  badges?: { member: boolean; verified: boolean };
 };
 
 /** A booking as the provider sees it — with the guest's contact attached. */
 export type ProviderBookingDTO = BookingDTO & {
   customer: { name: string; phone: string } | null;
   listing: Partial<ListingDTO> | null;
+  /** What the booking is worth to the host, from the server (older servers omit it). */
+  amount?: number;
 };
 
 /** GET /api/bookings/provider */

@@ -177,7 +177,7 @@ export default function ProviderPlan() {
               </Txt>
             ))}
           </View>
-          <PriceBreakup breakup={firstYear} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 16 }} />
+          <PriceBreakup breakup={firstYear} label={t('priceHostFirstYear')} wasBase={99_900} tone="dark" style={{ marginTop: 16 }} />
         </View>
 
         <View style={styles.chips}>

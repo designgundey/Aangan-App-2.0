@@ -12,7 +12,7 @@ import {
   TILE_SIZE,
   tileView,
 } from '@/lib/osmTiles';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { Touch } from './ui';
 import { Txt } from './Txt';
@@ -202,5 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
+    minHeight: touch,
+    justifyContent: 'center',
   },
 });

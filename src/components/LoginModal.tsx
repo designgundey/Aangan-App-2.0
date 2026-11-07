@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { UserDTO } from '@/api/types';
 import { hasRealName } from '@/lib/profile';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { LoginForm, type LoginPhase } from './LoginForm';
 import { PrimaryButton } from './ui';
@@ -166,7 +166,12 @@ function LoginDialog({
                   setPhase(next);
                   setPhone(number);
                 }}
-                onSignedIn={(signedIn) => {
+                onSignedIn={(signedIn, picked) => {
+                  // A host's dashboard or sign-up has already opened behind the dialog.
+                  if (picked === 'provider') {
+                    close();
+                    return;
+                  }
                   setUser(signedIn);
                   setPhase('done');
                 }}
@@ -206,9 +211,9 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',

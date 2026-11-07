@@ -30,7 +30,7 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useRouter } from 'expo-router';
 import type { StringKey } from '@/i18n';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius, touch } from '@/theme';
 
 /**
  * P10 · VERIFICATION — the KYC checklist, uploadable from the phone.
@@ -451,8 +451,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   iconBtn: {
-    width: 34,
-    height: 34,
+    width: touch,
+    height: touch,
     borderRadius: radius.tile,
     alignItems: 'center',
     justifyContent: 'center',

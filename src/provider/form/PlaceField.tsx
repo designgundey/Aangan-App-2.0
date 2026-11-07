@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n';
 import { captureLivePosition } from '@/location/live';
 import { toPlaces, type Place } from '@/lib/places';
 import { inServiceRegion } from '@/lib/region';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { FormField } from './FormField';
 
@@ -212,5 +212,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    minHeight: touch,
+    justifyContent: 'center',
   },
 });

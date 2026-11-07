@@ -1,8 +1,8 @@
 export const OTP_COUNTRIES = [
-  { code: '+91', country: 'India', flag: '🇮🇳', digits: 10 },
-  { code: '+977', country: 'Nepal', flag: '🇳🇵', digits: 10 },
-  { code: '+880', country: 'Bangladesh', flag: '🇧🇩', digits: 10 },
-  { code: '+975', country: 'Bhutan', flag: '🇧🇹', digits: 8 },
+  { code: '+91', iso: 'IN', country: 'India', flag: '🇮🇳', digits: 10 },
+  { code: '+977', iso: 'NP', country: 'Nepal', flag: '🇳🇵', digits: 10 },
+  { code: '+880', iso: 'BD', country: 'Bangladesh', flag: '🇧🇩', digits: 10 },
+  { code: '+975', iso: 'BT', country: 'Bhutan', flag: '🇧🇹', digits: 8 },
 ] as const;
 
 export type OtpCountry = (typeof OTP_COUNTRIES)[number];

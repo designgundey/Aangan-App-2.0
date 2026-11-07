@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { addDays, fromISODate, startOfDay, toISODate } from '@/data/search';
-import { colors, useLayout } from '@/theme';
+import { colors, useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -203,9 +203,9 @@ const CELL = `${100 / 7}%`;
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   navBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -219,10 +219,12 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: CELL as unknown as number, paddingVertical: 2, alignItems: 'center' },
   inRange: { backgroundColor: colors.greenTint },
+  // As wide as the cell allows, up to the 44 touch size (a seventh of a 360px phone is ~45).
   day: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: '100%',
+    maxWidth: touch,
+    height: touch,
+    borderRadius: touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

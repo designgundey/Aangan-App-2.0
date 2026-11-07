@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, gutter } from '@/theme';
+import { colors, gutter, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -62,9 +62,9 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   circle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

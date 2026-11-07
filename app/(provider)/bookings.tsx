@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { WhatsappLogo } from 'phosphor-react-native';
 
 import {
   Badge,
@@ -11,12 +12,16 @@ import {
   Screen,
   SecondaryButton,
   Slab,
+  Touch,
   Txt,
 } from '@/components';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { guideTripMessage, waLink } from '@/lib/tripMessages';
+import { useStore, type Booking } from '@/state/store';
+import { ListingFilterChips } from '@/components/ListingFilterChips';
+import { useMyListings } from '@/data/useMyListings';
+import { colors, gutter, radius, touch } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
 export default function ProviderBookings() {
@@ -33,10 +38,18 @@ export default function ProviderBookings() {
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [declining, setDeclining] = useState(false);
 
-  const top = pendingRequests[0];
-  const confirmed = state.providerLive
+  // One listing at a time, as the website dashboard's "All listings" chips.
+  const { listings } = useMyListings();
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const inScope = (b: Booking) => !activeId || b.subjectId === activeId;
+  const chips = (
+    <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="bookings-listing-filter" />
+  );
+
+  const top = pendingRequests.filter(inScope)[0];
+  const confirmed = (state.providerLive
     ? state.providerRequests.filter((b) => b.status === 'confirmed')
-    : state.bookings.filter((b) => b.status === 'confirmed');
+    : state.bookings.filter((b) => b.status === 'confirmed')).filter(inScope);
 
   if (!top) {
     return (
@@ -50,13 +63,14 @@ export default function ProviderBookings() {
           </Txt>
         </View>
         <Body bottomPad={24} contentContainerStyle={{ gap: 11, paddingTop: 14 }}>
+          {chips}
           <Card style={styles.emptyCard}>
             <Txt size={13} color={colors.textMuted} center>
               {t('noRequests')}
             </Txt>
           </Card>
           {confirmed.map((b) => (
-            <ConfirmedRow key={b.id} title={b.title} subtitle={b.subtitle} amount={b.amount} code={b.code} />
+            <ConfirmedRow key={b.id} title={b.title} subtitle={b.subtitle} amount={b.amount} code={b.code} booking={b} />
           ))}
         </Body>
       </Screen>
@@ -115,6 +129,7 @@ export default function ProviderBookings() {
       {/* Sheet */}
       <View style={styles.sheet}>
         <Body bottomPad={16} padded={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+          <View style={{ marginBottom: 12 }}>{chips}</View>
           <View style={styles.guestRow}>
             <Monogram
               letter={(guestName.trim()[0] ?? 'G').toUpperCase()}
@@ -154,6 +169,8 @@ export default function ProviderBookings() {
               value={top.guests != null ? String(top.guests) : '—'}
             />
             <DetailRow label={t('room')} value={top.room ?? '—'} />
+            {top.services?.length ? <DetailRow label="Asked for" value={top.services.join(', ')} /> : null}
+            {top.routeName ? <DetailRow label="Route" value={top.routeName} /> : null}
             <View style={styles.detailDivider} />
             <View style={styles.detailRow}>
               <Txt size={12.5} color={colors.textMuted}>
@@ -247,13 +264,33 @@ function ConfirmedRow({
   subtitle,
   amount,
   code,
+  booking,
 }: {
   title: string;
   subtitle: string;
   amount: number;
   code?: string;
+  booking?: Booking;
 }) {
   const { t } = useI18n();
+  const { state } = useStore();
+  const provider = state.provider;
+  // Board: the guide sends the tourist one long WhatsApp message with the whole trip.
+  const guideMessage =
+    booking && provider?.role === 'guide' && booking.guestPhone
+      ? waLink(booking.guestPhone, guideTripMessage({
+          guestName: booking.guestName,
+          hostName: state.user?.name || provider.businessName,
+          businessName: provider.businessName,
+          date: booking.checkIn,
+          endDate: booking.checkOut,
+          guests: booking.guests,
+          services: booking.services?.length ? booking.services.map((name) => ({ name })) : [{ name: booking.room || booking.title }],
+          meetingPoint: provider.location,
+          phone: provider.contactPhone,
+          notes: booking.message,
+        }))
+      : null;
   return (
     <Card style={styles.confirmedCard}>
       <View style={styles.confirmedTop}>
@@ -270,6 +307,12 @@ function ConfirmedRow({
       <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
         {subtitle} · ₹{amount.toLocaleString('en-IN')}
       </Txt>
+      {guideMessage ? (
+        <Touch accessibilityRole="link" onPress={() => void Linking.openURL(guideMessage)} style={styles.waBtn} testID={`guide-message-${booking!.id}`}>
+          <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
+          <Txt font="bodyBold" size={12} color="#FFFFFF">Send trip details</Txt>
+        </Touch>
+      ) : null}
     </Card>
   );
 }
@@ -313,5 +356,6 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: 'row', gap: 10 },
   emptyCard: { paddingHorizontal: 16, paddingVertical: 24 },
   confirmedCard: { paddingHorizontal: 16, paddingVertical: 14 },
+  waBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#25D366', minHeight: touch },
   confirmedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

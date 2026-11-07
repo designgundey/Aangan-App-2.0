@@ -6,7 +6,7 @@ import { addOwner, listOwners, removeOwner, type OwnerDTO } from '@/api/endpoint
 import { Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { prettyPhone } from '@/lib/prettyPhone';
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 /**
  * The board's "Multiple Owners" — the website's OwnersSection (components/provider/OwnersSection.tsx)
@@ -183,8 +183,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
   initial: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,124,133,0.1)', alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.input, backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: colors.ink },
-  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 20, backgroundColor: colors.button },
-  leaveBtn: { marginTop: 14, alignSelf: 'flex-start', paddingHorizontal: 16, height: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: touch, borderRadius: touch / 2, backgroundColor: colors.button },
+  leaveBtn: { marginTop: 14, alignSelf: 'flex-start', paddingHorizontal: 16, height: touch, justifyContent: 'center', borderRadius: touch / 2, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
 });

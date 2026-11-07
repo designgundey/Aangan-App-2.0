@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, gutter, radius, shadow, useLayout } from '@/theme';
+import { colors, gutter, radius, shadow, useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -116,9 +116,9 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, paddingBottom: 4 },
   close: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

@@ -12,6 +12,7 @@ import {
   BookingFeeSheet,
   Body,
   Card,
+  FilterPill,
   PrimaryButton,
   Screen,
   ScreenHeader,
@@ -20,6 +21,7 @@ import {
   Txt,
 } from '@/components';
 import { Ticket } from 'phosphor-react-native';
+import { DateRangePicker } from '@/components/DateRangePicker';
 import { ApiError } from '@/api/client';
 import { BookingFeeRequired, listingAvailability } from '@/api/endpoints';
 import { useStay } from '@/data/useStays';
@@ -32,6 +34,7 @@ import {
 } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
+import { maxGuestsFor } from '@/lib/guestLimit';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { rupees, usePrice } from '@/lib/prices';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
@@ -59,7 +62,16 @@ export default function BookScreen() {
   const bookingFee = usePrice('booking_commission');
   /** Set when the server says these nights went to someone else — the form can't be retried. */
   const [datesGone, setDatesGone] = useState(false);
+  // These nights are held by this traveller's own earlier request: the way on is My Trips.
+  const [ownRequest, setOwnRequest] = useState(false);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
+  // A driver booking says which route (host dashboard km and places), as on the website.
+  const [routeName, setRouteName] = useState<string>('');
+  const [services, setServices] = useState<string[]>([]);
+  // A driver or guide request is for one day, so the host knows what they are accepting and a
+  // guide's seasons can be checked. Starts on the day the traveller searched for.
+  const [tripDate, setTripDate] = useState<string>(() => queryFromParams(params).checkIn);
+  const [pickingDate, setPickingDate] = useState(false);
 
   // Ask the server whether these nights are still free before the guest fills in the form, not
   // after: the 409 on submit is the last line of defence, not the first. A failed check says
@@ -73,6 +85,16 @@ export default function BookScreen() {
     listingAvailability(stayId, query.checkIn, query.checkOut, controller.signal)
       .then((ranges) => {
         if (ranges.length === 0) return;
+        // The calendar does not say whose nights they are. If this traveller already asked for
+        // them, say so (the server answers already_requested too) rather than "someone else".
+        const mine = ranges.some((r) => r.mine) || state.bookings.some((b) =>
+          b.subjectId === stayId && b.status !== 'cancelled' && !!b.checkIn && !!b.checkOut &&
+          b.checkIn < query.checkOut && b.checkOut > query.checkIn);
+        if (mine) {
+          setSubmitError(t('bookAlreadyRequested'));
+          setOwnRequest(true);
+          return;
+        }
         setSubmitError(t('bookDatesGoneBody'));
         setDatesGone(true);
       })
@@ -138,7 +160,11 @@ export default function BookScreen() {
   // The website asks for dates, guests and a note — nothing else, because the account already
   // says who is booking. The name/phone/email form that used to sit here was validated on
   // every keystroke and then dropped on the floor: none of it was ever sent.
-  const valid = (isDriver || nights > 0) && query.adults >= 1;
+  // The server refuses more people than the listing takes (lib/bookingRules.ts); say so here
+  // instead of letting the request fail.
+  const maxGuests = stay.maxGuests ?? maxGuestsFor({ type: stay.listingType, extras: stay.extras });
+  const tooManyGuests = query.adults + query.children > maxGuests;
+  const valid = (isDriver || nights > 0) && query.adults >= 1 && !tooManyGuests;
 
   const submit = async () => {
     setSubmitError(null);
@@ -169,7 +195,7 @@ export default function BookScreen() {
       guests: query.adults + query.children,
       dates: isDriver ? undefined : formatRange(query.checkIn, query.checkOut),
       message: message.trim() || undefined,
-      checkIn: isDriver ? undefined : query.checkIn,
+      checkIn: isDriver ? tripDate : query.checkIn,
       checkOut: isDriver ? undefined : query.checkOut,
       nights: isDriver ? undefined : nights,
       listingType: stay.listingType ?? 'homestay',
@@ -186,6 +212,8 @@ export default function BookScreen() {
             longitude: stay.longitude ?? null,
           }),
       voucherId: selectedVoucherId ?? undefined,
+      routeName: stay.listingType === 'driver' && routeName ? routeName : undefined,
+      services: stay.listingType === 'guide' && services.length ? services : undefined,
     };
 
     // With a backend configured the booking is created and settled server-side;
@@ -209,6 +237,13 @@ export default function BookScreen() {
         } else if (err instanceof ApiError && err.isSupportRequired) {
           // The guest cannot pay from here, so send them where they can — and bring them back.
           router.push(`/pass?next=${encodeURIComponent(here)}`);
+        } else if (err instanceof ApiError && err.code === 'too_many_requests') {
+          // Too many requests waiting on hosts: the server says how to free a place.
+          setSubmitError((err as Error).message);
+        } else if (err instanceof ApiError && err.code === 'already_requested') {
+          // These nights are held by this traveller's own earlier request: point them to it.
+          setSubmitError(t('bookAlreadyRequested'));
+          setOwnRequest(true);
         } else if (err instanceof ApiError && err.isConflict) {
           // Someone else took these nights while this screen was open. Sending them back to the
           // stay is the only useful move: the dates on this screen can no longer be booked.
@@ -238,7 +273,10 @@ export default function BookScreen() {
 
   // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
   // Razorpay sheet; booking is free now, so the label just confirms.
-  const ctaLabel = `${t('payFeeAndBook')} →`;
+  // Board: drivers, homestays and guides wait for the host's yes, so the button asks rather than
+  // confirms (a team-curated listing still confirms at once and goes straight to the ticket).
+  const asksHost = ['homestay', 'driver', 'guide'].includes(stay.listingType ?? 'homestay');
+  const ctaLabel = `${asksHost ? t('requestToBook') : t('payFeeAndBook')} →`;
 
   /* ── Blocks ────────────────────────────────────────────────────────────── */
 
@@ -291,6 +329,37 @@ export default function BookScreen() {
       </View>
       )}
 
+      {isDriver ? (
+        <View style={{ marginTop: 12 }} testID="book-trip-date">
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Slab size={9.5}>Date</Slab>
+              <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
+                {formatDateLong(tripDate)}
+              </Txt>
+            </View>
+            <Touch onPress={() => setPickingDate((v) => !v)} testID="book-trip-date-change">
+              <Txt font="bodyBold" size={12.5} color={colors.green}>
+                {pickingDate ? 'Done' : 'Change'}
+              </Txt>
+            </Touch>
+          </View>
+          {pickingDate ? (
+            <View style={{ marginTop: 8 }}>
+              <DateRangePicker
+                checkIn={tripDate}
+                checkOut={tripDate}
+                months={1}
+                onChange={({ checkIn }) => {
+                  setTripDate(checkIn);
+                  setPickingDate(false);
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {!isDriver ? <View style={styles.roomRow}>
         <View style={{ flex: 1 }}>
           <Txt font="bodyBold" size={13}>
@@ -315,8 +384,53 @@ export default function BookScreen() {
     </Card>
   );
 
+  const driverRoutes: { name: string; price?: number }[] = stay.listingType === 'driver' && Array.isArray((stay as any).extras?.routes)
+    ? ((stay as any).extras.routes as any[])
+      .map((r) => (typeof r === 'string' ? { name: r } : { name: String(r?.route || r?.name || ''), price: Number(r?.price) || undefined }))
+      .filter((r) => r.name)
+    : [];
+
+  // A guide booking asks for some of the guide's services (board: "Asking for given items").
+  const guideServices: { name: string; price?: number }[] = stay.listingType === 'guide' && Array.isArray((stay as any).extras?.services)
+    ? ((stay as any).extras.services as any[])
+      .map((s) => ({ name: String(s?.name || '').trim(), price: Number(s?.price) || undefined }))
+      .filter((s) => s.name)
+    : [];
+
   const guestCard = (
     <Card style={styles.block}>
+      {guideServices.length ? (
+        <View style={{ marginBottom: 12 }} testID="booking-services">
+          <Slab size={10}>{t('bookingServices')}</Slab>
+          <View style={styles.routeRow}>
+            {guideServices.map((s) => (
+              <FilterPill
+                key={s.name}
+                label={s.price ? `${s.name} · ₹${s.price.toLocaleString('en-IN')}` : s.name}
+                active={services.includes(s.name)}
+                activeBackground={colors.button}
+                onPress={() => setServices((list) => (list.includes(s.name) ? list.filter((x) => x !== s.name) : [...list, s.name]))}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {driverRoutes.length ? (
+        <View style={{ marginBottom: 12 }} testID="booking-route">
+          <Slab size={10}>{t('bookingRoute')}</Slab>
+          <View style={styles.routeRow}>
+            {driverRoutes.map((r) => (
+              <FilterPill
+                key={r.name}
+                label={r.price ? `${r.name} · ₹${r.price.toLocaleString('en-IN')}` : r.name}
+                active={routeName === r.name}
+                activeBackground={colors.button}
+                onPress={() => setRouteName(routeName === r.name ? '' : r.name)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
       <Slab size={10}>{isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
       <Field
         // The Slab above is the section heading; repeating it on the field printed the label
@@ -451,17 +565,17 @@ export default function BookScreen() {
     <View>
       <PrimaryButton
         label={
-          datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
+          ownRequest ? t('bookSeeTrips') : datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
         }
         // Once the nights are gone, the only useful action is picking new ones — so the button
         // stops being "book" and becomes the way back to the stay.
-        onPress={datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
-        disabled={submitting}
+        onPress={ownRequest ? () => router.replace('/trips' as never) : datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
+        disabled={submitting || (!datesGone && tooManyGuests)}
         haptic="success"
       />
-      {submitError ? (
-        <Txt size={11.5} color={colors.danger} center style={{ marginTop: 8 }}>
-          {submitError}
+      {submitError || tooManyGuests ? (
+        <Txt size={11.5} color={colors.danger} center style={{ marginTop: 8 }} testID="book-error">
+          {submitError ?? t('bookTooManyGuests', { max: maxGuests })}
         </Txt>
       ) : (
         <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
@@ -586,6 +700,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
+  routeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   block: { paddingHorizontal: 16, paddingVertical: 15 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   dateRow: {

@@ -9,7 +9,7 @@ import { Body, Card, Screen, ScreenHeader, Touch, Txt, useToast } from '@/compon
 import { useI18n } from '@/i18n';
 import { maskPhone } from '@/lib/profile';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 /**
  * 14C · ACCOUNT AND PRIVACY.
@@ -234,6 +234,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 7,
+    minHeight: touch,
+    justifyContent: 'center',
   },
   sectionTitle: { marginTop: 18, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },
@@ -254,6 +256,8 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
     borderRadius: radius.pill,
     paddingVertical: 12,
+    minHeight: touch,
+    justifyContent: 'center',
   },
   backdrop: {
     flex: 1,

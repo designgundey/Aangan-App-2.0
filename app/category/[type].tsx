@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { ListingDTO } from '@/api/types';
-import { Body, Photo, Screen, ScreenHeader, Txt } from '@/components';
+import { Body, Photo, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Txt } from '@/components';
+import { openLegal } from '@/lib/legal';
 import {
   ALL_LOCATIONS,
   CategoryFilters,
@@ -16,8 +17,13 @@ import {
 import { useListings } from '@/data/useListings';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
+import { findMeRoughly } from '@/location/live';
+import { distanceTo, kmLabel } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { colors, gutter, radius, useLayout, touch } from '@/theme';
+import { isApiEnabled } from '@/api/client';
+import { searchListings, type SearchInterpretation } from '@/api/endpoints';
+import { describeSearch } from '@/lib/searchText';
 
 /**
  * The site's category page (frontend/src/pages/Category.tsx) — one screen
@@ -38,42 +44,6 @@ const TITLE: Record<string, StringKey> = {
   cafe: 'navCafes',
   event: 'navEvents',
   biodiversity: 'navBiodiversity',
-};
-
-/**
- * A line or two at the top of each category saying what is in it. Plain descriptions of the
- * region only: nothing here claims anything about a particular listing, host or driver, since
- * none of it is checked against the listings below.
- */
-const CATEGORY_INTRO: Record<string, { line: string; note: string }> = {
-  homestay: {
-    line: 'Rooms in family homes across the hills, often with home-cooked meals.',
-    note: 'October to May usually brings the clearest mountain views.',
-  },
-  spot: {
-    line: 'Viewpoints, monasteries, tea estates and lakes around Darjeeling.',
-    note: 'Go early: the mountains are usually clearest before the midday cloud.',
-  },
-  driver: {
-    line: 'Local drivers for sightseeing, station and airport runs, and longer trips.',
-    note: 'Agree the fare and the stops with the driver before you set off.',
-  },
-  cafe: {
-    line: 'Tea rooms, bakeries and small kitchens in town and along the ridge.',
-    note: 'Many close early in the evening, so check hours before you go.',
-  },
-  shop: {
-    line: 'Tea, woollens and local crafts from the people who make or sell them.',
-    note: 'For tea, look for the Darjeeling GI logo on the pack.',
-  },
-  biodiversity: {
-    line: 'Forests, birds and wildlife around Singalila, Senchal and beyond.',
-    note: 'Rhododendrons flower from March to May.',
-  },
-  event: {
-    line: 'Festivals, fairs and gatherings through the year.',
-    note: 'Dates move from year to year, so confirm before you plan around one.',
-  },
 };
 
 /**
@@ -141,6 +111,9 @@ const OFFBEAT_PLACES: { name: string; line: string; tag: string; image: string }
   },
 ];
 
+/** Categories a business can list itself in (the rest are curated by our team). */
+const HOST_TYPES = new Set<string>(['homestay', 'driver', 'guide', 'cafe', 'shop']);
+
 export default function CategoryScreen() {
   const { t } = useI18n();
   const { width } = useLayout();
@@ -176,6 +149,24 @@ export default function CategoryScreen() {
   }));
   const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
   const [service, setService] = useState('all');
+  // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
+  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [nearError, setNearError] = useState<string | null>(null);
+  const toggleNear = () => {
+    if (near) {
+      setNear(null);
+      setRadiusKm(null);
+      return;
+    }
+    setLocating(true);
+    setNearError(null);
+    findMeRoughly()
+      .then(setNear)
+      .catch((err: Error) => setNearError(err.message))
+      .finally(() => setLocating(false));
+  };
 
   // Opened from the Categories sheet: going back returns to the sheet, by the header's arrow or
   // by Android's back gesture.
@@ -196,6 +187,27 @@ export default function CategoryScreen() {
   );
 
   const { items, loading } = useListings(isAll ? '' : type, { limit: 60 });
+
+  // Smart search (server lib/search.ts): intent, budget, local spellings and typos, best match
+  // first. Asked a moment after typing stops; until it answers, the plain match below shows.
+  const [smart, setSmart] = useState<{ q: string; items: ListingDTO[]; search: SearchInterpretation | null } | null>(null);
+  useEffect(() => {
+    const term = filters.search.trim();
+    if (!term || !isApiEnabled()) {
+      setSmart(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      searchListings({ q: term, type: isAll ? undefined : type, signal: controller.signal })
+        .then((r) => setSmart({ q: term, ...r }))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [filters.search, isAll, type]);
   // Preserve the guest's original stay search when moving from results to a homestay. Without
   // this, the detail screen regenerated default dates and appeared to ignore the calendar.
   const staySearch = useMemo(() => {
@@ -240,8 +252,13 @@ export default function CategoryScreen() {
       });
     }
 
-    const needle = filters.search.trim().toLowerCase();
-    if (needle) {
+    const term = filters.search.trim();
+    const needle = term.toLowerCase();
+    if (term && smart?.q === term) {
+      // Server order is best match first; a driver trip still narrows it to the route.
+      const ids = new Set(list.map((it) => it.id));
+      list = type === 'driver' && (tripFrom || params.to) ? smart.items.filter((it) => ids.has(it.id)) : [...smart.items];
+    } else if (needle) {
       list = list.filter(
         (it) =>
           it.title?.toLowerCase().includes(needle) ||
@@ -286,8 +303,18 @@ export default function CategoryScreen() {
       if (group) list = list.filter((it) => driverServes(it, group.match));
     }
 
+    // Near me: nearest first, then only within the chosen km; the distance leads the place line.
+    if (near) {
+      list = list
+        // A map pin when there is one, otherwise the place the listing names (drivers, guides).
+        .map((it) => ({ it, d: distanceTo(near, it) }))
+        .filter(({ d }) => radiusKm === null || (d !== null && d.km <= radiusKm))
+        .sort((a, b) => (a.d?.km ?? 1e9) - (b.d?.km ?? 1e9))
+        .map(({ it, d }) => (d === null ? it : { ...it, location: `${kmLabel(d)} · ${it.location}` }));
+    }
+
     return list;
-  }, [items, type, tripFrom, params.to, filters, service]);
+  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm, smart]);
 
   // Only the groups that have someone in them, counted before the service filter itself applies.
   const services = useMemo(
@@ -332,7 +359,6 @@ export default function CategoryScreen() {
 
   const tileW = Math.floor((width - gutter * 2 - 12) / 2);
   const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
-  const intro = CATEGORY_INTRO[type];
   const offbeatFirst = params.section === 'offbeat';
 
   const offbeatCardW = Math.min(220, Math.max(190, Math.round((width - gutter * 2) * 0.65)));
@@ -407,19 +433,82 @@ export default function CategoryScreen() {
     <Screen>
       <ScreenHeader title={title} onBack={goBack} />
       <Body contentContainerStyle={{ paddingTop: 4 }}>
-        {intro && !routeTrip ? (
-          <View style={styles.intro}>
-            <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink}>
-              {intro.line}
-            </Txt>
-            <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginTop: 4 }}>
-              {intro.note}
-            </Txt>
+        {/* The website's order (Category.tsx): count, search and filters, Near me, then the list. */}
+        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
+          {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
+          {loading
+            ? t('categoryLoading')
+            : type === 'spot' && !filters.search.trim()
+              ? results.length === 1
+                ? t('categorySpotListed')
+                : t('categorySpotsListed', { count: results.length })
+              : t('categoryResults', { count: results.length })}
+        </Txt>
+        {smart?.search && smart.q === filters.search.trim() ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">
+            {describeSearch(smart.search, isAll ? undefined : type).length ? (
+              <Txt size={12} font="bodyBold" color={colors.pine}>
+                {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
+              </Txt>
+            ) : null}
+            {smart.search.corrected ? (
+              <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
+                <Txt size={12} color={colors.inkSoft}>
+                  Did you mean <Txt size={12} font="bodyBold" color={colors.danger}>{smart.search.corrected}</Txt>
+                </Txt>
+              </Pressable>
+            ) : null}
           </View>
+        ) : null}
+
+        <CategoryFilters type={type} value={filters} onChange={setFilters} />
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -gutter, marginBottom: 12 }}
+          contentContainerStyle={styles.services}
+          testID="near-me"
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!near, busy: locating }}
+            onPress={locating ? undefined : toggleNear}
+            style={[styles.service, near ? styles.serviceOn : styles.serviceOff]}
+            testID="near-me-toggle"
+          >
+            <MapPin size={13} color={near ? colors.pine : colors.inkSoft} weight="bold" />
+            <Txt font="bodyBold" size={13} color={near ? colors.pine : colors.inkSoft}>
+              {locating ? 'Finding you…' : near ? 'Near me · on' : 'Near me'}
+            </Txt>
+          </Pressable>
+          {near
+            ? [null, 5, 10, 25].map((km) => {
+                const on = radiusKm === km;
+                return (
+                  <Pressable
+                    key={String(km)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setRadiusKm(km)}
+                    style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
+                    testID={`near-${km ?? 'any'}`}
+                  >
+                    <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
+                      {km ? `Within ${km} km` : 'Any distance'}
+                    </Txt>
+                  </Pressable>
+                );
+              })
+            : null}
+        </ScrollView>
+        {nearError ? (
+          <Txt size={12} color={colors.danger} style={{ marginBottom: 10 }}>{nearError}</Txt>
         ) : null}
 
         {offbeatFirst ? offbeat : null}
 
+        {/* App-only: the driver service tabs (no website equivalent). */}
         {services.length > 0 ? (
           <ScrollView
             horizontal
@@ -449,11 +538,6 @@ export default function CategoryScreen() {
           </ScrollView>
         ) : null}
 
-        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: 14 }}>
-          {loading ? t('categoryLoading') : t('categoryResults', { count: results.length })}
-        </Txt>
-
-        <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
         {!loading && results.length === 0 ? (
           <>
@@ -463,6 +547,15 @@ export default function CategoryScreen() {
                   ? t('categoryNoneInCategory', { category: title, query: fallbackTerm })
                   : t('categoryEmpty')}
               </Txt>
+              {/* An empty category (no guides live yet, say) is not a dead end (website: Category.tsx). */}
+              {!fallbackTerm ? (
+                <View style={{ marginTop: 16, gap: 10, alignSelf: 'stretch' }}>
+                  <PrimaryButton label={t('categoryEmptyAsk')} onPress={() => void openLegal('contact', t('legalOpenFailed'))} />
+                  {HOST_TYPES.has(type) ? (
+                    <SecondaryButton label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} />
+                  ) : null}
+                </View>
+              ) : null}
             </View>
 
             {elsewhere.length > 0 ? (
@@ -515,6 +608,7 @@ function DriverCard({ item }: { item: ListingDTO }) {
       accessibilityRole="button"
       accessibilityLabel={item.title}
       onPress={open}
+      testID={`driver-card-${item.id}`}
       style={({ pressed }) => [styles.driver, pressed && { opacity: 0.9 }]}
     >
       <Photo uri={item.image} label={name} width={72} height={72} radius={36} />
@@ -553,7 +647,11 @@ function DriverCard({ item }: { item: ListingDTO }) {
               {t('perDay')}
             </Txt>
           </Txt>
-        ) : null}
+        ) : (
+          <Txt font="bodyBold" size={12} color={colors.textMuted}>
+            {t('priceOnRequest')}
+          </Txt>
+        )}
         <View style={styles.driverGo}>
           <ArrowRight size={14} color={colors.cream} weight="bold" />
         </View>
@@ -582,6 +680,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: radius.pill,
     borderWidth: 1,
+    minHeight: touch,
   },
   serviceOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
   serviceOff: { backgroundColor: colors.surface, borderColor: colors.line },

@@ -1,8 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card, Screen, SecondaryButton, Txt, useToast } from '@/components';
+import { BookingFeeSheet, Card, PrimaryButton, Screen, SecondaryButton, Txt, useToast } from '@/components';
+import { ApiError } from '@/api/client';
+import * as apiEndpoints from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
 import { payableAmount } from '@/lib/discount';
@@ -15,9 +17,32 @@ export default function RequestSent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
-  const { cancelBooking } = useStore();
+  const { cancelBooking, syncBookings } = useStore();
   const toast = useToast();
   const booking = useBooking(id);
+  // Board: once the host accepts, the guest confirms - free with the pass, else the ₹1 fee.
+  const [feeFor, setFeeFor] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  // Pick up the host's answer whenever this screen is opened.
+  useEffect(() => {
+    void syncBookings().catch(() => {});
+  }, [syncBookings]);
+
+  const confirmAccepted = async () => {
+    if (!booking || confirming) return;
+    setConfirming(true);
+    try {
+      await apiEndpoints.checkoutBooking(booking.id);
+      await syncBookings().catch(() => {});
+      router.replace(`/confirmed/${booking.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.isFeeRequired) setFeeFor(booking.id);
+      else toast.error((err as Error).message);
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   // The moment the provider (or the demo timer) confirms, move on.
   useEffect(() => {
@@ -48,6 +73,7 @@ export default function RequestSent() {
     minute: '2-digit',
   });
 
+  const accepted = booking.status === 'accepted';
   const steps = [
     {
       key: 'sent',
@@ -61,12 +87,12 @@ export default function RequestSent() {
     },
     {
       key: 'confirm',
-      dot: '2',
-      dotBg: colors.lime,
-      dotFg: colors.limeInk,
-      title: t('stepHostConfirms'),
-      meta: t('stepHostConfirmsMeta'),
-      lineStyle: 'dashed' as const,
+      dot: accepted ? '✓' : '2',
+      dotBg: accepted ? colors.green : colors.lime,
+      dotFg: accepted ? colors.surface : colors.limeInk,
+      title: accepted ? t('stepHostAccepted') : t('stepHostConfirms'),
+      meta: accepted ? t('stepHostAcceptedMeta') : t('stepHostConfirmsMeta'),
+      lineStyle: accepted ? ('solid' as const) : ('dashed' as const),
       titleColor: colors.text,
     },
     {
@@ -89,10 +115,10 @@ export default function RequestSent() {
         </View>
 
         <Txt font="displayBlack" size={27} lineHeight={30} style={styles.title}>
-          {t('requestSentTitle')} {booking.providerFirstName}!
+          {accepted ? t('requestAcceptedTitle') : `${t('requestSentTitle')} ${booking.providerFirstName ?? ''}!`}
         </Txt>
         <Txt size={13.5} lineHeight={21} color={colors.textMuted} style={{ marginTop: 8 }}>
-          {t('requestSentBody')}
+          {accepted ? t('requestAcceptedBody') : t('requestSentBody')}
         </Txt>
 
         <Card style={styles.summary}>
@@ -142,6 +168,16 @@ export default function RequestSent() {
         </View>
       </ScrollView>
 
+      {accepted ? (
+        <View style={{ paddingHorizontal: 24, paddingTop: 4 }}>
+          <PrimaryButton
+            label={t('confirmBookingCta')}
+            arrow
+            onPress={confirmAccepted}
+            disabled={confirming}
+          />
+        </View>
+      ) : null}
       <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
         <SecondaryButton
           label={t('cancelRequest')}
@@ -159,6 +195,14 @@ export default function RequestSent() {
           onPress={() => router.replace('/trips')}
         />
       </View>
+      <BookingFeeSheet
+        bookingId={feeFor}
+        onClose={() => setFeeFor(null)}
+        onConfirmed={(b) => {
+          setFeeFor(null);
+          router.replace(`/confirmed/${b.id}`);
+        }}
+      />
     </Screen>
   );
 }

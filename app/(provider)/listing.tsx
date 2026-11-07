@@ -20,7 +20,7 @@ import { renewalState } from '@/lib/hostPlan';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
@@ -193,5 +193,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     paddingHorizontal: 13,
     paddingVertical: 6,
+    minHeight: touch,
+    justifyContent: 'center',
   },
 });

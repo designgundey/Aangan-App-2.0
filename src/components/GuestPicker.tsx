@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius } from '@/theme';
+import { colors, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Card, Touch } from './ui';
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.cardXs,
   },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  btn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
   btnIdle: { borderWidth: 1.5, borderColor: colors.borderStrong },
   count: { minWidth: 26 },
 });

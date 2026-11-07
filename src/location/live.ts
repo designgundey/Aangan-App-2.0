@@ -83,3 +83,38 @@ export async function captureLivePosition(): Promise<LivePosition> {
     if (timer) clearTimeout(timer);
   }
 }
+
+/**
+ * Roughly where the traveller is, for "Near me" on a category. A coarse reading is enough and
+ * comes faster; on the web the browser asks.
+ */
+export async function findMeRoughly(): Promise<{ lat: number; lng: number }> {
+  if (Platform.OS === 'web') {
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    if (!geo) throw new LocationUnavailable('This browser cannot share your location.');
+    return new Promise((resolve, reject) =>
+      geo.getCurrentPosition(
+        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        () => reject(new LocationDenied()),
+        { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+      ),
+    );
+  }
+  const Location = await import('expo-location');
+  const permission = await Location.requestForegroundPermissionsAsync();
+  if (!permission.granted) throw new LocationDenied();
+  const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  return { lat: fix.coords.latitude, lng: fix.coords.longitude };
+}
+
+/** Straight-line km between the traveller and a listing's pin, or null without a pin. */
+export function kmBetween(a: { lat: number; lng: number }, it: { latitude?: number | null; longitude?: number | null }): number | null {
+  const lat = Number(it?.latitude);
+  const lng = Number(it?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (!lat && !lng)) return null;
+  const rad = (x: number) => (x * Math.PI) / 180;
+  const dLat = rad(lat - a.lat);
+  const dLng = rad(lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { useI18n, type StringKey } from '@/i18n';
-import { colors, gutter, radius } from '@/theme';
+import { colors, gutter, radius, touch } from '@/theme';
 
 import { Sheet } from '../Sheet';
 import { Txt } from '../Txt';
@@ -98,6 +98,7 @@ export function CategoryFilters({
             placeholderTextColor={colors.inkSoft}
             numberOfLines={1}
             style={styles.input}
+            testID="category-search-input"
           />
           {value.search ? (
             <Pressable
@@ -114,6 +115,7 @@ export function CategoryFilters({
           accessibilityRole="button"
           accessibilityLabel={t('filterFilters')}
           onPress={() => setOpen(true)}
+          testID="category-filter-btn"
           style={({ pressed }) => [styles.filterBtn, pressed && { opacity: 0.7 }]}
         >
           <SlidersHorizontal size={15} color={colors.pine} />
@@ -125,15 +127,17 @@ export function CategoryFilters({
       </View>
 
       {/* Whichever quick chips this category has. */}
-      {type === 'homestay' ? (
+      {/* Board: stays and drivers filter by price. A driver's rate is per trip or day. */}
+      {type === 'homestay' || type === 'driver' ? (
         <ChipRow
           icon={<House size={12} color={colors.inkSoft} />}
           label={t('filterMaxRate')}
+          testPrefix="filter-price"
           options={[
             { key: 'any', label: t('filterAnyRate'), on: value.maxPrice === undefined },
-            { key: '1500', label: t('filterUnder', { amount: '1,500' }), on: value.maxPrice === 1500 },
-            { key: '3000', label: t('filterUnder', { amount: '3,000' }), on: value.maxPrice === 3000 },
-            { key: '5000', label: t('filterUnder', { amount: '5,000' }), on: value.maxPrice === 5000 },
+            ...(type === 'driver' ? [1000, 2500, 5000] : [1500, 3000, 5000]).map((n) => ({
+              key: String(n), label: t('filterUnder', { amount: n.toLocaleString('en-IN') }), on: value.maxPrice === n,
+            })),
           ]}
           onPick={(key) => set({ maxPrice: key === 'any' ? undefined : Number(key) })}
         />
@@ -143,6 +147,7 @@ export function CategoryFilters({
         <ChipRow
           icon={<Car size={12} color={colors.inkSoft} />}
           label={t('filterCabType')}
+          testPrefix="filter-cab"
           options={[
             { key: 'all', label: t('filterAllCabs'), on: value.cab === 'all' },
             { key: 'hatchback', label: t('filterHatchback'), on: value.cab === 'hatchback' },
@@ -235,6 +240,7 @@ export function CategoryFilters({
               label={t(s.label)}
               on={value.sort === s.id}
               onPress={() => set({ sort: s.id })}
+              testID={`sort-${s.id}`}
             />
           ))}
         </View>
@@ -272,28 +278,26 @@ function ChipRow({
   label,
   options,
   onPick,
+  testPrefix,
 }: {
   icon: React.ReactNode;
   label: string;
   options: { key: string; label: string; on: boolean }[];
   onPick: (key: string) => void;
+  testPrefix?: string;
 }) {
   return (
     <ScrollView
       horizontal
+      accessibilityLabel={label}
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -gutter }}
       contentContainerStyle={styles.chipRow}
     >
-      <View style={styles.chipLabel}>
-        {icon}
-        <Txt font="displayBlack" size={11} color={colors.inkSoft} style={styles.kicker}>
-          {label.toUpperCase()}
-        </Txt>
-      </View>
       {options.map((o) => (
         <Pressable
           key={o.key}
+          testID={testPrefix ? `${testPrefix}-${o.key}` : undefined}
           accessibilityRole="button"
           accessibilityState={{ selected: o.on }}
           onPress={() => onPick(o.key)}
@@ -325,9 +329,10 @@ function Badge({ label, onClear }: { label: string; onClear: () => void }) {
   );
 }
 
-function Option({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function Option({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
@@ -378,13 +383,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mist,
     borderWidth: 1,
     borderColor: colors.line,
+    minHeight: touch,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.flag },
 
   kicker: { letterSpacing: 1.2 },
   chipRow: { alignItems: 'center', gap: 6, paddingHorizontal: gutter, paddingTop: 12 },
   chipLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 2 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.button, borderColor: colors.button },
   chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
 
@@ -402,7 +408,7 @@ const styles = StyleSheet.create({
   },
 
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  option: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1 },
+  option: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
   optionOn: { backgroundColor: colors.pine, borderColor: colors.pine },
   optionOff: { backgroundColor: colors.surface, borderColor: colors.line },
 

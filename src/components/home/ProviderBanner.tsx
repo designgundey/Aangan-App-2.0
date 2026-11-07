@@ -28,6 +28,9 @@ export function ProviderBanner() {
       <View style={styles.body}>
         <View style={styles.chip}>
           <Txt font="displayBlack" size={11} color={colors.ink}>
+            <Txt font="displayBlack" size={11} color={colors.textMuted} style={{ textDecorationLine: 'line-through' }}>
+              ₹999
+            </Txt>{' '}
             {t('homeOneTimeFee')}
           </Txt>
         </View>

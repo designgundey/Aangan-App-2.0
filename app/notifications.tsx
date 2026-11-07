@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore, type AppNotification } from '@/state/store';
-import { colors, gutter } from '@/theme';
+import { colors, gutter, touch } from '@/theme';
 import { relativeTime } from '@/lib/relativeTime';
 
 /** 13 · NOTIFICATIONS */
@@ -48,7 +48,7 @@ export default function NotificationsScreen() {
         <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5, flex: 1 }}>
           {t('activityTitle')}
         </Txt>
-        <Touch accessibilityRole="button" onPress={markAllRead}>
+        <Touch accessibilityRole="button" onPress={markAllRead} style={{ minHeight: touch, justifyContent: 'center' }}>
           <Txt font="bodySemi" size={12} color={colors.green}>
             {t('markAllRead')}
           </Txt>

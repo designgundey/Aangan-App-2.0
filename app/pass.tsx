@@ -1,16 +1,21 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Check, HandHeart } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { PassCard, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Tag, Txt } from '@/components';
-import { rupees, usePrice } from '@/lib/prices';
+import { PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { rupees, usePassPrice, PASS_USUAL_BASE } from '@/lib/prices';
+import { openLegal } from '@/lib/legal';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, formMax, radius } from '@/theme';
+import { colors, formMax, radius, touch } from '@/theme';
 
-/** 08 · TOURIST PASS — ₹12 A YEAR + GST AND PLATFORM FEE */
+/**
+ * 08 · TOURIST PASS — the website's /support "invitation": what the pass costs and what it does,
+ * the price lines, "Take the pass", and the way out to pay ₹1.20 per booking instead.
+ */
 export default function PassScreen() {
   const navClear = useNavClearance();
   const router = useRouter();
@@ -21,9 +26,8 @@ export default function PassScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const price = usePrice('platform_support');
-
-  const perks = [t('passPerk1'), t('passPerk2'), t('passPerk3'), t('passPerk4')];
+  const price = usePassPrice(state.user.supportExpiresAt);
+  const firstPass = !state.user.supportExpiresAt;
 
   const leave = () => {
     if (next) router.replace(next as never);
@@ -31,12 +35,11 @@ export default function PassScreen() {
     else router.replace('/(tourist)/home');
   };
 
-  // Nothing to buy for someone who already has it for life, or who is exempt (an admin, or a
-  // host whose ₹1 registration settled). Free time from a referral is not the same thing: that
-  // guest can still buy the lifetime pass, so the button stays live for them.
+  // Nothing to buy for someone exempt (an admin, or a host whose registration settled) or whose
+  // pass is active, bought or from a referral (website: no purchase while active).
   const exempt =
     state.user.role === 'admin' || (state.user.role === 'provider' && state.user.providerPaid);
-  const owned = state.passLifetime || exempt;
+  const owned = state.passLifetime || exempt || state.hasPass;
 
   const onBuy = async () => {
     setError(null);
@@ -62,113 +65,113 @@ export default function PassScreen() {
   };
 
   return (
-    <Screen tone="ink">
-      <ScreenHeader tone="dark" />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Tag label={t('passTag')} />
-
-        <Txt
-          font="displayBlack"
-          size={34}
-          lineHeight={37}
-          color={colors.cream}
-          style={styles.title}
-        >
-          {t('passTitlePre')}{' '}
-          <Txt font="displayBlack" size={34} color={colors.lime}>
-            {t('passTitlePrice')}
+    <Screen>
+      <ScreenHeader />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: navClear + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.panel} testID="support-screen">
+          <View style={styles.icon}>
+            <HandHeart size={26} color="#FFFFFF" weight="bold" />
+          </View>
+          <Txt font="bodyBold" size={11.5} color={colors.pine} letterSpacing={1.6} center style={{ marginTop: 16 }}>
+            {t('passEyebrow').toUpperCase()}
           </Txt>
-        </Txt>
+          <Txt font="displayBlack" size={26} lineHeight={31} color={colors.ink} center style={{ marginTop: 4, letterSpacing: -0.5 }}>
+            {t('passInviteTitle')}
+          </Txt>
 
-        <View style={{ marginTop: 22 }}>
-          <PassCard
-            status={state.passLifetime || exempt ? 'lifetime' : state.hasPass ? 'limited' : 'inactive'}
-            name={state.user.name}
-            memberId={state.user.id}
-            until={state.passUntil}
+          <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink} style={{ marginTop: 20 }}>
+            {t('passAmountLine')}
+          </Txt>
+          {/* The price is for someone deciding; a pass holder (the website never shows them this
+              page) sees only that their pass is active. */}
+          {owned ? null : (
+            <>
+              <Txt size={14} lineHeight={20} color={colors.inkSoft} style={{ marginTop: 10 }}>
+                {t('passInviteBody')}
+              </Txt>
+              <PriceBreakup
+                breakup={price}
+                label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
+                wasBase={firstPass ? PASS_USUAL_BASE : undefined}
+                style={{ marginTop: 20 }}
+              />
+            </>
+          )}
+
+          <PrimaryButton
+            label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passTakeCta', { total: rupees(price.total) })}
+            haptic="success"
+            disabled={owned || busy}
+            onPress={onBuy}
+            style={{ marginTop: 24 }}
           />
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.cardTop}>
-            <Txt font="displayBold" size={15} color={colors.cream}>
-              {t('passName')}
-            </Txt>
-            <Txt font="displayBlack" size={26} color={colors.lime}>
-              {t('passPrice')}
-              <Txt font="bodySemi" size={12} color={colors.textOnDarkMuted}>
-                {' '}
-                {t('passPriceUnit')}
-              </Txt>
+          <View style={styles.reassure}>
+            <Check size={11} color={colors.inkSoft} weight="bold" />
+            <Txt size={11.5} color={colors.inkSoft}>
+              {!owned
+                ? t('passReassurance')
+                : state.hasPass && state.passUntil && !state.passLifetime
+                  ? t('passLimitedBody', { date: state.passUntil })
+                  : t('passActiveBody')}
             </Txt>
           </View>
 
-          <View style={styles.perks}>
-            {perks.map((p) => (
-              <Txt key={p} size={13} color={colors.textOnDarkSoft}>
-                ✓ {p}
-              </Txt>
-            ))}
-          </View>
-          <PriceBreakup breakup={price} label={t('pricePass')} tone="dark" style={{ marginTop: 16 }} />
-        </View>
+          {error ? (
+            <Txt size={13} lineHeight={18} color={colors.flag} center style={{ marginTop: 14 }} testID="support-error">
+              {error}
+            </Txt>
+          ) : null}
 
-        <Txt size={11.5} lineHeight={17} color={colors.textOnDarkFaint} style={{ marginTop: 12 }}>
-          {t('passFooter')}
-        </Txt>
+          {owned ? null : (
+            <Touch accessibilityRole="button" onPress={leave} style={{ marginTop: 12, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }} testID="support-skip">
+              <Txt size={12.5} color={colors.inkSoft} style={styles.underline}>
+                {t('passSkip')}
+              </Txt>
+            </Touch>
+          )}
+
+          <Touch
+            accessibilityRole="link"
+            onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
+            style={{ marginTop: 10, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }}
+          >
+            <Txt size={12} color={colors.inkSoft} style={styles.underline}>
+              {t('passPrivacy')}
+            </Txt>
+          </Touch>
+        </View>
       </ScrollView>
-
-      <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
-        {error ? (
-          <Txt size={12.5} lineHeight={18} color={colors.orange} center style={{ marginBottom: 10 }}>
-            {error}
-          </Txt>
-        ) : null}
-        <PrimaryButton
-          label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passCta', { total: rupees(price.total) })}
-          haptic="success"
-          disabled={owned || busy}
-          onPress={onBuy}
-        />
-        <Txt size={12} color={colors.textOnDarkFaint} center style={{ marginTop: 10 }}>
-          {state.passLifetime
-            ? t('passLifetimeFooter')
-            : state.hasPass && state.passUntil
-              ? t('passLimitedTitle', { date: state.passUntil })
-              : t('passBrowseFree')}
-        </Txt>
-      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: 26,
-    paddingTop: 20,
-    paddingBottom: 16,
-    width: '100%',
-    maxWidth: formMax,
-    alignSelf: 'center',
-  },
-  title: { marginTop: 14, letterSpacing: -0.7 },
-  card: {
-    marginTop: 22,
-    backgroundColor: colors.greenDeep,
-    borderWidth: 1,
-    borderColor: colors.limeGlow,
-    borderRadius: radius.hero,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-  },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  perks: { gap: 9, marginTop: 14 },
-  footer: {
-    paddingHorizontal: 26,
-    paddingBottom: 34,
+    paddingHorizontal: 16,
     paddingTop: 8,
     width: '100%',
     maxWidth: formMax,
     alignSelf: 'center',
   },
+  panel: {
+    padding: 24,
+    borderRadius: radius.hero,
+    backgroundColor: colors.mist,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  icon: {
+    alignSelf: 'center',
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.pine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reassure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 12 },
+  underline: { textDecorationLine: 'underline' },
 });

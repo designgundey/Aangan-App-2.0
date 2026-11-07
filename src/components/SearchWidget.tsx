@@ -11,7 +11,7 @@ import {
   type SearchQuery,
 } from '@/data/search';
 import { useI18n } from '@/i18n';
-import { colors, radius, shadow, useLayout } from '@/theme';
+import { colors, radius, shadow, useLayout, touch } from '@/theme';
 
 import { DateRangePicker } from './DateRangePicker';
 import { GuestPicker, partyLabel } from './GuestPicker';
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   widgetWide: { flexDirection: 'row', alignItems: 'stretch', borderRadius: radius.chip, padding: 7 },
-  field: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.cardXs },
+  field: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.cardXs, minHeight: touch, justifyContent: 'center' },
   fieldWide: { flex: 1, justifyContent: 'center', minWidth: 0 },
   hRule: { height: 1, backgroundColor: colors.border, marginHorizontal: 12 },
   vRule: { width: 1, backgroundColor: colors.border, marginVertical: 8 },
@@ -311,5 +311,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     paddingHorizontal: 13,
     paddingVertical: 7,
+    minHeight: touch,
+    justifyContent: 'center',
   },
 });

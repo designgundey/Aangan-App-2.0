@@ -5,7 +5,7 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { BusinessModeNotice, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
+import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -243,6 +243,10 @@ export default function ListingDetail() {
         />
 
         <DetailBody>
+          {/* "See the host's page" and home delivery first, as on the website. */}
+          {ownPreview ? null : (
+            <ListingHostLinks listingId={item.id} place={item.title} type={type} hostPagePath={item.host_page_path} extras={extras} />
+          )}
           <AboutSection
             label={isDriver ? t('detailAboutDriver') : isGuide ? t('detailAboutGuide') : t('detailAbout')}
             title={item.title}
@@ -332,7 +336,7 @@ export default function ListingDetail() {
                 {available ? (
                   <>
                     <Txt size={14} lineHeight={21} color={colors.inkSoft}>
-                      {t('detailDriverReserveNote')}
+                      {isGuide ? t('detailGuideReserveNote') : t('detailDriverReserveNote')}
                     </Txt>
                     <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
                   </>
@@ -358,12 +362,14 @@ export default function ListingDetail() {
             />
           ) : null}
 
+
           <ReviewsSection
             reviews={reviews}
             count={summary?.count ?? item.review_count ?? 0}
             average={summary?.count ? summary.average : item.rating || 0}
             myUserId={state.user.id}
-            onWrite={() => setReviewOpen(true)}
+            signedIn={state.signedIn}
+            onWrite={() => (state.signedIn ? setReviewOpen(true) : router.push(`/(onboarding)/login?next=${encodeURIComponent(`/listing/${item.id}`)}` as never))}
             onReportReview={(r, name) => setReportTarget({ type: 'review', id: r.id, authorId: r.user_id, authorName: name })}
             onReportListing={() => setReportTarget({ type: 'listing', id: item.id })}
           />

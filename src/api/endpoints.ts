@@ -20,7 +20,8 @@ import type {
   VoucherDTO,
   WeatherDTO,
 } from './types';
-import { BASE_PRICES, breakupOf, rupees, type PriceBreakup } from '@/lib/prices';
+import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
+import type { ReactionKind } from '@/lib/reactions';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -124,6 +125,15 @@ export async function updateProfile(patch: {
   avatar?: string | null;
   /** Ids from the vibe screen; replaces the stored list. */
   interests?: string[];
+  /** The traveller profile; null clears a field. Age is in years. */
+  whatsapp?: string | null;
+  gender?: string | null;
+  age?: number | null;
+  address?: string | null;
+  pincode?: string | null;
+  liked_foods?: string[];
+  traveller_type?: string | null;
+  diet?: string | null;
 }): Promise<UserDTO> {
   const res = await api.patch<{ user: UserDTO }>('/api/users/me', patch, { auth: true });
   return res.user;
@@ -138,6 +148,25 @@ export function deleteAccount() {
 }
 
 /* ── Listings ────────────────────────────────────────────────────────────── */
+
+/** What the server's smart search understood (backend lib/search.ts). */
+export type SearchInterpretation = {
+  type: string | null;
+  max_price: number | null;
+  cheapest_first?: boolean;
+  terms: string[];
+  corrected: string | null;
+};
+
+/** A search: results best match first, and what the words were read as. */
+export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal }) {
+  const qs = new URLSearchParams({ q: params.q, limit: String(params.limit ?? 60) });
+  if (params.type) qs.set('type', params.type);
+  const res = await api.get<{ items: ListingDTO[]; search?: SearchInterpretation }>(`/api/listings?${qs}`, {
+    signal: params.signal,
+  });
+  return { items: res.items ?? [], search: res.search ?? null };
+}
 
 export async function listListings(params: {
   type?: string;
@@ -173,11 +202,12 @@ export async function listingAvailability(
   from: string,
   to: string,
   signal?: AbortSignal
-): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold' }[]> {
+): Promise<{ check_in: string; check_out: string; state: 'booked' | 'hold'; mine?: boolean }[]> {
   const qs = new URLSearchParams({ from, to });
+  // Signed in, the server marks the traveller's own held nights `mine`.
   const res = await api.get<{
-    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold' }[];
-  }>(`/api/listings/${id}/availability?${qs}`, { signal });
+    ranges: { check_in: string; check_out: string; state: 'booked' | 'hold'; mine?: boolean }[];
+  }>(`/api/listings/${id}/availability?${qs}`, { signal, auth: true });
   return res.ranges ?? [];
 }
 
@@ -191,6 +221,10 @@ export async function createBooking(input: {
   guests?: number;
   notes?: string;
   voucher_id?: string;
+  /** A driver booking's route, from the driver's own routes. */
+  route_name?: string;
+  /** A guide booking: which of the guide's services. */
+  services?: string[];
 }): Promise<BookingDTO> {
   const res = await api.post<{ booking: BookingDTO }>('/api/bookings', input, { auth: true });
   return res.booking;
@@ -223,8 +257,8 @@ export function cancelBooking(id: string) {
 /**
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
  * sent by the client; each is charged with 18% GST and a 2% platform fee on top (src/lib/prices.ts):
- *   platform_support      ₹12   — the aangan pass, one year (₹14.40 with GST and fee)
- *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20)
+ *   platform_support      ₹12   — the aangan pass: first year (₹14.40 with GST and the 2% fee), ₹99 after (₹118.80)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20 with GST and the 2% platform fee)
  *   provider_registration ₹499  — a host's first year (₹598.80)
  *   provider_renewal      ₹999  — each year after that (₹1,198.80)
  */
@@ -287,15 +321,16 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 };
 
 /**
- * What each flow should charge: the base plus 18% GST and the 2% platform fee, as the app shows it
- * before paying. The server creates the order, but checking it here stops a mismatched server
- * from charging a figure the payer was never shown.
+ * What each flow may charge: the base plus 18% GST (and the 2% gateway fee on host plans), as the
+ * app shows it before paying. The server creates the order, but checking it here stops a
+ * mismatched server from charging a figure the payer was never shown. The pass has two prices:
+ * ₹12 the first year, ₹99 after; the server picks one from the payer's history.
  */
-const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number>> = {
-  provider_registration: breakupOf(BASE_PRICES.provider_registration).total, // ₹598.80
-  provider_renewal: breakupOf(BASE_PRICES.provider_renewal).total, // ₹1,198.80
-  platform_support: breakupOf(BASE_PRICES.platform_support).total, // ₹14.40
-  booking_commission: breakupOf(BASE_PRICES.booking_commission).total, // ₹1.20
+const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
+  provider_registration: [flowBreakup('provider_registration').total], // ₹598.80
+  provider_renewal: [flowBreakup('provider_renewal').total], // ₹1,198.80
+  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹14.40 / ₹118.80
+  booking_commission: [flowBreakup('booking_commission').total], // ₹1.20
 };
 
 /**
@@ -327,10 +362,10 @@ export async function payFixedFlow(
   prefill?: CheckoutPrefill
 ): Promise<void> {
   const order = await createOrder(flow, referenceId);
-  const expectedAmount = EXPECTED_ORDER_AMOUNTS[flow];
-  if (expectedAmount !== undefined && order.amount !== expectedAmount) {
+  const expected = EXPECTED_ORDER_AMOUNTS[flow];
+  if (expected !== undefined && !expected.includes(order.amount)) {
     throw new Error(
-      `The price on the server (${rupees(order.amount)}) does not match the price shown (${rupees(expectedAmount)}). Nothing was charged; please update the app.`
+      `The price on the server (${rupees(order.amount)}) does not match the price shown (${expected.map(rupees).join(' or ')}). Nothing was charged; please update the app.`
     );
   }
 
@@ -356,7 +391,7 @@ export async function payFixedFlow(
 }
 
 /**
- * Buys the ₹12 aangan pass for a year (₹14.40 with GST and the platform fee): every booking then
+ * Buys the aangan pass for a year (₹12 + GST the first time, ₹99 + GST after): every booking then
  * confirms free, and saved places and reviews open up. The reference is the payer's own user id,
  * which the server checks against the bearer token before it will create the order.
  */
@@ -364,7 +399,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
 }
 
-/** The ₹1 convenience fee (₹1.20) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+/** The ₹1 convenience fee (₹1.20 with GST and the 2% platform fee) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
 }
@@ -784,8 +819,80 @@ export type ProviderStatsDTO = {
   listings: number;
   review_count: number;
   average_rating: number;
-  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number };
+  bookings: { total: number; confirmed: number; accepted: number; pending: number; cancelled: number } | number;
+  /** The board's per-type dashboard figures (backend lib/hostStats.ts). Absent on older servers. */
+  completed?: number;
+  ongoing?: number;
+  upcoming?: number;
+  guests_served?: number;
+  ongoing_guests?: number;
+  upcoming_guests?: number;
+  km_covered?: number;
+  locations_covered?: string[];
+  unknown_route_trips?: number;
+  recent_reviews?: { rating: number; comment: string; author: string; created_at: string; listing_title: string }[];
+  points?: number;
+  /** What each way of earning is worth, and what was earned so far ("How points work"). */
+  points_rules?: Partial<Record<'completedBooking' | 'review' | 'fiveStarReview' | 'verified' | 'profileComplete', number>>;
+  points_breakdown?: Partial<Record<'bookings' | 'reviews' | 'verified' | 'profile', number>>;
 };
+
+/** A host's public page: the mini-site, their listings, reviews and contact line. */
+export type HostPageDTO = {
+  page: {
+    type: string; slug: string; path: string; name: string; hostName?: string; avatar?: string; cover?: string;
+    member: boolean; verified: boolean; experienceYears?: number; joinedAt?: string; rating?: number; reviewCount?: number;
+    location?: string; latitude?: number | null; longitude?: number | null; about?: string; video?: string;
+    languages?: string[]; items: { name: string; price: number; unit?: string; photo?: string }[]; gallery: string[];
+    available: boolean; homeDelivery?: boolean;
+  };
+  contact: { phone: string | null; whatsapp: string | null; locked: boolean };
+  listings: { id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any> }[];
+  reviews: { id: string; rating: number; comment: string; author: string; created_at: string }[];
+  not_live?: boolean;
+  own?: boolean;
+};
+
+export function hostPage(type: string, slug: string, signal?: AbortSignal) {
+  return api.get<HostPageDTO>(`/api/providers/page/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`, { auth: true, signal });
+}
+
+export type DeliveryRequestDTO = {
+  id: string; listing_id: string; listing_title?: string; items: { name: string; qty: number; price?: number }[];
+  address: string; phone: string; note: string; status: string; host_note?: string | null; created_at: string;
+  customer?: { name: string };
+};
+
+export async function requestDelivery(input: { listing_id: string; items: { name: string; qty: number; price?: number }[]; address: string; phone?: string; note?: string }) {
+  return (await api.post<{ request: DeliveryRequestDTO }>('/api/deliveries', input, { auth: true })).request;
+}
+export async function myDeliveries() {
+  return (await api.get<{ items: DeliveryRequestDTO[] }>('/api/deliveries/mine', { auth: true })).items ?? [];
+}
+export async function hostDeliveries() {
+  return (await api.get<{ items: DeliveryRequestDTO[] }>('/api/deliveries/host', { auth: true })).items ?? [];
+}
+export function answerDelivery(id: string, status: 'accepted' | 'declined' | 'delivered', host_note?: string) {
+  return api.patch<{ request: DeliveryRequestDTO }>(`/api/deliveries/${encodeURIComponent(id)}`, { status, host_note }, { auth: true });
+}
+export function cancelDelivery(id: string) {
+  return api.post<{ request: DeliveryRequestDTO }>(`/api/deliveries/${encodeURIComponent(id)}/cancel`, {}, { auth: true });
+}
+
+/** Board, after a trip: a review, then an optional suggestion for aangan tied to the booking. */
+export function reviewAfterTrip(input: { listing_id: string; rating: number; comment?: string }) {
+  return api.post('/api/reviews', input, { auth: true });
+}
+export function suggestionForAangan(message: string, bookingId?: string) {
+  return api.post('/api/feedback/aangan', { message, booking_id: bookingId }, { auth: true });
+}
+export async function myInviteCode(): Promise<string | null> {
+  try {
+    return (await api.get<{ code: string }>('/api/users/me/referrals', { auth: true })).code ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Headline numbers for the caller's own business, from their real listings and reviews. */
 export function providerStats(signal?: AbortSignal) {
@@ -893,10 +1000,61 @@ export type HostPostDTO = {
   author_user_id: string;
   host: { provider_id: string; name: string; type: string; location: string; image: string | null; verified: boolean };
   listing: { id: string; title: string; type: string; image: string } | null;
+  like_count?: number;
+  comment_count?: number;
+  liked_by_me?: boolean;
+  reactions?: Partial<Record<ReactionKind, number>>;
+  my_reaction?: ReactionKind | null;
   /** Only on the host's own posts (GET /posts/me). */
   hidden?: boolean;
   hidden_reason?: string | null;
 };
+
+export type PostEngagement = {
+  like_count: number;
+  comment_count: number;
+  liked_by_me: boolean;
+  reactions?: Partial<Record<ReactionKind, number>>;
+  my_reaction?: ReactionKind | null;
+};
+
+export type PostCommentDTO = {
+  id: string;
+  body: string;
+  created_at: string;
+  user: { id: string; name: string; avatar: string | null };
+  can_delete: boolean;
+};
+
+/** React to a post (heart, wow, clap, yum), or take the reaction back with null. Returns the fresh counts. */
+export function setPostReaction(id: string, kind: ReactionKind | null) {
+  const path = `/api/posts/${encodeURIComponent(id)}/like`;
+  return kind
+    ? api.post<PostEngagement>(path, { kind }, { auth: true })
+    : api.delete<PostEngagement>(path, { auth: true });
+}
+
+/** Like a post (a heart), or take it back. */
+export function setPostLiked(id: string, liked: boolean) {
+  return setPostReaction(id, liked ? 'heart' : null);
+}
+
+export async function fetchPostComments(id: string) {
+  const res = await api.get<{ comments: PostCommentDTO[] }>(`/api/posts/${encodeURIComponent(id)}/comments`, { auth: true });
+  return res.comments ?? [];
+}
+
+export async function addPostComment(id: string, body: string) {
+  const res = await api.post<{ comment: PostCommentDTO }>(`/api/posts/${encodeURIComponent(id)}/comments`, { body }, { auth: true });
+  return res.comment;
+}
+
+export function deletePostComment(postId: string, commentId: string) {
+  return api.delete<{ ok: boolean }>(
+    `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+    { auth: true },
+  );
+}
 
 /** The host feed, newest first. Pass `before` (the last page's next_before) for the next page. */
 export function fetchFeed(opts: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) {

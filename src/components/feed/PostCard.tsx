@@ -3,7 +3,8 @@ import { PencilSimple, SealCheck, Trash } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { HostPostDTO } from '@/api/endpoints';
+import type { HostPostDTO, PostEngagement } from '@/api/endpoints';
+import { PostActionBar, PostViewer } from '@/components/feed/PostActions';
 import { Avatar } from '@/components/Avatar';
 import { Card } from '@/components/ui';
 import { Photo } from '@/components/Photo';
@@ -42,6 +43,7 @@ export function useAgo() {
 export function PostCard({
   post,
   isMine,
+  ownBusiness,
   canReport,
   onReport,
   onEdit,
@@ -49,6 +51,8 @@ export function PostCard({
 }: {
   post: HostPostDTO;
   isMine?: boolean;
+  /** The viewer's own business post, seen from the traveller side: tagged, not editable here. */
+  ownBusiness?: boolean;
   canReport?: boolean;
   onReport?: (post: HostPostDTO) => void;
   onEdit?: (post: HostPostDTO) => void;
@@ -57,9 +61,17 @@ export function PostCard({
   const router = useRouter();
   const { t } = useI18n();
   const when = useAgo();
-  const [expanded, setExpanded] = useState(false);
   const long = post.body.length > 280;
-  const text = long && !expanded ? `${post.body.slice(0, 260).trimEnd()}…` : post.body;
+  const text = long ? `${post.body.slice(0, 260).trimEnd()}…` : post.body;
+  const [engagement, setEngagement] = useState<PostEngagement>({
+    like_count: post.like_count ?? 0,
+    comment_count: post.comment_count ?? 0,
+    liked_by_me: !!post.liked_by_me,
+    reactions: post.reactions,
+    my_reaction: post.my_reaction ?? null,
+  });
+  // Tapping the post opens the whole post with its comments, not only its photo.
+  const [open, setOpen] = useState<false | 'post' | 'comment'>(false);
   const photos = (post.photos ?? []).map((p) => fixMediaUrl(p) ?? p);
   const typeKey = TYPE_LABEL[post.host.type];
 
@@ -105,6 +117,12 @@ export function PostCard({
               <Trash size={16} color={colors.danger} />
             </Touch>
           </View>
+        ) : ownBusiness ? (
+          <View style={styles.ownTag} testID={`post-own-${post.id}`}>
+            <Txt font="bodyBold" size={11} color={colors.pine}>
+              {t('feedYourBusiness')}
+            </Txt>
+          </View>
         ) : canReport ? (
           <Touch accessibilityRole="button" accessibilityLabel={t('reportPostTitle')} hitSlop={10} onPress={() => onReport?.(post)}>
             <Txt size={11.5} color={colors.textFaint}>
@@ -114,26 +132,26 @@ export function PostCard({
         ) : null}
       </View>
 
-      <Txt size={14} lineHeight={21} color={colors.textBody} style={{ marginTop: 10 }}>
-        {text}
-      </Txt>
-      {long ? (
-        <Touch accessibilityRole="button" onPress={() => setExpanded((v) => !v)} style={{ marginTop: 4, alignSelf: 'flex-start' }}>
-          <Txt font="bodyBold" size={13} color={colors.green}>
-            {expanded ? t('feedShowLess') : t('feedReadMore')}
+      <Touch accessibilityRole="button" accessibilityLabel={t('feedReadMore')} onPress={() => setOpen('post')} testID={`post-open-${post.id}`}>
+        <Txt size={14} lineHeight={21} color={colors.textBody} style={{ marginTop: 10 }}>
+          {text}
+        </Txt>
+        {long ? (
+          <Txt font="bodyBold" size={13} color={colors.green} style={{ marginTop: 4 }}>
+            {t('feedReadMore')}
           </Txt>
-        </Touch>
-      ) : null}
+        ) : null}
 
-      {photos.length === 1 ? (
-        <Photo uri={photos[0]} height={220} radius={radius.tile} style={{ marginTop: 10 }} label={t('feedPhotoAlt', { name: post.host.name })} />
-      ) : photos.length > 1 ? (
-        <View style={styles.grid}>
-          {photos.map((src, i) => (
-            <Photo key={src + i} uri={src} width="49%" height={130} radius={radius.tile} label={t('feedPhotoAlt', { name: post.host.name })} />
-          ))}
-        </View>
-      ) : null}
+        {photos.length === 1 ? (
+          <Photo uri={photos[0]} height={220} radius={radius.tile} style={{ marginTop: 10 }} label={t('feedPhotoAlt', { name: post.host.name })} />
+        ) : photos.length > 1 ? (
+          <View style={styles.grid}>
+            {photos.map((src, i) => (
+              <Photo key={src + i} uri={src} width="49%" height={130} radius={radius.tile} label={t('feedPhotoAlt', { name: post.host.name })} />
+            ))}
+          </View>
+        ) : null}
+      </Touch>
 
       {post.listing ? (
         <Touch accessibilityRole="link" accessibilityLabel={post.listing.title} onPress={openListing} style={styles.listing}>
@@ -147,6 +165,19 @@ export function PostCard({
             </Txt>
           </View>
         </Touch>
+      ) : null}
+
+      {!post.hidden ? (
+        <PostActionBar post={post} engagement={engagement} onEngagement={setEngagement} onComment={() => setOpen('comment')} />
+      ) : null}
+      {open ? (
+        <PostViewer
+          post={post}
+          engagement={engagement}
+          onEngagement={setEngagement}
+          focusComment={open === 'comment'}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </Card>
   );
@@ -163,6 +194,7 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ownTag: { borderRadius: 999, backgroundColor: colors.mist, paddingHorizontal: 10, paddingVertical: 4 },
   actions: { flexDirection: 'row', gap: 4 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6, marginTop: 10 },

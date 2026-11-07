@@ -40,18 +40,22 @@ describe('profileCompletion', () => {
   it('counts only the phone for a fresh account', () => {
     expect(profileCompletion({ name: 'Guest', avatar: null, email: null })).toEqual({
       done: 1,
-      total: 4,
-      missing: ['name', 'photo', 'email'],
+      total: 5,
+      missing: ['name', 'photo', 'details', 'email'],
     });
   });
 
-  it('is complete with a name, photo and email', () => {
+  it('is complete with a name, photo, travel details and email', () => {
     expect(
-      profileCompletion({ name: 'Asha', avatar: 'https://x/y.jpg', email: 'asha@example.com' }),
-    ).toEqual({ done: 4, total: 4, missing: [] });
+      profileCompletion({ name: 'Asha', avatar: 'https://x/y.jpg', email: 'asha@example.com', travel: { gender: 'female', birthYear: 1995, address: 'Ghum Road', pincode: '734102', likedFoods: ['momo'], travellerType: 'solo', diet: 'veg' } }),
+    ).toEqual({ done: 5, total: 5, missing: [] });
+  });
+
+  it('asks for the travel details until every one is filled in', () => {
+    expect(profileCompletion({ name: 'Asha', avatar: 'u', email: 'a@b.co', travel: { gender: 'female' } }).missing).toEqual(['details']);
   });
 
   it('does not count a blank email', () => {
-    expect(profileCompletion({ name: 'Asha', avatar: 'u', email: '  ' }).missing).toEqual(['email']);
+    expect(profileCompletion({ name: 'Asha', avatar: 'u', email: '  ', travel: { gender: 'female', birthYear: 1995, address: 'Ghum Road', pincode: '734102', likedFoods: ['momo'], travellerType: 'solo', diet: 'veg' } }).missing).toEqual(['email']);
   });
 });

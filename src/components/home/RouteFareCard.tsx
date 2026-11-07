@@ -15,7 +15,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useRouteEstimate } from '@/data/useRouteEstimate';
 import { useI18n } from '@/i18n';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, colors, radius, touch } from '@/theme';
 
 import { Sheet } from '../Sheet';
 import { Txt } from '../Txt';
@@ -355,6 +355,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
     backgroundColor: 'rgba(0,0,0,0.4)',
+    minHeight: touch,
   },
 
   metrics: { flexDirection: 'row', gap: 12, marginTop: 18 },
@@ -386,6 +387,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: radius.input,
     borderWidth: 1,
+    minHeight: touch,
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold, marginTop: 6 },
   notice: {

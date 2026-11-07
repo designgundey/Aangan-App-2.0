@@ -14,8 +14,9 @@ import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSid
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
+import { nextStepAfterCreate } from '@/lib/bookingApproval';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
-import { nightsBetween } from '@/data/search';
+import { formatTripDates, nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type { TripPlan } from '@/lib/tripPlanner';
@@ -83,6 +84,13 @@ export type Booking = {
   guestPhone?: string;
   voucherId?: string;
   appliedDiscount?: number;
+  /** A driver booking's route (host dashboard km and places). */
+  routeName?: string;
+  /** A guide booking: the services asked for (board: "Asking for given items"). */
+  services?: string[];
+  /** Board, after completion: finished trips ask for a review, then a trip story. */
+  completed?: boolean;
+  reviewed?: boolean;
 };
 
 export type AppNotification = {
@@ -166,6 +174,30 @@ export type User = {
   role: string;
   /** True once the ₹1 provider registration settled, which also exempts them from the pass. */
   providerPaid: boolean;
+  /** The traveller profile (board: Profile Setup): WhatsApp, gender, age, address, foods, diet... */
+  travel: TravelProfile;
+};
+
+export type TravelProfile = {
+  whatsapp: string | null;
+  gender: string | null;
+  birthYear: number | null;
+  address: string | null;
+  pincode: string | null;
+  likedFoods: string[];
+  travellerType: string | null;
+  diet: string | null;
+};
+
+export const EMPTY_TRAVEL: TravelProfile = {
+  whatsapp: null,
+  gender: null,
+  birthYear: null,
+  address: null,
+  pincode: null,
+  likedFoods: [],
+  travellerType: null,
+  diet: null,
 };
 
 export type State = {
@@ -231,6 +263,7 @@ const ANON_USER = {
   supportExpiresAt: null,
   role: 'tourist' as const,
   providerPaid: false,
+  travel: EMPTY_TRAVEL,
 };
 
 const DEMO_USER = {
@@ -408,6 +441,16 @@ function reducer(state: State, action: Action): State {
           supportExpiresAt: dto.supportExpiresAt ?? null,
           // The account's own list wins; an empty one leaves whatever was picked before sign-in.
           interests: dto.interests?.length ? dto.interests : state.user.interests,
+          travel: {
+            whatsapp: dto.whatsapp ?? null,
+            gender: dto.gender ?? null,
+            birthYear: dto.birthYear ?? null,
+            address: dto.address ?? null,
+            pincode: dto.pincode ?? null,
+            likedFoods: dto.likedFoods ?? [],
+            travellerType: dto.travellerType ?? null,
+            diet: dto.diet ?? null,
+          },
         },
         // The server's answer replaces whatever the device believed. That is the whole fix for
         // a pass that used to be a local flag: it can now go false again if it lapsed.
@@ -572,6 +615,10 @@ export type BookingInput = {
   longitude?: number | null;
   /** The backend listing type, needed by POST /api/bookings. */
   listingType?: string;
+  /** A driver booking's route, from the driver's own routes. */
+  routeName?: string;
+  /** A guide booking: which of the guide's services. */
+  services?: string[];
   /** Whether this rate confirms instantly or waits on the host. */
   instant?: boolean;
   /** Applied voucher id for checkout. */
@@ -928,9 +975,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         listingType: dto.listing_type ?? local?.listingType,
         subjectId: dto.listing_id,
         title: dto.listing_title,
+        // A booking made on this phone keeps its own line ("12–14 Apr · 2 nights · 2 guests").
+        // One saved by an older version as raw dates ("2026-11-20 – 2026-11-22") is rewritten
+        // the website's way ("20 - 22 Nov 2026").
         subtitle:
-          local?.subtitle ??
-          ([dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`),
+          local?.subtitle && !/^\d{4}-\d{2}-\d{2}/.test(local.subtitle)
+            ? local.subtitle
+            : formatTripDates(dto.check_in, dto.check_out) || `${dto.guests} guests`,
         providerName: local?.providerName ?? 'Host',
         providerFirstName: local?.providerFirstName ?? 'the host',
         // The provider's own price for the stay, for reference. It is not money that moved
@@ -953,6 +1004,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         message: dto.notes ?? local?.message,
         voucherId: dto.voucher_id || local?.voucherId,
         appliedDiscount: dto.applied_discount || local?.appliedDiscount,
+        routeName: dto.route_name ?? undefined,
+        services: dto.services ?? [],
+        completed: dto.completed ?? false,
+        reviewed: dto.reviewed ?? false,
       };
     });
 
@@ -986,6 +1041,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const bookViaApi = useCallback<StoreValue['bookViaApi']>(
     async (input) => {
+      // A request waiting for the host: stored as pending, shown on Request sent and in My Trips.
+      const addRequest = (dto: BookingDTO): Booking => {
+        const request: Booking = {
+          ...input,
+          id: dto.id,
+          status: 'pending',
+          createdAt: Date.parse(dto.created_at) || Date.now(),
+          appliedDiscount: dto.applied_discount || undefined,
+        };
+        dispatch({ type: 'addBooking', payload: request });
+        return request;
+      };
       const dto = await apiEndpoints.createBooking({
         listing_id: input.subjectId,
         listing_type: input.listingType ?? 'homestay',
@@ -994,6 +1061,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         guests: input.guests,
         notes: input.message,
         voucher_id: input.voucherId,
+        route_name: input.routeName,
+        services: input.services?.length ? input.services : undefined,
       });
       // The voucher is spent from here on, whatever checkout says next.
       if (input.voucherId) {
@@ -1005,7 +1074,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       let status: BookingStatus = mapStatus(dto.status);
-      if (input.instant) {
+      // Board: a driver, homestay or guide run by a real host waits for the host's yes. Nothing is
+      // confirmed or charged now; the guest confirms from Request sent / My Trips once accepted.
+      const awaitingHost = dto.awaiting_host === true;
+      if (nextStepAfterCreate(dto, input.instant) === 'checkout') {
         // The server's answer decides the status. If checkout is refused (the dates went to
         // someone else first, or the host is not taking bookings) it throws, and the booking is
         // not reported as confirmed.
@@ -1025,6 +1097,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (err instanceof ApiError && err.isFeeRequired) {
             throw new apiEndpoints.BookingFeeRequired(dto.id, err.message);
           }
+          // The server wants the host's yes first: keep it as a request, never cancel it.
+          if (err instanceof ApiError && err.isAwaitingHost) {
+            return addRequest(dto);
+          }
           // The server answered and refused, so the row it created is still `pending_payment`
           // and would sit there holding the dates. Release it; a 409 has already done so itself.
           if (!(err instanceof ApiError && err.isConflict)) {
@@ -1040,6 +1116,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         status = mapStatus(confirmed.status);
       }
+
+      if (awaitingHost) return addRequest(dto);
 
       const booking: Booking = {
         ...input,
@@ -1083,6 +1161,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       booking_accepted: { icon: '✅', iconTone: 'green', accent: true },
       booking_confirmed: { icon: '✅', iconTone: 'green', accent: true },
       booking_cancelled: { icon: '😔', iconTone: 'orange' },
+      booking_expired: { icon: '⏳', iconTone: 'orange' },
     };
     dispatch({
       type: 'setNotifications',
@@ -1192,11 +1271,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         listingType: dto.listing_type,
         subjectId: dto.listing_id,
         title: dto.listing_title,
-        subtitle: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || `${dto.guests} guests`,
+        subtitle: formatTripDates(dto.check_in, dto.check_out) || `${dto.guests} guests`,
         // From the provider's side the counterparty is the guest, so that is who these name.
         providerName: guest,
         providerFirstName: guest.split(' ')[0],
-        amount: bookingAmount(dto.listing_type, price, dto.guests, nights),
+        // The server's figure when it sends one (the same rule as its revenue total).
+        amount: typeof dto.amount === 'number' ? dto.amount : bookingAmount(dto.listing_type, price, dto.guests, nights),
         status: mapStatus(dto.status),
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,
@@ -1205,11 +1285,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         checkOut: dto.check_out ?? undefined,
         nights,
         message: dto.notes ?? undefined,
-        dates: [dto.check_in, dto.check_out].filter(Boolean).join(' – ') || undefined,
+        dates: formatTripDates(dto.check_in, dto.check_out) || undefined,
         guestName: guest,
         guestPhone: dto.customer?.phone,
         voucherId: dto.voucher_id || undefined,
         appliedDiscount: dto.applied_discount || undefined,
+        routeName: dto.route_name ?? undefined,
+        services: dto.services ?? [],
+        completed: dto.completed ?? false,
       };
     });
 

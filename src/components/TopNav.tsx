@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, contentMax, radius, useLayout } from '@/theme';
+import { colors, contentMax, radius, useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Logo } from './Logo';
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   links: { flexDirection: 'row', alignItems: 'center', gap: 2, flex: 1, flexWrap: 'wrap' },
-  link: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.chip },
+  link: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.chip, minHeight: touch, justifyContent: 'center' },
   linkActive: { backgroundColor: colors.greenTint },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passBtn: {
@@ -197,11 +197,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: touch,
+    justifyContent: 'center',
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: touch,
+    height: touch,
+    borderRadius: touch / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

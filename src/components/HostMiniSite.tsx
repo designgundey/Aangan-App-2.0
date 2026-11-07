@@ -1,6 +1,6 @@
-import { Diamond, Globe, NavigationArrow, Phone, SealCheck, WhatsappLogo } from 'phosphor-react-native';
+import { CrownSimple, Globe, Lock, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
 import React from 'react';
-import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
@@ -10,6 +10,7 @@ import { colors } from '@/theme';
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { unitKey } from './listingDetail';
 import { Txt } from './Txt';
+import { Touch } from './ui';
 
 /**
  * A host's mini website, laid out like the board's mock-up (Aangan Blue Print: "all profiles should
@@ -29,7 +30,12 @@ export type MiniSiteData = {
   hostName?: string;
   avatar?: string;
   cover?: string;
+  /** Documents checked by the aangan team: the blue tick. */
   verified: boolean;
+  /** The paid host plan is live: the Member badge. */
+  member?: boolean;
+  /** The server's page slug; the preview falls back to the business name. */
+  slug?: string | null;
   experienceYears?: number;
   joinedAt?: string | null;
   rating?: number | null;
@@ -65,10 +71,13 @@ const ITEMS_TITLE: Record<string, StringKey> = {
   driver: 'miniItemsDriver', homestay: 'miniItemsHomestay', guide: 'miniItemsGuide', cafe: 'miniItemsCafe', shop: 'miniItemsShop',
 };
 
-export function HostMiniSite({ data }: { data: MiniSiteData }) {
+/** Live buttons on the public page. Without them (the profile preview) the buttons are only shown. */
+export type MiniSiteActions = { call?: string | null; whatsapp?: string | null; direction?: string | null; locked?: boolean };
+
+export function HostMiniSite({ data, actions }: { data: MiniSiteData; actions?: MiniSiteActions }) {
   const { t } = useI18n();
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
-  const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : null;
+  const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
   // Exact sizes: percentage widths inside a wrapping row left the photo tiles empty on Android.
   const { width } = useWindowDimensions();
@@ -85,7 +94,7 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
       <View style={styles.address}>
         <Globe size={13} color={colors.inkSoft} />
         <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>
-          aanganerp.in/{data.type}/{miniSiteSlug(data.name)}
+          aanganerp.in/{data.type}/{data.slug || miniSiteSlug(data.name)}
         </Txt>
       </View>
 
@@ -109,9 +118,14 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
         <View style={[styles.row, { marginTop: 12, flexWrap: 'wrap' }]}>
           <Txt font="displayBlack" size={22} color={colors.ink}>{data.name || t('miniYourBusiness')}</Txt>
           {data.verified ? (
-            <View style={styles.badge}>
-              <SealCheck size={13} color={colors.pine} />
-              <Txt font="bodyBold" size={11} color={colors.pine}>{t('miniVerified')}</Txt>
+            <View accessibilityLabel={t('miniVerified')} testID="badge-verified">
+              <SealCheck size={20} color="#1D9BF0" weight="fill" />
+            </View>
+          ) : null}
+          {data.member ? (
+            <View style={styles.member} testID="badge-member">
+              <CrownSimple size={12} color="#7a5d00" weight="fill" />
+              <Txt font="bodyBold" size={11} color="#7a5d00">{t('miniMember')}</Txt>
             </View>
           ) : null}
         </View>
@@ -119,7 +133,7 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
         {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
         <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <Diamond key={i} size={14} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
+            <Star key={i} size={15} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
           ))}
           <Txt size={12} color={colors.inkSoft} style={{ marginLeft: 6 }}>
             {data.reviewCount ? t('miniReviews', { count: data.reviewCount }) : t('miniNew')}
@@ -127,19 +141,25 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
         </View>
 
         <View style={[styles.row, { marginTop: 16, gap: 8 }]}>
-          <View style={[styles.action, { backgroundColor: colors.button }]}>
+          <Action href={actions?.call} style={[styles.action, { backgroundColor: colors.button }]} testID="mini-call">
             <Phone size={15} color="#FFFFFF" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">{t('miniCall')}</Txt>
-          </View>
-          <View style={[styles.action, { backgroundColor: '#25D366' }]}>
+          </Action>
+          <Action href={actions?.whatsapp} style={[styles.action, { backgroundColor: '#25D366' }]} testID="mini-whatsapp">
             <WhatsappLogo size={15} color="#FFFFFF" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">WhatsApp</Txt>
-          </View>
-          <View style={[styles.action, styles.actionOutline]}>
+          </Action>
+          <Action href={actions?.direction} style={[styles.action, styles.actionOutline]} testID="mini-direction">
             <NavigationArrow size={15} color={colors.ink} />
             <Txt font="bodyBold" size={12} color={colors.ink}>{t('miniDirection')}</Txt>
-          </View>
+          </Action>
         </View>
+        {actions?.locked ? (
+          <View style={[styles.row, { marginTop: 8, gap: 6 }]} testID="mini-locked">
+            <Lock size={13} color={colors.inkSoft} />
+            <Txt size={11.5} color={colors.inkSoft} style={{ flex: 1 }}>{t('miniLocked')}</Txt>
+          </View>
+        ) : null}
       </View>
 
       {data.about || data.hostName || data.languages?.length ? (
@@ -211,6 +231,16 @@ export function HostMiniSite({ data }: { data: MiniSiteData }) {
   );
 }
 
+/** A real link when there is an address to open; otherwise just the look of the button. */
+function Action({ href, style, testID, children }: { href?: string | null; style: any; testID: string; children: React.ReactNode }) {
+  if (!href) return <View style={[style, href === null && { opacity: 0.55 }]} testID={testID}>{children}</View>;
+  return (
+    <Touch accessibilityRole="link" onPress={() => void Linking.openURL(href).catch(() => {})} style={style} testID={testID}>
+      {children}
+    </Touch>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { backgroundColor: '#FFFFFF' },
   address: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.mist },
@@ -222,6 +252,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(240,185,11,0.22)' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,124,133,0.1)' },
   action: { flex: 1, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionOutline: { borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
