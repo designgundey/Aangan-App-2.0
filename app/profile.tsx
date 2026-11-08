@@ -35,6 +35,8 @@ import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { hostGate } from '@/lib/hostGate';
 import { renewalState } from '@/lib/hostPlan';
+import { graceLeft } from '@/lib/hostQuickFill';
+import { useHostSignupInfo } from '@/provider/form/QuickFill';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -123,6 +125,8 @@ function TravellerSide({ identified }: { identified: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
+  // Hosts start free, so the invitation leads with that (as on the website's banner).
+  const signupInfo = useHostSignupInfo();
 
   const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
   const provider = state.provider;
@@ -147,7 +151,7 @@ function TravellerSide({ identified }: { identified: boolean }) {
               <Txt font="displayBold" size={15} color={colors.ink}>
                 {t('hostPromoTitle')}
               </Txt>
-              <Pill label={t('hostPromoBadge')} tone="gold" />
+              <Pill label={t('freeChip', { count: signupInfo.grace_bookings })} tone="gold" />
             </View>
             <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
               {t('hostPromoBody')}
@@ -267,7 +271,7 @@ function PassCard() {
 function HostSide() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, renewProvider, completeProviderRegistration, usingApi } = useStore();
+  const { state, renewProvider, completeProviderRegistration, startFreeRegistration, usingApi } = useStore();
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
@@ -307,6 +311,23 @@ function HostSide() {
     }
   };
 
+  // An unpaid sign-up starts free from here; a draft that never reached the server goes to setup.
+  const startFree = async () => {
+    if (hostGate(provider, { apiEnabled: usingApi }) === 'setup') {
+      router.push('/provider/setup');
+      return;
+    }
+    setRenewError(null);
+    setRenewing(true);
+    try {
+      await startFreeRegistration();
+    } catch (err) {
+      setRenewError((err as Error).message);
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   const suspended = provider.status === 'suspended';
   const registered = provider.planActive && !suspended;
   // A registered host whose year has ended: the server hides their listings until they renew.
@@ -318,6 +339,9 @@ function HostSide() {
   const awaitingApproval = registered && !lapsed && provider.approvalPending === true;
   const live = registered && !lapsed && !awaitingApproval;
   const until = provider.planExpiresAt ? formatPassExpiry(provider.planExpiresAt) : null;
+  // The free start (server lib/hostGrace.ts): live without paying until the first bookings.
+  const grace = registered ? provider.grace ?? null : null;
+  const graceShown = !!grace && !awaitingApproval;
 
   const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
     // The business profile (app/provider/profile.tsx): details, photos, prices, availability.
@@ -330,7 +354,9 @@ function HostSide() {
   ];
 
 
-  const badge = live
+  const badge = graceShown
+    ? t('graceLabel')
+    : live
     ? t('passBadgeActive')
     : awaitingApproval
       ? t('approvalPendingBadge')
@@ -339,7 +365,13 @@ function HostSide() {
       : suspended
         ? t('hostPlanBadgeSuspended')
         : t('hostPlanBadgePending');
-  const title = live
+  const title = graceShown
+    ? grace!.paused
+      ? t('gracePausedTitle')
+      : t('graceTitle', { used: grace!.used, limit: grace!.limit })
+    : !registered && !suspended
+    ? t('startFreeTitle')
+    : live
     ? until
       ? t('hostPlanLiveTitle', { date: until })
       : t('hostPlanActiveTitle')
@@ -348,7 +380,13 @@ function HostSide() {
       : lapsed
         ? t('hostPlanLapsedTitle')
         : t('hostPlanPendingTitle');
-  const body = live
+  const body = graceShown
+    ? grace!.paused
+      ? t('gracePausedBody', { total: rupees(firstYearPrice.total) })
+      : t('graceBody', { count: graceLeft(grace), total: rupees(firstYearPrice.total) })
+    : !registered && !suspended
+    ? t('startFreeBody', { total: rupees(firstYearPrice.total) })
+    : live
     ? renewable
       ? t('hostPlanRenewBody')
       : t('hostPlanActiveBody')
@@ -365,7 +403,7 @@ function HostSide() {
           status={live ? 'limited' : 'inactive'}
           name={provider.businessName}
           memberId={provider.id}
-          until={until ?? t('passBadgeActive')}
+          until={until ?? (grace ? t('graceUsedShort', { used: grace.used, limit: grace.limit }) : t('passBadgeActive'))}
           kindLabel={t('hostCardKind')}
           holderLabel={t('hostCardHolder')}
           validityLabel={badge}
@@ -377,7 +415,31 @@ function HostSide() {
         <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
           {body}
         </Txt>
-        {provider.coOwner && (lapsed || renewable) ? (
+        {grace && provider.coOwner ? (
+          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+            {t('ownersPlanMain')}
+          </Txt>
+        ) : grace ? (
+          // On the free start: paying the first year ends it (and lifts a pause) whenever they like.
+          <>
+          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 14 }} />
+          <Touch
+            accessibilityRole="button"
+            disabled={renewing}
+            onPress={() => void finishRegistration()}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+            testID="host-plan-grace-pay"
+          >
+            {renewing ? (
+              <ActivityIndicator color={colors.cream} />
+            ) : (
+              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+                {t('gracePayCta', { total: rupees(firstYearPrice.total) })}
+              </Txt>
+            )}
+          </Touch>
+          </>
+        ) : provider.coOwner && (lapsed || renewable) ? (
           <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
             {t('ownersPlanMain')}
           </Txt>
@@ -403,6 +465,21 @@ function HostSide() {
           // Only a host who has not paid yet has anything to do on the plan screen. For a
           // registered one it ends in a 409 from /providers/onboard, because they already are.
           <>
+          <Touch
+            accessibilityRole="button"
+            onPress={() => void startFree()}
+            disabled={renewing}
+            style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
+            testID="host-plan-start-free"
+          >
+            {renewing ? (
+              <ActivityIndicator size="small" color={colors.cream} />
+            ) : (
+              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+                {t('freeCta')}
+              </Txt>
+            )}
+          </Touch>
           <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} wasBase={99_900} tone="dark" style={{ marginTop: 14 }} />
           <Touch
             accessibilityRole="button"
@@ -414,7 +491,7 @@ function HostSide() {
               <ActivityIndicator size="small" color={colors.cream} />
             ) : (
               <Txt font="bodyBold" size={13.5} color={colors.cream}>
-                {t('managePlan')}
+                {t('freePayNow', { total: rupees(firstYearPrice.total) })}
               </Txt>
             )}
           </Touch>

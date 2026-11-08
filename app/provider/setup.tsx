@@ -15,6 +15,7 @@ import { FormField as Field } from '@/provider/form/FormField';
 import { PhotoField } from '@/provider/form/PhotoField';
 import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
 import { roleCopy } from '@/provider/form/roleCopy';
+import { DescriptionChips, HelpWhatsApp, HereNowButton, PriceChips } from '@/provider/form/QuickFill';
 import { colors } from '@/theme';
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
@@ -126,6 +127,8 @@ export default function ProviderSetup() {
             onChange={setName}
             invalid={err('setupMissingName')}
           />
+          {/* Easiest for a host standing at their own door: one tap, no typing, no map. */}
+          <HereNowButton busy={place.locating} onPress={() => void place.useMine()} />
           <PlaceField
             picker={place}
             label={t('fieldLocation')}
@@ -140,6 +143,7 @@ export default function ProviderSetup() {
             multiline
             invalid={err('setupMissingDescription')}
           />
+          <DescriptionChips type={role} text={description} place={location} onChange={setDescription} />
 
           <Field
             label={t(copy.priceLabel)}
@@ -148,6 +152,7 @@ export default function ProviderSetup() {
             keyboard="numeric"
             invalid={err('setupMissingPrice')}
           />
+          <PriceChips type={role} value={price} onPick={setPrice} />
 
           {/* Straight after the price, in the order the validation reports it. It used to sit under
               the photo and the verification note, below the fold behind the Save bar, so a host who
@@ -160,6 +165,9 @@ export default function ProviderSetup() {
             keyboard="email-address"
             invalid={err('setupMissingUpi')}
           />
+          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 6, marginLeft: 4 }}>
+            {t('quickUpiLater')}
+          </Txt>
 
           {isDriver ? (
             <>
@@ -199,6 +207,7 @@ export default function ProviderSetup() {
           <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
             {t('verifyNote48')}
           </Txt>
+          <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
         </ScrollView>
 
         <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>

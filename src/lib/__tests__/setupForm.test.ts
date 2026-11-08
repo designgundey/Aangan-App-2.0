@@ -34,10 +34,15 @@ describe('setupMissing', () => {
     }
   });
 
-  it('wants a UPI id of the form name@bank', () => {
-    for (const upi of ['', 'riya', 'riya@', '@okbank', 'ri ya@okbank']) {
+  it('checks a UPI id that is filled in: it must look like name@bank', () => {
+    for (const upi of ['riya', 'riya@', '@okbank', 'ri ya@okbank']) {
       expect(setupMissing({ ...complete, upi })).toEqual(['setupMissingUpi']);
     }
+  });
+
+  it('lets the UPI id be left empty, to add later (quick sign-up)', () => {
+    expect(setupMissing({ ...complete, upi: '' })).toEqual([]);
+    expect(setupMissing({ ...complete, upi: '   ' })).toEqual([]);
   });
 
   it('asks a driver, and only a driver, for a vehicle number', () => {
@@ -53,7 +58,6 @@ describe('setupMissing', () => {
       'setupMissingPin',
       'setupMissingDescription',
       'setupMissingPrice',
-      'setupMissingUpi',
     ]);
   });
 });

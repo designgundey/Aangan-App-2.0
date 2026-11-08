@@ -5,6 +5,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
+import { useHostSignupInfo } from '@/provider/form/QuickFill';
 import { colors, radius } from '@/theme';
 
 import { Txt } from '../Txt';
@@ -15,6 +16,8 @@ const RED_PANDA = 'https://images.unsplash.com/photo-1542880941-1abfea46bba6?w=4
 /** The pine-gradient provider call-to-action that closes the site's home page. */
 export function ProviderBanner() {
   const { t } = useI18n();
+  // Hosts start free (server lib/hostGrace.ts), so the chip leads with that, as on the website.
+  const { grace_bookings } = useHostSignupInfo();
 
   return (
     <LinearGradient
@@ -28,10 +31,7 @@ export function ProviderBanner() {
       <View style={styles.body}>
         <View style={styles.chip}>
           <Txt font="displayBlack" size={11} color={colors.ink}>
-            <Txt font="displayBlack" size={11} color={colors.textMuted} style={{ textDecorationLine: 'line-through' }}>
-              ₹999
-            </Txt>{' '}
-            {t('homeOneTimeFee')}
+            {t('freeChip', { count: grace_bookings })}
           </Txt>
         </View>
 

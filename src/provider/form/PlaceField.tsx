@@ -7,6 +7,7 @@ import { LocationCard, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { captureLivePosition } from '@/location/live';
 import { toPlaces, type Place } from '@/lib/places';
+import { nearestAreaLabel } from '@/lib/hostQuickFill';
 import { inServiceRegion } from '@/lib/region';
 import { colors, radius, touch } from '@/theme';
 
@@ -105,7 +106,11 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
         setError(t('placeOutside'));
         return;
       }
-      setPin({ latitude: fix.latitude, longitude: fix.longitude, source: 'gps', label: location });
+      // Nothing typed yet: name the spot after the nearest known place ("Near Ghum Railway
+      // Station"), so "I am here now" needs no typing at all. A typed name is kept.
+      const label = location.trim() ? location : (nearestAreaLabel(fix.latitude, fix.longitude) ?? '');
+      if (label !== location) setLocationText(label);
+      setPin({ latitude: fix.latitude, longitude: fix.longitude, source: 'gps', label });
       setPlaces([]);
     } catch (e) {
       setError((e as Error).message);

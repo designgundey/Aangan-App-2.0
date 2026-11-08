@@ -13,6 +13,7 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
 import { colors, radius, touch } from '@/theme';
+import { InviteHostCard } from '@/provider/InviteHostCard';
 
 /** WhatsApp's own green, for the one button that opens WhatsApp. */
 const WHATSAPP = '#1F8F6A';
@@ -250,6 +251,8 @@ export default function ReferScreen() {
             </Txt>
           </View>
         )}
+
+        {code ? <InviteHostCard code={code} /> : null}
 
         {/* Tiers */}
         <SectionTitle>{t('referTiersTitle')}</SectionTitle>

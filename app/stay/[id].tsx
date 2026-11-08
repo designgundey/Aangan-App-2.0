@@ -156,8 +156,9 @@ export default function StayDetail() {
   const verified = stay.providerVerified ?? stay.hostMeta === 'Verified provider';
   const priceLabel = inr(stay.pricePerNight);
   const ex = (stay.extras ?? {}) as Record<string, unknown>;
-  // A host who switched availability off takes no bookings (the server refuses them too).
-  const available = ex.available !== false;
+  // A host who switched availability off takes no bookings (the server refuses them too), nor
+  // does one whose free start is used up and not paid yet (server lib/hostGrace.ts).
+  const available = ex.available !== false && stay.bookingsPaused !== true;
   const pricedRows = (v: unknown) =>
     Array.isArray(v)
       ? (v as { name?: string; price?: number; unit?: string }[])
@@ -223,7 +224,7 @@ export default function StayDetail() {
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
           {/* Website order: the grouped gallery, then rooms and food. */}
           {stayImages.length ? <StayGallerySection images={stayImages} kinds={photoKindsFrom(ex.photo_kinds)} /> : null}
-          <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true} />
+          <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true && stay.bookingsPaused !== true} />
           {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
           {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (

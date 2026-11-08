@@ -6,7 +6,7 @@ import { normaliseVehicleNumber } from './vehicle';
  *
  * Kept out of the screen so the rules can be tested without rendering it. They mirror what the
  * server will accept: a pin inside the service area, a description long enough to read, a price
- * above zero (a ₹0 listing could be booked) and a UPI id of the form name@bank.
+ * above zero (a ₹0 listing could be booked) and, when given, a UPI id of the form name@bank.
  */
 export type SetupMissingKey =
   | 'setupMissingName'
@@ -49,10 +49,14 @@ export function listingMissing(input: Pick<SetupInput, 'name' | 'location' | 'pi
   return missing;
 }
 
-/** Host setup: a listing, plus where payouts go and, for a driver, the vehicle. */
+/**
+ * Host setup: a listing, plus, for a driver, the vehicle. The UPI id is optional (quick sign-up:
+ * a host can add it later, the server takes an empty one) but checked when it is filled in.
+ */
 export function setupMissing(input: SetupInput): SetupMissingKey[] {
   const missing: SetupMissingKey[] = listingMissing(input);
-  if (!/^[^\s@]+@[^\s@]+$/.test(input.upi.trim())) missing.push('setupMissingUpi');
+  const upi = input.upi.trim();
+  if (upi && !/^[^\s@]+@[^\s@]+$/.test(upi)) missing.push('setupMissingUpi');
   if (input.isDriver && !normaliseVehicleNumber(input.vehicleNumber)) missing.push('setupMissingVehicleNumber');
   return missing;
 }

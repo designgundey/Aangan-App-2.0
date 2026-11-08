@@ -150,6 +150,11 @@ export type ProviderProfile = {
   approvalPending?: boolean;
   /** A co-owner runs the business; only the main owner pays for the plan. */
   coOwner?: boolean;
+  /**
+   * The free start: live without paying until the first bookings (server lib/hostGrace.ts).
+   * `paused` means new bookings are refused until the host pays. Null once paid.
+   */
+  grace?: { used: number; limit: number; paused: boolean } | null;
 };
 
 export type User = {
@@ -663,7 +668,10 @@ type StoreValue = {
   syncProvider: () => Promise<void>;
   /** Pulls bookings made against this provider's listings. */
   syncProviderInbox: () => Promise<void>;
-  /** Registers as a provider and settles the ₹499 first year, so the profile goes live. */
+  /**
+   * Registers as a provider. `mode: 'free'` starts on the free start (no payment until the first
+   * bookings); otherwise it settles the ₹499 first year.
+   */
   registerProvider: (input: {
     role: ProviderRoleId;
     businessName: string;
@@ -678,9 +686,12 @@ type StoreValue = {
     /** A driver's vehicle and the number on its plate. */
     vehicle?: string;
     vehicleNumber?: string;
+    mode?: 'free' | 'pay';
   }) => Promise<void>;
-  /** Settles the ₹499 first-year payment for an existing provider profile. */
+  /** Settles the ₹499 first-year payment for an existing provider profile (also ends the free start). */
   completeProviderRegistration: () => Promise<void>;
+  /** Puts an existing unpaid sign-up on the free start. */
+  startFreeRegistration: () => Promise<void>;
   /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
@@ -1330,6 +1341,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         kycStatus: dto.kyc_status,
         approvalPending: dto.approval_pending === true,
         coOwner: dto.access === 'co_owner',
+        grace: dto.grace ?? null,
       },
     });
   }, []);
@@ -1370,7 +1382,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
       });
 
-      if (dto.status !== 'active') {
+      if (dto.status !== 'active' && input.mode === 'free') {
+        await apiEndpoints.startFree();
+      } else if (dto.status !== 'active') {
         try {
           await apiEndpoints.payProviderRegistration(dto.id, {
             name: input.businessName,
@@ -1412,11 +1426,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      await waitForSettlement(async () => (await apiEndpoints.myProvider())?.status === 'active');
+      // A host on the free start is already active; the payment shows as their year starting.
+      await waitForSettlement(async () => {
+        const p = await apiEndpoints.myProvider();
+        return p?.status === 'active' && !!p.plan_expires_at;
+      });
     }
 
     const [, session] = await Promise.all([syncProvider(), apiEndpoints.me()]);
     dispatch({ type: 'session', payload: { user: session.user } });
+  }, [syncProvider]);
+
+  /** Puts an existing unpaid sign-up on the free start, then re-reads it. */
+  const startFreeRegistration = useCallback<StoreValue['startFreeRegistration']>(async () => {
+    if (!isApiEnabled()) {
+      const provider = stateRef.current.provider;
+      if (provider) dispatch({ type: 'setProvider', payload: { ...provider, planActive: true } });
+      return;
+    }
+    if (!stateRef.current.signedIn) throw new Error('Sign in before starting.');
+    await apiEndpoints.startFree();
+    await syncProvider();
   }, [syncProvider]);
 
   /**
@@ -1756,6 +1786,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       syncProvider,
       syncProviderInbox,
       registerProvider,
+      startFreeRegistration,
       completeProviderRegistration,
       renewProvider,
       savePlan: (plan) => dispatch({ type: 'savePlan', payload: plan }),
@@ -1798,6 +1829,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     syncProvider,
     syncProviderInbox,
     registerProvider,
+    startFreeRegistration,
     completeProviderRegistration,
     renewProvider,
     markRead,

@@ -83,6 +83,8 @@ export type Stay = {
   /** The host's public page path, e.g. /homestay/mist-and-pine. */
   hostPagePath?: string | null;
   providerVerified?: boolean;
+  /** The host's free start is used up and unpaid: new bookings are refused (server lib/hostGrace.ts). */
+  bookingsPaused?: boolean;
 };
 
 export const STAYS: Stay[] = [
