@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import * as apiEndpoints from '@/api/endpoints';
 import type { BookingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { PASS_USUAL_BASE, rupees, usePassPrice, usePrice } from '@/lib/prices';
+import { rupees, usePassPrice, usePrice } from '@/lib/prices';
+import { PassOffer } from './PassOffer';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
@@ -16,9 +17,9 @@ import { Txt } from './Txt';
 import { Touch } from './ui';
 
 /**
- * The board's booking flow for a traveller without the aangan pass: take the pass (₹12 a year,
- * every booking free) or pay the ₹1 convenience fee for this booking, each plus 18% GST and the 2%
- * platform fee. Either payment ends with the booking confirmed. Same as the website's
+ * The board's booking flow for a traveller without the aangan pass: take the pass (₹1 the first
+ * year, then ₹12, GST included; every booking free) or pay the ₹1 convenience fee for this booking
+ * plus 18% GST and the 2% platform fee (₹1.20). Either payment ends with the booking confirmed. Same as the website's
  * components/listing-detail/BookingFeeModal.tsx.
  */
 export function BookingFeeSheet({
@@ -91,18 +92,16 @@ export function BookingFeeSheet({
             </Txt>
           </View>
           <Txt font="displayBlack" size={17} color={colors.pine}>
-            {t('feePassPrice', { total: rupees(pass.total) })}
+            {rupees(pass.total)}
           </Txt>
         </View>
-        <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 4 }}>
-          {busy === 'pass' ? t('passBuying') : t('feePassBody')}
-        </Txt>
-        <PriceBreakup
-          breakup={pass}
-          label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
-          wasBase={firstPass ? PASS_USUAL_BASE : undefined}
-          style={{ marginTop: 10 }}
-        />
+        {busy === 'pass' ? (
+          <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 4 }}>
+            {t('passBuying')}
+          </Txt>
+        ) : (
+          <PassOffer renewing={!firstPass} compact style={{ marginTop: 8 }} />
+        )}
       </Touch>
 
       <Touch

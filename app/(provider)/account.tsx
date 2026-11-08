@@ -14,6 +14,7 @@ import {
 } from '@/components';
 import { useI18n } from '@/i18n';
 import { kycStateLabel } from '@/lib/kycLabels';
+import { rupees, useHostPlanPrice } from '@/lib/prices';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 
@@ -23,6 +24,7 @@ export default function ProviderAccount() {
   const { t } = useI18n();
   const { state, setMode } = useStore();
   const provider = state.provider;
+  const planPrice = rupees(useHostPlanPrice(provider?.role).base);
 
   const rows: { key: string; label: string; value: string; tone?: string; go?: string }[] = [
     { key: 'refer', label: t('rowReferProvider'), value: `${t('monthFree')} ›`, tone: colors.orange, go: '/refer' },
@@ -60,7 +62,7 @@ export default function ProviderAccount() {
             <Txt font="displayBold" size={15} color={colors.lime} style={{ marginTop: 4 }}>
               {provider?.grace
                 ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
-                : `${t('hostPlanShort')} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
+                : `${t('hostPlanShort', { price: planPrice })} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
             </Txt>
             <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
               {provider?.businessName}
