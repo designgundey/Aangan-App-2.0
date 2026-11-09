@@ -760,7 +760,9 @@ export function removeFavorite(listingId: string) {
 /* ── Reviews ─────────────────────────────────────────────────────────────── */
 
 export function listingReviews(listingId: string, signal?: AbortSignal) {
-  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[] }>(
+  // can_review: may this reader write one (null when signed out). `stay_required` is a homestay,
+  // driver or guide they have no completed booking with (audit 2026-11-08).
+  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[]; can_review?: { allowed: boolean; code?: 'stay_required' | 'support_required' } | null }>(
     `/api/reviews/listing/${listingId}`,
     // Sent when signed in so the server can leave out reviews by people this reader blocked.
     { signal, auth: true }

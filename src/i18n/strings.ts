@@ -385,6 +385,7 @@ const en = {
   ctaVisitCafe: 'Visit Cafe',
   reviewsHeading: 'REVIEWS',
   writeReview: 'Write a review',
+  reviewStayRequired: 'You can review this host after a completed booking with them. Reviews come from people who stayed, rode or toured with them.',
   postReview: 'Post review',
   postingReview: 'Posting…',
   yourRating: 'YOUR RATING',
@@ -542,6 +543,8 @@ const en = {
   // ── category listing ────────────────────────────────────────────────────
   categoryLoading: 'Loading…',
   categoryResults: '{count} results',
+  tripUnlistedTitle: 'May also do this trip',
+  tripUnlistedBody: 'These drivers have not listed their routes yet. Ask them before you book.',
   categorySpotsListed: '{count} spots listed below',
   categorySpotListed: '1 spot listed below',
   categoryEmpty: 'No listings here yet. We are adding new places and people every week.',

@@ -55,7 +55,7 @@ export default function StayDetail() {
   const { side } = useAudience();
   const saved = state.savedIds.includes(params.id);
   const [liked, setLiked] = useOptimisticSaved(saved);
-  const { reviews, summary, reload: reloadReviews } = useReviews(params.id);
+  const { reviews, summary, reload: reloadReviews, stayRequired } = useReviews(params.id);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
@@ -311,6 +311,7 @@ export default function StayDetail() {
             average={summary?.count ? summary.average : stay.rating}
             myUserId={state.user.id}
             signedIn={state.signedIn}
+            stayRequired={stayRequired}
             onWrite={() => (state.signedIn ? setReviewOpen(true) : router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never))}
             onReportReview={(r, name) => setReportTarget({ type: 'review', id: r.id, authorId: r.user_id, authorName: name })}
             onReportListing={() => setReportTarget({ type: 'listing', id: stay.id })}

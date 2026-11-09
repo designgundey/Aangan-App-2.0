@@ -16,9 +16,12 @@ export function useReviews(listingId?: string): {
   summary: ReviewSummaryDTO | null;
   loading: boolean;
   reload: () => void;
+  /** A homestay, driver or guide this reader has no completed booking with: no review form. */
+  stayRequired: boolean;
 } {
   const [reviews, setReviews] = useState<ReviewDTO[]>([]);
   const [summary, setSummary] = useState<ReviewSummaryDTO | null>(null);
+  const [stayRequired, setStayRequired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [nonce, setNonce] = useState(0);
 
@@ -33,6 +36,7 @@ export function useReviews(listingId?: string): {
         if (cancelled) return;
         setReviews(res.reviews ?? []);
         setSummary(res.summary ?? null);
+        setStayRequired(res.can_review?.code === 'stay_required');
       })
       // A listing with no reviews and a listing whose reviews failed to load look the same to a
       // guest, so there is nothing useful to say — the section simply does not render.
@@ -49,5 +53,5 @@ export function useReviews(listingId?: string): {
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
-  return { reviews, summary, loading, reload };
+  return { reviews, summary, loading, reload, stayRequired };
 }
