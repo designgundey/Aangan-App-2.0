@@ -232,6 +232,39 @@ Items 1 and 2 are small; 7 (accounts and action log) is the biggest and most imp
 more people get admin access.
 
 
+## Languages (website), 9 Nov 2026
+
+English is the default; **Bengali, Hindi and Nepali** can be picked from the header on every page
+(EN / বাং / हि / ने). The choice is remembered on the device and on the account (`users.language`),
+so it follows the person to another device. This reverses the Sep 2026 English-only decision at the
+user's request.
+
+- **Coverage:** 2,078 of 2,301 texts in each language. The 223 left in English are the legal pages
+  (Terms, Privacy, Refunds, Data deletion), on purpose: the English version is binding. Contact
+  details on the Contact page also stay in English.
+- **Hard-coded English removed:** about 490 texts that were typed into 39 screens now come from
+  `en.json` (`ui.*`), so they translate. 17 keys that were used but missing from `en.json` were added.
+- **Server texts:** notifications now store a message key and details (`notifications.msg`,
+  migration 0036), so new notifications show in the reader's language; older ones stay English.
+  "Still needed" profile items carry their numbers (`min`, `have`), and document names translate by
+  document type (`lib/serverText.ts`).
+- **Quality:** 762 texts per language were reused from the old (Sep 2026) translations; the rest
+  were translated, then every translated text was reviewed against the English by a second pass
+  (fixes: Hindi 180, Bengali 247, Nepali 151; e.g. Bengali "Reserve" meant "preserve", Nepali
+  "Save" meant saving money). Terms were standardised per language (lists in the review notes).
+- **Checked:** 14 traveller and host screens on a phone in each language — the language switches,
+  no raw keys or `{{…}}`, no sideways scroll (42/42). Only place names, people's own posts and
+  reviews, and old notifications remain English.
+- **Before launch:** have a native speaker of each language skim sign-in, host sign-up and booking.
+  The mobile app is not translated yet.
+
+## "Get the app" popup
+
+The "coming soon" toast is now a centred card over a blurred page: app icon, "The aangan app is on
+its way", Google Play and App Store rows marked "Coming soon", and "Keep using the website". Closes
+with ✕, Escape or a tap outside; translated in all four languages
+(`frontend/src/components/AppComingSoon.tsx`).
+
 ## Suggested order
 
 1. Remove the fake deals (2) and fix the photo fallback (4). Small changes, big trust gain.
