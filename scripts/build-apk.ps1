@@ -333,7 +333,9 @@ if ($propsText -match '(?m)^org\.gradle\.jvmargs=') {
   $propsText += "`r`n$jvmArgs`r`n"
 }
 
-$storeForGradle = if ($usingUploadKey) { $keyStore -replace '\', '/' } else { 'release.keystore' }
+# .Replace, not -replace: -replace takes a regular expression, and a lone '\' is not a valid one,
+# so every build with the real upload key stopped here (found 2026-11-09).
+$storeForGradle = if ($usingUploadKey) { $keyStore.Replace('\', '/') } else { 'release.keystore' }
 $keyNote = if ($usingUploadKey) { 'Upload key, supplied through the environment.' } else { 'Test-build signing. Throwaway credentials — a Play release uses a key you generate and keep.' }
 
 $propsText += @"
