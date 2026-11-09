@@ -99,6 +99,8 @@ export type AppNotification = {
   refId?: string | null;
   /** The server's event kind (`booking_request`, `booking_confirmed`…), when it sent one. */
   kind?: string;
+  /** Where a message from the team leads (lib/notificationLink.ts). */
+  link?: string | null;
   icon: string;
   iconTone: 'green' | 'orange';
   title: string;
@@ -1188,6 +1190,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       booking_confirmed: { icon: '✅', iconTone: 'green', accent: true },
       booking_cancelled: { icon: '😔', iconTone: 'orange' },
       booking_expired: { icon: '⏳', iconTone: 'orange' },
+      announcement: { icon: '📣', iconTone: 'green', accent: true },
     };
     dispatch({
       type: 'setNotifications',
@@ -1195,6 +1198,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         id: n.id,
         refId: n.ref_id,
         kind: n.kind,
+        link: n.link ?? null,
         title: n.title,
         body: n.body,
         at: Date.parse(n.created_at) || Date.now(),

@@ -1,38 +1,32 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore, type AppNotification } from '@/state/store';
 import { colors, gutter, touch } from '@/theme';
 import { relativeTime } from '@/lib/relativeTime';
+import { notificationTarget } from '@/lib/notificationLink';
+import { useAudience } from '@/lib/audience';
 
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const { state, markAllRead, markRead, syncNotifications } = useStore();
+  const { side } = useAudience();
 
-  /**
-   * Where a notification leads. A guest's own bookings are in `state.bookings`, so one found there
-   * opens its confirmation (which also shows a cancellation) or its request page; anything else
-   * about a booking is the host's inbox. No booking to point at just marks it read.
-   */
+  /** Where a notification leads (lib/notificationLink.ts). Nothing to point at just marks it read. */
   const open = (n: AppNotification) => {
     if (n.unread) markRead(n.id);
-    if (!n.refId || !n.kind?.startsWith('booking_')) return;
-    const own = state.bookings.find((b) => b.id === n.refId);
-    if (own) {
-      if (own.status === 'pending') router.push(`/request-sent/${own.id}` as never);
-      else if (own.status === 'confirmed' || own.status === 'cancelled')
-        router.push(`/confirmed/${own.id}` as never);
-      else router.push('/trips' as never);
-    } else if (state.provider) {
-      router.push('/(provider)/bookings' as never);
-    } else {
-      router.push('/trips' as never);
-    }
+    const target = notificationTarget(n, {
+      bookings: state.bookings,
+      isHost: !!state.provider,
+      businessSide: side === 'business',
+    });
+    if (target?.type === 'url') void Linking.openURL(target.url).catch(() => {});
+    else if (target && target.path !== '/notifications') router.push(target.path as never);
   };
 
   // The feed is written server-side, so opening it is the moment to fetch what happened while

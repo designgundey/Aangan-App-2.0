@@ -149,6 +149,8 @@ export type NotificationDTO = {
   body: string;
   /** The booking this is about, when it is about one. */
   ref_id: string | null;
+  /** For a message from the team: the screen key or https address it opens. */
+  link?: string | null;
   unread: boolean;
   created_at: string;
 };

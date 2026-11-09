@@ -19,6 +19,7 @@ import { I18nProvider } from '@/i18n';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
+import { NotificationTapRouter } from '@/notifications/TapRouter';
 import { button as buttonSize, colors, useLayout } from '@/theme';
 import { isTravellerOnlyPath, useAudience } from '@/lib/audience';
 
@@ -185,6 +186,7 @@ export default function RootLayout() {
                 <BusinessGate />
                 <PhoneNav />
                 <UpdateGate />
+                <NotificationTapRouter />
               </View>
               </LoginProvider>
               </ToastProvider>
