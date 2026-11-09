@@ -22,7 +22,7 @@ const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w
  * The home hero, laid out as the website's (frontend/src/pages/Discover.tsx + Header.tsx): the
  * video under a black wash, the wordmark top left and the account on the right (the host feed is a
  * tab in the bottom bar),
- * then "aangan. Every experience.", the line under it, and the search bar.
+ * then "aangan. Explore locally.", the line under it, and the search bar.
  */
 export function HomeHero({
   height,

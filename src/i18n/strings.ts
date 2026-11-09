@@ -526,7 +526,7 @@ const en = {
 
   // ── home, as the site lays it out ────────────────────────────────────────
   heroTitle1: 'One Darjeeling.',
-  heroTitle2: 'Every experience.',
+  heroTitle2: 'Explore locally.',
   heroSubtitle:
     'Homestays, drivers, local tours, tourist guides, cafes, cultural festivals and Himalayan biodiversity - in a single app.',
   heroCtaProvider: 'List your service',
