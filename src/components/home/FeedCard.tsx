@@ -22,7 +22,7 @@ import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { colors, gutter, radius, touch, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -152,7 +152,9 @@ export function FeedCard({ item }: { item: ListingDTO }) {
 
       {/* Share · rating · save */}
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('share')} onPress={share}>
+        {/* Share, rating and save are 44px buttons; as bare 20px icons they were hard to hit
+            on a phone (audit 2026-11-08). */}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('share')} onPress={share} style={[styles.tap, { alignItems: 'flex-start' }]}>
           <ShareNetwork size={20} color={colors.ink} />
         </Pressable>
 
@@ -186,7 +188,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           accessibilityLabel={t('save')}
           accessibilityState={{ selected: liked }}
           onPress={toggleSave}
-          style={styles.saveBtn}
+          style={[styles.tap, styles.saveBtn, { alignItems: 'flex-end' }]}
         >
           <Animated.View style={{ transform: [{ scale: heartScale }] }}>
             <Heart
@@ -200,7 +202,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
 
       {/* Caption */}
       <View style={styles.caption}>
-        <Pressable accessibilityRole="button" onPress={open}>
+        <Pressable accessibilityRole="button" onPress={open} hitSlop={{ top: 11, bottom: 11 }}>
           <Txt font="displayBlack" size={18} lineHeight={22} color={colors.ink} numberOfLines={1}>
             {item.title}
           </Txt>
@@ -273,8 +275,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.2)',
   },
 
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 14, paddingTop: 12 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // paddingTop is 12 less than before because each button is now 44 tall around its icon.
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 14, paddingTop: 0 },
+  tap: { minWidth: touch, minHeight: touch, justifyContent: 'center' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: touch },
   saveBtn: { marginLeft: 'auto' },
 
   caption: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },

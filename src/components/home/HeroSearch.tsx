@@ -588,6 +588,8 @@ const styles = StyleSheet.create({
   },
   searchLeft: {
     flex: 1,
+    // The whole height of the pill opens the search, not just the 20px line of text.
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

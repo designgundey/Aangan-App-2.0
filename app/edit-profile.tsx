@@ -11,6 +11,7 @@ import { hasRealName } from '@/lib/profile';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { useStore } from '@/state/store';
 import { colors, formMax, touch as touchSize } from '@/theme';
+import { useNavClearance } from '@/components/useNavClearance';
 
 /**
  * 14B · EDIT PROFILE — and, with ?setup=1, the first-time Profile Setup after signing up (board:
@@ -23,6 +24,7 @@ import { colors, formMax, touch as touchSize } from '@/theme';
 export default function EditProfile() {
   const router = useRouter();
   const { t } = useI18n();
+  const navClearance = useNavClearance();
   const { state, setUser, refreshUser, usingApi } = useStore();
   const photo = useProfilePhoto();
   const toast = useToast();
@@ -126,7 +128,9 @@ export default function EditProfile() {
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={styles.content}
+          // The bottom nav floats over the screen, so the end of the form has to clear it or
+          // "Save profile" sits underneath and cannot be tapped (audit 2026-11-08).
+          contentContainerStyle={[styles.content, { paddingBottom: 40 + navClearance }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

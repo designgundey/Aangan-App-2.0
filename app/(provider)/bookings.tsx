@@ -21,6 +21,7 @@ import { guideTripMessage, waLink } from '@/lib/tripMessages';
 import { useStore, type Booking } from '@/state/store';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
 import { useMyListings } from '@/data/useMyListings';
+import { useNavClearance } from '@/components/useNavClearance';
 import { colors, gutter, radius, touch } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
@@ -37,6 +38,8 @@ export default function ProviderBookings() {
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [declining, setDeclining] = useState(false);
+  // The bottom nav floats over the screen; the pinned Accept/Decline footer has to clear it.
+  const navClearance = useNavClearance();
 
   // One listing at a time, as the website dashboard's "All listings" chips.
   const { listings } = useMyListings();
@@ -196,7 +199,7 @@ export default function ProviderBookings() {
           </Txt>
         </Body>
 
-        <View style={styles.sheetFooter}>
+        <View style={[styles.sheetFooter, { paddingBottom: 16 + navClearance }]}>
           {/*
             Accepting moves the booking to `accepted` server-side and takes the dates off the
             market. It does NOT confirm it — payment still does that, on the guest's side — so
