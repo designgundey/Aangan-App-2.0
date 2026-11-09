@@ -31,6 +31,34 @@ export function PriceBreakup({
   const dark = tone === 'dark';
   const soft = dark ? colors.textOnDarkMuted : colors.textMuted;
   const strong = dark ? colors.cream : colors.ink;
+  // The pass: the price already holds the GST, so it is one line and nothing is added on top.
+  if (breakup.gst_included) {
+    return (
+      <View
+        style={[styles.box, dark ? styles.dark : styles.light, style]}
+        testID="price-breakup"
+        accessible
+        accessibilityLabel={`${label} ${rupees(breakup.total)}, ${t('priceGstIncluded', { rate: breakup.gst_rate })} ${rupees(breakup.gst)}`}
+      >
+        <View style={styles.row}>
+          <Txt font="bodyBold" size={13.5} color={strong} style={{ flex: 1 }}>
+            {label}
+          </Txt>
+          <Txt font="bodyBold" size={13.5} color={strong} testID="price-total">
+            {rupees(breakup.total)}
+          </Txt>
+        </View>
+        <View style={styles.row}>
+          <Txt size={12.5} color={soft} style={{ flex: 1 }}>
+            {t('priceGstIncluded', { rate: breakup.gst_rate })}
+          </Txt>
+          <Txt size={12.5} color={soft}>
+            {rupees(breakup.gst)}
+          </Txt>
+        </View>
+      </View>
+    );
+  }
   const rows: [string, number][] = [
     [label, breakup.base],
     [t('priceGst', { rate: breakup.gst_rate }), breakup.gst],

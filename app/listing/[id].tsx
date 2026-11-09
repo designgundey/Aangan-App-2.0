@@ -80,7 +80,7 @@ export default function ListingDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const { reviews, summary, reload: reloadReviews } = useReviews(id);
+  const { reviews, summary, reload: reloadReviews, stayRequired } = useReviews(id);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
@@ -371,6 +371,7 @@ export default function ListingDetail() {
             average={summary?.count ? summary.average : item.rating || 0}
             myUserId={state.user.id}
             signedIn={state.signedIn}
+            stayRequired={stayRequired}
             onWrite={() => (state.signedIn ? setReviewOpen(true) : router.push(`/(onboarding)/login?next=${encodeURIComponent(`/listing/${item.id}`)}` as never))}
             onReportReview={(r, name) => setReportTarget({ type: 'review', id: r.id, authorId: r.user_id, authorName: name })}
             onReportListing={() => setReportTarget({ type: 'listing', id: item.id })}

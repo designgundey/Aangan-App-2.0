@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { graceLeft } from '@/lib/hostQuickFill';
-import { rupees, usePrice } from '@/lib/prices';
+import { rupees, useHostPlanPrice } from '@/lib/prices';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
 import { Touch } from './ui';
@@ -22,8 +22,10 @@ export function MembershipCard({ reviews }: { reviews?: { count: number; average
   const router = useRouter();
   const { state } = useStore();
   const { t } = useI18n();
-  const firstYear = usePrice('provider_registration');
   const provider = state.provider;
+  // ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides (plus GST and fee).
+  const firstYear = useHostPlanPrice(provider?.role);
+  const price = rupees(firstYear.base);
   if (!provider) return null;
 
   // The free start (server lib/hostGrace.ts): live without paying until the first bookings.
@@ -72,12 +74,12 @@ export function MembershipCard({ reviews }: { reviews?: { count: number; average
       ? 'Your plan has ended'
       : provider.approvalPending ? `Plan paid until ${until}` : `Live until ${until}`;
   const body = pending
-    ? '₹499 for your first year, plus 18% GST and a 2% platform fee, to publish listings and start receiving booking requests.'
+    ? `${price} a year, plus 18% GST and a 2% platform fee, to publish listings and start receiving booking requests.`
     : lapsed
-      ? 'Your listings are hidden from travellers and not taking bookings. Renew for ₹999 + 18% GST + 2% platform fee to bring them back straight away.'
+      ? `Your listings are hidden from travellers and not taking bookings. Renew for ${price} + 18% GST + 2% platform fee to bring them back straight away.`
       : soon
-        ? `Ends in ${Math.max(daysLeft, 0)} day${Math.max(daysLeft, 0) === 1 ? '' : 's'}. Renew for ₹999 + 18% GST + 2% platform fee to keep your listings live.`
-        : 'Renewal opens 30 days before your plan ends. It is ₹999 a year + 18% GST + 2% platform fee, and the new year starts when this one ends.';
+        ? `Ends in ${Math.max(daysLeft, 0)} day${Math.max(daysLeft, 0) === 1 ? '' : 's'}. Renew for ${price} + 18% GST + 2% platform fee to keep your listings live.`
+        : `Renewal opens 30 days before your plan ends. It is ${price} a year + 18% GST + 2% platform fee, and the new year starts when this one ends.`;
   const warn = pending || soon;
   const Icon = lapsed ? WarningCircle : CalendarCheck;
 

@@ -29,7 +29,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { TravellerPanels } from '@/components/TravellerPanels';
 import { Avatar, Body, Card, PassCard as MemberCard, PriceBreakup, ProgressBar, Screen, Touch, Txt } from '@/components';
-import { rupees, usePrice } from '@/lib/prices';
+import { rupees, useHostPlanPrice } from '@/lib/prices';
 import { useI18n } from '@/i18n';
 import { formatPassExpiry } from '@/api/support';
 import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
@@ -275,8 +275,9 @@ function HostSide() {
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
-  const renewalPrice = usePrice('provider_renewal');
-  const firstYearPrice = usePrice('provider_registration');
+  // ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides; renewal costs the same.
+  const firstYearPrice = useHostPlanPrice(provider.role);
+  const renewalPrice = firstYearPrice;
 
   const renew = async () => {
     setRenewError(null);
@@ -293,7 +294,7 @@ function HostSide() {
 
   // Finishing registration follows the same steps as Add a listing: a draft that never reached
   // the server goes back to setup (its listing details and pin are collected there), and a host
-  // the server already has pays the ₹499 here. The plan screen would re-submit the draft with
+  // the server already has pays the first year here. The plan screen would re-submit the draft with
   // blanks for both.
   const finishRegistration = async () => {
     if (hostGate(provider, { apiEnabled: usingApi }) === 'setup') {
@@ -388,13 +389,13 @@ function HostSide() {
     ? t('startFreeBody', { total: rupees(firstYearPrice.total) })
     : live
     ? renewable
-      ? t('hostPlanRenewBody')
+      ? t('hostPlanRenewBody', { price: rupees(firstYearPrice.base) })
       : t('hostPlanActiveBody')
     : awaitingApproval
       ? t('approvalPendingBody')
       : lapsed
-        ? t('hostPlanLapsedBody')
-        : t('hostPlanPendingBody');
+        ? t('hostPlanLapsedBody', { price: rupees(firstYearPrice.base) })
+        : t('hostPlanPendingBody', { price: rupees(firstYearPrice.base) });
 
   return (
     <>
@@ -480,7 +481,7 @@ function HostSide() {
               </Txt>
             )}
           </Touch>
-          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} wasBase={99_900} tone="dark" style={{ marginTop: 14 }} />
+          <PriceBreakup breakup={firstYearPrice} label={t('priceHostFirstYear')} tone="dark" style={{ marginTop: 14 }} />
           <Touch
             accessibilityRole="button"
             onPress={() => void finishRegistration()}

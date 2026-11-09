@@ -16,6 +16,7 @@ import {
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { kycStateLabel } from '@/lib/kycLabels';
+import { rupees, useHostPlanPrice } from '@/lib/prices';
 import { renewalState } from '@/lib/hostPlan';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -32,6 +33,7 @@ export default function ProviderListing() {
   const [renewing, setRenewing] = useState(false);
   const { listings } = useMyListings();
   const provider = state.provider;
+  const planPrice = rupees(useHostPlanPrice(provider?.role).base);
 
   const renew = async () => {
     setRenewing(true);
@@ -143,7 +145,7 @@ export default function ProviderListing() {
               <Txt font="displayBold" size={13.5} color={colors.lime} style={{ marginTop: 3 }}>
                 {provider?.grace
                 ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
-                : `${t('hostPlanShort')} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
+                : `${t('hostPlanShort', { price: planPrice })} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
               </Txt>
             </View>
             {provider && renewalState(provider) !== 'closed' ? (

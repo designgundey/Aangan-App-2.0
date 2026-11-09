@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { colors } from '@/theme';
+import { colors, touch } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -40,7 +40,9 @@ export function SectionHead({
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push(seeAll as never)}
-          style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
+          // 44px tall to tap (it was the 18px line of text); the words stay on the title's
+          // bottom line because the row aligns to the bottom.
+          style={({ pressed }) => [styles.seeAll, pressed ? { opacity: 0.6 } : null]}
         >
           <Txt font="bodyBold" size={14} color={colors.pine}>
             {t('homeSeeAll')} →
@@ -54,4 +56,5 @@ export function SectionHead({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginBottom: 16 },
   eyebrow: { letterSpacing: 1.6 },
+  seeAll: { minHeight: touch, minWidth: touch, justifyContent: 'flex-end', paddingLeft: 8 },
 });

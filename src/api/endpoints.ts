@@ -256,11 +256,11 @@ export function cancelBooking(id: string) {
 
 /**
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
- * sent by the client; each is charged with 18% GST and a 2% platform fee on top (src/lib/prices.ts):
- *   platform_support      ₹12   — the aangan pass: first year (₹14.40 with GST and the 2% fee), ₹99 after (₹118.80)
+ * sent by the client (src/lib/prices.ts):
+ *   platform_support      ₹1    — the aangan pass, first year, GST included; ₹12 every year after
  *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20 with GST and the 2% platform fee)
- *   provider_registration ₹499  — a host's first year (₹598.80)
- *   provider_renewal      ₹999  — each year after that (₹1,198.80)
+ *   provider_registration ₹499  — a homestay's or driver's year (₹598.80 with GST and fee); ₹99 (₹118.80) for a cafe, shop or guide
+ *   provider_renewal      ₹499  — each year after that, the same price (₹99 for the small plan)
  */
 export type PaymentFlow =
   | 'platform_support'
@@ -321,15 +321,16 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
 };
 
 /**
- * What each flow may charge: the base plus 18% GST (and the 2% gateway fee on host plans), as the
- * app shows it before paying. The server creates the order, but checking it here stops a
- * mismatched server from charging a figure the payer was never shown. The pass has two prices:
- * ₹12 the first year, ₹99 after; the server picks one from the payer's history.
+ * What each flow may charge, as the app shows it before paying. The server creates the order, but
+ * checking it here stops a mismatched server from charging a figure the payer was never shown.
+ * The pass has two prices (₹1 the first year, ₹12 after; the server picks one from the payer's
+ * history), and a host plan two (₹598.80 for homestays and drivers, ₹118.80 for cafes, shops and
+ * guides; the server picks one from the business type).
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
-  provider_registration: [flowBreakup('provider_registration').total], // ₹598.80
-  provider_renewal: [flowBreakup('provider_renewal').total], // ₹1,198.80
-  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹14.40 / ₹118.80
+  provider_registration: [flowBreakup('provider_registration').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
+  provider_renewal: [flowBreakup('provider_renewal').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
+  platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹1 / ₹12
   booking_commission: [flowBreakup('booking_commission').total], // ₹1.20
 };
 
@@ -391,7 +392,7 @@ export async function payFixedFlow(
 }
 
 /**
- * Buys the aangan pass for a year (₹12 + GST the first time, ₹99 + GST after): every booking then
+ * Buys the aangan pass for a year (₹1 the first time, ₹12 after, GST included): every booking then
  * confirms free, and saved places and reviews open up. The reference is the payer's own user id,
  * which the server checks against the bearer token before it will create the order.
  */
@@ -460,7 +461,7 @@ export async function startFree(): Promise<ProviderDTO> {
   return res.provider;
 }
 
-/** The ₹499 first year (₹598.80 with GST and fee). Settling it flips a provider to `active` and starts their plan year. */
+/** The first year (₹499, or ₹99 for a cafe, shop or guide, plus GST and fee). Settling it flips a provider to `active` and starts their plan year. */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
 }
@@ -759,7 +760,9 @@ export function removeFavorite(listingId: string) {
 /* ── Reviews ─────────────────────────────────────────────────────────────── */
 
 export function listingReviews(listingId: string, signal?: AbortSignal) {
-  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[] }>(
+  // can_review: may this reader write one (null when signed out). `stay_required` is a homestay,
+  // driver or guide they have no completed booking with (audit 2026-11-08).
+  return api.get<{ summary: ReviewSummaryDTO; reviews: ReviewDTO[]; can_review?: { allowed: boolean; code?: 'stay_required' | 'support_required' } | null }>(
     `/api/reviews/listing/${listingId}`,
     // Sent when signed in so the server can leave out reviews by people this reader blocked.
     { signal, auth: true }

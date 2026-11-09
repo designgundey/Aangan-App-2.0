@@ -740,6 +740,7 @@ export function ReviewsSection({
   average,
   myUserId,
   signedIn = true,
+  stayRequired = false,
   onWrite,
   onReportReview,
   onReportListing,
@@ -750,6 +751,8 @@ export function ReviewsSection({
   myUserId: string;
   /** Signed out: show the website's "Been here? Sign in…" prompt instead of the form. */
   signedIn?: boolean;
+  /** A homestay, driver or guide the reader has not finished a booking with: a note, no form. */
+  stayRequired?: boolean;
   onWrite: () => void;
   onReportReview: (r: ReviewDTO, name: string) => void;
   onReportListing: () => void;
@@ -776,6 +779,14 @@ export function ReviewsSection({
             {t('reviewSignInPrompt')}
           </Txt>
           <PrimaryButton label={t('reviewSignIn')} onPress={onWrite} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
+        </ActionCard>
+      ) : stayRequired && !reviews.some((r) => r.user_id === myUserId) ? (
+        // Same as the website: homestays, drivers and guides are reviewed by people who stayed,
+        // rode or toured with them.
+        <ActionCard>
+          <Txt size={14} lineHeight={20} color={colors.inkSoft} testID="review-stay-required">
+            {t('reviewStayRequired')}
+          </Txt>
         </ActionCard>
       ) : (
       <ActionCard>

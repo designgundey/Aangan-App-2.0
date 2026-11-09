@@ -209,6 +209,12 @@ export type State = {
   hydrated: boolean;
   /** False until a stored session has been checked against the server (or ruled out). */
   sessionChecked: boolean;
+  /**
+   * True once this launch has asked the server for the host profile (or there was nothing to
+   * ask). Never saved: a stored `provider` can be a launch behind (renewed, lapsed, paused), and
+   * the host dashboard waits for this before sending someone to the sign-up (audit 2026-11-08).
+   */
+  providerChecked: boolean;
   /** True while signed in to the backend. Always false when running on seed content. */
   signedIn: boolean;
   user: User;
@@ -279,9 +285,10 @@ const DEMO_USER = {
   monogram: 'A',
 };
 
-const INITIAL: State = {
+export const INITIAL: State = {
   hydrated: false,
   sessionChecked: false,
+  providerChecked: false,
   signedIn: false,
   user: SEED_STATE ? DEMO_USER : ANON_USER,
   hasPass: false,
@@ -350,6 +357,7 @@ type Action =
   /** Adopts a user row from the server as the source of truth, pass status included. */
   | { type: 'session'; payload: { user: UserDTO } }
   | { type: 'sessionChecked' }
+  | { type: 'providerChecked' }
   | { type: 'signOut' }
   | { type: 'setMode'; payload: Mode }
   | { type: 'setReferrals'; payload: number }
@@ -407,10 +415,12 @@ function mapStatus(status: string): BookingStatus {
   }
 }
 
-function reducer(state: State, action: Action): State {
+/** Exported for tests (src/state/__tests__); the app uses it through StoreProvider only. */
+export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'hydrate':
-      return { ...state, ...action.payload, hydrated: true };
+      // providerChecked is about this launch, whatever an older save says.
+      return { ...state, ...action.payload, hydrated: true, providerChecked: false };
 
     case 'setUser': {
       const user = { ...state.user, ...action.payload };
@@ -468,11 +478,16 @@ function reducer(state: State, action: Action): State {
     case 'sessionChecked':
       return { ...state, sessionChecked: true };
 
+    case 'providerChecked':
+      return state.providerChecked ? state : { ...state, providerChecked: true };
+
     case 'signOut':
       return {
         ...state,
         signedIn: false,
         sessionChecked: true,
+        // Signed out there is no business to ask about, so nothing is waiting on that answer.
+        providerChecked: true,
         user: { ...INITIAL.user, interests: state.user.interests, onboarded: state.user.onboarded },
         hasPass: false,
         passLifetime: false,
@@ -810,7 +825,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Persist on change (skip the pre-hydration render).
   useEffect(() => {
     if (!state.hydrated) return;
-    const { hydrated, ...persisted } = state;
+    const { hydrated, providerChecked, ...persisted } = state;
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(persisted)).catch(() => {});
   }, [state]);
 
@@ -1315,8 +1330,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   /** Adopts the server's provider row, or clears the local one when there is none. */
   const syncProvider = useCallback<StoreValue['syncProvider']>(async () => {
-    if (!isApiEnabled() || !stateRef.current.signedIn) return;
-    const dto = await apiEndpoints.myProvider();
+    if (!isApiEnabled() || !stateRef.current.signedIn) {
+      dispatch({ type: 'providerChecked' });
+      return;
+    }
+    let dto: Awaited<ReturnType<typeof apiEndpoints.myProvider>>;
+    try {
+      dto = await apiEndpoints.myProvider();
+    } finally {
+      // Asked, answered or failed: either way the dashboard should stop waiting and decide.
+      dispatch({ type: 'providerChecked' });
+    }
     if (!dto) {
       dispatch({ type: 'setProvider', payload: null });
       return;
@@ -1529,11 +1553,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // auto-backup restores AsyncStorage onto a new device while Keystore values, being
       // device-bound, cannot come back.
       dispatch({ type: stateRef.current.signedIn ? 'signOut' : 'sessionChecked' });
+      dispatch({ type: 'providerChecked' });
       return;
     }
     try {
       const { user } = await apiEndpoints.me();
       dispatch({ type: 'session', payload: { user } });
+      // The syncs below read stateRef, which only catches up with the dispatch above on the next
+      // render (same as startSession). When the saved state said signed out (new phone, cleared
+      // data) they all skipped, so a host's business was never loaded on launch (audit 2026-11-08).
+      stateRef.current = { ...stateRef.current, signedIn: true };
       // Bookings and vouchers included: restored from AsyncStorage they can be a launch behind,
       // which showed an old figure on My trips and offered a voucher that had already been spent.
       await Promise.all([
@@ -1551,6 +1580,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       } else {
         // A flaky network is not a signed-out user — keep the token and try again next launch.
         dispatch({ type: 'sessionChecked' });
+        // Nothing more to wait for this launch; screens fall back to what is stored.
+        dispatch({ type: 'providerChecked' });
       }
     }
   }, [syncBookings, syncVouchers, syncFavorites, syncProvider, syncReferrals, syncNotifications]);
@@ -1712,6 +1743,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (next !== 'active') return;
       void syncBookings().catch(() => {});
       void refreshUser().catch(() => {});
+      // The host's plan can change while the app sits in the background (renewed, lapsed, the
+      // free start paused), so the business side re-reads it too.
+      void syncProvider().catch(() => {});
       void syncFavorites().catch(() => {});
       void syncReferrals().catch(() => {});
       void syncVouchers().catch(() => {});
@@ -1725,7 +1759,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     });
     return () => sub.remove();
-  }, [state.signedIn, syncBookings, refreshUser, syncFavorites, syncReferrals, syncVouchers, syncNotifications]);
+  }, [state.signedIn, syncBookings, refreshUser, syncProvider, syncFavorites, syncReferrals, syncVouchers, syncNotifications]);
 
   const value = useMemo<StoreValue>(() => {
     // A provider only sees requests for the kind of business they run, so a

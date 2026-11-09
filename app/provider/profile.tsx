@@ -572,6 +572,9 @@ export default function BusinessProfile() {
                       accessibilityLabel={`${t('photoKindLabel')}: ${photoKinds[uri] ? t(KIND_LABEL[photoKinds[uri]]) : t('photoKindNone')}`}
                       onPress={() => setLabelling(uri)}
                       style={styles.kindPill}
+                      // The pill stays small on the photo; the tap area is 44 tall, upwards, clear
+                      // of the Remove button in the top corner.
+                      hitSlop={{ top: 21, bottom: 4, left: 4, right: 4 }}
                       testID={`photo-kind-${i}`}
                     >
                       <Txt font="bodyBold" size={10} color="#FFFFFF" numberOfLines={1}>

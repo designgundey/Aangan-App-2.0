@@ -186,7 +186,15 @@ export function TravellerPanels() {
         </Txt>
         <View style={[styles.row, { marginTop: 8 }]}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <Touch key={n} accessibilityRole="button" accessibilityLabel={`${n}`} onPress={() => setRating(rating === n ? 0 : n)} hitSlop={6}>
+            // Each star is a full 44px button: with hitSlop on a 24px icon the five overlapped
+            // and were hard to hit on a phone (audit 2026-11-08).
+            <Touch
+              key={n}
+              accessibilityRole="button"
+              accessibilityLabel={`${n} of 5`}
+              onPress={() => setRating(rating === n ? 0 : n)}
+              style={{ width: touch, height: touch, alignItems: 'center', justifyContent: 'center' }}
+            >
               <Star size={24} weight={n <= rating ? 'fill' : 'regular'} color={n <= rating ? GOLD : colors.textMuted} />
             </Touch>
           ))}

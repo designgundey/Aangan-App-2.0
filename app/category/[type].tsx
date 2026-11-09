@@ -24,6 +24,7 @@ import { colors, gutter, radius, useLayout, touch } from '@/theme';
 import { isApiEnabled } from '@/api/client';
 import { searchListings, type SearchInterpretation } from '@/api/endpoints';
 import { describeSearch } from '@/lib/searchText';
+import { normalizeRoutes, tripMatch, type TripMatch } from '@/lib/routeFares';
 
 /**
  * The site's category page (frontend/src/pages/Category.tsx) — one screen
@@ -240,16 +241,15 @@ export default function CategoryScreen() {
    * `extras` and the API cannot filter on them.
    */
   const routeTrip = [tripFrom?.trim(), params.to?.trim()].filter(Boolean).join(' → ');
+  const tripOf = (it: ListingDTO): TripMatch => tripMatch(normalizeRoutes(it.extras?.routes), String(tripFrom ?? ''), String(params.to ?? ''));
 
   const results = useMemo(() => {
     let list = [...items];
 
+    // Same rule as the website (src/lib/routeFares.ts): drivers whose routes cover the trip, then
+    // drivers who have listed no routes; drivers whose routes clearly miss it are left out.
     if (type === 'driver' && (tripFrom || params.to)) {
-      const ends = [tripFrom, params.to].filter(Boolean).map((s) => String(s).toLowerCase());
-      list = list.filter((it) => {
-        const hay = `${JSON.stringify(it.extras ?? {})} ${it.title} ${it.location}`.toLowerCase();
-        return ends.every((end) => hay.includes(end));
-      });
+      list = list.filter((it) => tripOf(it) !== 'no');
     }
 
     const term = filters.search.trim();
@@ -301,6 +301,11 @@ export default function CategoryScreen() {
     if (type === 'driver' && service !== 'all') {
       const group = DRIVER_SERVICES.find((g) => g.key === service);
       if (group) list = list.filter((it) => driverServes(it, group.match));
+    }
+
+    // A trip search lists the drivers who cover it first, in the chosen order, then the rest.
+    if (type === 'driver' && (tripFrom || params.to)) {
+      list = [...list.filter((it) => tripOf(it) === 'covers'), ...list.filter((it) => tripOf(it) === 'unlisted')];
     }
 
     // Near me: nearest first, then only within the chosen km; the distance leads the place line.
@@ -576,8 +581,22 @@ export default function CategoryScreen() {
           </>
         ) : type === 'driver' ? (
           <View style={styles.driverList}>
-            {results.map((item: ListingDTO) => (
-              <DriverCard key={item.id} item={item} />
+            {results.map((item: ListingDTO, i: number) => (
+              <React.Fragment key={item.id}>
+                {/* Same as the website: after the drivers who cover the trip, the ones who have
+                    not listed routes yet, under their own heading. */}
+                {routeTrip && tripOf(item) === 'unlisted' && (i === 0 || tripOf(results[i - 1]) !== 'unlisted') ? (
+                  <View testID="trip-unlisted-heading" style={{ marginTop: i === 0 ? 0 : 12 }}>
+                    <Txt font="displayBold" size={18} color={colors.ink}>
+                      {t('tripUnlistedTitle')}
+                    </Txt>
+                    <Txt size={13.5} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 2 }}>
+                      {t('tripUnlistedBody')}
+                    </Txt>
+                  </View>
+                ) : null}
+                <DriverCard item={item} />
+              </React.Fragment>
             ))}
           </View>
         ) : (

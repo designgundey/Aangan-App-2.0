@@ -32,6 +32,7 @@ export type { PassCardStatus } from './PassCard';
 export { ReviewSheet } from './ReviewSheet';
 export { Sheet } from './Sheet';
 export { PriceBreakup } from './PriceBreakup';
+export { PassOffer } from './PassOffer';
 export { BookingFeeSheet } from './BookingFeeSheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';
 export { StayCard } from './StayCard';

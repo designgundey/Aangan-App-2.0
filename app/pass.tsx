@@ -3,8 +3,8 @@ import { Check, HandHeart } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
-import { rupees, usePassPrice, PASS_USUAL_BASE } from '@/lib/prices';
+import { PassOffer, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { rupees, usePassPrice } from '@/lib/prices';
 import { openLegal } from '@/lib/legal';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
@@ -82,21 +82,22 @@ export default function PassScreen() {
             {t('passInviteTitle')}
           </Txt>
 
-          <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink} style={{ marginTop: 20 }}>
-            {t('passAmountLine')}
-          </Txt>
           {/* The price is for someone deciding; a pass holder (the website never shows them this
               page) sees only that their pass is active. */}
-          {owned ? null : (
+          {owned ? (
+            <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink} style={{ marginTop: 20 }}>
+              {t('passAmountLine')}
+            </Txt>
+          ) : (
             <>
-              <Txt size={14} lineHeight={20} color={colors.inkSoft} style={{ marginTop: 10 }}>
+              <PassOffer renewing={!firstPass} style={styles.offer} />
+              <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 14 }}>
                 {t('passInviteBody')}
               </Txt>
               <PriceBreakup
                 breakup={price}
                 label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
-                wasBase={firstPass ? PASS_USUAL_BASE : undefined}
-                style={{ marginTop: 20 }}
+                style={{ marginTop: 10 }}
               />
             </>
           )}
@@ -149,6 +150,7 @@ export default function PassScreen() {
 }
 
 const styles = StyleSheet.create({
+  offer: { marginTop: 20, padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   content: {
     paddingHorizontal: 16,
     paddingTop: 8,

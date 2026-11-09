@@ -97,7 +97,7 @@ export function PriceChips({ type, value, onPick }: { type: string; value: strin
 /** WhatsApp's own green, for the help button's outline and words. */
 const WHATSAPP = '#128C4A';
 
-const FALLBACK: HostSignupInfo = { support_phone: null, grace_bookings: 3 };
+const FALLBACK: HostSignupInfo = { support_phone: null, grace_bookings: 2 };
 let cached: Promise<HostSignupInfo> | null = null;
 
 /** The help number and the free bookings, read once per app run (GET /app/host-signup). */
