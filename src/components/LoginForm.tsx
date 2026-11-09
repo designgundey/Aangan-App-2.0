@@ -24,6 +24,10 @@ WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 const OTP_LENGTH = 6;
+// The store reviewer's fixed code (REVIEW_OTP on the server) is at least 10 digits, so the box
+// also takes a longer code. A 6-digit box made the reviewer sign-in impossible from the app.
+const REVIEW_CODE_MIN = 10;
+const REVIEW_CODE_MAX = 24;
 /** Matches the server's OTP_TTL_SECONDS default (backend/src/config.ts). The server decides. */
 const OTP_EXPIRY_SECONDS = 600;
 const RESEND_SECONDS = 30;
@@ -107,7 +111,8 @@ export function LoginForm({
   const phoneValid = e164 !== null;
   const expired = phase === 'otp' && expiresIn <= 0;
   const nameValid = !isNew || name.trim().length > 0;
-  const canVerify = otp.length === OTP_LENGTH && phoneValid && nameValid && !expired && !busy;
+  const codeComplete = otp.length === OTP_LENGTH || otp.length >= REVIEW_CODE_MIN;
+  const canVerify = codeComplete && phoneValid && nameValid && !expired && !busy;
 
   const setPhase = (next: LoginPhase) => {
     setPhaseState(next);
@@ -371,21 +376,29 @@ export function LoginForm({
         accessibilityRole="button"
         accessibilityLabel={t('otpLabel', { count: OTP_LENGTH })}
       >
-        {Array.from({ length: OTP_LENGTH }).map((_, i) => (
-          <View key={i} style={[styles.otpBox, i < otp.length && styles.otpBoxFilled]}>
-            <Txt font="displayBlack" size={20} color={colors.ink}>
-              {otp[i] ?? ''}
+        {otp.length > OTP_LENGTH ? (
+          <View style={[styles.otpBox, styles.otpBoxFilled, styles.otpLong]}>
+            <Txt font="displayBlack" size={18} color={colors.ink} numberOfLines={1}>
+              {otp}
             </Txt>
           </View>
-        ))}
+        ) : (
+          Array.from({ length: OTP_LENGTH }).map((_, i) => (
+            <View key={i} style={[styles.otpBox, i < otp.length && styles.otpBoxFilled]}>
+              <Txt font="displayBlack" size={20} color={colors.ink}>
+                {otp[i] ?? ''}
+              </Txt>
+            </View>
+          ))
+        )}
         <TextInput
           ref={otpRef}
           value={otp}
-          onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+          onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, REVIEW_CODE_MAX))}
           keyboardType="number-pad"
           textContentType="oneTimeCode"
           autoComplete="sms-otp"
-          maxLength={OTP_LENGTH}
+          maxLength={REVIEW_CODE_MAX}
           accessibilityLabel="One time code"
           style={styles.hiddenInput}
         />
@@ -602,6 +615,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   otpBoxFilled: { borderColor: colors.green, backgroundColor: colors.surface },
+  otpLong: { flex: 1, width: undefined, paddingHorizontal: 12 },
   hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   timerRow: {
     flexDirection: 'row',
