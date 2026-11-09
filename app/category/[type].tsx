@@ -246,11 +246,8 @@ export default function CategoryScreen() {
   const results = useMemo(() => {
     let list = [...items];
 
-    // Same rule as the website (src/lib/routeFares.ts): drivers whose routes cover the trip, then
-    // drivers who have listed no routes; drivers whose routes clearly miss it are left out.
-    if (type === 'driver' && (tripFrom || params.to)) {
-      list = list.filter((it) => tripOf(it) !== 'no');
-    }
+    // Same rule as the website (src/lib/routeFares.ts): drivers whose routes cover the trip first,
+    // then every other driver under "may also do this trip" (sorted below), never an empty page.
 
     const term = filters.search.trim();
     const needle = term.toLowerCase();
@@ -305,7 +302,7 @@ export default function CategoryScreen() {
 
     // A trip search lists the drivers who cover it first, in the chosen order, then the rest.
     if (type === 'driver' && (tripFrom || params.to)) {
-      list = [...list.filter((it) => tripOf(it) === 'covers'), ...list.filter((it) => tripOf(it) === 'unlisted')];
+      list = [...list.filter((it) => tripOf(it) === 'covers'), ...list.filter((it) => tripOf(it) !== 'covers')];
     }
 
     // Near me: nearest first, then only within the chosen km; the distance leads the place line.
@@ -585,7 +582,7 @@ export default function CategoryScreen() {
               <React.Fragment key={item.id}>
                 {/* Same as the website: after the drivers who cover the trip, the ones who have
                     not listed routes yet, under their own heading. */}
-                {routeTrip && tripOf(item) === 'unlisted' && (i === 0 || tripOf(results[i - 1]) !== 'unlisted') ? (
+                {routeTrip && tripOf(item) !== 'covers' && (i === 0 || tripOf(results[i - 1]) === 'covers') ? (
                   <View testID="trip-unlisted-heading" style={{ marginTop: i === 0 ? 0 : 12 }}>
                     <Txt font="displayBold" size={18} color={colors.ink}>
                       {t('tripUnlistedTitle')}

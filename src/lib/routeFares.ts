@@ -1,4 +1,33 @@
 /**
+ * Names people use for the same stop. Drivers type their routes freely ("New Jalpaiguri →
+ * Darjeeling", "NJP Station - Darj", "IXB drop"), so a search for one name has to find the others.
+ * NJP station is in Siliguri, so the two are one stop for a cab.
+ */
+const PLACE_ALIASES: string[][] = [
+  ['njp', 'new jalpaiguri', 'siliguri', 'jalpaiguri station'],
+  ['bagdogra', 'ixb', 'airport'],
+  ['darjeeling', 'darj', 'djl', 'dj'],
+  ['ghum', 'ghoom'],
+  ['kalimpong', 'kpg'],
+  ['gangtok', 'gtk'],
+  ['kurseong', 'kurseong town'],
+  ['mirik'],
+  ['sittong'],
+  ['lamahatta'],
+];
+
+const normalize = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+/** Whole-word (or whole-phrase) match, so "dj" does not match inside another word. */
+const hasWord = (line: string, word: string) => normalize(line).includes(normalize(word));
+
+/** The names a typed place is also known by (itself first). */
+export function placeAliases(place: string): string[] {
+  const p = normalize(place);
+  const group = PLACE_ALIASES.find((names) => names.some((n) => p.includes(normalize(n))));
+  return group ? [place, ...group] : [place];
+}
+
+/**
  * Driver routes and trip search, the same rules as the website's frontend/src/lib/routeFares.ts.
  *
  * A route is a line such as "Bagdogra Airport (IXB) ↔ Darjeeling", stored in a driver listing's
@@ -31,6 +60,7 @@ function placeTokens(place: string): string[] {
 function routeCoversPlace(route: string, place: string): boolean {
   const line = route.toLowerCase();
   if (line.includes(place.trim().toLowerCase())) return true;
+  if (placeAliases(place).slice(1).some((name) => hasWord(route, name))) return true;
   const tokens = placeTokens(place);
   return tokens.length > 0 && tokens.every((token) => line.includes(token));
 }

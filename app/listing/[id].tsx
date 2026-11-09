@@ -260,7 +260,8 @@ export default function ListingDetail() {
           {isSpot && spot.highlights.length > 0 ? <HighlightsSection highlights={spot.highlights} /> : null}
 
           {/* Drivers get their portrait and routes instead of a place gallery. */}
-          {!isDriver && images.length > 0 ? <PhotosSection images={images} /> : null}
+          {/* Drivers show the car photos they uploaded (6 are required to go live); same as the website. */}
+          {images.length > 0 ? <PhotosSection images={images} title={isDriver ? t('detailCarPhotosTitle') : undefined} /> : null}
 
           {isSpot && spot.has ? (
             <VisitInfoSection

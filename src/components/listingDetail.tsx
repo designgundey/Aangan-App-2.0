@@ -303,13 +303,13 @@ export function HighlightsSection({ highlights }: { highlights: string[] }) {
   );
 }
 
-export function PhotosSection({ images }: { images: string[] }) {
+export function PhotosSection({ images, title }: { images: string[]; title?: string }) {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const w = Math.min(width, 760) - 32;
   return (
     <DetailSection tone="white">
-      <SectionHead title={t('detailPhotosTitle')} note={t('detailPhotosNote')} />
+      <SectionHead title={title || t('detailPhotosTitle')} note={t('detailPhotosNote')} />
       <View style={{ marginTop: 32, gap: 16 }}>
         {images.map((uri, i) => (
           <Photo
