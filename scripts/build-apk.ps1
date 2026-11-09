@@ -121,9 +121,15 @@ $outDir = Join-Path $env:USERPROFILE ('Desktop' + [char]92 + '1darjeeling-apk')
 
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
-$todayCount = @(Get-ChildItem $outDir -Filter "*-b$today*.apk" -ErrorAction SilentlyContinue).Count
+# The highest build number already used today, from .apk AND .aab names, plus one. Counting only
+# .apk files gave a bundle the same versionCode as the one already on Play, which Play refuses.
+$usedToday = @(Get-ChildItem $outDir -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Extension -in '.apk', '.aab' -and $_.Name -match "-b$today(\d{2})-" } |
+  ForEach-Object { [int]$Matches[1] })
+# [int]: Measure-Object returns a double, and {0:D2} refuses a double.
+$nextToday = if ($usedToday.Count) { [int]($usedToday | Measure-Object -Maximum).Maximum + 1 } else { 1 }
 
-$versionCode = [int]("$today{0:D2}" -f ($todayCount + 1))
+$versionCode = [int]("$today{0:D2}" -f $nextToday)
 
 
 
@@ -338,14 +344,17 @@ if ($propsText -match '(?m)^org\.gradle\.jvmargs=') {
 $storeForGradle = if ($usingUploadKey) { $keyStore.Replace('\', '/') } else { 'release.keystore' }
 $keyNote = if ($usingUploadKey) { 'Upload key, supplied through the environment.' } else { 'Test-build signing. Throwaway credentials — a Play release uses a key you generate and keep.' }
 
-$propsText += @"
-
-# 1 Darjeeling release signing. $keyNote
-ONEDARJEELING_STORE_FILE=$storeForGradle
-ONEDARJEELING_STORE_PASSWORD=$storePass
-ONEDARJEELING_KEY_ALIAS=$keyAlias
-ONEDARJEELING_KEY_PASSWORD=$keyPass
-"@
+# The upload key's passwords never go into the file: it outlives the build, so they would sit on
+# disk in plain text. Gradle reads ORG_GRADLE_PROJECT_<name> environment variables as project
+# properties, and findProperty() in build.gradle sees them the same way. Only this process and
+# the Gradle it starts get them. The test key's passwords are public, so they stay in the file.
+$propsText += "`r`n# 1 Darjeeling release signing. $keyNote`r`nONEDARJEELING_STORE_FILE=$storeForGradle`r`nONEDARJEELING_KEY_ALIAS=$keyAlias`r`n"
+if ($usingUploadKey) {
+  $env:ORG_GRADLE_PROJECT_ONEDARJEELING_STORE_PASSWORD = $storePass
+  $env:ORG_GRADLE_PROJECT_ONEDARJEELING_KEY_PASSWORD = $keyPass
+} else {
+  $propsText += "ONEDARJEELING_STORE_PASSWORD=$storePass`r`nONEDARJEELING_KEY_PASSWORD=$keyPass`r`n"
+}
 [System.IO.File]::WriteAllText($props, $propsText)
 
 # A Gradle killed mid-build leaves two kinds of wreckage that the next run cannot recover from
