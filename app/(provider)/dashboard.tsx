@@ -115,7 +115,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Covered guests', guests, UsersThree],
       ['Upcoming guests', String(s?.upcoming_guests ?? upcoming.length), CalendarBlank],
       ['Ongoing guests', String(s?.ongoing_guests ?? 0), UsersThree],
-      ['Amount earned', value, CurrencyInr],
+      ['Confirmed value', value, CurrencyInr],
     ] as Tile[];
     if (kind === 'driver') return [
       ['Completed rides', done, CheckCircle],
@@ -123,13 +123,13 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
       ['Passengers covered', guests, UsersThree],
       ['Km covered', scoped ? '–' : `${(remoteStats?.km_covered ?? 0).toLocaleString('en-IN')} km`, Car],
       ['Locations covered', scoped ? '–' : String(remoteStats?.locations_covered?.length ?? 0), MapPin],
-      ['Booking value', value, CurrencyInr],
+      ['Confirmed booking value', value, CurrencyInr],
     ] as Tile[];
     return [
-      ['Bookings', done, CheckCircle],
+      ['Completed stays', done, CheckCircle],
       ['Ongoing', ongoing, CalendarBlank],
       ['Guests served', guests, UsersThree],
-      ['Booking value', value, CurrencyInr],
+      ['Confirmed booking value', value, CurrencyInr],
     ] as Tile[];
   }, [active, bookings, confirmed.length, coveredGuests, kind, revenue, upcoming.length, remoteStats]);
   const places = remoteStats?.locations_covered ?? [];

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { verificationSteps, type Headline, type StepKey } from '@/lib/verificationSteps';
-import { providerProfile } from '@/api/endpoints';
+import { myProvider, providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { prettyPhone } from '@/lib/prettyPhone';
@@ -30,11 +30,15 @@ export function ApprovalNotice() {
   const router = useRouter();
   const { state, usingApi } = useStore();
   const [verification, setVerification] = useState<ProviderProfileDTO['verification']>();
+  // What the business profile still lacks: documents are refused until it is complete, so the
+  // tracker asks for that first (same as the website's VerificationTracker).
+  const [missing, setMissing] = useState<{ key: string; label: string }[]>([]);
 
   useEffect(() => {
     if (!usingApi || !state.signedIn || !state.provider?.approvalPending) return;
     const controller = new AbortController();
     providerProfile(controller.signal).then(profile => setVerification(profile.verification)).catch(() => {});
+    myProvider().then((p) => setMissing(p?.profile_missing ?? [])).catch(() => {});
     return () => controller.abort();
   }, [usingApi, state.signedIn, state.provider?.approvalPending]);
 
@@ -45,22 +49,25 @@ export function ApprovalNotice() {
   const status = verification?.status ?? 'submitted';
   const changesRequested = status === 'changes_requested';
   const { steps, done, total, headline } = verificationSteps(status, state.provider.planActive);
+  // On the free start (pay later) the first step is done but nothing was paid.
+  const freeStart = state.provider.planActive && !!state.provider.grace;
   const stepLabel: Record<StepKey, StringKey> = {
-    paid: 'verifyStepPaid',
+    paid: freeStart ? 'verifyStepFree' : 'verifyStepPaid',
     sent: 'verifyStepSent',
     review: 'verifyStepReview',
     live: 'verifyStepLive',
   };
   const headlineKeys: Record<Headline, [StringKey, StringKey]> = {
     pay: ['verifyTitlePay', 'verifyBodyPay'],
-    send: ['verifyTitleSend', 'verifyBodySend'],
+    send: ['verifyTitleSend', freeStart ? 'verifyBodySendFree' : 'verifyBodySend'],
     waiting: ['verifyTitleWaiting', 'verifyBodyWaiting'],
     reviewing: ['verifyTitleReviewing', 'verifyBodyReviewing'],
     changes: ['verifyTitleChanges', 'verifyBodyChanges'],
     live: ['verifyTitleLive', 'verifyBodyLive'],
   };
-  const [titleKey, bodyKey] = headlineKeys[headline];
-  const cta: StringKey = headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta';
+  const profileFirst = headline === 'send' && missing.length > 0;
+  const [titleKey, bodyKey] = profileFirst ? (['verifyTitleProfile', 'verifyBodyProfile'] as [StringKey, StringKey]) : headlineKeys[headline];
+  const cta: StringKey = profileFirst ? 'verifyCtaProfile' : headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta';
   return (
     <View style={styles.card} testID="verification-tracker">
       <Txt font="displayBold" size={16} color={colors.ink}>
@@ -69,6 +76,13 @@ export function ApprovalNotice() {
       <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 5 }}>
         {t(bodyKey)}
       </Txt>
+      {profileFirst
+        ? missing.map((m) => (
+          <Txt key={m.key} font="bodyBold" size={12} lineHeight={18} color={colors.text}>
+            • {m.label}
+          </Txt>
+        ))
+        : null}
       <View style={styles.progressHead}>
         <Txt font="bodyBold" size={11.5} color={colors.green}>
           {t('approvalProgress')}
@@ -133,7 +147,7 @@ export function ApprovalNotice() {
       <Touch
         accessibilityRole="button"
         accessibilityLabel={t(cta)}
-        onPress={() => router.push('/provider/kyc')}
+        onPress={() => router.push(profileFirst ? '/provider/profile' : '/provider/kyc')}
         style={styles.cta}
       >
         <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>

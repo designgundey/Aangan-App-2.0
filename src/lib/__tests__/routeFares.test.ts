@@ -18,3 +18,16 @@ describe('tripMatch', () => {
     expect(tripMatch(normalizeRoutes(undefined), 'NJP', 'Darjeeling')).toBe('unlisted');
   });
 });
+
+describe('trip search knows the other names of a stop (persona test 2026-11-09)', () => {
+  const fare = (route: string) => [{ route, price: 2500, unit: 'trip' as const }];
+  it('finds NJP under New Jalpaiguri, Siliguri and short forms', () => {
+    for (const r of ['New Jalpaiguri → Darjeeling', 'Siliguri to Darjeeling', 'NJP Station - Darj', 'NJP-DJ']) {
+      expect(tripMatch(fare(r), 'NJP', 'Darjeeling')).toBe('covers');
+    }
+  });
+  it('keeps different places apart', () => {
+    expect(tripMatch(fare('Bagdogra airport drop to Darjeeling'), 'NJP', 'Darjeeling')).toBe('no');
+    expect(tripMatch(fare('Djamboree to Kalimpong'), 'Darjeeling', 'Kalimpong')).toBe('no');
+  });
+});
