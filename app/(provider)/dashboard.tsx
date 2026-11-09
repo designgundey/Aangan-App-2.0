@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, Clock, CurrencyInr, MapPin, Car, SealCheck, Star, UsersThree } from 'phosphor-react-native';
 
 import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
@@ -31,7 +31,20 @@ export default function ProviderDashboard() {
   }, [usingApi, state.signedIn, syncProviderInbox]);
 
   if (!state.hydrated) return null;
-  if (!provider?.planActive) return <Redirect href="/provider/join" />;
+  if (!provider?.planActive) {
+    // The stored host profile can be a launch behind. Wait for this launch's answer from the
+    // server before deciding this person has no business and sending them to the sign-up.
+    if (usingApi && !state.providerChecked) {
+      return (
+        <Screen>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} testID="dashboard-loading">
+            <ActivityIndicator color={colors.pine} />
+          </View>
+        </Screen>
+      );
+    }
+    return <Redirect href="/provider/join" />;
+  }
 
   const kind: DashboardKind =
     provider.role === 'guide' ? 'guide' : provider.role === 'driver' ? 'driver' : 'business';
