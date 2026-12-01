@@ -1,6 +1,7 @@
-import { CrownSimple, Globe, Info, Lock, Megaphone, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Check, Copy, CrownSimple, Globe, Info, Lock, Megaphone, NavigationArrow, X, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
 import React, { useState } from 'react';
-import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
@@ -100,14 +101,24 @@ function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string
  * `services`, `reviews`: the page's listings and reviews, placed where the host's order puts them.
  * `underAddress`: under the address bar, e.g. the owner's Your view / Guest view switch.
  * `extraActions`: under Call / WhatsApp / Direction, e.g. Request to book and Save.
+ * `copyUrl`: the live page's address; the address bar gets a Copy button (the preview has none).
  */
-export function HostMiniSite({ data, actions, ownerView = false, services, reviews, underAddress, extraActions }: {
+export function HostMiniSite({ data, actions, ownerView = false, services, reviews, underAddress, extraActions, copyUrl }: {
   data: MiniSiteData; actions?: MiniSiteActions; ownerView?: boolean; services?: React.ReactNode; reviews?: React.ReactNode;
-  underAddress?: React.ReactNode; extraActions?: React.ReactNode;
+  underAddress?: React.ReactNode; extraActions?: React.ReactNode; copyUrl?: string;
 }) {
   const { t } = useI18n();
   // The (i) beside the badges opens a sheet, so the page below never moves.
   const [badgeInfo, setBadgeInfo] = useState(false);
+  // A photo opened full screen (cover, the host's photo or one of the gallery), as on the website.
+  const [zoom, setZoom] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    if (!copyUrl) return;
+    await Clipboard.setStringAsync(copyUrl).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
   // The business's own colour, darkened where needed so white text on it reads (businessTheme.ts).
   const accent = businessAccent(data.theme);
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
@@ -185,9 +196,10 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
           </Txt>
           <View style={styles.gallery}>
             {data.gallery.slice(0, 9).map((src, i) => (
-              <View key={i} style={[styles.galleryImg, { width: thumb, height: thumb }]}>
+              <Touch key={i} accessibilityRole="imagebutton" accessibilityLabel={t('miniViewPhoto')} onPress={() => setZoom(media(src)!)}
+                style={[styles.galleryImg, { width: thumb, height: thumb }]} testID={`mini-site-photo-${i}`}>
                 <Image source={{ uri: media(src) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-              </View>
+              </Touch>
             ))}
           </View>
         </View>
@@ -202,6 +214,13 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
         <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>
           aanganerp.in/{data.type}/{data.slug || miniSiteSlug(data.name)}
         </Txt>
+        {copyUrl ? (
+          <Touch accessibilityRole="button" accessibilityLabel={t('miniCopyLink')} onPress={() => void copy()} hitSlop={10}
+            style={styles.copy} testID="mini-site-copy">
+            {copied ? <Check size={13} color={colors.pine} weight="bold" /> : <Copy size={13} color={colors.ink} />}
+            <Txt font="bodyBold" size={11} color={copied ? colors.pine : colors.ink}>{t(copied ? 'miniCopied' : 'miniCopy')}</Txt>
+          </Touch>
+        ) : null}
       </View>
 
       {underAddress ? <View style={[styles.pad, { paddingTop: 10 }]}>{underAddress}</View> : null}
@@ -216,6 +235,10 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
 
       <View style={[styles.cover, accent ? { backgroundColor: accent } : null]}>
         {data.cover ? <Image source={{ uri: media(data.cover) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        {data.cover ? (
+          <Touch accessibilityRole="imagebutton" accessibilityLabel={t('miniViewPhoto')} onPress={() => setZoom(media(data.cover)!)}
+            style={StyleSheet.absoluteFill} testID="mini-site-cover" />
+        ) : null}
         {!data.available ? (
           <View style={styles.away}>
             <Txt font="bodyBold" size={11} color={colors.ink}>{t('miniNotTaking')}</Txt>
@@ -226,7 +249,10 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
       <View style={styles.pad}>
         <View style={[styles.dp, accent ? { backgroundColor: accent } : null]}>
           {data.avatar ? (
-            <Image source={{ uri: media(data.avatar) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            <Touch accessibilityRole="imagebutton" accessibilityLabel={t('miniViewPhoto')} onPress={() => setZoom(media(data.avatar)!)}
+              style={StyleSheet.absoluteFill} testID="mini-site-avatar">
+              <Image source={{ uri: media(data.avatar) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            </Touch>
           ) : (
             <Txt font="displayBlack" size={30} color="#FFFFFF">{initial}</Txt>
           )}
@@ -309,6 +335,15 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
 
       {/* What they offer, the story, the photos, the listings and the reviews, in the host's order. */}
       {shownSections(data.site).map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>)}
+
+      <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)} statusBarTranslucent>
+        <View style={styles.zoom} testID="mini-site-zoom">
+          {zoom ? <Image source={{ uri: zoom }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={data.hostName || data.name} /> : null}
+          <Touch accessibilityRole="button" accessibilityLabel={t('miniClose')} onPress={() => setZoom(null)} style={styles.zoomClose} testID="mini-site-zoom-close">
+            <X size={22} color="#FFFFFF" weight="bold" />
+          </Touch>
+        </View>
+      </Modal>
       <View style={{ height: 24 }} />
     </View>
   );
@@ -326,6 +361,9 @@ function Action({ href, style, testID, children }: { href?: string | null; style
 
 const styles = StyleSheet.create({
   page: { backgroundColor: '#FFFFFF' },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, minHeight: 28, borderRadius: radius.pill, backgroundColor: '#FFFFFF' },
+  zoom: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
+  zoomClose: { position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   address: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.mist },
   cover: { height: 150, backgroundColor: colors.pine, overflow: 'hidden' },
   away: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' },

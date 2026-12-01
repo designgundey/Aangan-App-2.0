@@ -84,8 +84,11 @@ export default function HostPageScreen() {
       <Screen>
         <ScreenHeader />
         <View style={styles.centre}>
-          <Txt font="displayBold" size={16} center>This page is not available</Txt>
-          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 6 }}>The host may not be live on aangan yet.</Txt>
+          <Txt font="displayBold" size={16} center>{t('hostMissingTitle')}</Txt>
+          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 6 }}>{t('hostMissingBody')}</Txt>
+          <Touch accessibilityRole="link" onPress={() => router.replace('/explore' as never)} style={[styles.pill, { marginTop: 14 }]} testID="host-page-explore">
+            <Txt font="bodyBold" size={12} color={colors.green}>{t('hostExplore')}</Txt>
+          </Touch>
         </View>
       </Screen>
     );
@@ -122,13 +125,14 @@ export default function HostPageScreen() {
       <Body bottomPad={30} contentContainerStyle={{ gap: 14, paddingTop: 10 }}>
         {data.not_live ? (
           <View style={styles.notice} testID="host-page-not-live">
-            <Txt font="bodyBold" size={12.5} color={colors.orangeInk}>Only you can see this page until your plan is live and approved.</Txt>
+            <Txt font="bodyBold" size={12.5} color={colors.orangeInk}>{t('hostNotLive')}</Txt>
           </View>
         ) : null}
 
         <HostMiniSite
           data={{ ...page, joinedAt: page.joinedAt ?? null, rating: page.rating ?? null }}
           ownerView={ownerView}
+          copyUrl={url}
           underAddress={own ? (
             <View style={{ gap: 6 }} testID="own-page-preview">
               <View style={styles.seg} accessibilityRole="radiogroup" accessibilityLabel={t('hostViewAs')}>
@@ -183,7 +187,7 @@ export default function HostPageScreen() {
                     <View style={[styles.row, { gap: 6 }]}>
                       {l.price ? (
                         <Txt font="bodyBold" size={12.5} color={accent}>
-                          from ₹{l.price.toLocaleString('en-IN')}{UNIT[l.type] ? ` ${t(UNIT[l.type]!)}` : ''}
+                          {t('hostFrom', { price: l.price.toLocaleString('en-IN') })}{UNIT[l.type] ? ` ${t(UNIT[l.type]!)}` : ''}
                         </Txt>
                       ) : null}
                       {l.available === false ? (
@@ -230,17 +234,17 @@ export default function HostPageScreen() {
         />
 
         {page.homeDelivery && first && !ownerView ? (
-          <ListingHostLinks listingId={first.id} place={page.name} type={first.type} extras={first.extras} />
+          <ListingHostLinks listingId={first.id} place={page.name} type={first.type} extras={{ ...first.extras, home_delivery: true }} />
         ) : null}
 
         <View style={styles.row}>
           <Touch accessibilityRole="button" onPress={() => void Share.share({ title: page.name, message: url })} style={styles.pill}>
             <ShareNetwork size={14} color={colors.green} weight="bold" />
-            <Txt font="bodyBold" size={12} color={colors.green}>Share</Txt>
+            <Txt font="bodyBold" size={12} color={colors.green}>{t('hostShare')}</Txt>
           </Touch>
           <Touch accessibilityRole="link" onPress={() => void Linking.openURL(waShare(`${page.name} on aangan: ${url}`))} style={[styles.pill, styles.wa]}>
             <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
-            <Txt font="bodyBold" size={12} color="#FFFFFF">Share on WhatsApp</Txt>
+            <Txt font="bodyBold" size={12} color="#FFFFFF">{t('hostShareWhatsapp')}</Txt>
           </Touch>
         </View>
       </Body>

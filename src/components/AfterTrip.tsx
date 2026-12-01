@@ -146,7 +146,7 @@ export function ListingHostLinks({ listingId, place, type, hostPagePath, extras 
   const { t } = useI18n();
   const { state, usingApi } = useStore();
   const [open, setOpen] = useState(false);
-  const delivers = extras?.home_delivery === true && (type === 'cafe' || type === 'shop' || type === 'homestay');
+  const delivers = extras?.home_delivery === true && (type === 'cafe' || type === 'shop');
   if (!hostPagePath && !delivers) return null;
   const menu = (type === 'cafe' ? extras?.menu : type === 'shop' ? extras?.goods : extras?.meals) as unknown;
   const items: MenuItem[] = Array.isArray(menu)

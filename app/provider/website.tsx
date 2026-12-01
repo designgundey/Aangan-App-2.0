@@ -65,6 +65,8 @@ export default function CustomisePage() {
   const [ownColour, setOwnColour] = useState('');
   // Whether to say, under the field, that the colour code typed in is not one.
   const [colourTried, setColourTried] = useState(false);
+  // Only a colour the host changed here is sent, so a colour set elsewhere is never wiped.
+  const [colourTouched, setColourTouched] = useState(false);
 
   const alive = React.useRef(true);
   useEffect(() => () => {
@@ -76,8 +78,9 @@ export default function CustomisePage() {
     myProvider()
       .then((dto) => {
         if (!alive.current) return;
+        // A host account with no business yet has no page to customise: start the sign-up.
         if (!dto) {
-          setLoadFailed(true);
+          router.replace('/provider/join' as never);
           return;
         }
         setP(dto);
@@ -119,7 +122,14 @@ export default function CustomisePage() {
     setError(null);
     try {
       // '' clears the colour, so the page follows aangan's own again.
-      const updated = await saveBusinessProfile({ profile: { site: sitePatch(form), theme: typed || theme } });
+      // A featured listing that no longer exists is dropped (once the listings are known).
+      const featuredGone = !!form.featured && !listingsError && own.length > 0 && !own.some((l) => l.id === form.featured);
+      const site = sitePatch(featuredGone ? { ...form, featured: '' } : form);
+      const profile: Record<string, unknown> = { site };
+      if (colourTouched) profile.theme = typed || theme;
+      const updated = await saveBusinessProfile({ profile });
+      if (featuredGone) set({ featured: '' });
+      setColourTouched(false);
       setP((prev) => (prev ? { ...prev, ...updated } : updated));
       void syncProvider().catch(() => {});
       setSaved(true);
@@ -247,6 +257,7 @@ export default function CustomisePage() {
                     accessibilityState={{ selected: on }}
                     onPress={() => {
                       setSaved(false);
+                      setColourTouched(true);
                       setOwnColour('');
                       setTheme(pal.key);
                     }}
@@ -269,6 +280,7 @@ export default function CustomisePage() {
               placeholder="#947C47"
               onChange={(v) => {
                 setSaved(false);
+                setColourTouched(true);
                 setOwnColour(v);
               }}
               testID="site-colour-own"

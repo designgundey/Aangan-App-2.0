@@ -5,6 +5,7 @@ import { Linking, Share, StyleSheet, View } from 'react-native';
 
 import { isApiEnabled } from '@/api/client';
 import { answerDelivery, hostDeliveries, type DeliveryRequestDTO, type ProviderStatsDTO } from '@/api/endpoints';
+import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { waLink, waShare } from '@/lib/tripMessages';
 import { colors, radius, touch } from '@/theme';
@@ -20,29 +21,30 @@ import { Touch } from './ui';
 /** The host's public page (aanganerp.in/<type>/<name>): open it or share it. */
 export function HostPageCard({ path, live }: { path?: string | null; live: boolean }) {
   const router = useRouter();
+  const { t } = useI18n();
   if (!path) return null;
   const url = `${WEB_BASE}${path}`;
   return (
     <View style={styles.card} testID="host-page-card">
-      <Txt font="bodyBold" size={10.5} color={colors.textMuted}>YOUR PAGE ON AANGAN</Txt>
+      <Txt font="bodyBold" size={10.5} color={colors.textMuted}>{t('hostCardTitle').toUpperCase()}</Txt>
       <Txt font="bodyBold" size={14} style={{ marginTop: 2 }} numberOfLines={1}>{url.replace(/^https?:\/\//, '')}</Txt>
-      {!live ? <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>Travellers can see it once your plan is live and approved.</Txt> : null}
+      {!live ? <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>{t('hostCardPrivate')}</Txt> : null}
       <View style={styles.row}>
-        <Touch accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={styles.pill} testID="host-page-open">
+        <Touch accessibilityRole="link" onPress={() => router.push(`/host${path}` as never)} style={styles.pill} testID="host-page-open">
           <ArrowSquareOut size={14} color={colors.pine} weight="bold" />
-          <Txt font="bodyBold" size={12} color={colors.pine}>Open my page</Txt>
+          <Txt font="bodyBold" size={12} color={colors.pine}>{t('siteOpenPage')}</Txt>
         </Touch>
         <Touch accessibilityRole="link" onPress={() => router.push('/provider/website' as never)} style={styles.pill} testID="host-page-customise-card">
           <SlidersHorizontal size={14} color={colors.pine} weight="bold" />
-          <Txt font="bodyBold" size={12} color={colors.pine}>Customise page</Txt>
+          <Txt font="bodyBold" size={12} color={colors.pine}>{t('siteCustomise')}</Txt>
         </Touch>
         <Touch accessibilityRole="button" onPress={() => void Share.share({ message: url })} style={styles.pill}>
           <ShareNetwork size={14} color={colors.pine} weight="bold" />
-          <Txt font="bodyBold" size={12} color={colors.pine}>Share</Txt>
+          <Txt font="bodyBold" size={12} color={colors.pine}>{t('hostShare')}</Txt>
         </Touch>
         <Touch accessibilityRole="link" onPress={() => void Linking.openURL(waShare(`See my page on aangan: ${url}`))} style={[styles.pill, styles.wa]}>
           <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
-          <Txt font="bodyBold" size={12} color="#FFFFFF">Share on WhatsApp</Txt>
+          <Txt font="bodyBold" size={12} color="#FFFFFF">{t('hostShareWhatsapp')}</Txt>
         </Touch>
       </View>
     </View>
