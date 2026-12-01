@@ -910,9 +910,14 @@ export type HostPageDTO = {
     available: boolean; homeDelivery?: boolean;
     /** The host's layout (Customise your page): headline, notice, section order, hidden sections, Ask to book listing. */
     site?: SiteLayout;
+    /** The business colour (a palette key or "#RRGGBB", profile.theme); absent means aangan's own. */
+    theme?: string;
   };
   contact: { phone: string | null; whatsapp: string | null; locked: boolean };
-  listings: { id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any> }[];
+  listings: {
+    id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any>;
+    description?: string; available?: boolean; live?: boolean; rating?: number; review_count?: number;
+  }[];
   reviews: { id: string; rating: number; comment: string; author: string; created_at: string }[];
   not_live?: boolean;
   own?: boolean;

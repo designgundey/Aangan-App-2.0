@@ -4,6 +4,7 @@ import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-nat
 
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
+import { businessAccent } from '@/lib/businessTheme';
 import { shownSections, type SiteLayout, type SiteSection } from '@/lib/hostSite';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { colors, radius } from '@/theme';
@@ -52,6 +53,8 @@ export type MiniSiteData = {
   homeDelivery?: boolean;
   /** The host's own layout (Customise your page); none keeps the default order with everything shown. */
   site?: SiteLayout | null;
+  /** The business colour (palette key or "#RRGGBB", profile.theme); none keeps aangan's own. */
+  theme?: string | null;
 };
 
 /** The address a host's page will have: aanganerp.in/<type>/<business-name>. */
@@ -95,13 +98,18 @@ function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string
  * `ownerView`: the host is looking at their own page (the server's `own`), so the badge sheet
  * speaks to them ("Your aangan membership is active."); a traveller reads what the badges say.
  * `services`, `reviews`: the page's listings and reviews, placed where the host's order puts them.
+ * `underAddress`: under the address bar, e.g. the owner's Your view / Guest view switch.
+ * `extraActions`: under Call / WhatsApp / Direction, e.g. Request to book and Save.
  */
-export function HostMiniSite({ data, actions, ownerView = false, services, reviews }: {
+export function HostMiniSite({ data, actions, ownerView = false, services, reviews, underAddress, extraActions }: {
   data: MiniSiteData; actions?: MiniSiteActions; ownerView?: boolean; services?: React.ReactNode; reviews?: React.ReactNode;
+  underAddress?: React.ReactNode; extraActions?: React.ReactNode;
 }) {
   const { t } = useI18n();
   // The (i) beside the badges opens a sheet, so the page below never moves.
   const [badgeInfo, setBadgeInfo] = useState(false);
+  // The business's own colour, darkened where needed so white text on it reads (businessTheme.ts).
+  const accent = businessAccent(data.theme);
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
   const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
@@ -196,15 +204,17 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
         </Txt>
       </View>
 
+      {underAddress ? <View style={[styles.pad, { paddingTop: 10 }]}>{underAddress}</View> : null}
+
       {/* The host's notice ("Closed 1-5 Jan"): the first thing a traveller reads. */}
       {data.site?.notice ? (
         <View style={styles.notice} accessibilityRole="text" testID="mini-site-notice">
-          <Megaphone size={18} color={colors.flag} />
+          <Megaphone size={18} color={accent ?? colors.flag} />
           <Txt size={13} lineHeight={19} color={colors.orangeInk} style={{ flex: 1 }}>{data.site.notice}</Txt>
         </View>
       ) : null}
 
-      <View style={styles.cover}>
+      <View style={[styles.cover, accent ? { backgroundColor: accent } : null]}>
         {data.cover ? <Image source={{ uri: media(data.cover) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
         {!data.available ? (
           <View style={styles.away}>
@@ -214,7 +224,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
       </View>
 
       <View style={styles.pad}>
-        <View style={styles.dp}>
+        <View style={[styles.dp, accent ? { backgroundColor: accent } : null]}>
           {data.avatar ? (
             <Image source={{ uri: media(data.avatar) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
@@ -272,7 +282,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
         </View>
 
         <View style={[styles.row, { marginTop: 16, gap: 8 }]}>
-          <Action href={actions?.call} style={[styles.action, { backgroundColor: colors.button }]} testID="mini-call">
+          <Action href={actions?.call} style={[styles.action, { backgroundColor: accent ?? colors.button }]} testID="mini-call">
             <Phone size={15} color="#FFFFFF" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">{t('miniCall')}</Txt>
           </Action>
@@ -280,10 +290,13 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
             <WhatsappLogo size={15} color="#FFFFFF" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">WhatsApp</Txt>
           </Action>
-          <Action href={actions?.direction} style={[styles.action, styles.actionOutline]} testID="mini-direction">
-            <NavigationArrow size={15} color={colors.ink} />
-            <Txt font="bodyBold" size={12} color={colors.ink}>{t('miniDirection')}</Txt>
-          </Action>
+          {/* Direction only where the page has one (a homestay, for travellers); the preview shows it. */}
+          {!actions || actions.direction ? (
+            <Action href={actions?.direction} style={[styles.action, styles.actionOutline]} testID="mini-direction">
+              <NavigationArrow size={15} color={colors.ink} />
+              <Txt font="bodyBold" size={12} color={colors.ink}>{t('miniDirection')}</Txt>
+            </Action>
+          ) : null}
         </View>
         {actions?.locked ? (
           <View style={[styles.row, { marginTop: 8, gap: 6 }]} testID="mini-locked">
@@ -291,6 +304,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
             <Txt size={11.5} color={colors.inkSoft} style={{ flex: 1 }}>{t('miniLocked')}</Txt>
           </View>
         ) : null}
+        {extraActions ? <View style={{ marginTop: 10 }}>{extraActions}</View> : null}
       </View>
 
       {/* What they offer, the story, the photos, the listings and the reviews, in the host's order. */}

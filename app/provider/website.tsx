@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, CaretRight } from 'phosphor-react-native';
+import { ArrowDown, ArrowUp, CaretRight, Check } from 'phosphor-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { useNavClearance } from '@/components/useNavClearance';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
+import { businessAccent, isThemeKey, PALETTES } from '@/lib/businessTheme';
 import {
   HIDEABLE_SECTIONS,
   MAX_NOTICE,
@@ -28,8 +29,9 @@ import { colors, formMax, radius, touch } from '@/theme';
  * Customise your page: how the host's public page (app/host/[type]/[slug].tsx, HostMiniSite) reads
  * to travellers, the same as the website's /provider/website (pages/ProviderWebsite.tsx). A headline
  * under the name, a notice at the top ("Closed 1-5 Jan"), which parts show and in what order, and
- * which listing Ask to book opens. Saved as `profile.site` through PATCH /providers/me (backend
- * lib/hostProfile.ts siteRule).
+ * which listing Request to book opens, and the business colour. Saved as `profile.site` and
+ * `profile.theme` through PATCH /providers/me (backend lib/hostProfile.ts siteRule, themeOf). The
+ * website picks the colour on its theme page ("For my business"); the app has none, so it is here.
  *
  * The cover, photo and story stay on the business profile; this screen links to it. Reviews can be
  * moved but never hidden: travellers must always be able to read them.
@@ -58,6 +60,11 @@ export default function CustomisePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // The business colour (profile.theme): a palette key, a "#RRGGBB" typed in, or '' for aangan's own.
+  const [theme, setTheme] = useState('');
+  const [ownColour, setOwnColour] = useState('');
+  // Whether to say, under the field, that the colour code typed in is not one.
+  const [colourTried, setColourTried] = useState(false);
 
   const alive = React.useRef(true);
   useEffect(() => () => {
@@ -74,7 +81,11 @@ export default function CustomisePage() {
           return;
         }
         setP(dto);
-        setForm(siteForm((dto.extras as Record<string, unknown> | undefined)?.site));
+        const extras = (dto.extras ?? {}) as Record<string, unknown>;
+        setForm(siteForm(extras.site));
+        const stored = isThemeKey(extras.theme) ? extras.theme : '';
+        setTheme(stored);
+        setOwnColour(stored.startsWith('#') ? stored : '');
       })
       .catch(() => alive.current && setLoadFailed(true))
       .finally(() => alive.current && setLoading(false));
@@ -97,10 +108,18 @@ export default function CustomisePage() {
 
   const save = async () => {
     if (!form) return;
+    // A colour typed in wins over the swatches; it must be a full colour code.
+    const typed = ownColour.trim();
+    if (typed && !isThemeKey(typed)) {
+      setColourTried(true);
+      setError(t('siteColourBad'));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const updated = await saveBusinessProfile({ profile: { site: sitePatch(form) } });
+      // '' clears the colour, so the page follows aangan's own again.
+      const updated = await saveBusinessProfile({ profile: { site: sitePatch(form), theme: typed || theme } });
       setP((prev) => (prev ? { ...prev, ...updated } : updated));
       void syncProvider().catch(() => {});
       setSaved(true);
@@ -215,6 +234,50 @@ export default function CustomisePage() {
             </Card>
           ) : null}
 
+          {/* The business colour, as the website's theme page "For my business". */}
+          <Card title={t('siteColour')} note={t('siteColourNote')} testID="site-colour">
+            <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={t('siteColour')}>
+              {[{ key: '', name: t('siteColourNone'), en: t('siteColourNone'), accent: colors.button }, ...PALETTES].map((pal) => {
+                const on = !ownColour.trim() && theme === pal.key;
+                return (
+                  <Touch
+                    key={pal.key || 'none'}
+                    accessibilityRole="radio"
+                    accessibilityLabel={pal.key === 'studio1947' ? pal.en : pal.name}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      setSaved(false);
+                      setOwnColour('');
+                      setTheme(pal.key);
+                    }}
+                    style={[styles.swatch, on && { borderColor: colors.ink }]}
+                    testID={`site-colour-${pal.key || 'none'}`}
+                  >
+                    <View style={[styles.swatchDot, { backgroundColor: pal.key ? businessAccent(pal.key)! : pal.accent }]}>
+                      {on ? <Check size={16} color="#FFFFFF" weight="bold" /> : null}
+                    </View>
+                    <Txt size={11} color={colors.inkSoft} numberOfLines={1} center>{pal.key === 'studio1947' ? 'Studio 1947' : pal.name}</Txt>
+                  </Touch>
+                );
+              })}
+            </View>
+            <Field
+              label={t('siteColourOwn')}
+              hint={t('siteColourOwnHint')}
+              value={ownColour}
+              maxLength={7}
+              placeholder="#947C47"
+              onChange={(v) => {
+                setSaved(false);
+                setOwnColour(v);
+              }}
+              testID="site-colour-own"
+            />
+            {(colourTried || ownColour.trim().length >= 7) && ownColour.trim() && !isThemeKey(ownColour.trim()) ? (
+              <Txt size={13} lineHeight={19} color={colors.danger} testID="site-colour-bad">{t('siteColourBad')}</Txt>
+            ) : null}
+          </Card>
+
           {/* The look: cover, photo and story are set on the business profile. */}
           <Card title={t('siteLook')} note={t('siteLookNote')} testID="site-look">
             <Touch accessibilityRole="link" onPress={() => router.push('/provider/profile')} style={styles.link} testID="site-to-profile">
@@ -264,5 +327,8 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 16, paddingTop: 8, gap: 16, width: '100%', maxWidth: formMax, alignSelf: 'center' },
   move: { width: touch, height: touch, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swatch: { width: 72, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: radius.card, borderWidth: 2, borderColor: 'transparent' },
+  swatchDot: { width: touch, height: touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line },
 });
