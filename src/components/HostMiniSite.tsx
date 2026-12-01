@@ -1,11 +1,12 @@
-import { CrownSimple, Globe, Info, Lock, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
+import { CrownSimple, Globe, Info, Lock, Megaphone, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
+import { shownSections, type SiteLayout, type SiteSection } from '@/lib/hostSite';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { Sheet } from './Sheet';
@@ -49,6 +50,8 @@ export type MiniSiteData = {
   gallery: string[];
   available: boolean;
   homeDelivery?: boolean;
+  /** The host's own layout (Customise your page); none keeps the default order with everything shown. */
+  site?: SiteLayout | null;
 };
 
 /** The address a host's page will have: aanganerp.in/<type>/<business-name>. */
@@ -91,8 +94,11 @@ function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string
 /**
  * `ownerView`: the host is looking at their own page (the server's `own`), so the badge sheet
  * speaks to them ("Your aangan membership is active."); a traveller reads what the badges say.
+ * `services`, `reviews`: the page's listings and reviews, placed where the host's order puts them.
  */
-export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniSiteData; actions?: MiniSiteActions; ownerView?: boolean }) {
+export function HostMiniSite({ data, actions, ownerView = false, services, reviews }: {
+  data: MiniSiteData; actions?: MiniSiteActions; ownerView?: boolean; services?: React.ReactNode; reviews?: React.ReactNode;
+}) {
   const { t } = useI18n();
   // The (i) beside the badges opens a sheet, so the page below never moves.
   const [badgeInfo, setBadgeInfo] = useState(false);
@@ -109,6 +115,78 @@ export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniS
     data.location ?? '',
   ].filter(Boolean).join(' · ');
 
+  // The parts of the page the host can order and hide (Customise your page). The intro video
+  // belongs to the story, so it moves and hides with About.
+  const sections: Record<SiteSection, React.ReactNode> = {
+    offers: data.items.length ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t(ITEMS_TITLE[data.type] ?? 'miniItems').toUpperCase()}
+          </Txt>
+          <View style={styles.grid}>
+            {data.items.map((it, i) => {
+              const photo = it.photo || data.gallery[i];
+              return (
+                <View key={i} style={styles.tile}>
+                  <View style={styles.tilePhoto}>
+                    {photo ? <Image source={{ uri: media(photo) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                  </View>
+                  <View style={{ padding: 10 }}>
+                    <Txt font="bodyBold" size={13} color={colors.ink} numberOfLines={1}>{it.name}</Txt>
+                    {it.price > 0 ? (
+                      <Txt size={12} color={colors.inkSoft}>
+                        ₹{it.price.toLocaleString('en-IN')} {it.unit ? t(unitKey(it.unit)) : ''}
+                      </Txt>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null,
+    // The screen's own listing and review cards keep the width they had beside the mini-site.
+    services: services ? <View style={styles.section}>{services}</View> : null,
+    about: (
+      <>
+        {data.about || data.hostName || data.languages?.length ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>{t('miniAbout').toUpperCase()}</Txt>
+          {data.hostName ? <Txt font="bodyBold" size={15} color={colors.ink} style={{ marginTop: 4 }}>{data.hostName}</Txt> : null}
+          {data.about ? <Txt size={14} lineHeight={21} color={colors.ink} style={{ marginTop: 4 }}>{data.about}</Txt> : null}
+          {data.languages?.length ? (
+            <Txt size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('detailSpeaks')}: {data.languages.join(', ')}</Txt>
+          ) : null}
+          {data.homeDelivery ? <Txt font="bodySemi" size={12} color={colors.pine} style={{ marginTop: 4 }}>{t('miniHomeDelivery')}</Txt> : null}
+        </View>
+      ) : null}
+        {data.video && isVideoFile(data.video) ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t('miniVideo').toUpperCase()}
+          </Txt>
+          <IntroVideo uri={fixMediaUrl(data.video)} />
+        </View>
+      ) : null}
+      </>
+    ),
+    photos: data.gallery.length ? (
+        <View style={[styles.pad, styles.section]}>
+          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+            {t('miniPhotos').toUpperCase()}
+          </Txt>
+          <View style={styles.gallery}>
+            {data.gallery.slice(0, 9).map((src, i) => (
+              <View key={i} style={[styles.galleryImg, { width: thumb, height: thumb }]}>
+                <Image source={{ uri: media(src) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null,
+    reviews: reviews ? <View style={styles.section}>{reviews}</View> : null,
+  };
+
   return (
     <View style={styles.page} testID="host-mini-site">
       <View style={styles.address}>
@@ -117,6 +195,14 @@ export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniS
           aanganerp.in/{data.type}/{data.slug || miniSiteSlug(data.name)}
         </Txt>
       </View>
+
+      {/* The host's notice ("Closed 1-5 Jan"): the first thing a traveller reads. */}
+      {data.site?.notice ? (
+        <View style={styles.notice} accessibilityRole="text" testID="mini-site-notice">
+          <Megaphone size={18} color={colors.flag} />
+          <Txt size={13} lineHeight={19} color={colors.orangeInk} style={{ flex: 1 }}>{data.site.notice}</Txt>
+        </View>
+      ) : null}
 
       <View style={styles.cover}>
         {data.cover ? <Image source={{ uri: media(data.cover) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
@@ -171,6 +257,9 @@ export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniS
             ) : null}
           </View>
         </Sheet>
+        {data.site?.tagline ? (
+          <Txt size={15} lineHeight={22} color={colors.ink} style={{ marginTop: 2 }} testID="mini-site-tagline">{data.site.tagline}</Txt>
+        ) : null}
         {facts ? <Txt size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{facts}</Txt> : null}
         {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
         <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
@@ -204,71 +293,9 @@ export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniS
         ) : null}
       </View>
 
-      {data.about || data.hostName || data.languages?.length ? (
-        <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>{t('miniAbout').toUpperCase()}</Txt>
-          {data.hostName ? <Txt font="bodyBold" size={15} color={colors.ink} style={{ marginTop: 4 }}>{data.hostName}</Txt> : null}
-          {data.about ? <Txt size={14} lineHeight={21} color={colors.ink} style={{ marginTop: 4 }}>{data.about}</Txt> : null}
-          {data.languages?.length ? (
-            <Txt size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('detailSpeaks')}: {data.languages.join(', ')}</Txt>
-          ) : null}
-          {data.homeDelivery ? <Txt font="bodySemi" size={12} color={colors.pine} style={{ marginTop: 4 }}>{t('miniHomeDelivery')}</Txt> : null}
-        </View>
-      ) : null}
-
-      {data.video && isVideoFile(data.video) ? (
-        <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
-            {t('miniVideo').toUpperCase()}
-          </Txt>
-          <IntroVideo uri={fixMediaUrl(data.video)} />
-        </View>
-      ) : null}
-
-      {data.items.length ? (
-        <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
-            {t(ITEMS_TITLE[data.type] ?? 'miniItems').toUpperCase()}
-          </Txt>
-          <View style={styles.grid}>
-            {data.items.map((it, i) => {
-              const photo = it.photo || data.gallery[i];
-              return (
-                <View key={i} style={styles.tile}>
-                  <View style={styles.tilePhoto}>
-                    {photo ? <Image source={{ uri: media(photo) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                  </View>
-                  <View style={{ padding: 10 }}>
-                    <Txt font="bodyBold" size={13} color={colors.ink} numberOfLines={1}>{it.name}</Txt>
-                    {it.price > 0 ? (
-                      <Txt size={12} color={colors.inkSoft}>
-                        ₹{it.price.toLocaleString('en-IN')} {it.unit ? t(unitKey(it.unit)) : ''}
-                      </Txt>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {data.gallery.length ? (
-        <View style={[styles.pad, styles.section, { paddingBottom: 24 }]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
-            {t('miniPhotos').toUpperCase()}
-          </Txt>
-          <View style={styles.gallery}>
-            {data.gallery.slice(0, 9).map((src, i) => (
-              <View key={i} style={[styles.galleryImg, { width: thumb, height: thumb }]}>
-                <Image source={{ uri: media(src) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : (
-        <View style={{ height: 24 }} />
-      )}
+      {/* What they offer, the story, the photos, the listings and the reviews, in the host's order. */}
+      {shownSections(data.site).map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>)}
+      <View style={{ height: 24 }} />
     </View>
   );
 }
@@ -300,6 +327,7 @@ const styles = StyleSheet.create({
   action: { flex: 1, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionOutline: { borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
   section: { marginTop: 22 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginHorizontal: 16, marginVertical: 10, padding: 12, borderRadius: radius.cardXs, backgroundColor: colors.orangeSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: '#FFFFFF' },
   tilePhoto: { aspectRatio: 4 / 3, backgroundColor: colors.mist },

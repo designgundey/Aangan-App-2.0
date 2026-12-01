@@ -1,4 +1,5 @@
-import { ArrowSquareOut, Package, ShareNetwork, Star, WhatsappLogo } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
+import { ArrowSquareOut, Package, ShareNetwork, SlidersHorizontal, Star, WhatsappLogo } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
 
@@ -18,6 +19,7 @@ import { Touch } from './ui';
 
 /** The host's public page (aanganerp.in/<type>/<name>): open it or share it. */
 export function HostPageCard({ path, live }: { path?: string | null; live: boolean }) {
+  const router = useRouter();
   if (!path) return null;
   const url = `${WEB_BASE}${path}`;
   return (
@@ -29,6 +31,10 @@ export function HostPageCard({ path, live }: { path?: string | null; live: boole
         <Touch accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={styles.pill} testID="host-page-open">
           <ArrowSquareOut size={14} color={colors.pine} weight="bold" />
           <Txt font="bodyBold" size={12} color={colors.pine}>Open my page</Txt>
+        </Touch>
+        <Touch accessibilityRole="link" onPress={() => router.push('/provider/website' as never)} style={styles.pill} testID="host-page-customise-card">
+          <SlidersHorizontal size={14} color={colors.pine} weight="bold" />
+          <Txt font="bodyBold" size={12} color={colors.pine}>Customise page</Txt>
         </Touch>
         <Touch accessibilityRole="button" onPress={() => void Share.share({ message: url })} style={styles.pill}>
           <ShareNetwork size={14} color={colors.pine} weight="bold" />
@@ -177,7 +183,7 @@ function SmallButton({ label, onPress, disabled, primary }: { label: string; onP
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, marginTop: 10, minHeight: touch },
   wa: { backgroundColor: '#25D366', borderColor: '#25D366' },
   review: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10 },

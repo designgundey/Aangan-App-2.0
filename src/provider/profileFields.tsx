@@ -100,10 +100,12 @@ export function Field({
   keyboard,
   multiline,
   editable,
+  maxLength,
   testID,
 }: {
   label: string;
   hint?: string;
+  maxLength?: number;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -123,6 +125,7 @@ export function Field({
         keyboardType={keyboard ?? 'default'}
         multiline={multiline}
         editable={editable}
+        maxLength={maxLength}
         accessibilityLabel={label}
         testID={testID}
         style={[formStyles.input, multiline && { minHeight: 96, textAlignVertical: 'top' }, editable === false && { opacity: 0.7 }]}

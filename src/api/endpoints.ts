@@ -22,6 +22,7 @@ import type {
 } from './types';
 import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
 import type { ReactionKind } from '@/lib/reactions';
+import type { SiteLayout } from '@/lib/hostSite';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -907,6 +908,8 @@ export type HostPageDTO = {
     location?: string; latitude?: number | null; longitude?: number | null; about?: string; video?: string;
     languages?: string[]; items: { name: string; price: number; unit?: string; photo?: string }[]; gallery: string[];
     available: boolean; homeDelivery?: boolean;
+    /** The host's layout (Customise your page): headline, notice, section order, hidden sections, Ask to book listing. */
+    site?: SiteLayout;
   };
   contact: { phone: string | null; whatsapp: string | null; locked: boolean };
   listings: { id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any> }[];

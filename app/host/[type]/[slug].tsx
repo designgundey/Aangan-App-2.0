@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ShareNetwork, WhatsappLogo } from 'phosphor-react-native';
+import { ShareNetwork, SlidersHorizontal, WhatsappLogo } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Share, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { hostPage, type HostPageDTO } from '@/api/endpoints';
 import { Body, HostMiniSite, ListingHostLinks, Screen, ScreenHeader, Stars, Touch, Txt } from '@/components';
+import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { waLink, waShare } from '@/lib/tripMessages';
@@ -19,6 +20,7 @@ import { colors, radius, touch } from '@/theme';
 export default function HostPageScreen() {
   const { type, slug } = useLocalSearchParams<{ type: string; slug: string }>();
   const router = useRouter();
+  const { t } = useI18n();
   const [data, setData] = useState<HostPageDTO | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -62,7 +64,8 @@ export default function HostPageScreen() {
     typeof page.latitude === 'number' && typeof page.longitude === 'number'
       ? `https://www.google.com/maps/dir/?api=1&destination=${page.latitude},${page.longitude}`
       : page.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.location)}` : null;
-  const first = data.listings[0];
+  // Home delivery opens the listing the host picked for Ask to book (Customise your page), else the first.
+  const first = data.listings.find((l) => l.id === page.site?.featured) ?? data.listings[0];
 
   return (
     <Screen>
@@ -77,6 +80,35 @@ export default function HostPageScreen() {
         <HostMiniSite
           data={{ ...page, joinedAt: page.joinedAt ?? null, rating: page.rating ?? null }}
           ownerView={data.own === true}
+          services={data.listings.length ? (
+          <View style={{ gap: 10 }} testID="host-page-listings">
+            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>{`Book with ${page.name}`.toUpperCase()}</Txt>
+            {data.listings.map((l) => (
+              <Touch key={l.id} accessibilityRole="link" onPress={() => router.push((l.type === 'homestay' ? `/stay/${l.id}` : `/listing/${l.id}`) as never)} style={styles.listing}>
+                {l.image ? <Image source={{ uri: fixMediaUrl(l.image) }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: colors.mist }]} />}
+                <View style={{ flex: 1 }}>
+                  <Txt font="bodyBold" size={14} numberOfLines={1}>{l.title}</Txt>
+                  <Txt size={12} color={colors.textMuted} numberOfLines={1}>{l.location}</Txt>
+                  {l.price ? <Txt font="bodyBold" size={12.5} color={colors.green}>from ₹{l.price.toLocaleString('en-IN')}</Txt> : null}
+                </View>
+              </Touch>
+            ))}
+          </View>
+        ) : null}
+          reviews={data.reviews.length ? (
+          <View style={{ gap: 10 }} testID="host-page-reviews">
+            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>WHAT GUESTS SAY</Txt>
+            {data.reviews.map((r) => (
+              <View key={r.id} style={styles.review}>
+                <View style={styles.row}>
+                  <Stars value={r.rating} size={12} />
+                  <Txt font="bodyBold" size={12.5}>{r.author}</Txt>
+                </View>
+                {r.comment ? <Txt size={13} color={colors.textBody} style={{ marginTop: 4 }}>{r.comment}</Txt> : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
           actions={{
             call: contact.phone ? `tel:${contact.phone}` : null,
             whatsapp: contact.whatsapp || contact.phone ? waLink(contact.whatsapp || contact.phone, `Namaste! I found ${page.name} on aangan.`) : null,
@@ -98,38 +130,14 @@ export default function HostPageScreen() {
             <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">Share on WhatsApp</Txt>
           </Touch>
+          {data.own ? (
+            <Touch accessibilityRole="link" onPress={() => router.push('/provider/website' as never)} style={styles.pill} testID="host-page-customise">
+              <SlidersHorizontal size={14} color={colors.green} weight="bold" />
+              <Txt font="bodyBold" size={12} color={colors.green}>{t('siteCustomise')}</Txt>
+            </Touch>
+          ) : null}
         </View>
 
-        {data.listings.length ? (
-          <View style={{ gap: 10 }} testID="host-page-listings">
-            <Txt font="displayBold" size={17}>Book with {page.name}</Txt>
-            {data.listings.map((l) => (
-              <Touch key={l.id} accessibilityRole="link" onPress={() => router.push((l.type === 'homestay' ? `/stay/${l.id}` : `/listing/${l.id}`) as never)} style={styles.listing}>
-                {l.image ? <Image source={{ uri: fixMediaUrl(l.image) }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: colors.mist }]} />}
-                <View style={{ flex: 1 }}>
-                  <Txt font="bodyBold" size={14} numberOfLines={1}>{l.title}</Txt>
-                  <Txt size={12} color={colors.textMuted} numberOfLines={1}>{l.location}</Txt>
-                  {l.price ? <Txt font="bodyBold" size={12.5} color={colors.green}>from ₹{l.price.toLocaleString('en-IN')}</Txt> : null}
-                </View>
-              </Touch>
-            ))}
-          </View>
-        ) : null}
-
-        {data.reviews.length ? (
-          <View style={{ gap: 10 }} testID="host-page-reviews">
-            <Txt font="displayBold" size={17}>What guests say</Txt>
-            {data.reviews.map((r) => (
-              <View key={r.id} style={styles.review}>
-                <View style={styles.row}>
-                  <Stars value={r.rating} size={12} />
-                  <Txt font="bodyBold" size={12.5}>{r.author}</Txt>
-                </View>
-                {r.comment ? <Txt size={13} color={colors.textBody} style={{ marginTop: 4 }}>{r.comment}</Txt> : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
       </Body>
     </Screen>
   );
