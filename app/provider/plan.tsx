@@ -2,11 +2,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
-import { Screen, ScreenHeader, Txt } from '@/components';
+import { Screen, ScreenHeader, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
 import { clearOnboardingPhoto, getOnboardingPhoto } from '@/provider/onboardingPhoto';
+import { clearOnboardingAreas } from '@/provider/onboardingAreas';
+import { clearOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
 import { useStore } from '@/state/store';
 import { colors } from '@/theme';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
@@ -14,11 +16,12 @@ import { HostPlanOffer, type StartMode } from '@/provider/form/HostPlanOffer';
 
 /**
  * P3 · PROVIDER YEARLY PLAN: the pricing card (2026-11-08), as on the website's last sign-up step.
- * ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides; pay later or pay now.
+ * ₹499 a year for homestays, drivers and guides, ₹99 for cafes (per listing); pay later or pay now.
  */
 export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
+  const toast = useToast();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
   const { description, price, vehicle, plate, lat, lng } = useLocalSearchParams<{
     description?: string;
@@ -38,8 +41,7 @@ export default function ProviderPlan() {
   /**
    * `free` (Pay later) registers the business on the free start: live once the documents are
    * approved, no payment until the first bookings (server lib/hostGrace.ts). `pay` (Pay now)
-   * registers it and settles the first year now (₹499, or ₹99 for a cafe, shop or guide, plus GST
-   * and the fee). The row lands as `pending_payment` and only the settled payment (or the free
+   * registers it and settles the first listing's year now (₹499, or ₹99 for a cafe, plus GST). The row lands as `pending_payment` and only the settled payment (or the free
    * start) makes it `active`. Each year after costs the same.
    */
   const join = async (mode: 'free' | 'pay') => {
@@ -111,6 +113,13 @@ export default function ProviderPlan() {
           /* kept in memory; the listing editor is where it gets added */
         }
       }
+      // The pickup areas went with the sign-up itself (store.tsx onboardProvider extras).
+      clearOnboardingAreas();
+      // The place check went with the sign-up too. One that failed does not block it: say so once,
+      // and that the place can be verified on the listing's page.
+      clearOnboardingLocationCheck();
+      const locationNote = takeOnboardingLocationError();
+      if (locationNote) toast.error(t('lvSignupNote', { reason: locationNote }));
       setMode('provider');
       router.replace('/(provider)/dashboard');
     } catch (err) {

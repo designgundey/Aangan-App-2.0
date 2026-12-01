@@ -76,6 +76,7 @@ export default function HostPageScreen() {
 
         <HostMiniSite
           data={{ ...page, joinedAt: page.joinedAt ?? null, rating: page.rating ?? null }}
+          ownerView={data.own === true}
           actions={{
             call: contact.phone ? `tel:${contact.phone}` : null,
             whatsapp: contact.whatsapp || contact.phone ? waLink(contact.whatsapp || contact.phone, `Namaste! I found ${page.name} on aangan.`) : null,

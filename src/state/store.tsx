@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getOnboardingAreas } from '@/provider/onboardingAreas';
+import { getOnboardingLocationCheck, onboardWithLocationCheck } from '@/provider/onboardingLocation';
 import { AppState, Platform } from 'react-native';
 import React, {
   createContext,
@@ -132,7 +134,7 @@ export type ProviderProfile = {
   /** Mirrors `status === 'active'` on the server: the ₹499 registration has settled. */
   planActive: boolean;
   /**
-   * End of the current paid year (₹499 the first year, ₹999 each year after). Undefined on the
+   * End of the current paid year (₹499 a year, + 18% GST). Undefined on the
    * demo path and before the first payment.
    */
   planExpiresAt?: string | null;
@@ -709,7 +711,7 @@ type StoreValue = {
   completeProviderRegistration: () => Promise<void>;
   /** Puts an existing unpaid sign-up on the free start. */
   startFreeRegistration: () => Promise<void>;
-  /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
+  /** Pays the yearly renewal for the signed-in host's plan year, then re-reads the provider row. */
   renewProvider: () => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
@@ -1394,7 +1396,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (!stateRef.current.signedIn) throw new Error('Sign in before registering as a provider.');
 
-      const dto = await apiEndpoints.onboardProvider({
+      const onboardInput = {
         business_name: input.businessName,
         business_type: input.role as 'homestay' | 'driver' | 'guide' | 'shop' | 'cafe',
         description: input.description,
@@ -1407,8 +1409,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...(input.upi ? { upi: input.upi } : {}),
           ...(input.vehicle ? { vehicle: input.vehicle } : {}),
           ...(input.vehicleNumber ? { vehicle_number: input.vehicleNumber } : {}),
+          // A driver's pickup areas, picked on setup (src/provider/onboardingAreas.ts).
+          ...(input.role === 'driver' && getOnboardingAreas().length ? { areas: getOnboardingAreas() } : {}),
         },
-      });
+      };
+      // A homestay's, cafe's or shop's place check from setup (src/provider/onboardingLocation.ts):
+      // the Google Maps link and/or the phone's reading. A failed check does not block sign-up; the
+      // server's `location_check_error` is kept there for the plan screen to show.
+      const locationCheck =
+        input.role === 'homestay' || input.role === 'cafe' || input.role === 'shop' ? getOnboardingLocationCheck() : null;
+      const dto = locationCheck
+        ? await onboardWithLocationCheck(onboardInput, locationCheck)
+        : await apiEndpoints.onboardProvider(onboardInput);
 
       if (dto.status !== 'active' && input.mode === 'free') {
         await apiEndpoints.startFree();
@@ -1495,7 +1507,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹999.
+      // A renewal stacks a year onto the expiry, so a second payment is a real second payment.
       // Settled means the expiry moved.
       await waitForSettlement(async () => {
         const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;

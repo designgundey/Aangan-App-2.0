@@ -158,10 +158,29 @@ export type SearchInterpretation = {
   corrected: string | null;
 };
 
+/**
+ * A ride search, for drivers (GET /api/listings, server lib/driverMatch.ts): the trip, the place
+ * filter and the traveller's position. The server weighs every driver and pages after, and sends
+ * each one's `trip_match` and `distance_km`. The position is rounded to about a kilometre.
+ */
+export type RideQuery = { from?: string; to?: string; place?: string; near?: { lat: number; lng: number } | null; within?: number | null };
+function putRide(qs: URLSearchParams, ride?: RideQuery) {
+  if (!ride) return;
+  if (ride.from?.trim()) qs.set('from', ride.from.trim());
+  if (ride.to?.trim()) qs.set('to', ride.to.trim());
+  if (ride.place?.trim()) qs.set('place', ride.place.trim());
+  if (ride.near) {
+    qs.set('near_lat', ride.near.lat.toFixed(2));
+    qs.set('near_lng', ride.near.lng.toFixed(2));
+    if (ride.within) qs.set('within', String(ride.within));
+  }
+}
+
 /** A search: results best match first, and what the words were read as. */
-export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal }) {
+export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal; ride?: RideQuery }) {
   const qs = new URLSearchParams({ q: params.q, limit: String(params.limit ?? 60) });
   if (params.type) qs.set('type', params.type);
+  if (params.type === 'driver') putRide(qs, params.ride);
   const res = await api.get<{ items: ListingDTO[]; search?: SearchInterpretation }>(`/api/listings?${qs}`, {
     signal: params.signal,
   });
@@ -173,11 +192,13 @@ export async function listListings(params: {
   q?: string;
   limit?: number;
   signal?: AbortSignal;
+  ride?: RideQuery;
 }): Promise<ListingDTO[]> {
   const qs = new URLSearchParams();
   if (params.type) qs.set('type', params.type);
   if (params.q) qs.set('q', params.q);
   if (params.limit) qs.set('limit', String(params.limit));
+  if (params.type === 'driver') putRide(qs, params.ride);
   const suffix = qs.toString() ? `?${qs}` : '';
   const res = await api.get<{ items: ListingDTO[] }>(`/api/listings${suffix}`, {
     signal: params.signal,
@@ -258,13 +279,17 @@ export function cancelBooking(id: string) {
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
  * sent by the client (src/lib/prices.ts):
  *   platform_support      ₹1    — the aangan pass, first year, GST included; ₹12 every year after
- *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20 with GST and the 2% platform fee)
- *   provider_registration ₹499  — a homestay's or driver's year (₹598.80 with GST and fee); ₹99 (₹118.80) for a cafe, shop or guide
- *   provider_renewal      ₹499  — each year after that, the same price (₹99 for the small plan)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (GST included: exactly ₹1)
+ *   listing_plan          ₹499  — one listing's first year (₹588.82 with GST): homestays, drivers and guides; ₹99 (₹116.82) for a cafe; shops free
+ *   listing_renewal       ₹499  — that listing's next year, the same price. Reference: the listing id.
+ *   provider_registration ₹499  — the sign-up's first payment; the server settles one listing's year with it (reference: provider id)
+ *   provider_renewal      ₹499  — the older business-wide renewal; now renews one listing (the earliest-expiring)
  */
 export type PaymentFlow =
   | 'platform_support'
   | 'booking_commission'
+  | 'listing_plan'
+  | 'listing_renewal'
   | 'provider_registration'
   | 'provider_renewal'
   | 'donation';
@@ -315,6 +340,8 @@ export function verifyPayment(input: {
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · 1 year',
   booking_commission: 'Convenience fee · one booking',
+  listing_plan: 'aangan membership · first year',
+  listing_renewal: 'aangan membership · 1 year',
   provider_registration: 'aangan host plan · first year',
   provider_renewal: 'aangan host plan · 1 year',
   donation: 'Donation to aangan',
@@ -324,14 +351,16 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
  * What each flow may charge, as the app shows it before paying. The server creates the order, but
  * checking it here stops a mismatched server from charging a figure the payer was never shown.
  * The pass has two prices (₹1 the first year, ₹12 after; the server picks one from the payer's
- * history), and a host plan two (₹598.80 for homestays and drivers, ₹118.80 for cafes, shops and
- * guides; the server picks one from the business type).
+ * history), and a host plan two (₹588.82 for homestays, drivers and guides, ₹116.82 for cafes; the
+ * server picks one from the listing's or business's type).
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
-  provider_registration: [flowBreakup('provider_registration').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
-  provider_renewal: [flowBreakup('provider_renewal').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
+  provider_registration: [flowBreakup('provider_registration').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  provider_renewal: [flowBreakup('provider_renewal').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  listing_plan: [flowBreakup('listing_plan').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  listing_renewal: [flowBreakup('listing_renewal').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
   platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹1 / ₹12
-  booking_commission: [flowBreakup('booking_commission').total], // ₹1.20
+  booking_commission: [flowBreakup('booking_commission').total], // ₹1, GST included
 };
 
 /**
@@ -360,10 +389,12 @@ export class PaymentUnconfirmed extends Error {
 export async function payFixedFlow(
   flow: PaymentFlow,
   referenceId: string,
-  prefill?: CheckoutPrefill
+  prefill?: CheckoutPrefill,
+  /** The total the payer was shown, when the screen showed the server's own figure for this one. */
+  shownTotal?: number
 ): Promise<void> {
   const order = await createOrder(flow, referenceId);
-  const expected = EXPECTED_ORDER_AMOUNTS[flow];
+  const expected = shownTotal !== undefined ? [shownTotal] : EXPECTED_ORDER_AMOUNTS[flow];
   if (expected !== undefined && !expected.includes(order.amount)) {
     throw new Error(
       `The price on the server (${rupees(order.amount)}) does not match the price shown (${expected.map(rupees).join(' or ')}). Nothing was charged; please update the app.`
@@ -400,7 +431,7 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
 }
 
-/** The ₹1 convenience fee (₹1.20 with GST and the 2% platform fee) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+/** The ₹1 convenience fee (GST included) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
 }
@@ -461,13 +492,31 @@ export async function startFree(): Promise<ProviderDTO> {
   return res.provider;
 }
 
-/** The first year (₹499, or ₹99 for a cafe, shop or guide, plus GST and fee). Settling it flips a provider to `active` and starts their plan year. */
+/**
+ * The sign-up's first payment (₹499, or ₹99 for a cafe, plus GST). Settling it flips a provider to
+ * `active` and the server gives the first listing its year. From the dashboard, pay per listing
+ * with payListingPlan instead.
+ */
 export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_registration', providerId, prefill);
 }
 
 export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('provider_renewal', providerId, prefill);
+}
+
+/**
+ * One listing's yearly membership (one per listing, 2026-11-25): `listing_plan` for its first year
+ * (ends its free start), `listing_renewal` for the next one. The reference is the listing id; the
+ * server prices it by the listing's type. `shownTotal` is the plan.price.total the card showed.
+ */
+export function payListingPlan(
+  listingId: string,
+  flow: 'listing_plan' | 'listing_renewal',
+  shownTotal?: number,
+  prefill?: CheckoutPrefill
+) {
+  return payFixedFlow(flow, listingId, prefill, shownTotal);
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */

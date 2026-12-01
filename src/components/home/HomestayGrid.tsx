@@ -13,8 +13,8 @@ import { Photo } from '../Photo';
 import { Txt } from '../Txt';
 
 /**
- * The site's homestay quick-pick: a two-column grid of square photos with the
- * name, place, price and a red Reserve pill.
+ * The site's homestay quick-pick: one wide card per row, the photo beside the name, place, price
+ * and a red Reserve pill (every card wide, as on the website since 2026-11-26).
  *
  * Unlike the feed cards, this button keeps the site's booking wording — it is
  * the quick-pick rail, and the site labels it `cta.book_now` here.
@@ -27,7 +27,9 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   useEffect(() => setFlipped({}), [state.savedIds]);
   const isSaved = (id: string) => flipped[id] ?? state.savedIds.includes(id);
-  const cardW = Math.floor((width - gutter * 2 - 12) / 2);
+  const cardW = Math.floor(width - gutter * 2);
+  const photoW = Math.floor(cardW * 0.45);
+  const photoH = Math.max(170, Math.round(photoW * 0.9));
 
   const toggleSave = (id: string) => {
     const here = `/listing/${id}`;
@@ -54,12 +56,13 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
             accessibilityRole="button"
             accessibilityLabel={h.title}
             onPress={() => router.push(`/listing/${h.id}` as never)}
+            style={{ width: photoW }}
           >
-            <Photo uri={h.image} label={h.title} height={cardW} width="100%" />
+            <Photo uri={h.image} label={h.title} height={photoH} width={photoW} />
           </Pressable>
 
           <View style={styles.body}>
-            <Txt font="displayBold" size={14} color={colors.ink} numberOfLines={1}>
+            <Txt font="displayBold" size={16} color={colors.ink} numberOfLines={2}>
               {h.title}
             </Txt>
             <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 2 }}>
@@ -107,15 +110,16 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  grid: { gap: 12 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
     overflow: 'hidden',
+    flexDirection: 'row',
   },
-  body: { padding: 12 },
+  body: { flex: 1, padding: 12, justifyContent: 'center' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 },
   ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
   cta: {

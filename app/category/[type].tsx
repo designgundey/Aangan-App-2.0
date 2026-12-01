@@ -18,11 +18,11 @@ import { useListings } from '@/data/useListings';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
 import { findMeRoughly } from '@/location/live';
-import { distanceTo, kmLabel } from '@/lib/nearPlaces';
+import { distanceTo, kmLabel, placeFor, roadKm } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
 import { colors, gutter, radius, useLayout, touch } from '@/theme';
 import { isApiEnabled } from '@/api/client';
-import { searchListings, type SearchInterpretation } from '@/api/endpoints';
+import { searchListings, type RideQuery, type SearchInterpretation } from '@/api/endpoints';
 import { describeSearch } from '@/lib/searchText';
 import { normalizeRoutes, tripMatch, type TripMatch } from '@/lib/routeFares';
 
@@ -187,7 +187,18 @@ export default function CategoryScreen() {
     }, [fromSheet]),
   );
 
-  const { items, loading } = useListings(isAll ? '' : type, { limit: 60 });
+  // Drivers: the trip, the place filter and Near me go to the server (lib/driverMatch.ts), which
+  // weighs every driver and sends how each fits (`trip_match`) and how far it works (`distance_km`).
+  const isRide = type === 'driver';
+  const ride: RideQuery | undefined = isRide ? {
+    from: tripFrom ? String(tripFrom) : undefined,
+    to: params.to ? String(params.to) : undefined,
+    place: filters.location !== ALL_LOCATIONS ? filters.location : undefined,
+    near,
+    within: radiusKm,
+  } : undefined;
+  const rideKey = JSON.stringify(ride ?? null);
+  const { items, loading } = useListings(isAll ? '' : type, { limit: 60, ride });
 
   // Smart search (server lib/search.ts): intent, budget, local spellings and typos, best match
   // first. Asked a moment after typing stops; until it answers, the plain match below shows.
@@ -200,7 +211,7 @@ export default function CategoryScreen() {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      searchListings({ q: term, type: isAll ? undefined : type, signal: controller.signal })
+      searchListings({ q: term, type: isAll ? undefined : type, ride, signal: controller.signal })
         .then((r) => setSmart({ q: term, ...r }))
         .catch(() => {});
     }, 250);
@@ -208,7 +219,8 @@ export default function CategoryScreen() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [filters.search, isAll, type]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride search by value
+  }, [filters.search, isAll, type, rideKey]);
   // Preserve the guest's original stay search when moving from results to a homestay. Without
   // this, the detail screen regenerated default dates and appeared to ignore the calendar.
   const staySearch = useMemo(() => {
@@ -241,7 +253,13 @@ export default function CategoryScreen() {
    * `extras` and the API cannot filter on them.
    */
   const routeTrip = [tripFrom?.trim(), params.to?.trim()].filter(Boolean).join(' → ');
-  const tripOf = (it: ListingDTO): TripMatch => tripMatch(normalizeRoutes(it.extras?.routes), String(tripFrom ?? ''), String(params.to ?? ''));
+  // The server's answer when it gave one; the routes read here otherwise (an older server).
+  const tripOf = (it: ListingDTO): string => it.trip_match
+    ?? ({ covers: 'covers', unlisted: 'unlisted', no: 'other' } as Record<TripMatch, string>)[tripMatch(normalizeRoutes(it.extras?.routes), String(tripFrom ?? ''), String(params.to ?? ''))];
+  const MATCH_RANK: Record<string, number> = { covers: 0, serves: 1, unlisted: 2, other: 3 };
+  // Where a driver's distance is measured from: the traveller, else the pickup, else the place.
+  const rideRef = useMemo(() => near ?? placeFor(tripFrom) ?? placeFor(params.to) ?? placeFor(filters.location !== ALL_LOCATIONS ? filters.location : ''),
+    [near, tripFrom, params.to, filters.location]);
 
   const results = useMemo(() => {
     let list = [...items];
@@ -252,9 +270,8 @@ export default function CategoryScreen() {
     const term = filters.search.trim();
     const needle = term.toLowerCase();
     if (term && smart?.q === term) {
-      // Server order is best match first; a driver trip still narrows it to the route.
-      const ids = new Set(list.map((it) => it.id));
-      list = type === 'driver' && (tripFrom || params.to) ? smart.items.filter((it) => ids.has(it.id)) : [...smart.items];
+      // Server order is best match first (for drivers, grouped by how they fit the trip).
+      list = [...smart.items];
     } else if (needle) {
       list = list.filter(
         (it) =>
@@ -264,7 +281,8 @@ export default function CategoryScreen() {
       );
     }
 
-    if (filters.location !== ALL_LOCATIONS) {
+    // Drivers: the server already kept only those who work at the place (base, areas or routes).
+    if (!isRide && filters.location !== ALL_LOCATIONS) {
       const loc = filters.location.toLowerCase();
       list = list.filter((it) => it.location?.toLowerCase().includes(loc));
     }
@@ -300,13 +318,21 @@ export default function CategoryScreen() {
       if (group) list = list.filter((it) => driverServes(it, group.match));
     }
 
-    // A trip search lists the drivers who cover it first, in the chosen order, then the rest.
-    if (type === 'driver' && (tripFrom || params.to)) {
-      list = [...list.filter((it) => tripOf(it) === 'covers'), ...list.filter((it) => tripOf(it) !== 'covers')];
+    // A trip search lists the drivers who cover it first, then those who work at the pickup, then
+    // the rest, each group in the chosen order.
+    if (isRide && (tripFrom || params.to)) {
+      list = list.map((it, i) => ({ it, i }))
+        .sort((a, b) => (MATCH_RANK[tripOf(a.it)] ?? 3) - (MATCH_RANK[tripOf(b.it)] ?? 3) || a.i - b.i)
+        .map(({ it }) => it);
     }
 
+    // Drivers: filtered and ordered by the server; its straight-line km becomes a road estimate.
+    if (isRide && rideRef) {
+      list = list.map((it) => (it.distance_km != null
+        ? { ...it, location: `${kmLabel({ km: roadKm(Number(it.distance_km), rideRef, placeFor(it.location)), approx: true })} · ${it.location}` }
+        : it));
+    } else if (near) {
     // Near me: nearest first, then only within the chosen km; the distance leads the place line.
-    if (near) {
       list = list
         // A map pin when there is one, otherwise the place the listing names (drivers, guides).
         .map((it) => ({ it, d: distanceTo(near, it) }))
@@ -316,7 +342,7 @@ export default function CategoryScreen() {
     }
 
     return list;
-  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm, smart]);
+  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm, smart, rideRef]);
 
   // Only the groups that have someone in them, counted before the service filter itself applies.
   const services = useMemo(

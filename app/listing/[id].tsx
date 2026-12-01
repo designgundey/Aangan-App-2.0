@@ -238,6 +238,8 @@ export default function ListingDetail() {
           location={item.location}
           price={price}
           verified={item.provider_verified}
+          member={item.provider_member === true}
+          memberNo={item.member_no}
           liked={liked}
           onToggleSave={() => void onSave()}
           onShare={share}

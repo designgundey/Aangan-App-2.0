@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, PrimaryButton, ProgressBar, Screen, ScreenHeader, Slab, Txt, useToast } from '@/components';
@@ -10,7 +10,12 @@ import { useStore } from '@/state/store';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { setupMissing } from '@/lib/setupForm';
 import { normaliseVehicleNumber, VEHICLE_TYPE_MAX_LENGTH } from '@/lib/vehicle';
+import { nearestAreaLabel } from '@/lib/hostQuickFill';
+import { hasPlaceToVerify, readMapsLink, type PhoneFix } from '@/provider/listingLocation';
+import { setOnboardingLocationCheck } from '@/provider/onboardingLocation';
 import { setOnboardingPhoto } from '@/provider/onboardingPhoto';
+import { AreasPicker, type Area } from '@/provider/AreasPicker';
+import { getOnboardingAreas, setOnboardingAreas } from '@/provider/onboardingAreas';
 import { FormField as Field } from '@/provider/form/FormField';
 import { PhotoField } from '@/provider/form/PhotoField';
 import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
@@ -40,6 +45,9 @@ export default function ProviderSetup() {
   // A driver's vehicle, and the number on its plate — the verification photo is checked against it.
   const [vehicle, setVehicle] = useState('');
   const [vehicleNumber, setVehicleNumber] = useState('');
+  // Where a driver picks travellers up (optional: their base counts already). Sent at sign-up in
+  // the onboarding body's `extras.areas`.
+  const [areas, setAreas] = useState<Area[]>(() => getOnboardingAreas());
   const [photo, setPhoto] = useState('');
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -50,6 +58,46 @@ export default function ProviderSetup() {
   const place = usePlacePicker(provider?.location ?? '');
   const location = place.location;
   const pin = place.pin;
+
+  // Homestays, cafes and shops have a place to confirm at sign-up (sent as `location_check`): an
+  // optional Google Maps link, which also moves the pin there, and the phone's own reading when the
+  // host used their location, kept as read (with its accuracy) even if the pin moves after.
+  const hasPlace = hasPlaceToVerify(role);
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'bad'>('');
+  const [gps, setGps] = useState<PhoneFix | null>(null);
+  useEffect(() => {
+    if (pin?.source === 'gps' && typeof pin.accuracy === 'number') {
+      setGps({ latitude: pin.latitude, longitude: pin.longitude, accuracy: Math.round(pin.accuracy), mocked: pin.mocked });
+    }
+  }, [pin]);
+  useEffect(() => {
+    const link = mapsUrl.trim();
+    if (!hasPlace || link.length < 8) {
+      setLinkState('');
+      return;
+    }
+    setLinkState('reading');
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      readMapsLink(link, controller.signal)
+        .then((p) => {
+          if (controller.signal.aborted) return;
+          const label = place.location.trim() ? place.location : (nearestAreaLabel(p.latitude, p.longitude) ?? '');
+          place.reset(label, { latitude: p.latitude, longitude: p.longitude, source: 'saved', label });
+          setLinkState('ok');
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setLinkState('bad');
+        });
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // Only the pasted link starts a read; `place.reset` is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapsUrl, hasPlace]);
 
   const missing: StringKey[] = setupMissing({ name, location, pin, description, price, upi, isDriver, vehicleNumber });
   const err = (k: StringKey) => showErrors && missing.includes(k);
@@ -81,6 +129,8 @@ export default function ProviderSetup() {
       location: location.trim(),
       upi: upi.trim(),
     });
+    setOnboardingAreas(isDriver ? areas : []);
+    setOnboardingLocationCheck(hasPlace ? { mapsUrl, fix: gps } : null);
     const vehicleParams = isDriver
       ? `&vehicle=${encodeURIComponent(vehicle.trim())}&plate=${encodeURIComponent(normaliseVehicleNumber(vehicleNumber) ?? '')}`
       : '';
@@ -135,6 +185,32 @@ export default function ProviderSetup() {
             placeholder={t(copy.location)}
             invalid={err('setupMissingLocation') || err('setupMissingPin')}
           />
+          {hasPlace ? (
+            <>
+              <Field
+                label={t('lvWzLink')}
+                value={mapsUrl}
+                placeholder={t('verifyLocationPlaceholder')}
+                onChange={setMapsUrl}
+                keyboard="url"
+                invalid={linkState === 'bad'}
+              />
+              <Txt
+                size={11.5}
+                lineHeight={16}
+                color={linkState === 'bad' ? colors.danger : linkState === 'ok' ? colors.green : colors.textFaint}
+                style={{ marginTop: 6, marginLeft: 4 }}
+              >
+                {linkState === 'bad'
+                  ? t('lvWzLinkBad')
+                  : linkState === 'ok'
+                    ? t('lvWzLinkOk')
+                    : linkState === 'reading'
+                      ? t('lvWzLinkReading')
+                      : t('lvWzLinkHint')}
+              </Txt>
+            </>
+          ) : null}
           <Field
             label={t(copy.descriptionLabel)}
             value={description}
@@ -184,6 +260,16 @@ export default function ProviderSetup() {
                 onChange={(v) => setVehicleNumber(v.toUpperCase())}
                 autoCapitalize="characters"
                 invalid={err('setupMissingVehicleNumber')}
+              />
+              <Slab style={{ marginTop: 16 }}>{t('areasTitle')}</Slab>
+              <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 6, marginBottom: 10 }}>
+                {t('areasSub', { place: location.trim() })} {t('areasOptional')}
+              </Txt>
+              <AreasPicker
+                areas={areas}
+                onChange={setAreas}
+                base={pin ? { lat: pin.latitude, lng: pin.longitude } : null}
+                testID="setup-areas"
               />
             </>
           ) : null}

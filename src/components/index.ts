@@ -57,6 +57,7 @@ export { UpdateGate } from './UpdateGate';
 export { BusinessModeNotice } from './BusinessModeNotice';
 export { BusinessProfileCard } from './BusinessProfileCard';
 export { MembershipCard } from './MembershipCard';
+export { ListingMembershipCard, hasListingPlans } from './ListingMembershipCard';
 export { HostFeedbackCard } from './HostFeedbackCard';
 export { HostPageCard, HostReviewsCard, DeliveryRequestsPanel, Stars } from './HostExtras';
 export { ShareStoryButton, DeliveryRequestSheet, MyDeliveries, ListingHostLinks } from './AfterTrip';

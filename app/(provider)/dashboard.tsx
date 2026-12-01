@@ -5,7 +5,7 @@ import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, Clock, CurrencyInr,
 
 import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
-import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
+import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, hasListingPlans, ListingMembershipCard, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { colors, radius, touch } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
@@ -62,7 +62,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   const provider = state.provider!;
   // One listing at a time, as the website's "All listings" chips: the figures and requests
   // below follow it. Null is every listing.
-  const { listings } = useMyListings();
+  const { listings, reload: reloadListings } = useMyListings();
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = listings.find((l) => l.id === activeId) ?? null;
 
@@ -211,8 +211,22 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           </>
         ) : null}
 
-        {/* The membership card: the host's yearly plan, with reviews. Renewal lives on Profile. */}
-        <MembershipCard reviews={remoteStats ? { count: remoteStats.review_count, average: remoteStats.average_rating } : null} />
+        {/* One membership per listing (2026-11-25): a card for each listing (or the one picked in the
+            chips), paid from here. The business-wide card is the fallback for an older server. */}
+        {hasListingPlans(listings) ? (
+          <View style={{ gap: 8 }} testID="listing-memberships">
+            {(active ? [active] : listings).filter((l) => l.plan).map((l) => (
+              <View key={l.id} style={{ gap: 4 }}>
+                {listings.length > 1 && !active ? (
+                  <Txt font="bodyBold" size={12} color={colors.inkSoft} numberOfLines={1}>{l.title}</Txt>
+                ) : null}
+                <ListingMembershipCard listing={l} onPaid={reloadListings} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <MembershipCard reviews={remoteStats ? { count: remoteStats.review_count, average: remoteStats.average_rating } : null} />
+        )}
 
         <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} />
         <HostReviewsCard stats={remoteStats} />

@@ -275,7 +275,7 @@ function HostSide() {
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
-  // ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides; renewal costs the same.
+  // ₹499 a year for homestays, drivers and guides, ₹99 for cafes; renewal costs the same.
   const firstYearPrice = useHostPlanPrice(provider.role);
   const renewalPrice = firstYearPrice;
 

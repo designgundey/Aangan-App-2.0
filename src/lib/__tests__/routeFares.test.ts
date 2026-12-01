@@ -31,3 +31,11 @@ describe('trip search knows the other names of a stop (persona test 2026-11-09)'
     expect(tripMatch(fare('Djamboree to Kalimpong'), 'Darjeeling', 'Kalimpong')).toBe('no');
   });
 });
+
+describe('the sign-up route "Full day hire" names no place', () => {
+  it('a driver with only it has listed no routes', () => {
+    const day = [{ route: 'Full day hire', price: 2500, unit: 'day' as const }];
+    expect(tripMatch(day, 'NJP', 'Darjeeling')).toBe('unlisted');
+    expect(tripMatch([...day, { route: 'Gangtok ↔ Lachung', price: 0, unit: 'trip' as const }], 'NJP', 'Darjeeling')).toBe('no');
+  });
+});

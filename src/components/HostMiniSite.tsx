@@ -1,5 +1,5 @@
-import { CrownSimple, Globe, Lock, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
-import React from 'react';
+import { CrownSimple, Globe, Info, Lock, NavigationArrow, Phone, SealCheck, Star, WhatsappLogo } from 'phosphor-react-native';
+import React, { useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
@@ -8,6 +8,7 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { colors } from '@/theme';
 
 import { IntroVideo, isVideoFile } from './IntroVideo';
+import { Sheet } from './Sheet';
 import { unitKey } from './listingDetail';
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -74,8 +75,27 @@ const ITEMS_TITLE: Record<string, StringKey> = {
 /** Live buttons on the public page. Without them (the profile preview) the buttons are only shown. */
 export type MiniSiteActions = { call?: string | null; whatsapp?: string | null; direction?: string | null; locked?: boolean };
 
-export function HostMiniSite({ data, actions }: { data: MiniSiteData; actions?: MiniSiteActions }) {
+/** One badge in the (i) sheet: its mark, what it says, and a line under it. */
+function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+      <View style={{ marginTop: 2 }}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <Txt font="bodyBold" size={14} color={colors.ink}>{title}</Txt>
+        <Txt size={13} color={colors.inkSoft}>{body}</Txt>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * `ownerView`: the host is looking at their own page (the server's `own`), so the badge sheet
+ * speaks to them ("Your aangan membership is active."); a traveller reads what the badges say.
+ */
+export function HostMiniSite({ data, actions, ownerView = false }: { data: MiniSiteData; actions?: MiniSiteActions; ownerView?: boolean }) {
   const { t } = useI18n();
+  // The (i) beside the badges opens a sheet, so the page below never moves.
+  const [badgeInfo, setBadgeInfo] = useState(false);
   const initial = (data.hostName || data.name || '?').trim().charAt(0).toUpperCase();
   const joined = data.joinedAt ? new Date(data.joinedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const stars = Math.round(data.rating || 0);
@@ -128,7 +148,29 @@ export function HostMiniSite({ data, actions }: { data: MiniSiteData; actions?: 
               <Txt font="bodyBold" size={11} color="#7a5d00">{t('miniMember')}</Txt>
             </View>
           ) : null}
+          {data.verified || data.member ? (
+            <Touch accessibilityRole="button" accessibilityLabel={t('miniBadgesInfo')} onPress={() => setBadgeInfo(true)}
+              hitSlop={10} style={styles.info} testID="badge-info">
+              <Info size={18} color={colors.inkSoft} />
+            </Touch>
+          ) : null}
         </View>
+        <Sheet visible={badgeInfo} onClose={() => setBadgeInfo(false)} title={t('miniBadgesInfo')}>
+          <View style={{ gap: 14 }} testID="badge-info-panel">
+            {data.verified ? (
+              <BadgeLine icon={<SealCheck size={20} color="#1D9BF0" weight="fill" />}
+                title={t(ownerView ? 'badgeOwnVerified' : 'badgeGuestVerified')}
+                body={t(ownerView ? 'badgeOwnVerifiedBody' : 'badgeGuestVerifiedBody')} />
+            ) : null}
+            {data.member ? (
+              <BadgeLine icon={<CrownSimple size={20} color="#7a5d00" weight="fill" />}
+                title={t(ownerView ? 'badgeOwnMember' : 'badgeGuestMember')}
+                body={t(ownerView ? 'badgeOwnMemberBody' : 'badgeGuestMemberBody')} />
+            ) : ownerView ? (
+              <BadgeLine icon={<CrownSimple size={20} color={colors.inkSoft} />} title={t('badgeOwnNone')} body={t('badgeOwnNoneBody')} />
+            ) : null}
+          </View>
+        </Sheet>
         {facts ? <Txt size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{facts}</Txt> : null}
         {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
         <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
@@ -252,6 +294,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  info: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
   member: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(240,185,11,0.22)' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,124,133,0.1)' },
   action: { flex: 1, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

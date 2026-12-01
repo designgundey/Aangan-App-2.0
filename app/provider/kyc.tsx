@@ -312,7 +312,11 @@ export default function ProviderKyc() {
                     {hintFor(docType, captureKind(docType)!)}
                   </Txt>
                 ) : null}
-                {item.key === 'location' && item.action === 'live_capture' ? (
+                {item.key === 'location' && item.listing_id ? (
+                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                    {t('lvIntro')}
+                  </Txt>
+                ) : item.key === 'location' && item.action === 'live_capture' ? (
                   <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
                     {t('kycLocationLiveHint')}
                   </Txt>
@@ -342,8 +346,21 @@ export default function ProviderKyc() {
                 // Profile completeness items (a photo, a price) are fixed in the listing editor,
                 // not here — pointing at an upload button they cannot use would be worse. The map
                 // check is the exception: it is done by pasting a Google Maps link, which lives on
-                // the Edit business screen, so it gets a way straight there.
-                item.key === 'location' && item.action === 'live_capture' ? (
+                // the Edit business screen, so it gets a way straight there. Since 2026-11-26 each
+                // listing verifies its own place: a row naming `listing_id` opens that listing's
+                // Location card (its link, the phone, or both).
+                item.key === 'location' && item.listing_id ? (
+                  <Touch
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/provider/listing-editor?id=${item.listing_id}&section=location` as never)}
+                    style={styles.uploadBtn}
+                    testID="kyc-fix-location"
+                  >
+                    <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+                      {t('lvVerify')}
+                    </Txt>
+                  </Touch>
+                ) : item.key === 'location' && item.action === 'live_capture' ? (
                   <Touch
                     accessibilityRole="button"
                     disabled={capturing}

@@ -19,7 +19,7 @@ import { Touch } from './ui';
 /**
  * The board's booking flow for a traveller without the aangan pass: take the pass (₹1 the first
  * year, then ₹12, GST included; every booking free) or pay the ₹1 convenience fee for this booking
- * plus 18% GST and the 2% platform fee (₹1.20). Either payment ends with the booking confirmed. Same as the website's
+ * (GST included). Either payment ends with the booking confirmed. Same as the website's
  * components/listing-detail/BookingFeeModal.tsx.
  */
 export function BookingFeeSheet({

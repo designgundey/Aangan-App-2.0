@@ -1,16 +1,23 @@
-import { breakupOf, BASE_PRICES, flowBreakup, gstIncludedOf, hostPlanFlow, rupees } from '../prices';
+import { breakupOf, BASE_PRICES, flowBreakup, gstIncludedOf, hostPlanFlow, isFreeHostType, rupees } from '../prices';
 
 // Same rule as the server (backend lib/pricing.ts) and the website (frontend/src/lib/prices.ts).
 describe('price breakup', () => {
-  it('charges ₹499 + 18% GST + 2% fee (₹598.80) a year for homestays and drivers, renewal the same', () => {
-    expect(breakupOf(BASE_PRICES.provider_registration)).toMatchObject({ gst: 8982, platform_fee: 998, total: 59880 });
-    expect(flowBreakup('provider_renewal').total).toBe(59880);
+  it('charges ₹499 + 18% GST (₹588.82) a year for homestays, drivers and guides, renewal the same', () => {
+    expect(breakupOf(BASE_PRICES.provider_registration)).toMatchObject({ gst: 8982, platform_fee: 0, total: 58882 });
+    expect(flowBreakup('provider_renewal').total).toBe(58882);
   });
 
-  it('charges ₹99 + GST + fee (₹118.80) a year for cafes, shops and guides', () => {
-    expect(flowBreakup('host_plan_small')).toMatchObject({ base: 9900, gst: 1782, platform_fee: 198, total: 11880 });
-    for (const type of ['cafe', 'shop', 'guide']) expect(hostPlanFlow(type)).toBe('host_plan_small');
-    for (const type of ['homestay', 'driver', undefined]) expect(hostPlanFlow(type)).toBe('provider_registration');
+  it('prices one listing\'s year (listing_plan / listing_renewal) the same as the host plan', () => {
+    expect(flowBreakup('listing_plan')).toMatchObject({ base: 49900, gst: 8982, platform_fee: 0, total: 58882 });
+    expect(flowBreakup('listing_renewal').total).toBe(58882);
+  });
+
+  it('charges ₹99 + GST (₹116.82) a year for cafes; local shops list free', () => {
+    expect(flowBreakup('host_plan_small')).toMatchObject({ base: 9900, gst: 1782, platform_fee: 0, total: 11682 });
+    expect(hostPlanFlow('cafe')).toBe('host_plan_small');
+    for (const type of ['homestay', 'driver', 'guide', undefined]) expect(hostPlanFlow(type)).toBe('provider_registration');
+    expect(isFreeHostType('shop')).toBe(true);
+    expect(isFreeHostType('cafe')).toBe(false);
   });
 
   it('keeps the pass at exactly ₹1, then ₹12: GST included, no fee', () => {
@@ -19,8 +26,8 @@ describe('price breakup', () => {
     expect(gstIncludedOf(100).base + gstIncludedOf(100).gst).toBe(100);
   });
 
-  it('adds GST and the 2% platform fee to the ₹1 booking fee: ₹1.20', () => {
-    expect(flowBreakup('booking_commission').total).toBe(120);
+  it('keeps the booking fee at exactly ₹1: GST included, nothing added', () => {
+    expect(flowBreakup('booking_commission')).toEqual({ base: 85, gst: 15, platform_fee: 0, total: 100, gst_rate: 18, platform_fee_rate: 0, gst_included: true });
   });
 
   it('writes paise as rupees the Indian way', () => {

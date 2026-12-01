@@ -7,6 +7,8 @@ import { deleteListing } from '@/api/endpoints';
 import {
   Body,
   Card,
+  hasListingPlans,
+  ListingMembershipCard,
   MembershipCard,
   Photo,
   Screen,
@@ -118,7 +120,9 @@ export default function ProviderListings() {
           </Touch>
         </View>
 
-        <MembershipCard />
+        {/* One membership per listing (2026-11-25): each card below carries its own. The business-wide
+            card stays only for an older server that sends no per-listing plan. */}
+        {hasListingPlans(listings) ? null : <MembershipCard />}
 
         <View style={styles.figures} testID="listings-figures">
           <View style={[styles.figure, { backgroundColor: colors.pine }]}>
@@ -185,6 +189,11 @@ export default function ProviderListings() {
                 <Txt font="bodyBold" size={16} color={colors.pine} style={{ marginTop: 8 }}>
                   ₹{l.price.toLocaleString('en-IN')} <Txt size={11} color={colors.textMuted}>{t('listingsStarting')}</Txt>
                 </Txt>
+              ) : null}
+              {l.plan ? (
+                <View style={{ marginTop: 10 }}>
+                  <ListingMembershipCard listing={l} onPaid={reload} />
+                </View>
               ) : null}
             </View>
             <View style={styles.cardActions}>

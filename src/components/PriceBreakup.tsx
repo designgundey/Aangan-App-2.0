@@ -8,8 +8,8 @@ import { colors, radius } from '@/theme';
 import { Txt } from './Txt';
 
 /**
- * The lines of a payment before it opens: the plan, pass or fee, 18% GST, the 2% payment gateway
- * fee (host plans only) and the total charged. `wasBase` shows the usual price struck through
+ * The lines of a payment before it opens: the plan, pass or fee, 18% GST and the total charged.
+ * aangan takes no platform fee; a fee line shows only for an old payment that carried one. `wasBase` shows the usual price struck through
  * beside a launch price. Same as the website's components/PriceBreakup.tsx.
  */
 export function PriceBreakup({

@@ -44,8 +44,17 @@ export type ListingDTO = {
   provider_verified: boolean;
   /** The host's public page (/driver/<slug> etc.), on GET /api/listings/:id. */
   host_page_path?: string | null;
+  /** This listing's own membership: true only inside a paid year (one membership per listing). */
   provider_member?: boolean;
-  /** The host's free start is used up and unpaid: the page is up, new bookings are refused. */
+  /** This listing's membership card number, e.g. "AGN-00042"; null on the free start. */
+  member_no?: string | null;
+  /** The listing's yearly plan, on GET /api/bookings/provider (older servers omit it). */
+  plan?: ListingPlanDTO;
+  /** A ride search (drivers): how this driver fits the trip, server lib/driverMatch.ts. */
+  trip_match?: 'covers' | 'serves' | 'unlisted' | 'other' | null;
+  /** A ride search: straight-line km from the search's point to where the driver works. */
+  distance_km?: number | null;
+  /** This listing's free start is used up and unpaid: the page is up, new bookings are refused. */
   bookings_paused?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
@@ -217,6 +226,23 @@ export type ProviderDTO = {
   grace?: { used: number; limit: number; paused: boolean } | null;
 };
 
+/**
+ * One listing's yearly membership as GET /api/bookings/provider sends it (server
+ * lib/listingPlan.ts). Prices are in paise. A shop lists free; spots and events have no plan.
+ */
+export type ListingPlanDTO =
+  | { needed: false; free: boolean }
+  | {
+      needed: true;
+      member: boolean;
+      lapsed: boolean;
+      on_free_start: boolean;
+      grace: { used: number; limit: number; paused: boolean } | null;
+      expires_at: string | null;
+      member_no: string | null;
+      price: { base: number; gst: number; total: number; platform_fee: number };
+    };
+
 /** A booking as the provider sees it — with the guest's contact attached. */
 export type ProviderBookingDTO = BookingDTO & {
   customer: { name: string; phone: string } | null;
@@ -261,6 +287,8 @@ export type ChecklistItemDTO = {
   state: 'missing' | 'in_review' | 'done' | 'rejected';
   /** Present on a KYC row that is a video; absent for a photo or scan. */
   media?: 'video';
+  /** Present on the location row when one listing's place still needs verifying (newer servers). */
+  listing_id?: string;
   /** Present on the location row: how this kind of business proves where it is. */
   action?: 'maps_link' | 'live_capture';
 };

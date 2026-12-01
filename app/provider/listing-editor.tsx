@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -7,14 +7,16 @@ import { ApiError, isApiEnabled } from '@/api/client';
 import {
   createListing,
   getListing,
+  myProvider,
+  providerBookings,
   updateListing,
   uploadListingImage,
-  verifyListingLocation,
 } from '@/api/endpoints';
-import type { BusinessType } from '@/api/types';
+import type { BusinessType, ListingDTO } from '@/api/types';
 import {
   Card,
   FilterPill,
+  ListingMembershipCard,
   PrimaryButton,
   Screen,
   ScreenHeader,
@@ -22,18 +24,46 @@ import {
   Txt,
   useToast,
 } from '@/components';
+import { guideTypeKey, seasonKey } from '@/components/listingDetail';
 import { PickCancelled, pickImage } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { hostGate, type HostGate } from '@/lib/hostGate';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { photoKindsFrom, type PhotoKind } from '@/lib/photoGroups';
 import { listingMissing } from '@/lib/setupForm';
 import { PaymentCancelled } from '@/payments/razorpay';
+import { CAFE_AMENITIES, HOMESTAY_AMENITIES } from '@/provider/amenityPresets';
+import { AreasPicker, areasFrom, type Area } from '@/provider/AreasPicker';
 import { FormField } from '@/provider/form/FormField';
-import { MapsLinkVerify } from '@/provider/form/MapsLinkVerify';
+import { LocationVerify } from '@/provider/form/LocationVerify';
 import { PhotoField } from '@/provider/form/PhotoField';
 import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
 import { roleCopy } from '@/provider/form/roleCopy';
+import { saveListingProfile } from '@/provider/listingApi';
+import { hasPlaceToVerify, type ListingLocation, type LocationStamp } from '@/provider/listingLocation';
+import { OwnersCard } from '@/provider/OwnersCard';
+import {
+  AmenityPicker,
+  Card as FormCard,
+  Chips,
+  Field,
+  GOODS_UNITS,
+  GUIDE_TYPES,
+  Label,
+  MAX_GOODS,
+  MENU_UNITS,
+  numStr,
+  PhotoGallery,
+  RowsEditor,
+  rowsFrom,
+  rowsOut,
+  SEASONS,
+  SmallButton,
+  str,
+  ToggleRow,
+  type Row,
+} from '@/provider/profileFields';
 import { useStore } from '@/state/store';
 import { colors, formMax } from '@/theme';
 
@@ -45,6 +75,14 @@ import { colors, formMax } from '@/theme';
  * host can publish it; before that the screen shows the single step that is missing instead of a
  * form the server would refuse.
  *
+ * Editing, it is also the listing's own page, as the website's /provider/listings/:id
+ * (pages/ProviderListingEdit.tsx, decision 2026-11-26): everything about this one listing, for its
+ * own type — its Taking bookings switch, its membership, its offers (rooms and food, menu, goods,
+ * services, seats and routes), its photos, a car's numbers, a guide's kinds and seasons, a driver's
+ * pickup areas, and the business's co-owners. Its title, description, place, price and cover save
+ * through the listing update; its own fields through PATCH /providers/me with `listing_id`, which
+ * checks them by this listing's kind and puts them on this listing only.
+ *
  * `type` is only offered on create. The backend refuses to re-type an existing listing, so that a
  * provider cannot convert one of their own into an (admin-only) tourist spot after the fact.
  */
@@ -55,12 +93,72 @@ const TYPES: { id: BusinessType; labelKey: 'roleHomestay' | 'roleDriver' | 'role
   { id: 'shop', labelKey: 'roleShop' },
 ];
 
+/** Matches the server's missingMandatory: 6 car photos; 8 photos for a homestay, cafe or shop. */
+const photoGoalFor = (type: string) => (type === 'driver' ? 6 : type === 'homestay' || type === 'cafe' || type === 'shop' ? 8 : 0);
+
+/** Rooms that all say what they sleep decide the guest occupancy (the website's roomsCapacity). */
+function roomsCapacity(rooms: Row[]): number {
+  const named = rooms.filter((r) => r.name.trim());
+  const fit = (r: Row) => Number(r.keep?.occ) || 0;
+  if (!named.length || named.some((r) => !fit(r))) return 0;
+  return Math.min(100, named.reduce((n, r) => n + fit(r) + (fit(r) ? Number(r.keep?.extra_beds) || 0 : 0), 0));
+}
+
+/** The listing's own fields, as its editor holds them. */
+type Own = {
+  images: string[];
+  photoKinds: Record<string, PhotoKind>;
+  rooms: Row[];
+  meals: Row[];
+  capacity: string;
+  amenities: string[];
+  menu: Row[];
+  goods: Row[];
+  openingHours: string;
+  services: Row[];
+  guideTypes: string[];
+  seasons: string[];
+  seats: string;
+  routes: Row[];
+  areas: Area[];
+  vehicleNumber: string;
+  licenseNumber: string;
+};
+
+function ownFrom(type: string, e: Record<string, any>, business: Record<string, any>): Own {
+  // A car's numbers and a guide's kinds and seasons: the listing's own, else (a listing of the
+  // business's own kind saved before 2026-11-26) the profile's.
+  const own = (k: string) => e[k] ?? business[k];
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+  return {
+    images: list(e.images),
+    photoKinds: photoKindsFrom(e.photo_kinds, false),
+    // A room is one price a night for the whole room.
+    rooms: rowsFrom(e.rooms, 'name', 'night').map((r) => ({ ...r, unit: 'night' })),
+    meals: rowsFrom(e.meals, 'name', 'meal'),
+    capacity: numStr(e.capacity),
+    amenities: list(e.amenities),
+    menu: rowsFrom(e.menu, 'name', 'plate'),
+    goods: rowsFrom(e.goods, 'name', 'item'),
+    openingHours: str(e.opening_hours),
+    services: rowsFrom(e.services, 'name', 'day'),
+    guideTypes: list(own('guide_types')),
+    seasons: list(own('seasons')),
+    seats: numStr(e.seats),
+    routes: rowsFrom(e.routes, 'route', 'trip'),
+    areas: areasFrom(e.areas),
+    vehicleNumber: str(own('vehicle_number')),
+    licenseNumber: str(own('license_number')),
+  };
+}
+
 export default function ListingEditor() {
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
-  const { state } = useStore();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { state, syncProvider } = useStore();
+  // `section=location` (from Verification's "Verify this place") scrolls to the Location card.
+  const { id, section } = useLocalSearchParams<{ id?: string; section?: string }>();
   const editing = typeof id === 'string' && id.length > 0;
 
   const [loading, setLoading] = useState(editing);
@@ -77,16 +175,40 @@ export default function ListingEditor() {
   const [image, setImage] = useState('');
   const place = usePlacePicker();
 
+  // Editing: the listing as GET /api/bookings/provider sends it (its membership and full extras),
+  // and its own fields.
+  const [mine, setMine] = useState<Partial<ListingDTO> | null>(null);
+  const [own, setOwnState] = useState<Own | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const setOwn = (patch: Partial<Own>) => setOwnState((o) => (o ? { ...o, ...patch } : o));
+  // This listing's own place check (extras.location_verified), for homestays, cafes and shops.
+  const [stamp, setStamp] = useState<LocationStamp | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolledToLocation = useRef(false);
+
   const copy = roleCopy(type);
   const gate = editing ? null : hostGate(state.provider, { apiEnabled: isApiEnabled() });
+
+  /** Re-reads this listing's membership and extras (after a payment or the Taking switch). */
+  const reloadMine = useCallback(async () => {
+    if (!editing) return null;
+    const inbox = await providerBookings();
+    const l = (inbox.listings ?? []).find((x) => x.id === id) ?? null;
+    setMine(l);
+    return l;
+  }, [editing, id]);
 
   useEffect(() => {
     if (!editing) return;
     let cancelled = false;
     const controller = new AbortController();
 
-    getListing(id as string, controller.signal)
-      .then((dto) => {
+    Promise.all([
+      getListing(id as string, controller.signal),
+      providerBookings(controller.signal).catch(() => null),
+      myProvider(controller.signal).catch(() => null),
+    ])
+      .then(([dto, inbox, business]) => {
         if (cancelled) return;
         setTitle(dto.title);
         setType(dto.type as BusinessType);
@@ -106,6 +228,13 @@ export default function ListingEditor() {
               }
             : null
         );
+        const l = (inbox?.listings ?? []).find((x) => x.id === dto.id) ?? null;
+        setMine(l);
+        const extras = ((l?.extras ?? dto.extras) ?? {}) as Record<string, any>;
+        const lv = extras.location_verified ?? (dto.extras as Record<string, any> | undefined)?.location_verified;
+        setStamp(lv && typeof lv === 'object' ? (lv as LocationStamp) : null);
+        const businessExtras = business && business.business_type === dto.type ? ((business.extras ?? {}) as Record<string, any>) : {};
+        setOwnState(ownFrom(String(dto.type), extras, businessExtras));
       })
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
@@ -140,11 +269,69 @@ export default function ListingEditor() {
     }
   };
 
-  /** Checks a Google Maps link against the saved listing now, rather than on save. */
-  const verifyLink = async (mapsUrl: string) => {
-    const pin = await verifyListingLocation(id as string, mapsUrl);
-    place.setPin({ latitude: pin.latitude, longitude: pin.longitude, source: 'saved', label: place.location, verified: true });
-    toast.success(t('verifyLocationDone'));
+  /** This listing's place was just verified (by its link, the phone, or both): it is saved already. */
+  const onPlaceVerified = (loc: ListingLocation) => {
+    const next: LocationStamp = {
+      verified_at: loc.verified_at,
+      source: loc.source,
+      ...(loc.accuracy_m !== undefined ? { accuracy_m: loc.accuracy_m } : {}),
+      ...(loc.gps_gap_m !== undefined ? { gps_gap_m: loc.gps_gap_m } : {}),
+    };
+    setStamp(next);
+    place.setPin({ latitude: loc.latitude, longitude: loc.longitude, source: 'saved', label: place.location, verified: true });
+    setMine((m) => (m ? { ...m, latitude: loc.latitude, longitude: loc.longitude, extras: { ...((m.extras ?? {}) as Record<string, unknown>), location_verified: next } } : m));
+    toast.success(t('lvSaved'));
+    void syncProvider().catch(() => {});
+  };
+
+  /** This listing's own Taking bookings switch (the one the server checks), saved at once. */
+  const setTaking = async (on: boolean) => {
+    if (!mine) return;
+    setSwitching(true);
+    setError(null);
+    try {
+      const extras = { ...((mine.extras ?? {}) as Record<string, unknown>), available: on };
+      await updateListing(id as string, { extras });
+      setMine((m) => (m ? { ...m, extras } : m));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  /** The listing's own fields, by its type, as the server's listingFieldsOf takes them. */
+  const ownProfile = (o: Own): Record<string, unknown> => {
+    const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+    const profile: Record<string, unknown> = { images: o.images };
+    if (type === 'homestay') {
+      Object.assign(profile, {
+        rooms: rowsOut(o.rooms).map((r) => ({ ...r, unit: 'night' })),
+        meals: rowsOut(o.meals),
+        amenities: o.amenities,
+        // Only labels for photos still in the gallery.
+        photo_kinds: Object.fromEntries(Object.entries(o.photoKinds).filter(([url, k]) => k && o.images.includes(url))),
+      });
+      const fromRooms = roomsCapacity(o.rooms);
+      if (fromRooms > 0) profile.capacity = fromRooms;
+      else if (num(o.capacity) !== undefined) profile.capacity = num(o.capacity);
+    } else if (type === 'cafe' || type === 'shop') {
+      if (type === 'cafe') Object.assign(profile, { menu: rowsOut(o.menu), amenities: o.amenities });
+      else profile.goods = rowsOut(o.goods).slice(0, MAX_GOODS);
+      profile.opening_hours = o.openingHours.trim();
+      if (num(o.capacity) !== undefined) profile.capacity = num(o.capacity);
+    } else if (type === 'guide') {
+      Object.assign(profile, { services: rowsOut(o.services), guide_types: o.guideTypes, seasons: o.seasons });
+    } else if (type === 'driver') {
+      Object.assign(profile, {
+        routes: rowsOut(o.routes).map(({ name, ...r }) => ({ ...r, route: name })),
+        areas: o.areas,
+        vehicle_number: o.vehicleNumber.trim(),
+        license_number: o.licenseNumber.trim(),
+      });
+      if (num(o.seats) !== undefined) profile.seats = num(o.seats);
+    }
+    return profile;
   };
 
   const save = async () => {
@@ -169,9 +356,16 @@ export default function ListingEditor() {
         // Only a pin the host moved is sent: re-sending the saved one is harmless, but a moved
         // pin is what clears the verified badge, so it should only happen when it really moved.
         await updateListing(id as string, pin.source === 'saved' ? body : { ...body, latitude: pin.latitude, longitude: pin.longitude });
-      } else {
-        await createListing({ ...body, type, latitude: pin.latitude, longitude: pin.longitude });
+        // Then its own fields, after the details: a priced offer sets the listing's "from" price.
+        if (own) await saveListingProfile(id as string, ownProfile(own));
+        void syncProvider().catch(() => {});
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        toast.success(t('leSaved'));
+        if (router.canGoBack()) router.back();
+        else router.replace('/provider/listings');
+        return;
       }
+      await createListing({ ...body, type, latitude: pin.latitude, longitude: pin.longitude });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/provider/listings');
     } catch (e) {
@@ -204,11 +398,16 @@ export default function ListingEditor() {
     );
   }
 
+  const taking = (mine?.extras as Record<string, unknown> | undefined)?.available !== false;
+  const photoGoal = photoGoalFor(type);
+  const photosNote = type === 'driver' ? 'hpPhotosDriver' : type === 'cafe' ? 'hpPhotosCafe' : type === 'shop' ? 'hpPhotosShop' : 'hpPhotosHomestay';
+
   return (
     <Screen>
       <ScreenHeader title={editing ? t('editListing') : t('addListing')} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -227,6 +426,24 @@ export default function ListingEditor() {
                 ))}
               </View>
             </>
+          ) : null}
+
+          {editing && mine ? (
+            <View style={styles.sections}>
+              {/* This listing's own Taking bookings switch, saved at once. */}
+              <FormCard testID="listing-taking">
+                <ToggleRow
+                  label={t('leTaking')}
+                  note={taking ? t('leTakingOn') : t('leTakingOff')}
+                  value={taking}
+                  onChange={(v) => void setTaking(v)}
+                  disabled={switching || saving}
+                  testID="listing-taking-switch"
+                />
+              </FormCard>
+              {/* This listing's own yearly membership (one per listing). */}
+              {mine.plan ? <ListingMembershipCard listing={mine} onPaid={async () => { await reloadMine().catch(() => null); }} /> : null}
+            </View>
           ) : null}
 
           <FormField
@@ -267,7 +484,130 @@ export default function ListingEditor() {
             onPress={() => void onPickPhoto()}
           />
 
-          {editing && !place.pin?.verified ? <MapsLinkVerify onVerify={verifyLink} /> : null}
+          {/* Where this place is, verified on its own (link, phone, or both). Homestays, cafes and
+              shops have a place; drivers and guides go out to travellers. */}
+          {editing && hasPlaceToVerify(type) ? (
+            <View
+              style={styles.sections}
+              onLayout={(e) => {
+                if (section !== 'location' || scrolledToLocation.current) return;
+                scrolledToLocation.current = true;
+                const y = e.nativeEvent.layout.y;
+                setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), 50);
+              }}
+            >
+              <FormCard title={t('lvTitle')} note={stamp?.verified_at ? t('lvDone') : t('lvTodo')} testID="listing-location-card">
+                <LocationVerify listingId={id as string} stamp={stamp} onVerified={onPlaceVerified} />
+              </FormCard>
+            </View>
+          ) : null}
+
+          {editing && own ? (
+            <View style={styles.sections}>
+              {type === 'homestay' ? (
+                <FormCard title={t('hpRoomsFood')} note={t('hpRoomsFoodNote')} testID="listing-homestay">
+                  <Label text={t('profileRooms')} />
+                  <RowsEditor rows={own.rooms} onChange={(rooms) => setOwn({ rooms })} units={['night']} placeholder={t('hpRoomPh')} addLabel={t('hpAddRoom')} testID="profile-rooms" />
+                  <Label text={t('profileMeals')} />
+                  <RowsEditor rows={own.meals} onChange={(meals) => setOwn({ meals })} units={['meal', 'day', 'head']} placeholder={t('hpMealPh')} addLabel={t('hpAddMeal')} testID="profile-meals" />
+                  {roomsCapacity(own.rooms) > 0 ? (
+                    <Field label={t('hpCapacity')} hint={t('leCapacityFromRooms')} value={String(roomsCapacity(own.rooms))} onChange={() => {}} editable={false} testID="profile-capacity-rooms" />
+                  ) : (
+                    <Field label={t('hpCapacity')} value={own.capacity} onChange={(capacity) => setOwn({ capacity })} keyboard="number-pad" testID="profile-capacity" />
+                  )}
+                  <Label text={t('hpAmenities')} />
+                  <AmenityPicker presets={HOMESTAY_AMENITIES} selected={own.amenities} onChange={(amenities) => setOwn({ amenities })} />
+                </FormCard>
+              ) : null}
+
+              {type === 'cafe' ? (
+                <FormCard title={t('hpMenu')} note={t('hpMenuNote')} testID="listing-cafe">
+                  <RowsEditor rows={own.menu} onChange={(menu) => setOwn({ menu })} units={MENU_UNITS} placeholder={t('hpMenuPh')} addLabel={t('hpAddMenu')} testID="profile-menu" />
+                  <Field label={t('hpCapacityCafe')} value={own.capacity} onChange={(capacity) => setOwn({ capacity })} keyboard="number-pad" testID="profile-capacity" />
+                  <Field label={t('leOpeningHours')} value={own.openingHours} onChange={(openingHours) => setOwn({ openingHours: openingHours.slice(0, 120) })} placeholder={t('leOpeningHoursPh')} testID="profile-opening-hours" />
+                  <Label text={t('hpAmenities')} />
+                  <AmenityPicker presets={CAFE_AMENITIES} selected={own.amenities} onChange={(amenities) => setOwn({ amenities })} />
+                </FormCard>
+              ) : null}
+
+              {type === 'shop' ? (
+                <FormCard title={t('hpGoods')} note={t('hpGoodsNote')} testID="listing-shop">
+                  <RowsEditor
+                    rows={own.goods}
+                    onChange={(goods) => setOwn({ goods })}
+                    units={GOODS_UNITS}
+                    placeholder={t('hpGoodsPh')}
+                    addLabel={t('hpAddGoods')}
+                    testID="profile-goods"
+                    max={MAX_GOODS}
+                    fullNote={t('hpGoodsFull')}
+                  />
+                  <Field label={t('hpCapacityShop')} value={own.capacity} onChange={(capacity) => setOwn({ capacity })} keyboard="number-pad" testID="profile-capacity" />
+                  <Field label={t('leOpeningHours')} value={own.openingHours} onChange={(openingHours) => setOwn({ openingHours: openingHours.slice(0, 120) })} placeholder={t('leOpeningHoursPh')} testID="profile-opening-hours" />
+                </FormCard>
+              ) : null}
+
+              {type === 'guide' ? (
+                <FormCard title={t('hpGuiding')} testID="listing-guide">
+                  <Label text={`${t('hpServices')} *`} />
+                  <RowsEditor rows={own.services} onChange={(services) => setOwn({ services })} units={['day', 'trip', 'hour', 'person']} placeholder={t('hpServicePh')} addLabel={t('hpAddService')} testID="profile-services" />
+                  <Label text={t('hpGuideType')} />
+                  <Chips options={GUIDE_TYPES} selected={own.guideTypes} onChange={(guideTypes) => setOwn({ guideTypes })} label={(o) => t(guideTypeKey(o) as StringKey)} />
+                  <Label text={t('hpSeasons')} />
+                  <Chips options={SEASONS} selected={own.seasons} onChange={(seasons) => setOwn({ seasons })} label={(o) => t(seasonKey(o) as StringKey)} />
+                </FormCard>
+              ) : null}
+
+              {type === 'driver' ? (
+                <>
+                  <FormCard title={t('hpVehicle')} testID="listing-vehicle">
+                    <Field label={t('hpVehicleNumber')} value={own.vehicleNumber} onChange={(vehicleNumber) => setOwn({ vehicleNumber: vehicleNumber.toUpperCase() })} placeholder="WB 74 A 1234" testID="listing-vehicle-number" />
+                    <Field label={t('hpLicenseNumber')} value={own.licenseNumber} onChange={(licenseNumber) => setOwn({ licenseNumber })} testID="listing-license-number" />
+                    <Field label={t('hpSeats')} value={own.seats} onChange={(seats) => setOwn({ seats: seats.replace(/[^0-9]/g, '') })} keyboard="number-pad" testID="profile-seats" />
+                    <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+                      {t('hpVehicleDocsNote')}
+                    </Txt>
+                    <View style={{ alignSelf: 'flex-start' }}>
+                      <SmallButton label={t('leOpenVerification')} onPress={() => router.push('/provider/kyc')} testID="listing-licence-upload" />
+                    </View>
+                    <Label text={t('hpRoutes')} />
+                    <RowsEditor rows={own.routes} onChange={(routes) => setOwn({ routes })} units={['trip', 'day']} placeholder={t('hpRoutePh')} addLabel={t('hpAddRoute')} testID="profile-routes" />
+                  </FormCard>
+                  <FormCard title={t('areasTitle')} note={t('areasSub', { place: place.location || title })} testID="listing-areas">
+                    <AreasPicker
+                      areas={own.areas}
+                      onChange={(areas) => setOwn({ areas })}
+                      base={place.pin ? { lat: place.pin.latitude, lng: place.pin.longitude } : null}
+                      testID="profile-areas"
+                    />
+                  </FormCard>
+                </>
+              ) : null}
+
+              <FormCard title={t('hpPhotos')} note={photoGoal ? t(photosNote, { count: photoGoal }) : t('hpPhotosOther')} testID="listing-photos">
+                <PhotoGallery
+                  images={own.images}
+                  onChange={(images) => setOwn({ images })}
+                  goal={photoGoal}
+                  onError={(m) => toast.error(m)}
+                  {...(type === 'homestay' ? { kinds: own.photoKinds, onKinds: (photoKinds: Record<string, PhotoKind>) => setOwn({ photoKinds }) } : {})}
+                />
+              </FormCard>
+
+              {/* Co-owners run the whole business, so they are the same on every listing's page. */}
+              <View style={{ gap: 6 }}>
+                <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+                  {t('leOwnersNote')}
+                </Txt>
+                <OwnersCard
+                  onLeft={() => {
+                    void syncProvider().catch(() => {});
+                    router.replace('/' as never);
+                  }}
+                />
+              </View>
+            </View>
+          ) : null}
 
           {error ? (
             <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
@@ -279,7 +619,7 @@ export default function ListingEditor() {
             <PrimaryButton
               label={saving ? t('savingListing') : editing ? t('saveListing') : t('publishListing')}
               onPress={() => void save()}
-              disabled={saving || uploading}
+              disabled={saving || uploading || switching}
               haptic="success"
             />
           </View>
@@ -377,6 +717,7 @@ const styles = StyleSheet.create({
   },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  sections: { gap: 16, marginTop: 16 },
   gate: { marginTop: 12, padding: 20 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepDot: {

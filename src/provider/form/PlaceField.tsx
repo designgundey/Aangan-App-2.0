@@ -25,6 +25,9 @@ export type Pin = {
   label?: string;
   /** Confirmed with a Google Maps link. Lost as soon as the pin moves. */
   verified?: boolean;
+  /** A `gps` pin: how sure the phone was, in metres, and Android's mock-location flag. */
+  accuracy?: number;
+  mocked?: boolean;
 };
 
 /** The state behind a PlaceField: the label, the pin, and the suggestion search. */
@@ -110,7 +113,7 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
       // Station"), so "I am here now" needs no typing at all. A typed name is kept.
       const label = location.trim() ? location : (nearestAreaLabel(fix.latitude, fix.longitude) ?? '');
       if (label !== location) setLocationText(label);
-      setPin({ latitude: fix.latitude, longitude: fix.longitude, source: 'gps', label });
+      setPin({ latitude: fix.latitude, longitude: fix.longitude, source: 'gps', label, accuracy: fix.accuracy, mocked: fix.mocked });
       setPlaces([]);
     } catch (e) {
       setError((e as Error).message);

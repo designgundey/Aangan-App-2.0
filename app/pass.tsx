@@ -14,7 +14,7 @@ import { colors, formMax, radius, touch } from '@/theme';
 
 /**
  * 08 · TOURIST PASS — the website's /support "invitation": what the pass costs and what it does,
- * the price lines, "Take the pass", and the way out to pay ₹1.20 per booking instead.
+ * the price lines, "Take the pass", and the way out to pay ₹1 per booking instead.
  */
 export default function PassScreen() {
   const navClear = useNavClearance();

@@ -83,7 +83,11 @@ export type Stay = {
   /** The host's public page path, e.g. /homestay/mist-and-pine. */
   hostPagePath?: string | null;
   providerVerified?: boolean;
-  /** The host's free start is used up and unpaid: new bookings are refused (server lib/hostGrace.ts). */
+  /** This listing's paid membership is live (one membership per listing): the Member badge. */
+  providerMember?: boolean;
+  /** Its membership card number, e.g. AGN-00042. */
+  memberNo?: string | null;
+  /** This listing's free start is used up and unpaid: new bookings are refused (server lib/listingPlan.ts). */
   bookingsPaused?: boolean;
 };
 

@@ -24,6 +24,7 @@ import {
   Phone,
   PlayCircle,
   SealCheck,
+  CrownSimple,
   Storefront,
   UsersThree,
   ShareNetwork,
@@ -132,6 +133,8 @@ export function DetailHero({
   location,
   price,
   verified,
+  member,
+  memberNo,
   liked,
   onToggleSave,
   onShare,
@@ -144,6 +147,10 @@ export function DetailHero({
   /** e.g. "₹1,800 /head" or "₹200 onwards"; omitted when there is no price. */
   price?: { amount: string; unit: string };
   verified?: boolean;
+  /** This listing's paid membership is live (item.provider_member): the Member badge. */
+  member?: boolean;
+  /** Its membership card number (e.g. AGN-00042), read out with the badge. */
+  memberNo?: string | null;
   liked: boolean;
   onToggleSave: () => void;
   onShare: () => void;
@@ -223,12 +230,29 @@ export function DetailHero({
         <Txt font="displayBlack" size={42} lineHeight={44} color="#FFFFFF" style={styles.heroTitle}>
           {title}
         </Txt>
-        {verified ? (
-          <View style={styles.heroVerified}>
-            <SealCheck size={14} color={colors.pine} />
-            <Txt font="bodyBold" size={12} color={colors.pine}>
-              {t('detailVerified')}
-            </Txt>
+        {verified || member ? (
+          <View style={styles.heroBadges}>
+            {verified ? (
+              <View style={styles.heroVerified}>
+                <SealCheck size={14} color={colors.pine} />
+                <Txt font="bodyBold" size={12} color={colors.pine}>
+                  {t('detailVerified')}
+                </Txt>
+              </View>
+            ) : null}
+            {member ? (
+              <View
+                style={styles.heroVerified}
+                accessible
+                accessibilityLabel={memberNo ? t('memberBadgeLabel', { no: memberNo }) : t('miniMember')}
+                testID="badge-member"
+              >
+                <CrownSimple size={14} color="#7a5d00" weight="fill" />
+                <Txt font="bodyBold" size={12} color="#7a5d00">
+                  {t('miniMember')}
+                </Txt>
+              </View>
+            ) : null}
           </View>
         ) : null}
         <View style={styles.heroMeta}>
@@ -1316,8 +1340,8 @@ const styles = StyleSheet.create({
   heroContent: { position: 'absolute', left: 16, right: 16, bottom: 104, alignItems: 'flex-start' },
   heroChip: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   heroTitle: { marginTop: 18, letterSpacing: -1 },
+  heroBadges: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   heroVerified: {
-    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

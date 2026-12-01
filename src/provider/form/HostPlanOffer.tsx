@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PriceBreakup, PrimaryButton, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { isSmallHostType, rupees, useHostPlanPrice } from '@/lib/prices';
+import { isFreeHostType, isSmallHostType, rupees, useHostPlanPrice } from '@/lib/prices';
 import { colors, radius } from '@/theme';
 
 export type StartMode = 'later' | 'now';
@@ -12,14 +12,14 @@ export type StartMode = 'later' | 'now';
 /** Which pricing card a business type sees: homestays and drivers, shops and restaurants, guides. */
 export function planCardKind(type?: string | null): 'Full' | 'Small' | 'Guide' {
   if (type === 'guide') return 'Guide';
-  return isSmallHostType(type) ? 'Small' : 'Full';
+  return isSmallHostType(type) || isFreeHostType(type) ? 'Small' : 'Full';
 }
 
 /**
- * The host pricing card (pricing cards, 2026-11-08): ₹499 a year for homestays and drivers, ₹99 for
- * shops, restaurants and guides, billed once a year. The host picks Pay later (go live free, pay
- * after the first bookings) or Pay now; GST and the 2% fee show under Pay now before anything is
- * charged. Same as the website's components/provider/onboard/HostPlanOffer.tsx.
+ * The host pricing card (pricing cards, 2026-11-08): ₹499 a year for homestays, drivers and guides,
+ * ₹99 for cafes, billed once a year per listing. The host picks Pay later (go live free, pay after
+ * the first bookings) or Pay now; the GST shows under Pay now before anything is charged. The Pay
+ * now button carries no price (owner, 2026-11-25): the price is on the card above it.
  */
 export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy }: {
   type?: string | null;
@@ -108,7 +108,7 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
       </View>
 
       <PrimaryButton
-        label={busy ? t('planJoining') : mode === 'later' ? t(`planCardCtaLater${kind}`) : t(`planCardCtaNow${kind}`, { price })}
+        label={busy ? t('planJoining') : mode === 'later' ? t(`planCardCtaLater${kind}`) : t('planCardCtaNow')}
         haptic="success"
         disabled={busy}
         onPress={onStart}

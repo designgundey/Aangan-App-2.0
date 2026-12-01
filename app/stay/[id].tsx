@@ -203,6 +203,8 @@ export default function StayDetail() {
           location={stay.area}
           price={price}
           verified={verified}
+          member={stay.providerMember === true}
+          memberNo={stay.memberNo}
           liked={liked}
           onToggleSave={onToggleSave}
           onShare={share}

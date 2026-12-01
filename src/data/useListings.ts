@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { isApiEnabled } from '@/api/client';
-import { listListings } from '@/api/endpoints';
+import { listListings, type RideQuery } from '@/api/endpoints';
 import type { ListingDTO, ListingType } from '@/api/types';
 
 /**
@@ -29,11 +29,13 @@ export type UseListingsOptions = {
   /** Free-text search, passed to the server so it matches title, description and location. */
   q?: string;
   limit?: number;
+  /** Drivers: the ride search (trip, place, near me), weighed by the server over every driver. */
+  ride?: RideQuery;
 };
 
 export function useListings(
   type: ListingType | string,
-  { q, limit = 100 }: UseListingsOptions = {}
+  { q, limit = 100, ride }: UseListingsOptions = {}
 ): ListingsResult {
   const enabled = isApiEnabled();
   const [items, setItems] = useState<ListingDTO[]>([]);
@@ -54,7 +56,7 @@ export function useListings(
     setLoading(true);
     setError(null);
 
-    listListings({ type, q, limit, signal: controller.signal })
+    listListings({ type, q, limit, ride, signal: controller.signal })
       .then((rows) => {
         if (cancelled) return;
         setItems(rows);
@@ -76,7 +78,8 @@ export function useListings(
       cancelled = true;
       controller.abort();
     };
-  }, [enabled, type, q, limit, nonce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride search by value
+  }, [enabled, type, q, limit, nonce, JSON.stringify(ride ?? null)]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
