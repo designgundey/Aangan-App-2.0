@@ -62,6 +62,18 @@ export function readableOnLight(accent: string): string {
   return mix(accent, '#0B0A08', 0.6);
 }
 
+/**
+ * `fg` lightened toward white only as far as it takes to read on `bg` at `min` (WCAG AA for small
+ * text by default). For dark surfaces, where the website's status colours fall short (2.4–3.3:1).
+ */
+export function readableOn(fg: string, bg: string, min = 4.5): string {
+  for (let t = 0; t <= 1; t += 0.02) {
+    const c = t ? mix(fg, '#FFFFFF', t) : fg;
+    if (contrast(c, bg) >= min) return c;
+  }
+  return '#FFFFFF';
+}
+
 /** The readable colour for a stored theme, or null for none (aangan's own colours). */
 export function businessAccent(key: unknown): string | null {
   if (!isThemeKey(key)) return null;

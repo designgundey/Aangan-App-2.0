@@ -1,6 +1,6 @@
 # App redesign plan: bring the website's Aangan 2.0 look to the app
 
-**Status:** decisions taken 2026-12-01; Phase 0 next
+**Status:** Phase 0 done 2026-12-01 (src/ag, gallery at aangan://dev/design); Phase 1 next
 **Web reference:** `1darjeelingvv1/frontend` on `fix/qa-security-report`
 **App:** this repo, from `fix/persona-gaps` at `a326b53`
 
