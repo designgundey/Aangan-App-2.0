@@ -237,30 +237,6 @@ function TravellerSide({ identified }: { identified: boolean }) {
       {/* Board: Aangan Points, Aangan Awards, total travel and feedback for aangan. */}
       <TravellerPanels />
 
-      {/* A registered host already has the Traveller / Host switch at the top of the screen, so
-          this card is only the invitation to list, for everyone else. */}
-      {provider ? null : (
-        <Touch
-          accessibilityRole="button"
-          onPress={() => router.push('/provider/join')}
-          style={styles.hostPromo}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.inline}>
-              <Txt font="displayBold" size={15} color={colors.ink}>
-                {t('hostPromoTitle')}
-              </Txt>
-              <Pill label={t('freeChip', { count: signupInfo.grace_bookings })} tone="gold" />
-            </View>
-            <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
-              {t('hostPromoBody')}
-            </Txt>
-          </View>
-          <View style={styles.roundGo}>
-            <ArrowRight size={18} color={colors.cream} weight="bold" />
-          </View>
-        </Touch>
-      )}
 
       <SectionTitle>{t('sectionYourAangan')}</SectionTitle>
       <RowGroup
@@ -346,7 +322,7 @@ function PassCard() {
         {body}
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
-        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
+        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={[styles.goldBtn, { backgroundColor: '#FFFFFF' }]}>
           <Txt font="bodyBold" size={buttonSize.main.font} color={c.r}>
             {active ? t('passCtaView') : t('passCtaGet')}
           </Txt>
@@ -356,7 +332,7 @@ function PassCard() {
             <Txt font="displayBlack" size={18} color={colors.cream}>
               {t('passPrice')}
             </Txt>
-            <Txt size={11} color={colors.textOnDarkFaint}>
+            <Txt size={11} color="rgba(255,255,255,0.88)">
               {t('passPriceUnit')}
             </Txt>
           </View>
@@ -952,7 +928,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   goldBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.button,
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.main.padX,
     minHeight: buttonSize.main.height,

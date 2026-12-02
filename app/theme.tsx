@@ -43,19 +43,21 @@ export default function ThemeScreen() {
   const { t } = useI18n();
   const { theme: mine, setTheme } = useAgTheme();
   const { state } = useStore();
-  const isHost = !!state.provider?.id;
+  const isHost = !!state.provider?.id && state.user.role === 'provider';
   const [side, setSide] = useState<For>('me');
   const forBiz = isHost && side === 'biz';
 
   // The business colour: what the server has, then what the host picks (shown at once, saved after).
   const [biz, setBiz] = useState(DEFAULT_THEME);
+  // Set once the host picks, so the server's answer arriving later does not undo the pick.
+  const pickedBiz = useRef(false);
   useEffect(() => {
     if (!isHost) return undefined;
     let live = true;
     myProvider()
       .then((p) => {
         const th = (p?.extras as Record<string, unknown> | undefined)?.theme;
-        if (live && isThemeKey(th)) setBiz(th);
+        if (live && !pickedBiz.current && isThemeKey(th)) setBiz(th);
       })
       .catch(() => {});
     return () => {
@@ -66,6 +68,7 @@ export default function ThemeScreen() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const saveBiz = (key: string, wait = 0) => {
+    pickedBiz.current = true;
     setBiz(key);
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {

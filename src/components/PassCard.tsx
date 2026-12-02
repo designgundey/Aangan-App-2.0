@@ -82,7 +82,7 @@ export function PassCard({
               <Txt font="displayBlack" size={16} color={colors.cream} style={{ letterSpacing: -0.2 }}>
                 aangan
               </Txt>
-              <Txt font="bodyBold" size={9.5} color={colors.textOnDarkFaint} style={{ letterSpacing: 1.6 }}>
+              <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={{ letterSpacing: 1.6 }}>
                 {kindLabel ?? t('passCardKind')}
               </Txt>
             </View>
@@ -103,7 +103,7 @@ export function PassCard({
 
         <View style={styles.bottom}>
           <View style={{ flexShrink: 1 }}>
-            <Txt font="bodyBold" size={9.5} color={colors.textOnDarkFaint} style={styles.cap}>
+            <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={styles.cap}>
               {holderLabel ?? t('passCardHolder')}
             </Txt>
             <Txt font="displayBold" size={16} color={colors.cream} numberOfLines={1}>
@@ -111,10 +111,10 @@ export function PassCard({
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Txt font="bodyBold" size={9.5} color={colors.textOnDarkFaint} style={styles.cap}>
+            <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={styles.cap}>
               {status === 'limited' ? t('passCardValidUntil') : t('passCardValid')}
             </Txt>
-            <Txt font="displayBold" size={16} color={active ? colors.lime : colors.textOnDarkMuted}>
+            <Txt font="displayBold" size={16} color={active ? '#FFFFFF' : colors.textOnDarkMuted}>
               {validity}
             </Txt>
           </View>
