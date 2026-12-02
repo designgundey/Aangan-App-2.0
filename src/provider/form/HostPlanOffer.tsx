@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, Icon, MenuIcon, Option, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
-import { PriceBreakup } from '@/components';
+import { GstDetails, PriceBreakup } from '@/components';
+import type { GstDraft } from '@/lib/gstin';
 import { useI18n } from '@/i18n';
 import { isFreeHostType, isSmallHostType, rupees, useHostPlanPrice } from '@/lib/prices';
 
@@ -22,15 +23,20 @@ const KIND_ICON: Record<ReturnType<typeof planCardKind>, IconName> = { Full: 'ho
  * options (Pay later: go live free, pay after the first bookings; Pay now, with its GST breakup
  * under it before anything is charged), the mini-website note and one primary button. ₹499 a year
  * for homestays, drivers and guides, ₹99 for cafes, billed once a year per listing. The Pay now
- * button carries no price (owner, 2026-11-25): the price is on the card above it.
+ * button carries no price (owner, 2026-11-25): the price is on the card above it. Pay now also
+ * takes the optional GST details, as every plan payment on the website does (GstDetails).
  */
-export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy }: {
+export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy, gst, onGst, gstTried }: {
   type?: string | null;
   mode: StartMode;
   onMode: (mode: StartMode) => void;
   graceBookings: number;
   onStart: () => void;
   busy: boolean;
+  gst: GstDraft;
+  onGst: (next: GstDraft) => void;
+  /** Pay now was pressed: show what is wrong with the GST details. */
+  gstTried: boolean;
 }) {
   const { t } = useI18n();
   const styles = useAgStyles(makeStyles);
@@ -78,7 +84,12 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
         />
       </View>
       {mode === 'now' ? (
-        <PriceBreakup breakup={plan} label={t('priceHostFirstYear')} style={{ marginTop: 12 }} />
+        <>
+          <PriceBreakup breakup={plan} label={t('priceHostFirstYear')} style={{ marginTop: 12 }} />
+          <View style={{ marginTop: 12 }}>
+            <GstDetails value={gst} onChange={onGst} showErrors={gstTried} />
+          </View>
+        </>
       ) : null}
 
       <View style={styles.site}>

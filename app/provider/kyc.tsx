@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AgSheet, AgText, Box, Button, FieldError, Icon, PageHead, Press, Status, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgSheet, AgText, Box, Button, FieldError, Icon, PageHead, Press, Status, TextField, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError } from '@/api/client';
 import {
   deleteKycDocument,
@@ -10,6 +10,7 @@ import {
   uploadKycDocument,
   uploadKycVideo,
   verifyLiveLocation,
+  verifyLocation,
 } from '@/api/endpoints';
 import type { ChecklistItemDTO, KycDocDTO, ProviderProfileDTO } from '@/api/types';
 import { Body, Screen, ScreenHeader } from '@/components';
@@ -18,6 +19,8 @@ import { captureLivePosition } from '@/location/live';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { DocThumb, localKind, PctBar, ReviewBanner, type LocalFile } from '@/provider/kyc/parts';
+import { FIX_SECTION, fixListingId, isFixPart } from '@/provider/kyc/fixTarget';
+import { useMyListings } from '@/data/useMyListings';
 import { useStore } from '@/state/store';
 
 /**
@@ -103,6 +106,14 @@ export default function ProviderKyc() {
   const [local, setLocal] = useState<Record<string, LocalFile>>({});
   const localRef = useRef(local);
   localRef.current = local;
+  // Per document: how much of the upload has gone (0 to 100), for its bar (the website's KycSection).
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  // The inline Google Maps link for a place with no listing yet (the website's LocationCheck).
+  const [mapsUrl, setMapsUrl] = useState('');
+  const [mapsError, setMapsError] = useState<string | null>(null);
+  const [checkingMaps, setCheckingMaps] = useState(false);
+  // The listings, so a checklist item's fix opens the right one in the listing editor.
+  const { listings } = useMyListings();
 
   const load = useCallback(async () => {
     setProfile(await providerProfile());
@@ -148,6 +159,12 @@ export default function ProviderKyc() {
 
   const upload = async (docType: string, source?: CaptureSource) => {
     setError(null);
+    const onProgress = (pct: number) => setProgress((p) => ({ ...p, [docType]: pct }));
+    const clearProgress = () => setProgress((p) => {
+      const next = { ...p };
+      delete next[docType];
+      return next;
+    });
     const previous = localRef.current[docType];
     const restore = () => setLocal((prev) => {
       const next = { ...prev };
@@ -159,25 +176,28 @@ export default function ProviderKyc() {
       if (kind === 'video') {
         const video = await pickVideo(source ?? 'camera');
         setBusyDoc(docType);
+        setProgress((p) => ({ ...p, [docType]: 0 }));
         setLocal((prev) => ({ ...prev, [docType]: { uri: '', kind: 'video' } }));
         await uploadKycVideo({
           doc_type: docType,
           video: video.blob,
           contentType: video.mime,
           filename: video.filename,
-        });
+        }, onProgress);
       } else {
         const file =
           kind === 'selfie' || kind === 'photo'
             ? await pickImage({ source: source ?? 'camera', facing: kind === 'selfie' ? 'front' : 'back' })
             : await pickDocument();
         setBusyDoc(docType);
+        setProgress((p) => ({ ...p, [docType]: 0 }));
         // The tile shows what was picked at once; the old one comes back if the upload fails.
         setLocal((prev) => ({ ...prev, [docType]: { uri: file.dataUrl, kind: localKind(file.dataUrl) } }));
-        await uploadKycDocument({ doc_type: docType, file: file.dataUrl, filename: file.filename });
+        await uploadKycDocument({ doc_type: docType, file: file.dataUrl, filename: file.filename }, onProgress);
       }
     } catch (err) {
       setBusyDoc(null);
+      clearProgress();
       if (err instanceof PickCancelled) return;
       restore();
       // 503 means object storage is down. That is not the provider's document being rejected,
@@ -194,6 +214,21 @@ export default function ProviderKyc() {
       setError(t('kvReloadFailed'));
     } finally {
       setBusyDoc(null);
+      clearProgress();
+    }
+  };
+
+  /** The Google Maps link check for a place with no listing yet (POST /providers/me/location/verify). */
+  const checkMapsLink = async () => {
+    setMapsError(null);
+    setCheckingMaps(true);
+    try {
+      await verifyLocation(mapsUrl.trim());
+      await load();
+    } catch (err) {
+      setMapsError((err as Error).message);
+    } finally {
+      setCheckingMaps(false);
     }
   };
 
@@ -252,21 +287,59 @@ export default function ProviderKyc() {
     }
     if (item.key === 'location' && item.action === 'live_capture') {
       return (
-        <View style={{ gap: 6 }}>
-          <AgText variant="small">{t('kycLocationLiveHint')}</AgText>
-          <Button size="sm" icon="pin" label={capturing ? t('verifying') : t('captureLocationCta')}
+        <View style={styles.locCheck} testID="location-check-live_capture">
+          <AgText variant="small">{t('kvLiveHelp')}</AgText>
+          <Button size="sm" icon="pin" label={capturing ? t('kvLocationChecking') : t('kvLiveCapture')}
             disabled={capturing} onPress={() => void captureLocation()} testID="kyc-capture-location" />
         </View>
       );
     }
+    if (item.key === 'location' && item.action === 'maps_link') {
+      // No listing to open yet: paste the Google Maps link right here, as on the website.
+      return (
+        <View style={styles.locCheck} testID="location-check-maps_link">
+          <TextField
+            hint={t('kvMapsLinkHelp')}
+            accessibilityLabel={t('kvMapsLinkHelp')}
+            value={mapsUrl}
+            onChangeText={setMapsUrl}
+            placeholder="https://maps.app.goo.gl/..."
+            keyboardType="url"
+            autoCapitalize="none"
+            autoCorrect={false}
+            testID="location-maps-url"
+          />
+          <Button size="sm" icon="pin" label={checkingMaps ? t('kvLocationChecking') : t('kvMapsLinkVerify')}
+            disabled={checkingMaps || !mapsUrl.trim()} onPress={() => void checkMapsLink()} testID="location-check-run" />
+          <FieldError testID="location-check-error">{mapsError}</FieldError>
+        </View>
+      );
+    }
     if (item.key === 'location') {
-      // The map check is done by pasting a Google Maps link, which lives on Edit business.
+      // An older server with no action: the map check is done by pasting a Google Maps link on Edit business.
       return (
         <Button size="sm" icon="pin" go label={t('verifyLocationCta')}
           onPress={() => router.push('/provider/edit' as never)} testID="kyc-verify-location" />
       );
     }
-    // Photos, a description and prices are fixed in the listing editor, not here.
+    // A description, photos and prices are fixed on a listing: open the one that needs it.
+    if (isFixPart(item.key) && !item.action) {
+      const part = item.key;
+      const target = fixListingId(part, listings);
+      if (target) {
+        return (
+          <Press
+            accessibilityRole="link"
+            onPress={() => router.push(`/provider/listing-editor?id=${target}&section=${FIX_SECTION[part]}` as never)}
+            style={styles.fixLink}
+            testID={`kyc-fix-${part}`}
+          >
+            <AgText variant="buttonSmall" color={c.r}>{t(`kvFix_${part}`)}</AgText>
+            <Icon name="arrowne" size={14} color={c.r} />
+          </Press>
+        );
+      }
+    }
     return <AgText variant="small">{t('fixInListing')}</AgText>;
   };
 
@@ -346,9 +419,11 @@ export default function ProviderKyc() {
             {items.map((item, index) => {
               const meta = STATE_META[item.state];
               const busy = busyDoc === item.key;
+              const pct = progress[item.key];
+              const uploading = busy && pct !== undefined;
               const submitted = item.state === 'in_review' && !!item.doc && !busy;
               const kind = captureKind(item.key);
-              const verb = busy ? t('kvUploading') : item.state === 'missing' ? t('uploadDocument') : t('kvReplace');
+              const verb = busy ? (uploading && pct >= 100 ? t('kvSaving') : t('kvUploading')) : item.state === 'missing' ? t('uploadDocument') : t('kvReplace');
               const a11y = busy
                 ? t('kvUploadingA11y', { label: item.label })
                 : item.state === 'missing'
@@ -358,7 +433,7 @@ export default function ProviderKyc() {
                 <View key={item.key} style={[styles.docRow, index === 0 && styles.docRowFirst]} testID={`kyc-doc-${item.key}`}>
                   <View style={styles.docTop}>
                     <View style={styles.who}>
-                      <DocThumb hasDoc={!!item.doc} local={local[item.key]} video={item.video}
+                      <DocThumb doc={item.doc} local={local[item.key]} video={item.video}
                         verified={item.state === 'done'} label={item.label} />
                       <View style={styles.whoText}>
                         <AgText variant="body" style={styles.docName}>
@@ -408,7 +483,10 @@ export default function ProviderKyc() {
                       ) : null}
                     </View>
                   </View>
-                  {busy && kind === 'video' ? <AgText variant="small">{t('kycUploadingVideo')}</AgText> : null}
+                  {/* While it uploads, the bar says how far (the website's per-file progress). */}
+                  {uploading ? (
+                    <PctBar pct={pct} label={t('kvUploadingA11y', { label: item.label })} testID={`kyc-doc-progress-${item.key}`} />
+                  ) : null}
                   {item.state === 'rejected' && item.doc?.rejection_reason ? (
                     <AgText variant="small" color={c.fail}>
                       {t('kvRejectionReason', { reason: item.doc.rejection_reason })}
@@ -517,4 +595,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   dotDone: { backgroundColor: c.okBg },
   dotLabel: { fontSize: 16, lineHeight: 24, color: c.ink7 },
   dotLabelDone: { color: c.inkMuted, textDecorationLine: 'line-through' },
+  // The website's LocationCheck panel and .ag-host-fix link.
+  locCheck: { gap: 8, marginTop: 4, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
+  fixLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, minHeight: 44 },
 });

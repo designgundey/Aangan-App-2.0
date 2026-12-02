@@ -22,6 +22,7 @@ import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { formatTripDates, nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import type { GstPayload } from '@/lib/gstin';
 import type { TripPlan } from '@/lib/tripPlanner';
 import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
@@ -166,6 +167,9 @@ export type ProviderProfile = {
    * `paused` means new bookings are refused until the host pays. Null once paid.
    */
   grace?: { used: number; limit: number; paused: boolean } | null;
+  /** The GST registration the plan was last invoiced to (GET /providers/me), to start the GST step filled in. */
+  gstin?: string | null;
+  gstLegalName?: string | null;
 };
 
 export type User = {
@@ -713,13 +717,15 @@ type StoreValue = {
     vehicle?: string;
     vehicleNumber?: string;
     mode?: 'free' | 'pay';
+    /** The optional GST step on Pay now (lib/gstin.ts): null when not GST-registered. */
+    gst?: GstPayload;
   }) => Promise<void>;
   /** Settles the ₹499 first-year payment for an existing provider profile (also ends the free start). */
-  completeProviderRegistration: () => Promise<void>;
+  completeProviderRegistration: (gst?: GstPayload) => Promise<void>;
   /** Puts an existing unpaid sign-up on the free start. */
   startFreeRegistration: () => Promise<void>;
   /** Pays the yearly renewal for the signed-in host's plan year, then re-reads the provider row. */
-  renewProvider: () => Promise<void>;
+  renewProvider: (gst?: GstPayload) => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
   /** Pulls how many accounts the user's invite code has brought in. */
@@ -1383,6 +1389,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         approvalPending: dto.approval_pending === true,
         coOwner: dto.access === 'co_owner',
         grace: dto.grace ?? null,
+        gstin: dto.gstin ?? null,
+        gstLegalName: dto.gst_legal_name ?? null,
       },
     });
   }, []);
@@ -1440,7 +1448,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           await apiEndpoints.payProviderRegistration(dto.id, {
             name: input.businessName,
             contact: input.contactPhone,
-          });
+          }, input.gst);
         } catch (err) {
           // The sheet succeeded but /verify was lost. The webhook settles the order on its own,
           // so wait for the host to turn active instead of reporting a failure that would invite
@@ -1460,7 +1468,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Lets a host finish the ₹499 registration from a blocked listing screen. */
-  const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async () => {
+  const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async (gst) => {
     if (!isApiEnabled()) {
       const provider = stateRef.current.provider;
       if (provider) dispatch({ type: 'setProvider', payload: { ...provider, planActive: true } });
@@ -1474,7 +1482,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await apiEndpoints.payProviderRegistration(provider.id, {
         name: provider.businessName,
         contact: stateRef.current.user.phone,
-      });
+      }, gst);
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
       // A host on the free start is already active; the payment shows as their year starting.
@@ -1504,7 +1512,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * Renews the host's plan year. The amount lives on the server; renewing early adds the year on
    * top of the current expiry, so there is no reason to hide the button until it lapses.
    */
-  const renewProvider = useCallback<StoreValue['renewProvider']>(async () => {
+  const renewProvider = useCallback<StoreValue['renewProvider']>(async (gst) => {
     if (!isApiEnabled() || !stateRef.current.signedIn) {
       throw new Error('Sign in before renewing your plan.');
     }
@@ -1515,7 +1523,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await apiEndpoints.renewProviderPlan(provider.id, {
         name: provider.businessName,
         contact: stateRef.current.user.phone,
-      });
+      }, gst);
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
       // A renewal stacks a year onto the expiry, so a second payment is a real second payment.

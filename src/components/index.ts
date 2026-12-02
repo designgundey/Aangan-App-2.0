@@ -58,6 +58,8 @@ export { BusinessModeNotice } from './BusinessModeNotice';
 export { BusinessProfileCard } from './BusinessProfileCard';
 export { MembershipCard } from './MembershipCard';
 export { ListingMembershipCard, hasListingPlans } from './ListingMembershipCard';
+export { HostPassLine, useHostPlan } from './HostPassLine';
+export { GstDetails } from './GstDetails';
 export { HostFeedbackCard } from './HostFeedbackCard';
 export { HostPageCard, HostReviewsCard, DeliveryRequestsPanel, Stars } from './HostExtras';
 export { ShareStoryButton, DeliveryRequestSheet, MyDeliveries, ListingHostLinks } from './AfterTrip';

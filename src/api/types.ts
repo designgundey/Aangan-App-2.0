@@ -224,6 +224,9 @@ export type ProviderDTO = {
    * are paused until the host pays. Null once paid; absent on older servers.
    */
   grace?: { used: number; limit: number; paused: boolean } | null;
+  /** The GST registration the plan is invoiced to (saved at the last plan payment); null when none. */
+  gstin?: string | null;
+  gst_legal_name?: string | null;
 };
 
 /**
@@ -271,6 +274,8 @@ export type KycDocDTO = {
   doc_type: string;
   status: string;
   rejection_reason: string | null;
+  /** The stored file's type (image/jpeg, application/pdf, video/mp4…), for its thumbnail. */
+  content_type?: string;
   uploaded_at: string;
   reviewed_at: string | null;
 };

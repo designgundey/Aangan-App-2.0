@@ -6,10 +6,14 @@ import { AgSheet, AgText, Button, FieldError, Icon, useAg, useAgStyles, type Ag 
 import * as apiEndpoints from '@/api/endpoints';
 import type { ListingPlanDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
+import { gstDraftError, gstDraftFrom, gstPayload, type GstDraft } from '@/lib/gstin';
 import { rupees, type PriceBreakup as Breakup } from '@/lib/prices';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 
+import { ApiError } from '@/api/client';
+
+import { GstDetails } from './GstDetails';
 import { PriceBreakup } from './PriceBreakup';
 
 /** Renewal opens this many days before the year ends (the server's HOST_RENEWAL_WINDOW_DAYS). */
@@ -37,8 +41,8 @@ export const hasListingPlans = (listings: { plan?: ListingPlanDTO }[]) => listin
  * listing starts there: sign-up asks for no payment): the good news first, then bookings used of
  * the free ones and the yearly price. Lapsed: says so, with Renew. A local shop lists free. Pay
  * opens a sheet with the price breakup for this listing and pays `listing_plan` /
- * `listing_renewal` against its id (Razorpay order, checkout, verify). No GSTIN step yet: the
- * app's order call does not send one (the website's GstDetails).
+ * `listing_renewal` against its id (Razorpay order, checkout, verify), with the optional GST
+ * details (GstDetails), filled in from what the business saved at its last payment.
  */
 export function ListingMembershipCard({ listing, onPaid }: {
   listing: { id?: string; title?: string; type?: string; plan?: ListingPlanDTO };
@@ -51,6 +55,8 @@ export function ListingMembershipCard({ listing, onPaid }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gst, setGst] = useState<GstDraft>(() => gstDraftFrom(state.provider));
+  const [gstTried, setGstTried] = useState(false);
   const plan = listing.plan;
   const id = listing.id;
   if (!plan || !id) return null;
@@ -129,15 +135,23 @@ export function ListingMembershipCard({ listing, onPaid }: {
     await Promise.all([Promise.resolve(onPaid()), syncProvider().catch(() => {})]);
   };
 
+  const open = () => {
+    setError(null);
+    setGst(gstDraftFrom(state.provider));
+    setGstTried(false);
+    setConfirming(true);
+  };
+
   const pay = async () => {
     if (busy) return;
+    if (gstDraftError(gst)) { setGstTried(true); return; }
     setBusy(true);
     setError(null);
     try {
       await apiEndpoints.payListingPlan(id, flow, plan.price.total, {
         name: state.provider?.businessName || state.user.name,
         contact: state.user.phone,
-      });
+      }, gstPayload(gst));
       setConfirming(false);
       await refresh();
     } catch (err) {
@@ -149,6 +163,8 @@ export function ListingMembershipCard({ listing, onPaid }: {
         await refresh();
         return;
       }
+      // A GSTIN the server refused: keep the sheet open on it, with the server's words.
+      if (err instanceof ApiError && err.code === 'invalid_gstin') setGstTried(true);
       setError((err as Error).message || t('mcardFailed'));
       await refresh();
     } finally {
@@ -189,7 +205,7 @@ export function ListingMembershipCard({ listing, onPaid }: {
           variant={due || soon || firstYear ? 'primary' : 'std'}
           label={busy ? t('renewingPlan') : firstYear ? t('hostPayNow') : t('mcardRenew', { total })}
           accessibilityLabel={firstYear ? t('mcardPay', { total }) : t('mcardRenew', { total })}
-          onPress={() => { setError(null); setConfirming(true); }}
+          onPress={open}
           disabled={busy}
           testID={`membership-pay-${id}`}
         />
@@ -206,6 +222,7 @@ export function ListingMembershipCard({ listing, onPaid }: {
             <AgText variant="section" accessibilityRole="header">{title}</AgText>
           </View>
           <PriceBreakup breakup={breakup} label={firstYear ? t('priceHostFirstYear') : t('priceHostRenewal')} />
+          <GstDetails value={gst} onChange={setGst} showErrors={gstTried} />
           <FieldError testID="host-plan-error">{error}</FieldError>
           <Button
             variant="primary"
