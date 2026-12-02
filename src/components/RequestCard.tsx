@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { Card, SecondaryButton, Touch } from './ui';
@@ -11,6 +12,8 @@ import { payableAmount } from '@/lib/discount';
 
 /** The "needs your action" request card shared by all provider dashboards. */
 export function RequestCard({ booking }: { booking: Booking }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { confirmBooking, declineBooking } = useStore();
   const [action, setAction] = useState<'confirm' | 'decline' | null>(null);
@@ -42,12 +45,12 @@ export function RequestCard({ booking }: { booking: Booking }) {
         <Txt font="bodyBold" size={14} style={{ flex: 1 }} numberOfLines={1}>
           {guestLabel}
         </Txt>
-        <Txt size={11} color={colors.textFaint}>
+        <Txt size={11} color={c.inkFaint}>
           {relative(booking.createdAt)}
         </Txt>
       </View>
 
-      <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+      <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
         {booking.dates ?? booking.subtitle} · {booking.guests ?? 2}{' '}
         {t('guests').toLowerCase()}
         {booking.appliedDiscount ? ` · ${booking.appliedDiscount}% Voucher` : ''}
@@ -57,12 +60,12 @@ export function RequestCard({ booking }: { booking: Booking }) {
           : booking.amount.toLocaleString('en-IN')}
       </Txt>
       {booking.services?.length ? (
-        <Txt size={12} color={colors.ink} style={{ marginTop: 3 }} testID={`request-asked-${booking.id}`}>
+        <Txt size={12} color={c.inkStrong} style={{ marginTop: 3 }} testID={`request-asked-${booking.id}`}>
           Asked for: {booking.services.join(', ')}
         </Txt>
       ) : null}
       {booking.routeName ? (
-        <Txt size={12} color={colors.ink} style={{ marginTop: 3 }}>Route: {booking.routeName}</Txt>
+        <Txt size={12} color={c.inkStrong} style={{ marginTop: 3 }}>Route: {booking.routeName}</Txt>
       ) : null}
 
       <View style={styles.actions}>
@@ -74,8 +77,8 @@ export function RequestCard({ booking }: { booking: Booking }) {
           onPress={() => void act('confirm')}
           style={styles.confirm}
         >
-          {action === 'confirm' ? <ActivityIndicator size="small" color={colors.cream} /> : (
-            <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream} center>
+          {action === 'confirm' ? <ActivityIndicator size="small" color={c.onR} /> : (
+            <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} center>
               {t('confirm')} ✓
             </Txt>
           )}
@@ -89,7 +92,7 @@ export function RequestCard({ booking }: { booking: Booking }) {
         />
       </View>
       {error ? (
-        <Txt size={11.5} lineHeight={16} color={colors.danger} style={{ marginTop: 8 }}>
+        <Txt size={11.5} lineHeight={16} color={c.fail} style={{ marginTop: 8 }}>
           {error}
         </Txt>
       ) : null}
@@ -106,18 +109,18 @@ function relative(at: number): string {
   return `${Math.round(hrs / 24)} d ago`;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderLeftWidth: 3,
-    borderLeftColor: colors.orange,
+    borderLeftColor: c.fail,
   },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 11 },
   confirm: {
     flex: 1,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.chip,
     minHeight: buttonSize.small.height,
     justifyContent: 'center',

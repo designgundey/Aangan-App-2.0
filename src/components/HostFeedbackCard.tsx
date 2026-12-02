@@ -2,10 +2,11 @@ import { CaretRight, ChatCircle } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { myHostFeedback, sendHostFeedback, type HostFeedbackDTO } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { PrimaryButton, Touch } from './ui';
@@ -15,6 +16,8 @@ import { PrimaryButton, Touch } from './ui';
  * dashboard's feedback form (frontend/src/pages/ProviderDashboard.tsx, POST /host-feedback).
  */
 export function HostFeedbackCard() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const [feedback, setFeedback] = useState<HostFeedbackDTO[]>([]);
   const [message, setMessage] = useState('');
@@ -50,10 +53,10 @@ export function HostFeedbackCard() {
   if (!open) {
     return (
       <Touch accessibilityRole="button" onPress={() => setOpen(true)} style={styles.openRow} testID="host-feedback-open">
-        <Txt font="bodyBold" size={14} color={colors.pine}>
+        <Txt font="bodyBold" size={14} color={c.r}>
           {t('feedbackOpen')}
         </Txt>
-        <CaretRight size={16} color={colors.pine} weight="bold" />
+        <CaretRight size={16} color={c.r} weight="bold" />
       </Touch>
     );
   }
@@ -62,8 +65,8 @@ export function HostFeedbackCard() {
     <View style={{ gap: 12, marginTop: 12 }} testID="host-feedback">
       <View style={styles.card}>
         <View style={[styles.row, { gap: 8 }]}>
-          <ChatCircle size={20} color={colors.pine} />
-          <Txt font="displayBold" size={16} color={colors.ink}>
+          <ChatCircle size={20} color={c.r} />
+          <Txt font="displayBold" size={16} color={c.inkStrong}>
             {t('feedbackTitle')}
           </Txt>
         </View>
@@ -71,7 +74,7 @@ export function HostFeedbackCard() {
           value={message}
           onChangeText={setMessage}
           placeholder={t('feedbackPlaceholder')}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           multiline
           maxLength={2000}
           accessibilityLabel={t('feedbackTitle')}
@@ -79,7 +82,7 @@ export function HostFeedbackCard() {
           style={styles.input}
         />
         {error ? (
-          <Txt size={12} color={colors.danger} style={{ marginTop: 6 }}>
+          <Txt size={12} color={c.fail} style={{ marginTop: 6 }}>
             {error}
           </Txt>
         ) : null}
@@ -91,7 +94,7 @@ export function HostFeedbackCard() {
           style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 20 }}
         />
         {feedback[0] ? (
-          <Txt size={12} color={colors.inkSoft} style={{ marginTop: 10 }} testID="host-feedback-latest">
+          <Txt size={12} color={c.ink7} style={{ marginTop: 10 }} testID="host-feedback-latest">
             {t('feedbackLatest', { status: feedback[0].status })}
           </Txt>
         ) : null}
@@ -100,18 +103,18 @@ export function HostFeedbackCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   openRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 14, marginTop: 8 },
-  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 12 },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, gap: 12 },
   input: {
     marginTop: 12,
     minHeight: 80,
     padding: 12,
     borderRadius: radius.input,
     borderWidth: 1,
-    borderColor: colors.line,
-    color: colors.ink,
+    borderColor: c.hairline,
+    color: c.inkStrong,
     fontSize: 14,
     textAlignVertical: 'top',
   },

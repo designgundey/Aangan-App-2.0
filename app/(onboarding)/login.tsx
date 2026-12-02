@@ -5,7 +5,8 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import { Screen, Txt, Wordmark } from '@/components';
 import { LoginForm } from '@/components/LoginForm';
 import { useI18n } from '@/i18n';
-import { colors, formMax } from '@/theme';
+import { useAg } from '@/ag';
+import { formMax } from '@/theme';
 
 /**
  * 0B · LOGIN, as a screen. Screens that need an account (booking, the pass, saved places, the
@@ -15,6 +16,7 @@ import { colors, formMax } from '@/theme';
 export default function LoginScreen() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const { next, role } = useLocalSearchParams<{ next?: string; role?: string }>();
   const [sentTo, setSentTo] = useState<string | null>(null);
 
@@ -34,11 +36,11 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Wordmark height={44} color={colors.green} />
+          <Wordmark height={44} color={c.r} />
           <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
             {t('loginTitle')}
           </Txt>
-          <Txt size={13} color={colors.textMuted} style={{ marginTop: 8, marginBottom: 22 }}>
+          <Txt size={13} color={c.inkMuted} style={{ marginTop: 8, marginBottom: 22 }}>
             {sentTo ? `${t('otpSentTo')} ${sentTo}` : t('loginSubtitle')}
           </Txt>
 

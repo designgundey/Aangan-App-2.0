@@ -3,11 +3,12 @@ import { ArrowRight } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { myProvider } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
@@ -17,6 +18,8 @@ import { Touch } from './ui';
  * still needed before approval when anything is — the same card as the website dashboard's.
  */
 export function BusinessProfileCard() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const [missing, setMissing] = useState<{ key: string; label: string }[]>([]);
 
@@ -43,31 +46,31 @@ export function BusinessProfileCard() {
       testID="dashboard-profile-card"
     >
       <View style={{ flex: 1 }}>
-        <Txt font="displayBold" size={16} color={colors.ink}>
+        <Txt font="displayBold" size={16} color={c.inkStrong}>
           {needs ? (live ? t('hpCompleteTitle') : t('hpRequiredTitle')) : t('hpOpen')}
         </Txt>
         {needs ? (
           missing.map((m) => (
-            <Txt key={m.key} size={13} lineHeight={19} color={colors.ink} style={{ marginTop: 3 }}>
+            <Txt key={m.key} size={13} lineHeight={19} color={c.inkStrong} style={{ marginTop: 3 }}>
               • {m.label}
             </Txt>
           ))
         ) : (
-          <Txt size={13} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 3 }}>
+          <Txt size={13} lineHeight={19} color={c.ink7} style={{ marginTop: 3 }}>
             {t('hpOpenSub')}
           </Txt>
         )}
         {/* One link under the text, as on the website (no second arrow on the side). */}
         <View style={styles.cta}>
-          <Txt font="bodyBold" size={13} color={colors.pine}>{t('hpCompleteCta')}</Txt>
-          <ArrowRight size={15} color={colors.pine} weight="bold" />
+          <Txt font="bodyBold" size={13} color={c.r}>{t('hpCompleteCta')}</Txt>
+          <ArrowRight size={15} color={c.r} weight="bold" />
         </View>
       </View>
     </Touch>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -76,9 +79,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
   },
-  warn: { borderColor: '#F0B90B', backgroundColor: '#FFF8E1' },
+  warn: { borderColor: c.pending, backgroundColor: c.pendingBg },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
 });

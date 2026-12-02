@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { verificationSteps, type Headline, type StepKey } from '@/lib/verificationSteps';
@@ -10,7 +11,7 @@ import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { prettyPhone } from '@/lib/prettyPhone';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, radius, touch } from '@/theme';
+import { button as buttonSize, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { ProgressBar, Touch } from './ui';
@@ -26,6 +27,8 @@ import { ProgressBar, Touch } from './ui';
  * nothing once they are approved, or for anyone who is not a provider.
  */
 export function ApprovalNotice() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const { state, usingApi } = useStore();
@@ -70,24 +73,24 @@ export function ApprovalNotice() {
   const cta: StringKey = profileFirst ? 'verifyCtaProfile' : headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta';
   return (
     <View style={styles.card} testID="verification-tracker">
-      <Txt font="displayBold" size={16} color={colors.ink}>
+      <Txt font="displayBold" size={16} color={c.inkStrong}>
         {t(titleKey)}
       </Txt>
-      <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 5 }}>
+      <Txt size={12} lineHeight={18} color={c.inkMuted} style={{ marginTop: 5 }}>
         {t(bodyKey)}
       </Txt>
       {profileFirst
         ? missing.map((m) => (
-          <Txt key={m.key} font="bodyBold" size={12} lineHeight={18} color={colors.text}>
+          <Txt key={m.key} font="bodyBold" size={12} lineHeight={18} color={c.inkStrong}>
             • {m.label}
           </Txt>
         ))
         : null}
       <View style={styles.progressHead}>
-        <Txt font="bodyBold" size={11.5} color={colors.green}>
+        <Txt font="bodyBold" size={11.5} color={c.r}>
           {t('approvalProgress')}
         </Txt>
-        <Txt font="bodyBold" size={11.5} color={colors.textMuted}>
+        <Txt font="bodyBold" size={11.5} color={c.inkMuted}>
           {done}/{total}
         </Txt>
       </View>
@@ -104,7 +107,7 @@ export function ApprovalNotice() {
               <Txt
                 font="bodyBold"
                 size={10.5}
-                color={step.state === 'done' || step.state === 'attention' ? colors.surface : colors.textMuted}
+                color={step.state === 'done' || step.state === 'attention' ? c.onR : c.inkMuted}
               >
                 {step.state === 'done' ? '✓' : step.state === 'attention' ? '!' : String(index + 1)}
               </Txt>
@@ -112,7 +115,7 @@ export function ApprovalNotice() {
             <Txt
               font={step.state === 'current' || step.state === 'attention' ? 'bodyBold' : 'bodyMedium'}
               size={12}
-              color={step.state === 'attention' ? colors.danger : step.state === 'current' ? colors.text : colors.textMuted}
+              color={step.state === 'attention' ? c.fail : step.state === 'current' ? c.inkStrong : c.inkMuted}
             >
               {t(stepLabel[step.key])}
             </Txt>
@@ -122,14 +125,14 @@ export function ApprovalNotice() {
 
       {changesRequested ? (
         <View style={styles.actionRequired}>
-          <Txt font="bodyBold" size={11.5} color={colors.danger}>{t('approvalActionRequired')}</Txt>
+          <Txt font="bodyBold" size={11.5} color={c.fail}>{t('approvalActionRequired')}</Txt>
           {verification?.action_document ? (
-            <Txt font="bodyBold" size={12} lineHeight={17} color={colors.text} style={{ marginTop: 2 }}>
+            <Txt font="bodyBold" size={12} lineHeight={17} color={c.inkStrong} style={{ marginTop: 2 }}>
               {verification.action_document}
             </Txt>
           ) : null}
           {verification?.action_message ? (
-            <Txt size={11.5} lineHeight={17} color={colors.textBody} style={{ marginTop: 2 }}>
+            <Txt size={11.5} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>
               {verification.action_message}
             </Txt>
           ) : null}
@@ -137,10 +140,10 @@ export function ApprovalNotice() {
       ) : null}
 
       <View style={styles.callout}>
-        <Txt font="bodyBold" size={11.5} color={colors.green}>
+        <Txt font="bodyBold" size={11.5} color={c.r}>
           {t('approvalCallTitle')}
         </Txt>
-        <Txt size={11.5} lineHeight={17} color={colors.textBody} style={{ marginTop: 2 }}>
+        <Txt size={11.5} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>
           {t('approvalCallBody', { phone: prettyPhone(phone) })}
         </Txt>
       </View>
@@ -150,7 +153,7 @@ export function ApprovalNotice() {
         onPress={() => router.push(profileFirst ? '/provider/profile' : '/provider/kyc')}
         style={styles.cta}
       >
-        <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+        <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
           {t(cta)}
         </Txt>
       </Touch>
@@ -163,41 +166,41 @@ export function ApprovalNotice() {
           })}
           style={styles.supportCta}
         >
-          <Txt font="bodyBold" size={12} color={colors.green}>{t('approvalCallSupport')}</Txt>
+          <Txt font="bodyBold" size={12} color={c.r}>{t('approvalCallSupport')}</Txt>
         </Touch>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
     marginTop: 12,
     padding: 15,
     borderRadius: radius.cardSm,
     borderWidth: 1,
-    borderColor: colors.gold,
-    backgroundColor: colors.surface,
+    borderColor: c.pending,
+    backgroundColor: c.surface,
   },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 15, marginBottom: 7 },
   steps: { gap: 8, marginTop: 13 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { backgroundColor: colors.green },
-  dotWaiting: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: colors.borderStrong },
-  dotAttention: { backgroundColor: colors.danger },
+  dotDone: { backgroundColor: c.r },
+  dotWaiting: { backgroundColor: c.soft, borderWidth: 1, borderColor: c.outline },
+  dotAttention: { backgroundColor: c.fail },
   callout: {
     marginTop: 14,
     borderRadius: radius.cardXs,
-    backgroundColor: colors.greenTint,
+    backgroundColor: c.soft,
     paddingHorizontal: 11,
     paddingVertical: 10,
   },
-  actionRequired: { marginTop: 12, borderRadius: radius.cardXs, backgroundColor: colors.orangeSoft, paddingHorizontal: 11, paddingVertical: 10 },
+  actionRequired: { marginTop: 12, borderRadius: radius.cardXs, backgroundColor: c.failBg, paddingHorizontal: 11, paddingVertical: 10 },
   cta: {
     alignSelf: 'flex-start',
     marginTop: 10,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.chip,
     minHeight: buttonSize.small.height,
     paddingHorizontal: buttonSize.small.padX,

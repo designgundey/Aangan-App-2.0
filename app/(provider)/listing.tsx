@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import {
   Badge,
   Card,
@@ -21,10 +22,12 @@ import { renewalState } from '@/lib/hostPlan';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, gutter, radius, touch } from '@/theme';
+import { gutter, radius, touch } from '@/theme';
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
@@ -73,7 +76,7 @@ export default function ProviderListing() {
       key: 'refer',
       label: t('rowReferProvider'),
       value: t('monthFree'),
-      tone: colors.orange,
+      tone: c.fail,
       route: '/refer',
     },
   ];
@@ -103,7 +106,7 @@ export default function ProviderListing() {
               <Txt font="displayBlack" size={19} style={{ letterSpacing: -0.3 }}>
                 {provider?.businessName}
               </Txt>
-              <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+              <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
                 {state.user.name}
               </Txt>
             </View>
@@ -129,7 +132,7 @@ export default function ProviderListing() {
                 <Txt
                   font={row.tone ? 'bodyBold' : 'body'}
                   size={12}
-                  color={row.tone ?? colors.textFaint}
+                  color={row.tone ?? c.inkFaint}
                 >
                   {row.value}
                 </Txt>
@@ -139,10 +142,10 @@ export default function ProviderListing() {
 
           <View style={styles.planCard}>
             <View style={{ flex: 1 }}>
-              <Slab size={10} color={colors.sage} letterSpacing={1}>
+              <Slab size={10} color={'rgba(255,255,255,0.78)' /* soft white on the accent card */} letterSpacing={1}>
                 {t('providerPlanLabel')}
               </Slab>
-              <Txt font="displayBold" size={13.5} color={colors.lime} style={{ marginTop: 3 }}>
+              <Txt font="displayBold" size={13.5} color={c.onR} style={{ marginTop: 3 }}>
                 {provider?.grace
                 ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
                 : `${t('hostPlanShort', { price: planPrice })} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
@@ -155,7 +158,7 @@ export default function ProviderListing() {
                 onPress={() => void renew()}
                 style={styles.ghostBtn}
               >
-                <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                <Txt font="bodyBold" size={11.5} color={c.onR}>
                   {renewing ? t('renewingPlan') : t('renewPlan')}
                 </Txt>
               </Touch>
@@ -167,23 +170,23 @@ export default function ProviderListing() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   avatar: {
     position: 'absolute',
     bottom: -26,
     left: gutter,
     borderRadius: 25,
     borderWidth: 3,
-    borderColor: colors.bg,
+    borderColor: c.page,
   },
   body: { paddingHorizontal: gutter, paddingTop: 34 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   rows: { marginTop: 11, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
   planCard: {
     marginTop: 11,
-    backgroundColor: colors.ink,
+    backgroundColor: c.r,
     borderRadius: radius.cardSm,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
   },
   ghostBtn: {
     borderWidth: 1,
-    borderColor: colors.onDarkLine,
+    borderColor: 'rgba(255,255,255,0.30)', // white line on the accent card
     borderRadius: radius.chip,
     paddingHorizontal: 13,
     paddingVertical: 6,

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowsClockwise, Trash } from 'phosphor-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError } from '@/api/client';
 import {
   deleteKycDocument,
@@ -30,7 +31,7 @@ import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useRouter } from 'expo-router';
 import type { StringKey } from '@/i18n';
-import { button as buttonSize, colors, radius, touch } from '@/theme';
+import { button as buttonSize, radius, touch } from '@/theme';
 
 /**
  * P10 · VERIFICATION — the KYC checklist, uploadable from the phone.
@@ -76,6 +77,8 @@ const GENERIC_HINT: Record<CaptureKind, StringKey> = {
 };
 
 export default function ProviderKyc() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const { state, usingApi } = useStore();
@@ -109,7 +112,7 @@ export default function ProviderKyc() {
   }, [load]);
 
   const captureKind = (docType: string): CaptureKind | null => {
-    if (profile?.checklist.some((c) => c.key === docType && c.media === 'video')) return 'video';
+    if (profile?.checklist.some((row) => row.key === docType && row.media === 'video')) return 'video';
     if (SELFIE_DOCS.has(docType)) return 'selfie';
     return PLACE_PHOTO_DOCS.has(docType) ? 'photo' : null;
   };
@@ -194,7 +197,7 @@ export default function ProviderKyc() {
       <Screen>
         <ScreenHeader title={t('fieldVerification')} />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.green} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -206,7 +209,7 @@ export default function ProviderKyc() {
         <ScreenHeader title={t('fieldVerification')} />
         <Body>
           <Card style={styles.empty}>
-            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+            <Txt size={13} lineHeight={20} color={c.inkMuted} center>
               {usingApi && state.signedIn ? t('kycNeedsActiveProvider') : t('listingsNeedAccount')}
             </Txt>
           </Card>
@@ -218,11 +221,11 @@ export default function ProviderKyc() {
   // The checklist covers the whole profile (photos, description, price); the documents are the
   // part this screen can act on, so they lead and the rest is shown as remaining work.
   const docsByType = new Map<string, KycDocDTO>(profile.documents.map((d) => [d.doc_type, d]));
-  const outstanding = profile.checklist.filter((c) => c.state !== 'done');
+  const outstanding = profile.checklist.filter((row) => row.state !== 'done');
   // The server labels every document its checklist asks for ("PAN card", not "Pan"); the
   // title-cased key is only for a stored type the checklist no longer mentions.
   const labelByType = new Map(
-    profile.checklist.filter((c) => c.kind === 'kyc').map((c) => [c.key, c.label] as const)
+    profile.checklist.filter((row) => row.kind === 'kyc').map((row) => [row.key, row.label] as const)
   );
 
   return (
@@ -234,14 +237,14 @@ export default function ProviderKyc() {
             <Txt font="bodyBold" size={13} style={{ flex: 1 }}>
               {t('kycProgress')}
             </Txt>
-            <Txt font="displayBlack" size={17} color={colors.green}>
+            <Txt font="displayBlack" size={17} color={c.r}>
               {profile.completion_percent}%
             </Txt>
           </View>
           <View style={{ marginTop: 9 }}>
             <ProgressBar value={profile.completion_percent / 100} />
           </View>
-          <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 8 }}>
+          <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 8 }}>
             {t('kycStatusLabel')}: {kycStateLabel(t, profile.kyc_status)}
           </Txt>
         </Card>
@@ -250,7 +253,7 @@ export default function ProviderKyc() {
 
         {profile.documents.length === 0 && outstanding.length === 0 ? (
           <Card style={styles.empty}>
-            <Txt size={13} color={colors.textMuted} center>
+            <Txt size={13} color={c.inkMuted} center>
               {t('kycAllDone')}
             </Txt>
           </Card>
@@ -264,7 +267,7 @@ export default function ProviderKyc() {
                 {labelByType.get(doc.doc_type) ?? docLabel(doc.doc_type)}
               </Txt>
               {doc.rejection_reason ? (
-                <Txt size={11.5} lineHeight={17} color={colors.danger} style={{ marginTop: 3 }}>
+                <Txt size={11.5} lineHeight={17} color={c.fail} style={{ marginTop: 3 }}>
                   {doc.rejection_reason}
                 </Txt>
               ) : null}
@@ -278,9 +281,9 @@ export default function ProviderKyc() {
               style={styles.iconBtn}
             >
               {busyDoc === doc.doc_type ? (
-                <ActivityIndicator size="small" color={colors.green} />
+                <ActivityIndicator size="small" color={c.r} />
               ) : (
-                <ArrowsClockwise size={15} color={colors.text} />
+                <ArrowsClockwise size={15} color={c.inkStrong} />
               )}
             </Touch>
             <Touch
@@ -290,7 +293,7 @@ export default function ProviderKyc() {
               onPress={() => remove(doc.doc_type)}
               style={styles.iconBtn}
             >
-              <Trash size={15} color={colors.danger} />
+              <Trash size={15} color={c.fail} />
             </Touch>
           </Card>
         ))}
@@ -304,26 +307,26 @@ export default function ProviderKyc() {
           return (
             <Card key={`${item.kind}:${item.key}`} style={styles.docRow}>
               <View style={{ flex: 1 }}>
-                <Txt font="bodySemi" size={13} color={colors.textBody}>
+                <Txt font="bodySemi" size={13} color={c.ink7}>
                   {item.label}
                 </Txt>
                 {docType && captureKind(docType) ? (
-                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                  <Txt size={11} lineHeight={16} color={c.inkMuted} style={{ marginTop: 3 }}>
                     {hintFor(docType, captureKind(docType)!)}
                   </Txt>
                 ) : null}
                 {item.key === 'location' && item.listing_id ? (
-                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                  <Txt size={11} lineHeight={16} color={c.inkMuted} style={{ marginTop: 3 }}>
                     {t('lvIntro')}
                   </Txt>
                 ) : item.key === 'location' && item.action === 'live_capture' ? (
-                  <Txt size={11} lineHeight={16} color={colors.textMuted} style={{ marginTop: 3 }}>
+                  <Txt size={11} lineHeight={16} color={c.inkMuted} style={{ marginTop: 3 }}>
                     {t('kycLocationLiveHint')}
                   </Txt>
                 ) : null}
               </View>
               {item.required ? null : (
-                <Txt size={10.5} color={colors.textFaint}>
+                <Txt size={10.5} color={c.inkFaint}>
                   {t('optionalDoc')}
                 </Txt>
               )}
@@ -335,9 +338,9 @@ export default function ProviderKyc() {
                   style={styles.uploadBtn}
                 >
                   {busyDoc === docType ? (
-                    <ActivityIndicator size="small" color={colors.cream} />
+                    <ActivityIndicator size="small" color={c.onR} />
                   ) : (
-                    <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                    <Txt font="bodyBold" size={11.5} color={c.onR}>
                       {t('uploadDocument')}
                     </Txt>
                   )}
@@ -356,7 +359,7 @@ export default function ProviderKyc() {
                     style={styles.uploadBtn}
                     testID="kyc-fix-location"
                   >
-                    <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+                    <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
                       {t('lvVerify')}
                     </Txt>
                   </Touch>
@@ -368,9 +371,9 @@ export default function ProviderKyc() {
                     style={styles.uploadBtn}
                   >
                     {capturing ? (
-                      <ActivityIndicator size="small" color={colors.cream} />
+                      <ActivityIndicator size="small" color={c.onR} />
                     ) : (
-                      <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                      <Txt font="bodyBold" size={11.5} color={c.onR}>
                         {t('captureLocationCta')}
                       </Txt>
                     )}
@@ -381,12 +384,12 @@ export default function ProviderKyc() {
                     onPress={() => router.push('/provider/edit' as never)}
                     style={styles.uploadBtn}
                   >
-                    <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+                    <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
                       {t('verifyLocationCta')}
                     </Txt>
                   </Touch>
                 ) : (
-                  <Txt size={11} color={colors.textFaint}>
+                  <Txt size={11} color={c.inkFaint}>
                     {t('fixInListing')}
                   </Txt>
                 )
@@ -396,18 +399,18 @@ export default function ProviderKyc() {
         })}
 
         {busyDoc && captureKind(busyDoc) === 'video' ? (
-          <Txt size={12} lineHeight={17} color={colors.textMuted}>
+          <Txt size={12} lineHeight={17} color={c.inkMuted}>
             {t('kycUploadingVideo')}
           </Txt>
         ) : null}
 
         {error ? (
-          <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 4 }}>
+          <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 4 }}>
             {error}
           </Txt>
         ) : null}
 
-        <Txt size={11} lineHeight={17} color={colors.textFaint} style={{ marginTop: 6 }}>
+        <Txt size={11} lineHeight={17} color={c.inkFaint} style={{ marginTop: 6 }}>
           {t('kycPrivacyNote')}
         </Txt>
       </Body>
@@ -415,7 +418,7 @@ export default function ProviderKyc() {
       <Sheet visible={chooser !== null} onClose={() => setChooser(null)} title={chooser ? labelByType.get(chooser.docType) : undefined}>
         {chooser ? (
           <View style={{ gap: 10, paddingBottom: 6 }}>
-            <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
+            <Txt size={12.5} lineHeight={18} color={c.inkMuted}>
               {hintFor(chooser.docType, chooser.kind)}
             </Txt>
             {(['camera', 'library'] as const).map((source) => (
@@ -429,7 +432,7 @@ export default function ProviderKyc() {
                 }}
                 style={source === 'camera' ? styles.uploadBtnWide : styles.altBtnWide}
               >
-                <Txt font="bodyBold" size={buttonSize.main.font} color={source === 'camera' ? colors.cream : colors.text}>
+                <Txt font="bodyBold" size={buttonSize.main.font} color={source === 'camera' ? c.onR : c.inkStrong}>
                   {source === 'camera'
                     ? chooser.kind === 'video'
                       ? t('kycRecordVideo')
@@ -455,7 +458,7 @@ function docLabel(docType: string): string {
   return docType.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty: { padding: 20, marginTop: 8 },
   progressCard: { paddingHorizontal: 15, paddingVertical: 14 },
@@ -474,11 +477,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
   },
   uploadBtnWide: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.chip,
     minHeight: buttonSize.main.height,
     alignItems: 'center',
@@ -486,14 +489,14 @@ const styles = StyleSheet.create({
   },
   altBtnWide: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.chip,
     minHeight: buttonSize.main.height,
     alignItems: 'center',
     justifyContent: 'center',
   },
   uploadBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.chip,
     paddingHorizontal: buttonSize.small.padX,
     minHeight: buttonSize.small.height,

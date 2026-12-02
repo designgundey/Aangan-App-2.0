@@ -7,13 +7,14 @@ import { Compass, ShieldCheck, Storefront } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { appleSignIn, googleSignIn, myProvider, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { PrimaryButton } from './ui';
 import { Slab, Txt } from './Txt';
@@ -60,6 +61,8 @@ export function LoginForm({
   /** `display` is the number as shown to the user, dial code included, e.g. `+91 98832 41067`. */
   onPhaseChange?: (phase: LoginPhase, display: string) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { startSession, setMode } = useStore();
   const router = useRouter();
@@ -240,7 +243,7 @@ export function LoginForm({
   if (!live) {
     return (
       <View style={styles.notice}>
-        <Txt size={13} lineHeight={19} color={colors.textBody}>
+        <Txt size={13} lineHeight={19} color={c.ink7}>
           Signing in needs the aangan server, and this build is not connected to one.
         </Txt>
       </View>
@@ -259,14 +262,14 @@ export function LoginForm({
             return (
               <Pressable key={key} onPress={() => setRole(key)} accessibilityRole="radio" accessibilityState={{ checked: on }}
                 accessibilityLabel={title} testID={`role-${key}`} style={[styles.roleCard, on && styles.roleCardOn]}>
-                <Icon size={22} color={on ? colors.green : colors.textMuted} weight={on ? 'fill' : 'regular'} />
-                <Txt font="bodyBold" size={13.5} color={on ? colors.green : colors.ink} style={{ marginTop: 6 }}>{title}</Txt>
-                <Txt size={11.5} lineHeight={15} color={colors.textMuted} style={{ marginTop: 2 }}>{body}</Txt>
+                <Icon size={22} color={on ? c.r : c.inkMuted} weight={on ? 'fill' : 'regular'} />
+                <Txt font="bodyBold" size={13.5} color={on ? c.r : c.inkStrong} style={{ marginTop: 6 }}>{title}</Txt>
+                <Txt size={11.5} lineHeight={15} color={c.inkMuted} style={{ marginTop: 2 }}>{body}</Txt>
               </Pressable>
             );
           })}
         </View>
-        <Slab size={9.5} color={colors.textMuted} style={{ marginTop: 16 }}>
+        <Slab size={9.5} color={c.inkMuted} style={{ marginTop: 16 }}>
           {t('loginPhoneLabel').toUpperCase()}
         </Slab>
         <View style={[styles.phoneRow, { marginTop: 6 }]}>
@@ -278,7 +281,7 @@ export function LoginForm({
             style={styles.dialCode}
             testID="login-country"
           >
-            <Txt font="bodyBold" size={15} color={colors.ink}>
+            <Txt font="bodyBold" size={15} color={c.inkStrong}>
               {country.iso} {country.code} ▾
             </Txt>
           </Pressable>
@@ -291,7 +294,7 @@ export function LoginForm({
               textContentType="telephoneNumber"
               autoComplete="tel"
               placeholder="Mobile number"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={c.inkFaint}
               accessibilityLabel="Mobile number"
               style={styles.phoneInput}
             />
@@ -300,30 +303,30 @@ export function LoginForm({
 
         {pickingCountry ? (
           <View style={styles.countryList} testID="login-country-list">
-            {OTP_COUNTRIES.map((c) => (
+            {OTP_COUNTRIES.map((opt) => (
               <Pressable
-                key={c.iso}
+                key={opt.iso}
                 accessibilityRole="button"
-                accessibilityState={{ selected: c.iso === country.iso }}
+                accessibilityState={{ selected: opt.iso === country.iso }}
                 onPress={() => {
-                  setCountry(c);
-                  setPhone((v) => formatPhone(v, c.digits, c.code));
+                  setCountry(opt);
+                  setPhone((v) => formatPhone(v, opt.digits, opt.code));
                   setPickingCountry(false);
                 }}
-                style={[styles.countryRow, c.iso === country.iso && styles.countryRowOn]}
+                style={[styles.countryRow, opt.iso === country.iso && styles.countryRowOn]}
               >
-                <Txt size={14} color={colors.ink}>
-                  {c.flag} {c.country}
+                <Txt size={14} color={c.inkStrong}>
+                  {opt.flag} {opt.country}
                 </Txt>
-                <Txt font="bodyBold" size={14} color={colors.textMuted}>
-                  {c.code}
+                <Txt font="bodyBold" size={14} color={c.inkMuted}>
+                  {opt.code}
                 </Txt>
               </Pressable>
             ))}
           </View>
         ) : null}
 
-        <Txt size={11.5} lineHeight={16} color={colors.textMuted} style={{ marginTop: 8 }}>
+        <Txt size={11.5} lineHeight={16} color={c.inkMuted} style={{ marginTop: 8 }}>
           {t('loginPhoneHint')}
         </Txt>
 
@@ -343,7 +346,7 @@ export function LoginForm({
             disabled={!request || googleBusy || busy}
             style={({ pressed }) => [styles.googleBtn, pressed && { opacity: 0.7 }]}
           >
-            <Txt font="bodySemi" size={14} color={colors.ink}>
+            <Txt font="bodySemi" size={14} color={c.inkStrong}>
               {googleBusy ? t('verifying') : 'Continue with Google'}
             </Txt>
           </Pressable>
@@ -361,7 +364,7 @@ export function LoginForm({
           </View>
         ) : null}
 
-        <Txt size={11.5} color={colors.textFaint} center style={{ marginTop: 14 }}>
+        <Txt size={11.5} color={c.inkFaint} center style={{ marginTop: 14 }}>
           {t('legal')}
         </Txt>
       </View>
@@ -378,14 +381,14 @@ export function LoginForm({
       >
         {otp.length > OTP_LENGTH ? (
           <View style={[styles.otpBox, styles.otpBoxFilled, styles.otpLong]}>
-            <Txt font="displayBlack" size={18} color={colors.ink} numberOfLines={1}>
+            <Txt font="displayBlack" size={18} color={c.inkStrong} numberOfLines={1}>
               {otp}
             </Txt>
           </View>
         ) : (
           Array.from({ length: OTP_LENGTH }).map((_, i) => (
             <View key={i} style={[styles.otpBox, i < otp.length && styles.otpBoxFilled]}>
-              <Txt font="displayBlack" size={20} color={colors.ink}>
+              <Txt font="displayBlack" size={20} color={c.inkStrong}>
                 {otp[i] ?? ''}
               </Txt>
             </View>
@@ -405,16 +408,16 @@ export function LoginForm({
       </Pressable>
 
       <View style={styles.timerRow}>
-        <Txt size={12} color={expired ? colors.danger : colors.textMuted}>
+        <Txt size={12} color={expired ? c.fail : c.inkMuted}>
           {expired ? 'Code expired. Ask for a new one.' : `Code expires in ${mmss(expiresIn)}`}
         </Txt>
         {resendIn > 0 ? (
-          <Txt size={12} color={colors.textFaint}>
+          <Txt size={12} color={c.inkFaint}>
             {t('otpResendIn')} {resendIn}s
           </Txt>
         ) : (
           <Pressable accessibilityRole="button" onPress={requestCode} disabled={busy} hitSlop={8}>
-            <Txt font="bodyBold" size={12} color={colors.green}>
+            <Txt font="bodyBold" size={12} color={c.r}>
               {t('otpResend')}
             </Txt>
           </Pressable>
@@ -431,14 +434,14 @@ export function LoginForm({
         hitSlop={8}
         style={{ marginTop: 10, alignSelf: 'flex-start' }}
       >
-        <Txt font="bodySemi" size={12} color={colors.green}>
+        <Txt font="bodySemi" size={12} color={c.r}>
           ← {t('changeNumber')}
         </Txt>
       </Pressable>
 
       {isNew ? (
         <View style={[styles.inputBox, styles.inviteBox, { marginTop: 16 }]}>
-          <Slab size={9.5} color={colors.textMuted}>
+          <Slab size={9.5} color={c.inkMuted}>
             {t('loginNameLabel').toUpperCase()}
           </Slab>
           <TextInput
@@ -448,7 +451,7 @@ export function LoginForm({
             textContentType="name"
             autoComplete="name"
             placeholder={t('loginNamePlaceholder')}
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={c.inkFaint}
             accessibilityLabel="Your name"
             style={styles.inviteInput}
           />
@@ -456,7 +459,7 @@ export function LoginForm({
       ) : null}
       {isNew ? (
         <View style={[styles.inputBox, styles.inviteBox, { marginTop: 12 }]}>
-          <Slab size={9.5} color={colors.textMuted}>
+          <Slab size={9.5} color={c.inkMuted}>
             {t('loginReferralLabel').toUpperCase()}
           </Slab>
           <TextInput
@@ -466,7 +469,7 @@ export function LoginForm({
             autoCorrect={false}
             maxLength={12}
             placeholder="ANG26-XXXXXX"
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={c.inkFaint}
             accessibilityLabel="Referral code"
             style={styles.inviteInput}
           />
@@ -487,18 +490,18 @@ export function LoginForm({
       {/* Shown in full, not folded away: agreeing happens on this tap. */}
       <View style={styles.legal}>
         <View style={styles.legalHead}>
-          <ShieldCheck size={16} color={colors.green} />
-          <Txt font="bodyBold" size={12.5} color={colors.ink}>
+          <ShieldCheck size={16} color={c.r} />
+          <Txt font="bodyBold" size={12.5} color={c.inkStrong}>
             Terms of Service and Privacy Policy
           </Txt>
         </View>
-        <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 6 }}>
+        <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 6 }}>
           By verifying your number you agree to aangan's Terms of Service and Privacy Policy. We use
           your number to sign you in and to put you in touch with hosts you book.
         </Txt>
         <View style={styles.legalLinks}>
           <Pressable accessibilityRole="link" onPress={() => void openLegal('terms', 'Could not open the terms')}>
-            <Txt font="bodyBold" size={12} color={colors.green} style={styles.link}>
+            <Txt font="bodyBold" size={12} color={c.r} style={styles.link}>
               Terms of Service ↗
             </Txt>
           </Pressable>
@@ -506,7 +509,7 @@ export function LoginForm({
             accessibilityRole="link"
             onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
           >
-            <Txt font="bodyBold" size={12} color={colors.green} style={styles.link}>
+            <Txt font="bodyBold" size={12} color={c.r} style={styles.link}>
               Privacy Policy ↗
             </Txt>
           </Pressable>
@@ -518,8 +521,9 @@ export function LoginForm({
 }
 
 function ErrorText({ children }: { children: string }) {
+  const { c } = useAg();
   return (
-    <Txt size={12.5} color={colors.danger} style={{ marginTop: 10 }}>
+    <Txt size={12.5} color={c.fail} style={{ marginTop: 10 }}>
       {children}
     </Txt>
   );
@@ -540,27 +544,27 @@ export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   roleRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  roleCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.tile, padding: 12, backgroundColor: colors.surface },
-  roleCardOn: { borderColor: colors.green, backgroundColor: 'rgba(133,111,64,0.06)' },
+  roleCard: { flex: 1, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.tile, padding: 12, backgroundColor: c.surface },
+  roleCardOn: { borderColor: c.r, backgroundColor: c.rTint },
   notice: {
     padding: 14,
     borderRadius: radius.card,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
   },
   phoneRow: { flexDirection: 'row', gap: 10 },
 
-  countryList: { marginTop: 8, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' },
+  countryList: { marginTop: 8, borderRadius: radius.input, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, overflow: 'hidden' },
   countryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 },
-  countryRowOn: { backgroundColor: colors.mist },
+  countryRowOn: { backgroundColor: c.soft },
   dialCode: {
     height: 52,
     paddingHorizontal: 14,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -569,8 +573,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
@@ -578,7 +582,7 @@ const styles = StyleSheet.create({
     fontFamily: 'NotoSans_600SemiBold',
     fontSize: 16,
     letterSpacing: 0.6,
-    color: colors.ink,
+    color: c.inkStrong,
     paddingVertical: 12,
   },
   inviteBox: { flex: 0, marginTop: 12, paddingVertical: 10, gap: 2 },
@@ -586,7 +590,7 @@ const styles = StyleSheet.create({
     fontFamily: 'NotoSans_600SemiBold',
     fontSize: 15,
     letterSpacing: 1,
-    color: colors.ink,
+    color: c.inkStrong,
     padding: 0,
     paddingVertical: 4,
   },
@@ -597,8 +601,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -609,12 +613,12 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: radius.card,
     borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  otpBoxFilled: { borderColor: colors.green, backgroundColor: colors.surface },
+  otpBoxFilled: { borderColor: c.r, backgroundColor: c.surface },
   otpLong: { flex: 1, width: undefined, paddingHorizontal: 12 },
   hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   timerRow: {
@@ -628,9 +632,9 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 14,
     borderRadius: radius.card,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.greenTintBorder,
+    borderColor: c.warmline,
   },
   legalHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legalLinks: { flexDirection: 'row', gap: 18, marginTop: 10 },

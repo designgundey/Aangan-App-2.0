@@ -3,8 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { isApiEnabled } from '@/api/client';
 import { health } from '@/api/endpoints';
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -23,6 +24,8 @@ type Status = 'checking' | 'live' | 'unreachable' | 'seed';
 
 export function ConnectionBanner() {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const [status, setStatus] = useState<Status>(isApiEnabled() ? 'checking' : 'seed');
 
   useEffect(() => {
@@ -48,14 +51,14 @@ export function ConnectionBanner() {
   return (
     <View style={[styles.banner, seed ? styles.seed : styles.down]}>
       <Txt size={13}>{seed ? '🧪' : '⚠️'}</Txt>
-      <Txt size={11.5} lineHeight={16} color={seed ? colors.orangeInk : colors.danger} style={{ flex: 1 }}>
+      <Txt size={11.5} lineHeight={16} color={c.fail} style={{ flex: 1 }}>
         {seed ? t('bannerSeedContent') : t('bannerServerDown')}
       </Txt>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -65,6 +68,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 9,
   },
-  seed: { backgroundColor: colors.orangeSoft, borderColor: colors.borderStrong },
-  down: { backgroundColor: colors.surface, borderColor: colors.danger },
+  seed: { backgroundColor: c.failBg, borderColor: c.outline },
+  down: { backgroundColor: c.surface, borderColor: c.fail },
 });
