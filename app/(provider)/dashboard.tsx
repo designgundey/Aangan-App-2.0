@@ -7,6 +7,8 @@ import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } fro
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
 import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, hasListingPlans, ListingMembershipCard, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
+import { Button, PageHead, Status, useAg } from '@/ag';
+import { useI18n } from '@/i18n';
 import { colors, radius, touch } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
@@ -52,13 +54,16 @@ export default function ProviderDashboard() {
 }
 
 function RoleDashboard({ kind }: { kind: DashboardKind }) {
+  const { c } = useAg();
+  const { t } = useI18n();
   const router = useRouter();
   const { state, pendingRequests, setMode } = useStore();
   const [remoteStats, setRemoteStats] = useState<ProviderStatsDTO | null>(null);
   const [me, setMe] = useState<ProviderDTO | null>(null);
   // Documents and profile checklist: the website's "Complete your profile" card and Verified badge.
   const [kyc, setKyc] = useState<ProviderProfileDTO | null>(null);
-  const palette = PALETTES[kind];
+  // Every kind of business in the app's accent (the website's dashboard is one colour, the business's).
+  const palette = { accent: c.r, tint: c.rTint, soft: c.blush2, icon: c.r };
   const provider = state.provider!;
   // One listing at a time, as the website's "All listings" chips: the figures and requests
   // below follow it. Null is every listing.
@@ -139,30 +144,17 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   return (
     <Screen>
       <Body contentContainerStyle={styles.body}>
-        <View>
-          <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>PROVIDER DASHBOARD</Txt>
-          <Txt font="displayBlack" size={25} style={styles.title}>{me?.business_name || title}</Txt>
-          <Txt size={12} color={colors.textMuted}>{roleName}{me?.location ? ` · ${me.location}` : ''}</Txt>
-        </View>
+        <PageHead eyebrow={t('agBusinessDashboard')} title={me?.business_name || title}
+          sub={`${roleName}${me?.location ? ` · ${me.location}` : ''}`} />
         {/* The website's header buttons: back to the traveller side, and the business status. */}
         <View style={styles.headActions}>
-          <Touch accessibilityRole="button" onPress={() => { setMode('tourist'); router.replace('/profile' as never); }}
-            style={styles.switchPill} testID="dashboard-switch-traveller">
-            <Txt font="bodyBold" size={11.5} color={colors.pine}>Switch to Traveller</Txt>
-          </Touch>
-          <View style={[styles.status, provider.approvalPending ? styles.statusPending : styles.statusActive]} testID="provider-status">
-            {provider.approvalPending
-              ? <Clock size={13} color="#8A6B04" weight="bold" />
-              : <CheckCircle size={13} color={colors.pine} weight="bold" />}
-            <Txt font="bodyBold" size={11.5} color={provider.approvalPending ? '#8A6B04' : colors.pine}>
-              {provider.approvalPending ? 'Pending review' : 'Active'}
-            </Txt>
-          </View>
+          <Button size="sm" go label={t('agSwitchTraveller')} onPress={() => { setMode('tourist'); router.replace('/profile' as never); }}
+            testID="dashboard-switch-traveller" />
+          <Status tone={provider.approvalPending ? 'pending' : 'ok'} testID="provider-status">
+            {provider.approvalPending ? t('agPendingReview') : t('agActive')}
+          </Status>
           {(kyc?.kyc_status ?? provider.kycStatus) === 'verified' ? (
-            <View style={[styles.status, styles.statusActive]} testID="provider-verified">
-              <SealCheck size={14} color={colors.pine} weight="bold" />
-              <Txt font="bodyBold" size={11.5} color={colors.pine}>Verified</Txt>
-            </View>
+            <Status tone="ok" testID="provider-verified">{t('detailVerified')}</Status>
           ) : null}
         </View>
 

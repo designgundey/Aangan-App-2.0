@@ -1044,6 +1044,8 @@ const en = {
   agThemeBridgeNote: 'Some screens still show the default colour while they are being redesigned.',
   agUpdates: 'Updates',
   agYourFavourites: 'Your favourites',
+  agPendingReview: 'Pending review',
+  agActive: 'Active',
   agBrowseNote: 'You are in Business mode: look around as much as you like. To book or save, switch to Traveller.',
   hostLapsed: 'Membership ended',
   hostEdit: 'Edit',
