@@ -18,11 +18,6 @@ import { hostPointsRows } from '@/lib/pointsRules';
 
 type DashboardKind = 'guide' | 'driver' | 'business';
 
-const PALETTES = {
-  guide: { accent: '#1777B8', tint: '#E7F3FC', soft: '#A8D5F3', icon: '#0D5F99' },
-  driver: { accent: '#BE2E83', tint: '#FCE8F4', soft: '#F3A8D2', icon: '#981C64' },
-  business: { accent: '#22834C', tint: '#E8F7EC', soft: '#ABE8B9', icon: '#176537' },
-} as const;
 
 export default function ProviderDashboard() {
   const { state, syncProviderInbox, usingApi } = useStore();
