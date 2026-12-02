@@ -4,13 +4,15 @@
  * thumbnail tile at the start of each document row, and the thin progress bar with its figure.
  */
 import { FilePdf, FileText } from 'phosphor-react-native';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Icon, Status, useAg, useAgStyles, type Ag } from '@/ag';
+import { fetchKycFile } from '@/api/endpoints';
+import type { KycDocDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 
-/** What the host just picked, shown at once (the app cannot fetch the private file back). */
+/** What the host just picked, shown at once, before (and after) the upload, without a refetch. */
 export type LocalFile = { uri: string; kind: 'image' | 'pdf' | 'video' };
 
 /** `data:<mime>;base64,…` → what kind of tile to draw. */
@@ -54,11 +56,12 @@ export function ReviewBanner({ status, allDone }: { status?: string; allDone: bo
 }
 
 /**
- * .ag-host-docthumb: the picked photo, a PDF or video mark, a document mark for one already on the
- * server, or a dashed empty slot; a green tick in the corner once verified.
+ * .ag-host-docthumb: the picked photo, or the photo already on the server (fetched with the
+ * owner's login, as the website's DocThumb: the file is private), a PDF or video mark, the file
+ * type while a photo loads, or a dashed empty slot; a green tick in the corner once verified.
  */
-export function DocThumb({ hasDoc, local, video, verified, label }: {
-  hasDoc: boolean;
+export function DocThumb({ doc, local, video, verified, label }: {
+  doc?: KycDocDTO;
   local?: LocalFile;
   video: boolean;
   verified: boolean;
@@ -67,19 +70,48 @@ export function DocThumb({ hasDoc, local, video, verified, label }: {
   const { t } = useI18n();
   const { c } = useAg();
   const styles = useAgStyles(makeStyles);
-  const empty = !hasDoc && !local;
+  const [remote, setRemote] = useState<string | null>(null);
+  const serverImage = !local && !!doc && !!doc.content_type?.startsWith('image/');
+  const docId = doc?.id;
+  useEffect(() => {
+    if (!serverImage || !docId) {
+      setRemote(null);
+      return undefined;
+    }
+    let alive = true;
+    let release: (() => void) | null = null;
+    fetchKycFile(docId)
+      .then((file) => {
+        if (!alive) { file.release(); return; }
+        release = file.release;
+        setRemote(file.uri);
+      })
+      .catch(() => { /* the tile stays plain; the status still says where the check is */ });
+    return () => {
+      alive = false;
+      setRemote(null);
+      release?.();
+    };
+  }, [serverImage, docId]);
+
+  const type = doc?.content_type ?? '';
+  const empty = !doc && !local;
   let inner: React.ReactNode;
   if (empty) inner = <Icon name="plus" size={22} color={c.inkMuted} />;
   else if (local?.kind === 'image') {
     inner = <Image source={{ uri: local.uri }} style={styles.thumbImg} accessibilityLabel={t('kvThumbAlt', { label })} />;
-  } else if (local?.kind === 'pdf') {
+  } else if (!local && remote) {
+    inner = <Image source={{ uri: remote }} style={styles.thumbImg} accessibilityLabel={t('kvThumbAlt', { label })} testID="kyc-doc-thumb-image" />;
+  } else if (local?.kind === 'pdf' || (!local && type === 'application/pdf')) {
     inner = (
       <>
         <FilePdf size={24} color={c.inkMuted} />
         <AgText variant="tag" color={c.inkMuted}>PDF</AgText>
       </>
     );
-  } else if (video || local?.kind === 'video') inner = <Icon name="play" size={22} color={c.inkMuted} />;
+  } else if (video || local?.kind === 'video' || type.startsWith('video/')) inner = <Icon name="play" size={22} color={c.inkMuted} />;
+  // A photo still loading, or one this login may not open (a co-owner): its file type, not a blank tile.
+  else if (type.startsWith('image/')) inner = <AgText variant="tag" color={c.inkMuted}>{type === 'image/png' ? 'PNG' : 'JPG'}</AgText>;
   else inner = <FileText size={24} color={c.inkMuted} />;
   return (
     <View style={[styles.thumb, empty && styles.thumbEmpty]} testID="kyc-doc-thumb">

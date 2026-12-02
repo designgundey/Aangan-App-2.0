@@ -1,4 +1,6 @@
-import { api, setToken } from './client';
+import { Platform } from 'react-native';
+
+import { api, API_BASE, ApiError, getRequestSide, getToken, setToken } from './client';
 import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type {
@@ -21,6 +23,7 @@ import type {
   WeatherDTO,
 } from './types';
 import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
+import type { GstPayload } from '@/lib/gstin';
 import type { ReactionKind } from '@/lib/reactions';
 import type { SiteLayout } from '@/lib/hostSite';
 
@@ -303,10 +306,15 @@ export type OrderResponse = {
   breakup?: PriceBreakup | null;
 };
 
-export function createOrder(flow: PaymentFlow, referenceId: string) {
+/**
+ * `gst` (host plan flows only, as the website sends it): { gstin, legal_name } invoices the plan to
+ * that GST registration and saves it on the business; null clears it; left out keeps what is saved.
+ * An invalid GSTIN is a 400 with code `invalid_gstin`.
+ */
+export function createOrder(flow: PaymentFlow, referenceId: string, gst?: GstPayload) {
   return api.post<OrderResponse>(
     '/api/payments/order',
-    { flow, reference_id: referenceId },
+    { flow, reference_id: referenceId, ...(gst !== undefined ? { gst } : {}) },
     { auth: true }
   );
 }
@@ -392,9 +400,11 @@ export async function payFixedFlow(
   referenceId: string,
   prefill?: CheckoutPrefill,
   /** The total the payer was shown, when the screen showed the server's own figure for this one. */
-  shownTotal?: number
+  shownTotal?: number,
+  /** A host plan's optional GST details (createOrder). */
+  gst?: GstPayload
 ): Promise<void> {
-  const order = await createOrder(flow, referenceId);
+  const order = await createOrder(flow, referenceId, gst);
   const expected = shownTotal !== undefined ? [shownTotal] : EXPECTED_ORDER_AMOUNTS[flow];
   if (expected !== undefined && !expected.includes(order.amount)) {
     throw new Error(
@@ -498,12 +508,12 @@ export async function startFree(): Promise<ProviderDTO> {
  * `active` and the server gives the first listing its year. From the dashboard, pay per listing
  * with payListingPlan instead.
  */
-export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
-  return payFixedFlow('provider_registration', providerId, prefill);
+export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill, gst?: GstPayload) {
+  return payFixedFlow('provider_registration', providerId, prefill, undefined, gst);
 }
 
-export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
-  return payFixedFlow('provider_renewal', providerId, prefill);
+export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill, gst?: GstPayload) {
+  return payFixedFlow('provider_renewal', providerId, prefill, undefined, gst);
 }
 
 /**
@@ -515,9 +525,10 @@ export function payListingPlan(
   listingId: string,
   flow: 'listing_plan' | 'listing_renewal',
   shownTotal?: number,
-  prefill?: CheckoutPrefill
+  prefill?: CheckoutPrefill,
+  gst?: GstPayload
 ) {
-  return payFixedFlow(flow, listingId, prefill, shownTotal);
+  return payFixedFlow(flow, listingId, prefill, shownTotal, gst);
 }
 
 /** How many booking requests wait for the host's Accept or Decline (the Bookings tab's badge). */
@@ -608,11 +619,90 @@ export async function uploadKycDocument(input: {
   doc_type: string;
   file: string;
   filename: string;
-}): Promise<KycDocDTO> {
+}, onProgress?: (pct: number) => void): Promise<KycDocDTO> {
+  if (onProgress) {
+    // The same request, sent through XMLHttpRequest so the screen can show how much has gone.
+    const res = await uploadWithProgress<{ document: KycDocDTO }>('/api/providers/me/kyc', JSON.stringify(input),
+      { 'Content-Type': 'application/json' }, onProgress, 180_000);
+    return res.document;
+  }
   const res = await api.upload<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
     auth: true,
   });
   return res.document;
+}
+
+/**
+ * POST with upload progress (0 to 100), for the Documents screen's per-file bar (the website's
+ * onUploadProgress). fetch has no upload progress, XMLHttpRequest does, on iOS, Android and web.
+ * Same headers, body and errors as the ordinary client (client.ts request).
+ */
+async function uploadWithProgress<T>(
+  path: string,
+  body: string | Blob,
+  headers: Record<string, string>,
+  onProgress: (pct: number) => void,
+  timeoutMs: number
+): Promise<T> {
+  if (!API_BASE) throw new ApiError(0, 'Could not reach the server. Check your connection.');
+  const base = API_BASE;
+  const token = await getToken();
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${base}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('X-Aangan-Mode', getRequestSide());
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = timeoutMs;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onload = () => {
+      let parsed: { detail?: string; code?: string } | null = null;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        parsed = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (parsed === null && xhr.responseText) reject(new ApiError(xhr.status, 'The server returned a response we could not read.'));
+        else resolve(parsed as T);
+        return;
+      }
+      reject(new ApiError(xhr.status, parsed?.detail || `Request failed (${xhr.status}).`, parsed?.code, parsed));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Could not reach the server. Check your connection.'));
+    xhr.ontimeout = () => reject(new ApiError(0, 'The upload timed out. It may still have gone through — check before sending it again.'));
+    xhr.send(body);
+  });
+}
+
+/**
+ * The owner's own uploaded document, for its thumbnail. The file is private: GET
+ * /providers/kyc/:id/file answers only the owner or an admin, so it goes with the login, as the
+ * website's fetchKycFile does. Returns a URI an <Image> can show (a blob: URL on web, a data: URL
+ * on a phone); call `release` when the thumbnail goes.
+ */
+export async function fetchKycFile(docId: string): Promise<{ uri: string; release: () => void }> {
+  if (!API_BASE) throw new ApiError(0, 'Could not reach the server. Check your connection.');
+  const token = await getToken();
+  const res = await fetch(`${API_BASE}/api/providers/kyc/${encodeURIComponent(docId)}/file`, {
+    headers: { 'X-Aangan-Mode': getRequestSide(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status}).`);
+  const blob = await res.blob();
+  if (Platform.OS === 'web') {
+    const uri = URL.createObjectURL(blob);
+    return { uri, release: () => URL.revokeObjectURL(uri) };
+  }
+  const uri = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read the file.'));
+    reader.readAsDataURL(blob);
+  });
+  return { uri, release: () => {} };
 }
 
 /**
@@ -625,7 +715,13 @@ export async function uploadKycVideo(input: {
   video: Blob;
   contentType: string;
   filename: string;
-}): Promise<KycDocDTO> {
+}, onProgress?: (pct: number) => void): Promise<KycDocDTO> {
+  if (onProgress) {
+    const res = await uploadWithProgress<{ document: KycDocDTO }>(
+      `/api/providers/me/kyc/video?doc_type=${encodeURIComponent(input.doc_type)}`, input.video,
+      { 'Content-Type': input.contentType, 'X-Filename': input.filename }, onProgress, 600_000);
+    return res.document;
+  }
   const res = await api.uploadRaw<{ document: KycDocDTO }>(
     `/api/providers/me/kyc/video?doc_type=${encodeURIComponent(input.doc_type)}`,
     {

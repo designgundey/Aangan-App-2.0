@@ -165,6 +165,10 @@ let requestSide: 'traveller' | 'business' = 'traveller';
 export function setRequestSide(side: 'traveller' | 'business'): void {
   requestSide = side;
 }
+/** The side requests go out as, for the few calls made outside `request` (upload progress, file reads). */
+export function getRequestSide(): 'traveller' | 'business' {
+  return requestSide;
+}
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_BASE) throw new ApiUnconfiguredError();

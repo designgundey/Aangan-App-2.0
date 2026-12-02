@@ -5,7 +5,7 @@ import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, CurrencyInr, MapPin
 
 import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
-import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, hasListingPlans, ListingMembershipCard, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
+import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, hasListingPlans, HostPassLine, ListingMembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
 import { Button, PageHead, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
@@ -201,7 +201,8 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
         ) : null}
 
         {/* One membership per listing (2026-11-25): a card for each listing (or the one picked in the
-            chips), paid from here. The business-wide card is the fallback for an older server. */}
+            chips), paid from here. Without per-listing plans (an older server, or no listing yet), the
+            business's yearly pass as one line, as the website's HostPassLine. */}
         {hasListingPlans(listings) ? (
           <View style={{ gap: 8 }} testID="listing-memberships">
             {(active ? [active] : listings).filter((l) => l.plan).map((l) => (
@@ -214,7 +215,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             ))}
           </View>
         ) : (
-          <MembershipCard reviews={remoteStats ? { count: remoteStats.review_count, average: remoteStats.average_rating } : null} />
+          <HostPassLine />
         )}
 
         <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} />

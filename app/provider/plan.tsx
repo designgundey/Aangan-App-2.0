@@ -14,6 +14,8 @@ import { clearOnboardingLocationCheck, takeOnboardingLocationError } from '@/pro
 import { useStore } from '@/state/store';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { HostPlanOffer, type StartMode } from '@/provider/form/HostPlanOffer';
+import { ApiError } from '@/api/client';
+import { gstDraftError, gstDraftFrom, gstPayload, type GstDraft } from '@/lib/gstin';
 
 /**
  * P3 · PROVIDER YEARLY PLAN: the pricing card (2026-11-08), built from the website's Aangan 2.0 parts.
@@ -38,6 +40,9 @@ export default function ProviderPlan() {
   const [error, setError] = useState<string | null>(null);
   // Pay later is the default, as on the pricing card.
   const [startMode, setStartMode] = useState<StartMode>('later');
+  // Pay now's optional GST details (lib/gstin.ts), filled in from any saved on the business.
+  const [gst, setGst] = useState<GstDraft>(() => gstDraftFrom(state.provider));
+  const [gstTried, setGstTried] = useState(false);
 
   const { grace_bookings } = useHostSignupInfo();
 
@@ -49,6 +54,10 @@ export default function ProviderPlan() {
    */
   const join = async (mode: 'free' | 'pay') => {
     setError(null);
+    if (mode === 'pay' && gstDraftError(gst)) {
+      setGstTried(true);
+      return;
+    }
 
     if (!usingApi) {
       // Demo path — no server to register against.
@@ -86,6 +95,7 @@ export default function ProviderPlan() {
         vehicle: vehicle || undefined,
         vehicleNumber: plate || undefined,
         mode,
+        ...(mode === 'pay' ? { gst: gstPayload(gst) } : {}),
       });
       // Publishing is permitted only after payment settlement, so retain the selected setup
       // photo until now and make it part of the provider's first real listing.
@@ -127,6 +137,7 @@ export default function ProviderPlan() {
       router.replace('/(provider)/dashboard');
     } catch (err) {
       // Dismissing the checkout sheet is a decision, not a fault — say nothing.
+      if (err instanceof ApiError && err.code === 'invalid_gstin') setGstTried(true);
       if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
     } finally {
       setBusy(false);
@@ -147,6 +158,9 @@ export default function ProviderPlan() {
             void join(startMode === 'now' ? 'pay' : 'free');
           }}
           busy={busy}
+          gst={gst}
+          onGst={setGst}
+          gstTried={gstTried}
         />
         {error ? (
           <View style={{ marginTop: 12 }}>

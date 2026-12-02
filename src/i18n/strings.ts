@@ -2096,6 +2096,33 @@ const en = {
 
   // ── Redesign 7 (plans): new keys for this screen go directly below this line. ──
   // ── Redesign 8 (plans2): new keys for this work go directly below this line. ──
+  // The optional GST step before a plan payment (the website's GstDetails)
+  gstHave: 'My business is GST-registered',
+  gstHaveSub: 'Add your GSTIN to get a GST invoice for this payment. Optional.',
+  gstGstin: 'GSTIN',
+  gstGstinBad: 'Check the 15-character GSTIN on your GST certificate.',
+  gstLegalName: 'Legal name on the GST certificate',
+  gstLegalNameBad: 'Enter the legal name registered with this GSTIN.',
+  gstSavedNote: 'Saved for your next renewal too. Turn this off if you are not GST-registered.',
+  gstPayCta: 'Pay {total}',
+  // The yearly pass as one line on a dashboard listing card (the website's HostPassLine)
+  hostPassActive: 'Pass active until {date}',
+  hostPassFreeLine: 'Or pay after your first {limit} bookings · {used} of {limit} done',
+  hostPassFreePaused: 'Your {limit} free bookings are done. Pay to take new bookings.',
+  hostPlanActivateTitle: 'Activate your host plan',
+  hostPlanRenewTitle: 'Renew your host plan',
+  hostPlanPayFailed: "The renewal didn't go through. Try again.",
+  hostPlanActivateCta: 'Pay {total} to activate',
+  // Documents: upload progress and the listing checklist's fix links (the website's KycSection)
+  kvSaving: 'Saving…',
+  kvFix_description: 'Write it',
+  kvFix_photos: 'Add photos',
+  kvFix_price: 'Set prices',
+  kvMapsLinkHelp: 'Open Google Maps, drop a pin on your homestay, tap Share and paste the link here.',
+  kvMapsLinkVerify: 'Verify location',
+  kvLiveHelp: 'Do this on your phone while you are at your café or shop. We take one reading of where you are standing.',
+  kvLiveCapture: 'Capture my location now',
+  kvLocationChecking: 'Checking…',
   // Membership card (the website's HostPlanCard)
   pdPlanLabel: 'Membership card',
   pdPlanActivateBody: '{price} a year, plus 18% GST, to publish listings and start receiving booking requests.',
