@@ -3,11 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { useStore, type Booking } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Sheet } from './Sheet';
 import { Slab, Txt } from './Txt';
 import { PrimaryButton, SecondaryButton } from './ui';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * Cancelling a booking.
@@ -32,6 +33,8 @@ export function CancelBookingSheet({
   onClose: () => void;
   onCancelled?: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { cancelBooking } = useStore();
 
@@ -66,7 +69,7 @@ export function CancelBookingSheet({
           <SecondaryButton label={t('keepBooking')} onPress={onClose} style={{ flex: 1 }} />
           <PrimaryButton
             label={busy ? t('cancelling') : t('confirmCancel')}
-            background={colors.danger}
+            background={c.fail}
             disabled={busy}
             onPress={() => void confirm()}
             style={{ flex: 1.3 }}
@@ -79,26 +82,26 @@ export function CancelBookingSheet({
         <Txt font="bodyBold" size={14}>
           {booking.title}
         </Txt>
-        <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+        <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
           {booking.subtitle}
         </Txt>
 
         <View style={styles.panel}>
           <Slab size={10}>{t('whatHappensNext')}</Slab>
-          <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 7 }}>
+          <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 7 }}>
             {isRide ? t('cancelDriverTold') : t('cancelHostTold')}
           </Txt>
-          <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 6 }}>
+          <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 6 }}>
             {t('cancelFeeNote')}
           </Txt>
         </View>
 
-        <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
+        <Txt size={11.5} lineHeight={17} color={c.inkFaint} style={{ marginTop: 10 }}>
           {isRide ? t('cancelDirectNoteRide') : t('cancelDirectNote')}
         </Txt>
 
         {error ? (
-          <Txt size={12} lineHeight={18} color={colors.danger} style={{ marginTop: 10 }}>
+          <Txt size={12} lineHeight={18} color={c.fail} style={{ marginTop: 10 }}>
             {error}
           </Txt>
         ) : null}
@@ -107,12 +110,12 @@ export function CancelBookingSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   panel: {
     marginTop: 14,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.cardXs,
     paddingHorizontal: 15,
     paddingVertical: 14,

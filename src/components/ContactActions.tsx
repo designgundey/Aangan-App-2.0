@@ -3,10 +3,11 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, radius } from '@/theme';
 
 import { Touch } from './ui';
 import { Txt } from './Txt';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * Call · WhatsApp · Directions — the three actions that make 1 Darjeeling worth its fee.
@@ -41,6 +42,8 @@ export function ContactActions({
   showDirections = true,
   style,
 }: ContactActionsProps) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const reachable = canContact(phone);
 
@@ -61,7 +64,7 @@ export function ContactActions({
             onPress={() => void callProvider(phone, labels)}
             style={[styles.btn, styles.call]}
           >
-            <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream} center>
+            <Txt font="bodyBold" size={buttonSize.main.font} color={c.onR} center>
               {t('callProvider')}
             </Txt>
           </Touch>
@@ -73,13 +76,13 @@ export function ContactActions({
             onPress={() => void whatsappProvider(phone, message, labels)}
             style={[styles.btn, styles.whatsapp]}
           >
-            <Txt font="bodyBold" size={buttonSize.main.font} color="#FFFFFF" center>
+            <Txt font="bodyBold" size={buttonSize.main.font} color="#FFFFFF" /* on WhatsApp green */ center>
               {t('whatsappProvider')}
             </Txt>
           </Touch>
         </>
       ) : (
-        <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
+        <Txt size={12.5} lineHeight={18} color={c.inkMuted}>
           {locked ? t('contactLocked') : t('contactUnavailable')}
         </Txt>
       )}
@@ -91,7 +94,7 @@ export function ContactActions({
           onPress={() => void openDirections(place, labels)}
           style={[styles.btn, styles.directions]}
         >
-          <Txt font="bodyBold" size={buttonSize.main.font} color="#174EA6" center>
+          <Txt font="bodyBold" size={buttonSize.main.font} color="#174EA6" /* Google Maps blue, a third-party brand */ center>
             {t('getDirections')}
           </Txt>
         </Touch>
@@ -100,7 +103,7 @@ export function ContactActions({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   wrap: { gap: 9 },
   // 48 minimum height: these are the buttons the product exists to offer, and 34px icon-sized
   // targets are below what either platform's guidelines accept.
@@ -111,8 +114,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  call: { backgroundColor: colors.button },
-  whatsapp: { backgroundColor: '#25D366' },
+  call: { backgroundColor: c.r },
+  whatsapp: { backgroundColor: '#25D366' }, // WhatsApp brand green
+  // Google Maps' own blues (a third-party brand), the same in light and dark.
   directions: {
     backgroundColor: '#E8F0FF',
     borderWidth: 1.5,

@@ -88,6 +88,8 @@ export async function openCheckout(
       description,
       order_id: order.order.id,
       prefill,
+      // Razorpay's own sheet is not ours to theme live, and openCheckout is not a component (no
+      // hooks): this is the default Mitti accent, kept as a literal on purpose.
       theme: { color: '#856F40' },
     });
   } catch (err) {

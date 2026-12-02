@@ -12,10 +12,11 @@ import {
   TILE_SIZE,
   tileView,
 } from '@/lib/osmTiles';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { Touch } from './ui';
 import { Txt } from './Txt';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * Google Maps static-map key. It ships inside the app, so treat it as public.
@@ -72,6 +73,8 @@ export function LocationCard({
   verified?: boolean;
   style?: ViewStyle;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const [mapFailed, setMapFailed] = useState(false);
   // Tiles that failed to load. The preview gives up only when none of them arrived.
@@ -115,7 +118,7 @@ export function LocationCard({
             ))}
             {/* The pin's tip is the viewport centre, so the icon is lifted by its own height. */}
             <View pointerEvents="none" style={[styles.marker, { left: view.pin.x - 16, top: view.pin.y - 32 }]}>
-              <MapPin size={32} weight="fill" color={colors.green} />
+              <MapPin size={32} weight="fill" color={c.r} />
             </View>
             <Touch
               accessibilityRole="link"
@@ -123,23 +126,23 @@ export function LocationCard({
               onPress={() => void Linking.openURL(OSM_ATTRIBUTION_URL).catch(() => {})}
               style={styles.credit}
             >
-              <Txt size={9.5} color={colors.ink}>
+              <Txt size={9.5} color={c.inkStrong}>
                 {OSM_ATTRIBUTION}
               </Txt>
             </Touch>
           </View>
         ) : (
           <View style={styles.fallback}>
-            <MapPin size={30} weight="fill" color={colors.green} />
-            <Txt font="bodySemi" size={12} color={colors.textMuted} style={{ marginTop: 6 }}>
+            <MapPin size={30} weight="fill" color={c.r} />
+            <Txt font="bodySemi" size={12} color={c.inkMuted} style={{ marginTop: 6 }}>
               {(latitude as number).toFixed(4)}, {(longitude as number).toFixed(4)}
             </Txt>
           </View>
         )}
         {verified ? (
           <View style={styles.badge}>
-            <SealCheck size={13} weight="fill" color={colors.ink} />
-            <Txt font="bodyBold" size={11} color={colors.ink}>
+            <SealCheck size={13} weight="fill" color={c.rPress} />
+            <Txt font="bodyBold" size={11} color={c.rPress}>
               {t('locationVerified')}
             </Txt>
           </View>
@@ -147,7 +150,7 @@ export function LocationCard({
       </View>
 
       <View style={styles.footer}>
-        <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ flex: 1 }} numberOfLines={2}>
+        <Txt size={12.5} lineHeight={18} color={c.ink7} style={{ flex: 1 }} numberOfLines={2}>
           {label}
         </Txt>
         <Touch
@@ -156,7 +159,7 @@ export function LocationCard({
           onPress={() => void openDirections({ latitude, longitude, label }, labels)}
           style={styles.open}
         >
-          <Txt font="bodyBold" size={12} color={colors.cream}>
+          <Txt font="bodyBold" size={12} color={c.onR}>
             {t('openInMaps')}
           </Txt>
         </Touch>
@@ -165,21 +168,21 @@ export function LocationCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  map: { height: MAP_HEIGHT, backgroundColor: colors.greenTint, overflow: 'hidden' },
+  map: { height: MAP_HEIGHT, backgroundColor: c.soft, overflow: 'hidden' },
   marker: { position: 'absolute', width: 32, height: 32 },
   credit: {
     position: 'absolute',
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(255,255,255,0.8)',
+    backgroundColor: c.surface,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
@@ -191,14 +194,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.lime,
+    backgroundColor: c.rTint,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   open: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
