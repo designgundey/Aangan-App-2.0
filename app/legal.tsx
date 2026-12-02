@@ -51,7 +51,7 @@ export default function LegalScreen() {
     <Screen>
       <ScreenHeader />
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 8 }}>
-        <PageHead eyebrow={t('agTabAccount')} title={t('legalTitle')} />
+        <PageHead eyebrow={t('agEyebrowLegal')} title={t('legalTitle')} />
 
         {/* Every policy on one page of the site; the rows below open each document on its own. */}
         <Touch
@@ -65,7 +65,7 @@ export default function LegalScreen() {
                 {t('legalAllPolicies')}
               </Txt>
               <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
-                All of aangan's policies for travellers and hosts, in one place
+                {t('legalAllSub')}
               </Txt>
             </View>
             <Txt size={15} color={c.r}>

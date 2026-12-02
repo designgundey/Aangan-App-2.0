@@ -398,7 +398,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     bottom: 0,
     borderRadius: 44,
     // A dark scrim over the photo while it uploads, the same in both modes.
-    backgroundColor: 'rgba(20,32,26,0.45)',
+    backgroundColor: 'rgba(11,10,8,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },

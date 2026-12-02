@@ -413,6 +413,8 @@ const en = {
   addToCalendar: 'Add to calendar',
   listingGone: 'This listing is no longer available.',
   legalTitle: 'Legal & policies',
+  legalAllSub: "All of aangan's policies for travellers and hosts, in one place",
+  agEyebrowLegal: 'Policies',
   legalAllPolicies: 'All policies',
   savedEmpty: 'Nothing saved yet. Tap the heart on any place to save it here.',
   savedTitle: 'Your saved places',

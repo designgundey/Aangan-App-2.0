@@ -270,7 +270,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   backdrop: {
     flex: 1,
     // A dark scrim behind the dialog, the same in both modes.
-    backgroundColor: 'rgba(23,33,27,0.5)',
+    backgroundColor: 'rgba(11,10,8,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: gutter,

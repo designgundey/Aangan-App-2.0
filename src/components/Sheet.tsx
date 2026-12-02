@@ -92,7 +92,7 @@ export function Sheet({
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(23,33,27,0.55)', justifyContent: 'flex-end' }, // dark scrim behind the sheet, the same in both modes
+  backdrop: { flex: 1, backgroundColor: 'rgba(11,10,8,0.55)', justifyContent: 'flex-end' }, // dark scrim behind the sheet, the same in both modes
   backdropWide: { justifyContent: 'center', alignItems: 'center' },
   sheet: {
     maxHeight: '88%',
