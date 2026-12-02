@@ -1021,6 +1021,12 @@ export async function geocodeSearch(
   return res.results ?? [];
 }
 
+/** A short street or area name for a map pin (GET /api/geocode/reverse), as the website names a pin. */
+export async function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+  const res = await api.get<{ name?: string }>(`/api/geocode/reverse?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`, { signal });
+  return res.name ? String(res.name).slice(0, 200) : null;
+}
+
 /* ── Promotions & host stats ─────────────────────────────────────────────── */
 
 export type PromotionDTO = {

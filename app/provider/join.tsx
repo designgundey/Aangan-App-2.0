@@ -7,9 +7,11 @@ import { Body, Screen, ScreenHeader } from '@/components';
 import type { ProviderRoleId } from '@/data/content';
 import { useI18n, type StringKey } from '@/i18n';
 import { readHostLink } from '@/lib/hostQuickFill';
+import { openLegal } from '@/lib/legal';
 import { setupStepsFor } from '@/lib/setupForm';
 import { setPendingInvite } from '@/provider/pendingInvite';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
+import { getSetupAgreed, setSetupAgreed } from '@/provider/form/setupDraft';
 import { NextButton, TYPE_ICON, WIZARD_TYPES, WizardFrame } from '@/provider/form/Wizard';
 import { useStore } from '@/state/store';
 
@@ -37,11 +39,24 @@ export default function ProviderJoin() {
   const link = readHostLink(params);
   const [role, setRole] = useState<ProviderRoleId>(link.type ?? state.provider?.role ?? 'homestay');
   const { grace_bookings } = useHostSignupInfo();
+  // I Agree (Terms, Privacy Policy), asked of every host before their details are taken, as on
+  // the website's type step. The app's sign-in only says "by verifying you agree", so it is asked here.
+  const [agreed, setAgreed] = useState(getSetupAgreed);
+  const [err, setErr] = useState('');
+  const agree = (on: boolean) => {
+    setAgreed(on);
+    setSetupAgreed(on);
+    if (on) setErr('');
+  };
   useEffect(() => {
     if (link.ref) setPendingInvite(link.ref);
   }, [link.ref]);
 
   const next = () => {
+    if (!agreed) {
+      setErr(t('wzAgreeNeeded'));
+      return;
+    }
     setProvider({
       role,
       // Examples belong in field placeholders, never in a new provider's saved draft.
@@ -68,6 +83,7 @@ export default function ProviderJoin() {
           total={steps.length}
           at={0}
           title={t('wzWhat')}
+          error={err}
           testID="wz-step-type"
           sub={
             <AgText variant="small">
@@ -123,9 +139,45 @@ export default function ProviderJoin() {
               </View>
             ))}
           </View>
+          <ConsentCheck checked={agreed} onChange={agree} />
         </WizardFrame>
       </Body>
     </Screen>
+  );
+}
+
+/** The website's ConsentCheck: a tick box, "I Agree to the Terms & Conditions and Privacy Policy." */
+function ConsentCheck({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  const { t } = useI18n();
+  const { c } = useAg();
+  return (
+    <View style={styles.consent} testID="wz-consent">
+      <Press
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        accessibilityLabel={`${t('wzAgree')} ${t('wzAgreeTo')} ${t('wzTerms')} ${t('wzAnd')} ${t('wzPrivacy')}`}
+        onPress={() => onChange(!checked)}
+        hitSlop={11}
+        style={[styles.box, { borderColor: checked ? c.r : c.controlOff, backgroundColor: checked ? c.r : c.surface }]}
+        testID="wz-agree"
+      >
+        {checked ? <Icon name="check" size={16} color={c.onR} /> : null}
+      </Press>
+      <AgText variant="small" color={c.ink7} style={{ flex: 1 }}>
+        <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }} onPress={() => onChange(!checked)}>
+          {t('wzAgree')}
+        </AgText>{' '}
+        {t('wzAgreeTo')}{' '}
+        <AgText variant="small" color={c.inkStrong} accessibilityRole="link" style={styles.link} onPress={() => void openLegal('terms', 'Could not open the terms')}>
+          {t('wzTerms')}
+        </AgText>{' '}
+        {t('wzAnd')}{' '}
+        <AgText variant="small" color={c.inkStrong} accessibilityRole="link" style={styles.link} onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}>
+          {t('wzPrivacy')}
+        </AgText>
+        .
+      </AgText>
+    </View>
   );
 }
 
@@ -141,4 +193,7 @@ const styles = StyleSheet.create({
   radio: { position: 'absolute', top: 16, right: 16, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioWide: { top: '50%', marginTop: -12 },
   radioDot: { width: 12, height: 12, borderRadius: 6 },
+  consent: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 44 },
+  box: { width: 22, height: 22, marginTop: 1, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  link: { textDecorationLine: 'underline' },
 });
