@@ -202,18 +202,27 @@ function AccountFoot() {
         <Wordmark height={18} color={c.inkStrong} />
         <AgText variant="small">{t('agByStudio')}</AgText>
       </View>
+      {/* The website's four links, in its order: About, Know Studio 1947, Travel responsibly, Policies. */}
       <View>
-        <MenuRow title={t('agAboutAangan')} right={arrow} onPress={() => router.push('/legal')} />
+        <MenuRow title={t('agAboutAangan')} right={arrow} onPress={() => router.push('/about' as never)} testID="account-about" />
+        <MenuRow title={t('pgKnowStudio')} right={arrow} onPress={() => void Linking.openURL('https://www.1947.io')} />
+        <MenuRow title={t('pgTravelResp')} right={arrow} onPress={() => router.push('/responsible' as never)} />
         <MenuRow title={t('agPolicies')} right={arrow} onPress={() => router.push('/legal')} last />
       </View>
       <AgText variant="small">
         {t('agHelp1')} <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold' }}>+91 90932 77919</AgText>
         {'\n'}{t('agCallHours')}
+        {'\n'}{t('pgHelp2')}{' '}
+        <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold' }} accessibilityRole="link"
+          onPress={() => void Linking.openURL('mailto:aanganerp@gmail.com')} testID="account-help-email">aanganerp@gmail.com</AgText>
       </AgText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button size="sm" icon="phone" label={t('agCall')} onPress={() => void Linking.openURL('tel:+919093277919')} />
-        <IconButton label="Instagram" icon="insta" onPress={() => void Linking.openURL('https://www.instagram.com/aanganerp')} />
-        <IconButton label="Facebook" icon="fb" onPress={() => void Linking.openURL('https://www.facebook.com/profile.php?id=61594349938326')} />
+        <Button size="sm" icon="phone" label={t('agCall')} accessibilityLabel={t('pgCallUs', { phone: '+91 90932 77919' })}
+          onPress={() => void Linking.openURL('tel:+919093277919')} testID="account-help" />
+        <Button size="sm" icon="mail" label={t('pgEmail')} accessibilityLabel={t('pgEmailUs', { email: 'aanganerp@gmail.com' })}
+          onPress={() => void Linking.openURL('mailto:aanganerp@gmail.com')} />
+        <IconButton label={t('pgFollowInsta')} icon="insta" onPress={() => void Linking.openURL('https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D')} />
+        <IconButton label={t('pgFollowFb')} icon="fb" onPress={() => void Linking.openURL('https://www.facebook.com/profile.php?id=61594349938326')} />
       </View>
     </Box>
   );
