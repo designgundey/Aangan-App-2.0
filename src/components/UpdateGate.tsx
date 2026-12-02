@@ -2,14 +2,13 @@ import Constants from 'expo-constants';
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { Box, Button, PageHead, useAg } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { getAppVersionPolicy } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { updateStatus } from '@/lib/appVersion';
-import { colors } from '@/theme';
 
 import { Txt } from './Txt';
-import { PrimaryButton } from './ui';
 
 /**
  * Covers the app with "please update" when this build is older than the server allows.
@@ -20,6 +19,7 @@ import { PrimaryButton } from './ui';
  */
 export function UpdateGate() {
   const { t } = useI18n();
+  const { c } = useAg();
   const [storeUrl, setStoreUrl] = useState<string | null>(null);
   const [required, setRequired] = useState(false);
 
@@ -39,17 +39,20 @@ export function UpdateGate() {
   if (!required) return null;
 
   return (
-    <View style={styles.cover} accessibilityViewIsModal>
-      <Txt font="displayBlack" size={24} lineHeight={28} center>
-        {t('updateRequiredTitle')}
-      </Txt>
-      <Txt size={14} lineHeight={20} color={colors.textMuted} center style={{ marginTop: 10 }}>
-        {t('updateRequiredBody')}
-      </Txt>
+    <View style={[styles.cover, { backgroundColor: c.page }]} accessibilityViewIsModal>
+      <PageHead title={t('updateRequiredTitle')} />
+      <Box>
+        <Txt size={14} lineHeight={20} color={c.inkMuted}>
+          {t('updateRequiredBody')}
+        </Txt>
+      </Box>
       {storeUrl ? (
-        <View style={{ marginTop: 24, alignSelf: 'stretch' }}>
-          <PrimaryButton label={t('updateRequiredCta')} onPress={() => void Linking.openURL(storeUrl).catch(() => {})} />
-        </View>
+        <Button
+          variant="primary"
+          block
+          label={t('updateRequiredCta')}
+          onPress={() => void Linking.openURL(storeUrl).catch(() => {})}
+        />
       ) : null}
     </View>
   );
@@ -63,9 +66,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 1000,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    gap: 16,
+    padding: 16,
   },
 });

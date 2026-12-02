@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { PrimaryButton, Screen, SecondaryButton, Txt } from '@/components';
+import { Box, Button, PageHead, useAg } from '@/ag';
+import { Screen, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { colors } from '@/theme';
 
 /**
  * Where an unknown route lands.
@@ -17,22 +17,21 @@ import { colors } from '@/theme';
 export default function NotFound() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
 
   return (
     <Screen>
       <View style={styles.centre}>
-        <Txt size={40}>🏔️</Txt>
-        <Txt font="displayBlack" size={22} center style={{ marginTop: 14 }}>
-          {t('notFoundTitle')}
-        </Txt>
-        <Txt size={13.5} lineHeight={20} color={colors.textMuted} center style={{ marginTop: 8 }}>
-          {t('notFoundBody')}
-        </Txt>
+        <PageHead title={t('notFoundTitle')} />
+        <Box>
+          <Txt size={40}>🏔️</Txt>
+          <Txt size={13.5} lineHeight={20} color={c.inkMuted}>
+            {t('notFoundBody')}
+          </Txt>
+        </Box>
         <View style={styles.actions}>
-          <PrimaryButton label={t('notFoundHome')} onPress={() => router.replace('/')} />
-          {router.canGoBack() ? (
-            <SecondaryButton label={t('notFoundBack')} onPress={() => router.back()} />
-          ) : null}
+          <Button variant="primary" block label={t('notFoundHome')} onPress={() => router.replace('/')} />
+          {router.canGoBack() ? <Button block label={t('notFoundBack')} onPress={() => router.back()} /> : null}
         </View>
       </View>
     </Screen>
@@ -40,6 +39,6 @@ export default function NotFound() {
 }
 
 const styles = StyleSheet.create({
-  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  actions: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
+  centre: { flex: 1, justifyContent: 'center', paddingHorizontal: 16, gap: 16 },
+  actions: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
 });

@@ -23,7 +23,10 @@ import { useI18n } from '@/i18n';
 import { mix } from '@/lib/businessTheme';
 import { useStore } from '@/state/store';
 
-/** The four shades a palette card shows (the website's shadesOf, prototype palette.js fromOne). */
+/**
+ * The four shades a palette card shows (the website's shadesOf, prototype palette.js fromOne). The
+ * near-black and white here are mixing targets that preview each palette's own light look, not page colours.
+ */
 const shadesOf = (a: string) => ({
   d: mix(a, '#0B0A08', 0.68),
   s: mix(a, '#FFFFFF', 0.955),
@@ -145,6 +148,7 @@ function ThemeBody({ t, isHost, side, setSide, forBiz, current, pick, saveState 
               setTyped(v);
               if (/^#[0-9a-f]{6}$/i.test(v.trim())) pick(v.trim().toUpperCase(), 600);
             }}
+            // A sample colour code to type over (placeholder text, not a colour the page paints).
             placeholder="#947C47"
             autoCapitalize="characters"
             maxLength={7}
@@ -166,7 +170,7 @@ function ThemeBody({ t, isHost, side, setSide, forBiz, current, pick, saveState 
               return (
                 <Press key={p.key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${p.name}, ${p.en}`}
                   onPress={() => pick(p.key)} testID={`theme-${p.key}`}
-                  style={[styles.card, { borderColor: on ? '#2E9E5B' : c.blush2, backgroundColor: c.cremeHi, boxShadow: on ? '0 0 0 3px rgba(46,158,91,0.16)' : undefined }]}>
+                  style={[styles.card, { borderColor: on ? c.ok : c.blush2, backgroundColor: c.cremeHi, boxShadow: on ? `0 0 0 3px ${c.ok}29` : undefined }]}>
                   <View style={styles.sw}>
                     {[a, sh.d, sh.m, sh.c].map((col, i) => <View key={i} style={{ flex: 1, backgroundColor: col }} />)}
                   </View>
@@ -201,13 +205,13 @@ function ThemeBody({ t, isHost, side, setSide, forBiz, current, pick, saveState 
   );
 }
 
-/** The website's palette radio: an accent ring, or a green disc with a white tick when chosen. */
+/** The website's palette radio: an accent ring, or an ok-green disc with a white tick when chosen. */
 function Radio({ on, corner }: { on: boolean; corner?: boolean }) {
   const { c } = useAg();
   return (
-    <View style={[styles.radio, corner && styles.radioCorner, on ? { backgroundColor: '#2E9E5B', borderColor: '#2E9E5B' } : { borderColor: `${c.r}99`, backgroundColor: c.surface }]}>
+    <View style={[styles.radio, corner && styles.radioCorner, on ? { backgroundColor: c.ok, borderColor: c.ok } : { borderColor: `${c.r}99`, backgroundColor: c.surface }]}>
       {on ? (
-        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={c.onR} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
           <Path d="M5 12.5l4.5 4.5L19 7.5" />
         </Svg>
       ) : null}

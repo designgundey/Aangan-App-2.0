@@ -9,8 +9,8 @@ import { Body, Card, Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt } fr
 import { inr } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
-import { PageHead } from '@/ag';
+import { radius } from '@/theme';
+import { PageHead, useAg } from '@/ag';
 
 /**
  * Saved listings.
@@ -24,6 +24,7 @@ import { PageHead } from '@/ag';
 export default function SavedScreen() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const { state } = useStore();
 
   const [items, setItems] = useState<ListingDTO[]>([]);
@@ -64,7 +65,7 @@ export default function SavedScreen() {
         <Body>
           <PageHead eyebrow={t('agYourFavourites')} title={t('agTabSaved')} />
           <Card style={styles.empty}>
-            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+            <Txt size={13} lineHeight={20} color={c.inkMuted} center>
               {t('savedNeedsAccount')}
             </Txt>
             <PrimaryButton
@@ -85,15 +86,15 @@ export default function SavedScreen() {
         <PageHead eyebrow={t('agYourFavourites')} title={t('agTabSaved')} />
         {/* As the website: how many places, under the title. */}
         {!loading && !error ? (
-          <Txt size={13} color={colors.textMuted}>
+          <Txt size={13} color={c.inkMuted}>
             {shown.length === 1 ? t('savedCountOne') : t('savedCountOther', { count: shown.length })}
           </Txt>
         ) : null}
-        {loading ? <ActivityIndicator color={colors.green} style={{ marginTop: 24 }} /> : null}
+        {loading ? <ActivityIndicator color={c.r} style={{ marginTop: 24 }} /> : null}
 
         {!loading && error ? (
           <Card style={styles.empty}>
-            <Txt size={13} lineHeight={20} color={colors.danger} center>
+            <Txt size={13} lineHeight={20} color={c.fail} center>
               {error}
             </Txt>
           </Card>
@@ -101,7 +102,7 @@ export default function SavedScreen() {
 
         {!loading && !error && shown.length === 0 ? (
           <Card style={styles.empty}>
-            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+            <Txt size={13} lineHeight={20} color={c.inkMuted} center>
               {t('savedEmpty')}
             </Txt>
           </Card>
@@ -126,11 +127,11 @@ export default function SavedScreen() {
                 <Txt font="bodyBold" size={14} numberOfLines={1}>
                   {item.title}
                 </Txt>
-                <Txt size={11.5} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 2 }}>
+                <Txt size={11.5} color={c.inkMuted} numberOfLines={1} style={{ marginTop: 2 }}>
                   {item.location}
                 </Txt>
                 {item.price > 0 ? (
-                  <Txt font="bodyBold" size={13} color={colors.green} style={{ marginTop: 5 }}>
+                  <Txt font="bodyBold" size={13} color={c.r} style={{ marginTop: 5 }}>
                     {inr(item.price)}
                   </Txt>
                 ) : null}

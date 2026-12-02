@@ -2,10 +2,11 @@ import { ChatCircleText, Coffee, House, Medal, Sparkle, Star, Storefront, Suitca
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { api, isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { travellerPointsRows } from '@/lib/pointsRules';
 
@@ -40,9 +41,9 @@ const AWARD_TEXT: Record<string, { title: string; how: string }> = {
   profile_complete: { title: 'All set', how: 'Complete your profile' },
 };
 
-const GOLD = '#C69108';
-
 export function TravellerPanels() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const toast = useToast();
   const { state } = useStore();
@@ -96,23 +97,23 @@ export function TravellerPanels() {
   return (
     <View style={{ gap: 12, marginTop: 12 }} testID="traveller-panels">
       {!data ? (
-        <ActivityIndicator color={colors.green} style={{ marginVertical: 12 }} />
+        <ActivityIndicator color={c.r} style={{ marginVertical: 12 }} />
       ) : (
         <>
           <View style={styles.points} testID="panel-points">
             <View style={styles.row}>
-              <Sparkle size={14} color="#3B3220" />
-              <Txt font="bodyBold" size={11} color="#3B3220" style={{ letterSpacing: 1 }}>
+              <Sparkle size={14} color={c.rPress} />
+              <Txt font="bodyBold" size={11} color={c.rPress} style={{ letterSpacing: 1 }}>
                 {t('aanganPoints').toUpperCase()}
               </Txt>
             </View>
-            <Txt font="displayBlack" size={34} color="#3B3220" style={{ marginTop: 4 }}>
+            <Txt font="displayBlack" size={34} color={c.rPress} style={{ marginTop: 4 }}>
               {data.points.toLocaleString('en-IN')}
             </Txt>
             {data.points_rules ? (
-              <PointsRules rows={travellerPointsRows(data.points_rules, data.points_breakdown)} color="#3B3220" testID="panel-points-rules" />
+              <PointsRules rows={travellerPointsRows(data.points_rules, data.points_breakdown)} color={c.rPress} testID="panel-points-rules" />
             ) : (
-              <Txt size={12} color="#3B3220">
+              <Txt size={12} color={c.rPress}>
                 {t('pointsRule')}
               </Txt>
             )}
@@ -121,11 +122,11 @@ export function TravellerPanels() {
           <View style={styles.totals} testID="panel-totals">
             {totals.map(({ label, value, Icon }) => (
               <Card key={label} style={styles.total}>
-                <Icon size={17} color={colors.pine} />
+                <Icon size={17} color={c.r} />
                 <Txt font="displayBlack" size={22} style={{ marginTop: 4 }}>
                   {value}
                 </Txt>
-                <Txt size={11} color={colors.textMuted} numberOfLines={1}>
+                <Txt size={11} color={c.inkMuted} numberOfLines={1}>
                   {label}
                 </Txt>
               </Card>
@@ -135,12 +136,12 @@ export function TravellerPanels() {
           <Card style={styles.box} testID="panel-awards">
             <View style={[styles.row, { justifyContent: 'space-between' }]}>
               <View style={styles.row}>
-                <Medal size={18} color={GOLD} />
+                <Medal size={18} color={c.star} />
                 <Txt font="displayBold" size={16}>
                   {t('aanganAwards')}
                 </Txt>
               </View>
-              <Txt font="bodyBold" size={11.5} color={colors.textMuted}>
+              <Txt font="bodyBold" size={11.5} color={c.inkMuted}>
                 {data.awards.filter((a) => a.earned).length} / {data.awards.length}
               </Txt>
             </View>
@@ -149,11 +150,11 @@ export function TravellerPanels() {
                 const text = AWARD_TEXT[a.id] ?? { title: a.id, how: '' };
                 return (
                   <View key={a.id} style={[styles.award, a.earned && styles.awardOn]} testID={`award-${a.id}`}>
-                    <Medal size={20} weight={a.earned ? 'fill' : 'regular'} color={a.earned ? GOLD : colors.textMuted} />
+                    <Medal size={20} weight={a.earned ? 'fill' : 'regular'} color={a.earned ? c.star : c.inkMuted} />
                     <Txt font="bodyBold" size={12.5} style={{ marginTop: 3 }} numberOfLines={1}>
                       {text.title}
                     </Txt>
-                    <Txt size={10.5} lineHeight={14} color={colors.textMuted} numberOfLines={2}>
+                    <Txt size={10.5} lineHeight={14} color={c.inkMuted} numberOfLines={2}>
                       {text.how}
                     </Txt>
                     {!a.earned && a.goal > 1 ? (
@@ -161,7 +162,7 @@ export function TravellerPanels() {
                         <View style={[styles.bar, { flex: 1, marginTop: 0 }]}>
                           <View style={[styles.barFill, { width: `${(a.progress / a.goal) * 100}%` }]} />
                         </View>
-                        <Txt font="bodyBold" size={10.5} color={colors.textMuted}>
+                        <Txt font="bodyBold" size={10.5} color={c.inkMuted}>
                           {a.progress}/{a.goal}
                         </Txt>
                       </View>
@@ -176,12 +177,12 @@ export function TravellerPanels() {
 
       <Card style={styles.box} testID="panel-feedback">
         <View style={styles.row}>
-          <ChatCircleText size={18} color={colors.pine} />
+          <ChatCircleText size={18} color={c.r} />
           <Txt font="displayBold" size={16}>
             {t('feedbackForAangan')}
           </Txt>
         </View>
-        <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
+        <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 2 }}>
           {t('feedbackLead')}
         </Txt>
         <View style={[styles.row, { marginTop: 8 }]}>
@@ -195,7 +196,7 @@ export function TravellerPanels() {
               onPress={() => setRating(rating === n ? 0 : n)}
               style={{ width: touch, height: touch, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Star size={24} weight={n <= rating ? 'fill' : 'regular'} color={n <= rating ? GOLD : colors.textMuted} />
+              <Star size={24} weight={n <= rating ? 'fill' : 'regular'} color={n <= rating ? c.star : c.inkMuted} />
             </Touch>
           ))}
         </View>
@@ -205,12 +206,12 @@ export function TravellerPanels() {
           multiline
           maxLength={2000}
           placeholder={t('appFeedbackPlaceholder')}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           style={styles.input}
           testID="feedback-message"
         />
         <Touch accessibilityRole="button" onPress={() => void send()} disabled={sending} style={[styles.send, sending && { opacity: 0.6 }]} testID="feedback-send">
-          <Txt font="bodyBold" size={13} color="#FFFFFF">
+          <Txt font="bodyBold" size={13} color={c.onR}>
             {sending ? t('feedbackSending') : t('feedbackSend')} →
           </Txt>
         </Touch>
@@ -219,9 +220,9 @@ export function TravellerPanels() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  points: { backgroundColor: '#DDF0F1', borderRadius: radius.card, padding: 16 },
+  points: { backgroundColor: c.blush, borderRadius: radius.card, padding: 16 },
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   total: { width: '47%', flexGrow: 1, padding: 12 },
   box: { padding: 14 },
@@ -232,21 +233,21 @@ const styles = StyleSheet.create({
     padding: 9,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
   },
-  awardOn: { borderColor: 'rgba(198,145,8,0.4)', backgroundColor: '#FFF8E6' },
-  bar: { height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: 6, overflow: 'hidden' },
-  barFill: { height: 4, backgroundColor: colors.button },
+  awardOn: { borderColor: c.blush2, backgroundColor: c.rTint },
+  bar: { height: 4, borderRadius: 2, backgroundColor: c.hairline, marginTop: 6, overflow: 'hidden' },
+  barFill: { height: 4, backgroundColor: c.r },
   input: {
     marginTop: 8,
     minHeight: 76,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: 12,
     padding: 10,
     textAlignVertical: 'top',
-    color: colors.text,
+    color: c.inkStrong,
     fontFamily: 'NotoSans_500Medium',
     fontSize: 13.5,
   },
@@ -256,7 +257,7 @@ const styles = StyleSheet.create({
     height: touch,
     paddingHorizontal: 18,
     borderRadius: touch / 2,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },

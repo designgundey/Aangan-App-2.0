@@ -5,17 +5,19 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { getReferrals } from '@/api/endpoints';
 import { Card, ProgressBar, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { REFERRAL_TIERS, tierFor, type ReferralTier } from '@/data/referralTiers';
 import { useI18n } from '@/i18n';
+import { mix } from '@/lib/businessTheme';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 import { InviteHostCard } from '@/provider/InviteHostCard';
 
-/** WhatsApp's own green, for the one button that opens WhatsApp. */
+/** WhatsApp's own green, for the one button that opens WhatsApp (a third-party colour, kept in both modes). */
 const WHATSAPP = '#1F8F6A';
 
 /**
@@ -29,6 +31,8 @@ const WHATSAPP = '#1F8F6A';
  * the booking screen. The tier perks themselves are not issued yet.
  */
 export default function ReferScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const { t } = useI18n();
   const router = useRouter();
@@ -108,57 +112,57 @@ export default function ReferScreen() {
         {/* Tier + code */}
         <View style={styles.hero}>
           <View style={styles.heroTop}>
-            <View style={[styles.heroBadge, { backgroundColor: tier.accent }]}>
-              <Medal size={24} color="#FFFFFF" weight="fill" />
+            <View style={[styles.heroBadge, { backgroundColor: tier.accent ?? c.rPress }]}>
+              <Medal size={24} color={c.onR} weight="fill" />
             </View>
             <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={10.5} color={colors.sage} style={{ letterSpacing: 1.4 }}>
+              <Txt font="bodyBold" size={10.5} color="rgba(255,255,255,0.78)" style={{ letterSpacing: 1.4 }}>
                 {t('referYourTier')}
               </Txt>
-              <Txt font="displayBlack" size={22} color={colors.cream} style={{ marginTop: 1 }}>
+              <Txt font="displayBlack" size={22} color={c.onR} style={{ marginTop: 1 }}>
                 {tier.name}
               </Txt>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Txt font="displayBlack" size={22} color={colors.cream}>
+              <Txt font="displayBlack" size={22} color={c.onR}>
                 {joined}
               </Txt>
-              <Txt size={11} color={colors.textOnDarkFaint}>
+              <Txt size={11} color={'rgba(255,255,255,0.62)'}>
                 {t('referRewardsUnlocked')}
               </Txt>
             </View>
           </View>
 
           <View style={[styles.inlineBetween, { marginTop: 18 }]}>
-            <Txt size={12.5} color={colors.textOnDarkSoft}>
+            <Txt size={12.5} color={'rgba(255,255,255,0.78)'}>
               {next
                 ? t('referProgress', { joined, target: next.min })
                 : t('referProgressTop', { joined })}
             </Txt>
-            <Txt size={12.5} color={colors.textOnDarkSoft}>
+            <Txt size={12.5} color={'rgba(255,255,255,0.78)'}>
               {next ? t('referNextTier', { name: next.name }) : t('referTopTier')}
             </Txt>
           </View>
           <View style={{ marginTop: 8 }}>
-            <ProgressBar value={progress} height={6} color={colors.gold} track="rgba(255,255,255,0.15)" />
+            <ProgressBar value={progress} height={6} color={c.onR} track="rgba(255,255,255,0.25)" />
           </View>
 
           <View style={styles.codeBox}>
             {code ? (
               <>
-                <Txt font="displayBold" size={17} color={colors.cream} style={{ flex: 1, letterSpacing: 1.6 }}>
+                <Txt font="displayBold" size={17} color={c.onR} style={{ flex: 1, letterSpacing: 1.6 }}>
                   {code}
                 </Txt>
                 <Touch accessibilityRole="button" accessibilityLabel={t('copy')} onPress={copy} style={styles.copyBtn}>
-                  {copied ? <Check size={14} color={colors.cream} weight="bold" /> : null}
-                  <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                  {copied ? <Check size={14} color={c.onR} weight="bold" /> : null}
+                  <Txt font="bodyBold" size={12.5} color={c.onR}>
                     {copied ? t('copied') : t('copy')}
                   </Txt>
                 </Touch>
               </>
             ) : (
               <View style={{ flex: 1, gap: 8 }}>
-                <Txt size={12.5} color={colors.textOnDarkMuted}>
+                <Txt size={12.5} color={'rgba(255,255,255,0.78)'}>
                   {needsAccount ? t('referNeedsAccount') : failed ? t('referUnavailable') : t('referLoading')}
                 </Txt>
                 {needsAccount ? (
@@ -168,7 +172,7 @@ export default function ReferScreen() {
                     onPress={() => router.push('/(onboarding)/login?next=%2Frefer' as never)}
                     style={styles.signInBtn}
                   >
-                    <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                    <Txt font="bodyBold" size={12.5} color={c.onR}>
                       {t('signIn')}
                     </Txt>
                   </Touch>
@@ -186,8 +190,8 @@ export default function ReferScreen() {
             onPress={() => share('whatsapp')}
             style={[styles.waBtn, !code && styles.disabled]}
           >
-            <WhatsappLogo size={20} color={colors.cream} weight="bold" />
-            <Txt font="bodyBold" size={15} color={colors.cream}>
+            <WhatsappLogo size={20} color={c.onR} weight="bold" />
+            <Txt font="bodyBold" size={15} color={c.onR}>
               {t('referShareWhatsApp')}
             </Txt>
           </Touch>
@@ -198,7 +202,7 @@ export default function ReferScreen() {
             onPress={() => share()}
             style={[styles.moreBtn, !code && styles.disabled]}
           >
-            <ShareNetwork size={20} color={colors.ink} />
+            <ShareNetwork size={20} color={c.inkStrong} />
           </Touch>
         </View>
 
@@ -207,13 +211,13 @@ export default function ReferScreen() {
         {state.vouchers.length === 0 ? (
           <View style={styles.readyEmpty}>
             <View style={styles.readyIcon}>
-              <Ticket size={20} color={colors.gold} />
+              <Ticket size={20} color={c.r} />
             </View>
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={13.5}>
                 {t('referReadyEmptyTitle')}
               </Txt>
-              <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+              <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
                 {t('referReadyEmptyBody')}
               </Txt>
             </View>
@@ -229,24 +233,24 @@ export default function ReferScreen() {
                 style={styles.voucherCard}
               >
                 <View style={styles.voucherIcon}>
-                  <Ticket size={24} color={colors.gold} />
+                  <Ticket size={24} color={c.r} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Txt font="displayBold" size={16} color={colors.ink}>
+                  <Txt font="displayBold" size={16} color={c.inkStrong}>
                     {t('referVoucherOff', { pct: v.discountPercentage })}
                   </Txt>
-                  <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
+                  <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 2 }}>
                     {t('referVoucherUnlocked', { n: v.tier })}
                   </Txt>
                 </View>
                 <View style={styles.voucherPill}>
-                  <Txt font="bodyBold" size={11} color={colors.green}>
+                  <Txt font="bodyBold" size={11} color={c.r}>
                     {t('referVoucherReady')}
                   </Txt>
                 </View>
               </Touch>
             ))}
-            <Txt size={12} lineHeight={17} color={colors.textMuted}>
+            <Txt size={12} lineHeight={17} color={c.inkMuted}>
               {t('referVoucherHint')}
             </Txt>
           </View>
@@ -274,7 +278,7 @@ export default function ReferScreen() {
           {steps.map((step, i) => (
             <View key={step} style={styles.step}>
               <View style={styles.stepNum}>
-                <Txt font="bodyBold" size={11.5} color={colors.green}>
+                <Txt font="bodyBold" size={11.5} color={c.r}>
                   {i + 1}
                 </Txt>
               </View>
@@ -290,7 +294,7 @@ export default function ReferScreen() {
           <Txt font="bodyBold" size={13.5}>
             {t('referFineTitle')}
           </Txt>
-          <Txt size={12} lineHeight={18} color={colors.textBody} style={{ marginTop: 6 }}>
+          <Txt size={12} lineHeight={18} color={c.ink7} style={{ marginTop: 6 }}>
             {t('referFineBody')}
           </Txt>
         </View>
@@ -310,11 +314,16 @@ function TierCard({
   reached: boolean;
   hereLabel: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  // The tier's own colour, or the theme accent; its card tint is mixed toward the surface so it suits dark mode too.
+  const accent = tier.accent ?? c.rPress;
+  const tint = mix(accent, c.surface, 0.9);
   return (
     <View
       style={[
         styles.tier,
-        current && { backgroundColor: tier.tint, borderColor: `${tier.accent}55` },
+        current && { backgroundColor: tint, borderColor: `${accent}55` },
       ]}
     >
       <View style={styles.tierHead}>
@@ -323,14 +332,14 @@ function TierCard({
           style={[
             styles.tierIcon,
             reached
-              ? { backgroundColor: tier.accent, borderColor: `${tier.accent}33` }
-              : { backgroundColor: colors.mist, borderColor: colors.border },
+              ? { backgroundColor: accent, borderColor: `${accent}33` }
+              : { backgroundColor: c.soft, borderColor: c.hairline },
           ]}
         >
           {reached ? (
-            <Medal size={18} color="#FFFFFF" weight="fill" />
+            <Medal size={18} color={c.onR} weight="fill" />
           ) : (
-            <Lock size={15} color={colors.textFaint} weight="bold" />
+            <Lock size={15} color={c.inkFaint} weight="bold" />
           )}
         </View>
         <View style={styles.tierHeadContent}>
@@ -338,14 +347,14 @@ function TierCard({
             <Txt
               font="displayBold"
               size={16}
-              color={reached ? colors.ink : colors.textBody}
+              color={reached ? c.inkStrong : c.ink7}
               numberOfLines={1}
             >
               {tier.name}
             </Txt>
             {current ? (
-              <View style={[styles.herePill, { backgroundColor: tier.accent }]}>
-                <Txt font="bodyBold" size={10.5} color="#FFFFFF" numberOfLines={1}>
+              <View style={[styles.herePill, { backgroundColor: accent }]}>
+                <Txt font="bodyBold" size={10.5} color={c.onR} numberOfLines={1}>
                   {hereLabel}
                 </Txt>
               </View>
@@ -353,13 +362,13 @@ function TierCard({
           </View>
         </View>
 
-        <Txt size={12} color={colors.textMuted} style={styles.tierRange}>
+        <Txt size={12} color={c.inkMuted} style={styles.tierRange}>
           {tier.range}
         </Txt>
       </View>
 
-      <View style={[styles.perFriend, { borderColor: `${tier.accent}88` }]}>
-        <Gift size={16} color={tier.accent} />
+      <View style={[styles.perFriend, { borderColor: `${accent}88` }]}>
+        <Gift size={16} color={accent} />
         <Txt font="bodySemi" size={13} style={{ flex: 1 }}>
           {tier.perFriend}
         </Txt>
@@ -368,8 +377,8 @@ function TierCard({
       <View style={{ marginTop: 10, gap: 5 }}>
         {tier.perks.map((perk) => (
           <View key={perk} style={styles.perk}>
-            <View style={[styles.dot, { backgroundColor: tier.accent }]} />
-            <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ flex: 1 }}>
+            <View style={[styles.dot, { backgroundColor: accent }]} />
+            <Txt size={12.5} lineHeight={18} color={c.ink7} style={{ flex: 1 }}>
               {perk}
             </Txt>
           </View>
@@ -380,18 +389,21 @@ function TierCard({
 }
 
 function SectionTitle({ children }: { children: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
-    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
+    <Txt font="bodyBold" size={12.5} color={c.ink7} style={styles.sectionTitle}>
       {children}
     </Txt>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 48 },
   inlineBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
 
-  hero: { backgroundColor: colors.ink, borderRadius: radius.panel, padding: 18 },
+  // A brand band: the accent with white on it.
+  hero: { backgroundColor: c.r, borderRadius: radius.panel, padding: 18 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroBadge: {
     width: 50,
@@ -419,7 +431,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.onDarkFillStrong,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -427,7 +439,7 @@ const styles = StyleSheet.create({
   },
   signInBtn: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.onDarkFillStrong,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -451,8 +463,8 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 27,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -464,9 +476,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FDF8EC',
+    backgroundColor: c.creme,
     borderWidth: 1,
-    borderColor: '#F1E4C3',
+    borderColor: c.warmline,
     borderRadius: radius.card,
     padding: 14,
   },
@@ -474,7 +486,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -482,9 +494,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FDF8EC',
+    backgroundColor: c.creme,
     borderWidth: 1,
-    borderColor: '#F1E4C3',
+    borderColor: c.warmline,
     borderRadius: radius.card,
     padding: 14,
   },
@@ -492,21 +504,21 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   voucherPill: {
-    backgroundColor: '#E5F4ED',
+    backgroundColor: c.rTint,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
 
   tier: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     padding: 16,
   },
@@ -548,10 +560,10 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  fine: { marginTop: 22, backgroundColor: colors.mist, borderRadius: radius.card, padding: 16 },
+  fine: { marginTop: 22, backgroundColor: c.soft, borderRadius: radius.card, padding: 16 },
 });

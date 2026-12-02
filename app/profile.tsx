@@ -28,7 +28,7 @@ import {
 import React, { useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
-import { accentOf, AgText, Box, Button, Icon, IconButton, MenuIcon, MenuRow, PageHead, PALETTES, useAg, useAgTheme } from '@/ag';
+import { accentOf, AgText, Box, Button, Icon, IconButton, MenuIcon, MenuRow, PageHead, PALETTES, useAg, useAgStyles, useAgTheme, type Ag } from '@/ag';
 import { Wordmark } from '@/components/Wordmark';
 import { mix as mixColour } from '@/lib/businessTheme';
 import { TravellerPanels } from '@/components/TravellerPanels';
@@ -43,7 +43,7 @@ import { graceLeft } from '@/lib/hostQuickFill';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, radius, touch } from '@/theme';
+import { button as buttonSize, radius, touch } from '@/theme';
 
 /**
  * 14 · PROFILE.
@@ -58,6 +58,7 @@ import { button as buttonSize, colors, radius, touch } from '@/theme';
  * and a row that opens nothing is worse than no row.
  */
 export default function ProfileScreen() {
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, signOut, usingApi } = useStore();
@@ -101,7 +102,7 @@ export default function ProfileScreen() {
         <AccountFoot />
 
         {usingApi && state.signedIn ? (
-          <Button icon={<SignOut size={18} color={colors.ink} />} label={t('signOut')} onPress={() => void onSignOut()}
+          <Button icon={<SignOut size={18} color={c.inkStrong} />} label={t('signOut')} onPress={() => void onSignOut()}
             disabled={signingOut} style={{ alignSelf: 'center' }} testID="profile-sign-out" />
         ) : null}
       </Body>
@@ -143,6 +144,7 @@ function AccountMenu({ identified, isHost }: { identified: boolean; isHost: bool
       <MenuRow icon="sun" title={t('agThemeTitle')} sub={pal ? `${pal.name} · ${pal.en}` : accent} onPress={go('/theme')} testID="account-theme"
         right={(
           <View style={{ flexDirection: 'row', paddingLeft: 4, marginRight: 4 }}>
+            {/* The palette's own dark and light shades (mixing targets, not page colours), as on the Theme screen. */}
             {[accent, mixColour(accent, '#0B0A08', 0.68), mixColour(accent, '#FFFFFF', 0.86)].map((col, i) => (
               <View key={i} style={{ width: 14, height: 14, marginLeft: i ? -4 : 0, borderRadius: 7, borderWidth: 2, borderColor: c.creme, backgroundColor: col }} />
             ))}
@@ -284,6 +286,7 @@ function TravellerSide({ identified }: { identified: boolean }) {
 }
 
 function PassCard() {
+  const styles = useAgStyles(makeStyles);
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
@@ -305,28 +308,28 @@ function PassCard() {
   const body = forLife ? t('passActiveBody') : limited ? t('passLimitedBody', { date: state.passUntil }) : t('passInactiveBody');
 
   return (
-    <View style={[styles.darkCard, { backgroundColor: c.rPress }]}>
+    <View style={styles.darkCard}>
       <MemberCard
         status={forLife ? 'lifetime' : limited ? 'limited' : 'inactive'}
         name={state.user.name}
         memberId={state.user.id}
         until={state.passUntil}
       />
-      <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
+      <Txt font="displayBlack" size={17} color={c.onR} style={{ marginTop: 16, letterSpacing: -0.3 }}>
         {title}
       </Txt>
       <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
         {body}
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
-        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={[styles.goldBtn, { backgroundColor: '#FFFFFF' }]}>
+        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={[styles.goldBtn, { backgroundColor: c.onR }]}>
           <Txt font="bodyBold" size={buttonSize.main.font} color={c.r}>
             {active ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
         {active ? null : (
           <View style={{ alignItems: 'flex-end' }}>
-            <Txt font="displayBlack" size={18} color={colors.cream}>
+            <Txt font="displayBlack" size={18} color={c.onR}>
               {t('passPrice')}
             </Txt>
             <Txt size={11} color="rgba(255,255,255,0.88)">
@@ -342,6 +345,8 @@ function PassCard() {
 /* ── Host ────────────────────────────────────────────────────────────────── */
 
 function HostSide() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, renewProvider, completeProviderRegistration, startFreeRegistration, usingApi } = useStore();
@@ -485,7 +490,7 @@ function HostSide() {
           validityLabel={badge}
           badgeLabel={badge}
         />
-        <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
+        <Txt font="displayBlack" size={17} color={c.onR} style={{ marginTop: 16, letterSpacing: -0.3 }}>
           {title}
         </Txt>
         <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
@@ -507,9 +512,9 @@ function HostSide() {
             testID="host-plan-grace-pay"
           >
             {renewing ? (
-              <ActivityIndicator color={colors.cream} />
+              <ActivityIndicator color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('gracePayCta', { total: rupees(firstYearPrice.total) })}
               </Txt>
             )}
@@ -529,9 +534,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator color={colors.cream} />
+              <ActivityIndicator color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('renewPlan', { total: rupees(renewalPrice.total) })}
               </Txt>
             )}
@@ -549,9 +554,9 @@ function HostSide() {
             testID="host-plan-start-free"
           >
             {renewing ? (
-              <ActivityIndicator size="small" color={colors.cream} />
+              <ActivityIndicator size="small" color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('freeCta')}
               </Txt>
             )}
@@ -564,9 +569,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator size="small" color={colors.cream} />
+              <ActivityIndicator size="small" color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('freePayNow', { total: rupees(firstYearPrice.total) })}
               </Txt>
             )}
@@ -574,7 +579,7 @@ function HostSide() {
           </>
         )}
         {renewError ? (
-          <Txt size={12} color={colors.orange} style={{ marginTop: 10 }}>
+          <Txt size={12} color={c.fail} style={{ marginTop: 10 }}>
             {renewError}
           </Txt>
         ) : null}
@@ -591,12 +596,12 @@ function HostSide() {
           >
             <View style={styles.tileHeader}>
               <IconBox Icon={Icon} />
-              <ArrowUpRight size={17} color={colors.textMuted} />
+              <ArrowUpRight size={17} color={c.inkMuted} />
             </View>
             <Txt font="bodyBold" size={14} style={{ marginTop: 12 }}>
               {title}
             </Txt>
-            <Txt size={11.5} lineHeight={16} color={colors.textMuted} style={{ marginTop: 2 }}>
+            <Txt size={11.5} lineHeight={16} color={c.inkMuted} style={{ marginTop: 2 }}>
               {sub}
             </Txt>
           </Touch>
@@ -621,6 +626,8 @@ function HostSide() {
 /* ── Identity ────────────────────────────────────────────────────────────── */
 
 function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: boolean }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, setMode } = useStore();
@@ -639,11 +646,11 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
         <Avatar uri={user.avatar} letter={named ? user.monogram : undefined} size={60} />
         {photoBusy ? (
           <View style={styles.avatarBusy}>
-            <ActivityIndicator color={colors.cream} />
+            <ActivityIndicator color={c.onR} />
           </View>
         ) : null}
         <View style={styles.cameraBadge}>
-          <Camera size={12} color={colors.ink} weight="bold" />
+          <Camera size={12} color={c.rPress} weight="bold" />
         </View>
       </Touch>
 
@@ -658,17 +665,17 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
               font="displayBlack"
               size={18}
               numberOfLines={1}
-              color={named ? colors.ink : colors.textBody}
+              color={named ? c.inkStrong : c.ink7}
               style={{ flexShrink: 1, letterSpacing: -0.2 }}
             >
               {named ? user.name : t('addYourName')}
             </Txt>
-            <PencilSimple size={15} color={colors.textMuted} />
+            <PencilSimple size={15} color={c.inkMuted} />
           </View>
-          <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
+          <Txt font="bodyBold" size={11.5} color={c.r} style={{ marginTop: 5 }}>
             {t('editProfile')} ›
           </Txt>
-          <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
+          <Txt size={12} color={c.inkMuted} style={{ marginTop: 3 }}>
             {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
               .filter(Boolean)
               .join(' · ')}
@@ -680,6 +687,8 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
 }
 
 function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <Card style={styles.identity}>
@@ -688,12 +697,12 @@ function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
         <Txt font="displayBlack" size={18} style={{ letterSpacing: -0.2 }}>
           {t('notSignedIn')}
         </Txt>
-        <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
+        <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 3 }}>
           {t('signInPrompt')}
         </Txt>
       </View>
       <Touch accessibilityRole="button" onPress={onSignIn} style={styles.signInBtn}>
-        <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+        <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
           {t('signIn')}
         </Txt>
       </Touch>
@@ -703,6 +712,8 @@ function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
 
 /** Hidden once everything is filled in: a finished checklist is just noise. */
 function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
@@ -722,7 +733,7 @@ function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
         <Txt font="bodyBold" size={13.5}>
           {t('finishProfile')}
         </Txt>
-        <Txt size={12} color={colors.textMuted}>
+        <Txt size={12} color={c.inkMuted}>
           {t('finishProfileProgress', { done, total })}
         </Txt>
       </View>
@@ -737,8 +748,8 @@ function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
             onPress={chips[key].onPress}
             style={styles.chip}
           >
-            <Plus size={12} color={colors.green} weight="bold" />
-            <Txt font="bodySemi" size={12.5} color={colors.ink}>
+            <Plus size={12} color={c.r} weight="bold" />
+            <Txt font="bodySemi" size={12.5} color={c.inkStrong}>
               {chips[key].label}
             </Txt>
           </Touch>
@@ -779,6 +790,7 @@ function RowGroup({ rows }: { rows: RowSpec[] }) {
 }
 
 function IconBox({ Icon: BoxIcon }: { Icon: React.ComponentType<IconProps> }) {
+  const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   return (
     <View style={[styles.iconBox, { backgroundColor: c.rTint }]}>
@@ -800,8 +812,10 @@ function Pill({
   tone: 'gold' | 'green' | 'dim';
   icon?: React.ReactNode;
 }) {
-  const bg = tone === 'gold' ? colors.gold : tone === 'green' ? colors.pineLight : colors.onDarkFillStrong;
-  const fg = tone === 'dim' ? 'rgba(255,255,255,0.78)' : tone === 'gold' ? colors.ink : colors.cream;
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const bg = tone === 'gold' ? c.rTint : tone === 'green' ? c.r : 'rgba(255,255,255,0.12)';
+  const fg = tone === 'dim' ? 'rgba(255,255,255,0.78)' : tone === 'gold' ? c.rPress : c.onR;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       {icon}
@@ -821,6 +835,8 @@ function ModeSwitch({
   onChange: (mode: 'tourist' | 'provider') => void;
   labels: [string, string];
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const options = [
     { mode: 'tourist' as const, label: labels[0] },
     { mode: 'provider' as const, label: labels[1] },
@@ -837,7 +853,7 @@ function ModeSwitch({
             onPress={() => onChange(mode)}
             style={[styles.switchItem, on && styles.switchItemOn]}
           >
-            <Txt font="bodyBold" size={14.5} color={on ? colors.cream : colors.textBody}>
+            <Txt font="bodyBold" size={14.5} color={on ? c.onR : c.ink7}>
               {label}
             </Txt>
           </Touch>
@@ -847,7 +863,7 @@ function ModeSwitch({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -859,13 +875,13 @@ const styles = StyleSheet.create({
 
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   sideRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
-  sideTag: { backgroundColor: '#DDF0F1', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  sideTag: { backgroundColor: c.rTint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   switchPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: colors.button,
+    borderColor: c.r,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -879,6 +895,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: 30,
+    // A dark scrim over the photo while it uploads, the same in both modes.
     backgroundColor: 'rgba(20,32,26,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -890,14 +907,14 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.gold,
+    backgroundColor: c.rTint,
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   signInBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.small.padX,
     minHeight: buttonSize.small.height,
@@ -911,21 +928,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.outline,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
     minHeight: touch,
   },
 
+  // The pass and host plan band: the accent's press shade with white on it.
   darkCard: {
     marginTop: 12,
-    backgroundColor: colors.ink,
+    backgroundColor: c.rPress,
     borderRadius: radius.panel,
     padding: 18,
   },
   goldBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.main.padX,
     minHeight: buttonSize.main.height,
@@ -936,12 +954,12 @@ const styles = StyleSheet.create({
   sectionTitle: { marginTop: 22, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
   iconBox: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -950,9 +968,9 @@ const styles = StyleSheet.create({
   tile: {
     width: '48.5%',
     flexGrow: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     padding: 14,
   },
@@ -964,11 +982,11 @@ const styles = StyleSheet.create({
 
   switch: {
     flexDirection: 'row',
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderRadius: radius.pill,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
   },
   switchItem: {
     borderRadius: radius.pill,
@@ -979,7 +997,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchItemOn: {
-    backgroundColor: colors.green,
+    backgroundColor: c.r,
+    // A black drop shadow, the same in both modes.
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -994,9 +1013,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.outline,
     borderRadius: radius.pill,
     paddingVertical: 13,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
   },
 });

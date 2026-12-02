@@ -2,13 +2,14 @@ import { CalendarCheck, CrownSimple, Storefront, WarningCircle } from 'phosphor-
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import * as apiEndpoints from '@/api/endpoints';
 import type { ListingPlanDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { rupees, type PriceBreakup as Breakup } from '@/lib/prices';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { PriceBreakup } from './PriceBreakup';
 import { Sheet } from './Sheet';
@@ -38,6 +39,8 @@ export function ListingMembershipCard({ listing, onPaid }: {
   listing: { id?: string; title?: string; type?: string; plan?: ListingPlanDTO };
   onPaid: () => void | Promise<void>;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state, syncProvider } = useStore();
   const [confirming, setConfirming] = useState(false);
@@ -51,10 +54,10 @@ export function ListingMembershipCard({ listing, onPaid }: {
     if (!plan.free) return null;
     return (
       <View style={[styles.card, styles.free]} testID={`membership-${id}`}>
-        <Storefront size={20} color={colors.pine} weight="bold" />
+        <Storefront size={20} color={c.r} weight="bold" />
         <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13.5} color={colors.ink}>{t('shopFree')}</Txt>
-          <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 2 }}>{t('shopFreeBody')}</Txt>
+          <Txt font="bodyBold" size={13.5} color={c.inkStrong}>{t('shopFree')}</Txt>
+          <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>{t('shopFreeBody')}</Txt>
         </View>
       </View>
     );
@@ -128,17 +131,17 @@ export function ListingMembershipCard({ listing, onPaid }: {
 
   return (
     <View style={[styles.card, plan.member ? styles.member : due ? styles.due : styles.free]} testID={`membership-${id}`}>
-      <Icon size={20} color={plan.member ? '#7a5d00' : due ? colors.flag : colors.pine} weight={plan.member ? 'fill' : 'bold'} />
+      <Icon size={20} color={plan.member ? c.rPress : due ? c.fail : c.r} weight={plan.member ? 'fill' : 'bold'} />
       <View style={{ flex: 1 }}>
         <View style={styles.head}>
-          <Txt font="bodyBold" size={13.5} color={colors.ink} style={{ flexShrink: 1 }}>{heading}</Txt>
+          <Txt font="bodyBold" size={13.5} color={c.inkStrong} style={{ flexShrink: 1 }}>{heading}</Txt>
           {plan.member_no ? (
-            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={0.6} testID={`membership-no-${id}`}>
+            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={0.6} testID={`membership-no-${id}`}>
               {plan.member_no}
             </Txt>
           ) : null}
         </View>
-        <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 2 }}>{line}</Txt>
+        <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>{line}</Txt>
         {canPay ? (
           <Touch
             accessibilityRole="button"
@@ -148,18 +151,18 @@ export function ListingMembershipCard({ listing, onPaid }: {
             style={[styles.payBtn, !(due || soon || firstYear) && styles.payBtnQuiet]}
             testID={`membership-pay-${id}`}
           >
-            <Txt font="bodyBold" size={12.5} color={due || soon || firstYear ? colors.cream : colors.ink}>
+            <Txt font="bodyBold" size={12.5} color={due || soon || firstYear ? c.onR : c.inkStrong}>
               {busy ? t('renewingPlan') : firstYear ? t('mcardPay', { total }) : t('mcardRenew', { total })}
             </Txt>
           </Touch>
         ) : null}
         {coOwner && payable ? (
-          <Txt size={11.5} color={colors.inkSoft} style={{ marginTop: 6 }} testID={`membership-owner-pays-${id}`}>
+          <Txt size={11.5} color={c.ink7} style={{ marginTop: 6 }} testID={`membership-owner-pays-${id}`}>
             {t('mcardMainOwner')}
           </Txt>
         ) : null}
         {error && !confirming ? (
-          <Txt size={12} color={colors.danger} style={{ marginTop: 6 }}>{error}</Txt>
+          <Txt size={12} color={c.fail} style={{ marginTop: 6 }}>{error}</Txt>
         ) : null}
       </View>
 
@@ -168,7 +171,7 @@ export function ListingMembershipCard({ listing, onPaid }: {
         onClose={() => { if (!busy) setConfirming(false); }}
         title={firstYear ? t('mcardPayTitle', { name: listing.title ?? '' }) : t('mcardRenewTitle')}
       >
-        <Txt size={12.5} color={colors.textMuted}>
+        <Txt size={12.5} color={c.inkMuted}>
           {[listing.title, typeLabel].filter(Boolean).join(' · ')}
         </Txt>
         <PriceBreakup
@@ -177,7 +180,7 @@ export function ListingMembershipCard({ listing, onPaid }: {
           style={{ marginTop: 12 }}
         />
         {error ? (
-          <Txt size={12.5} color={colors.danger} style={{ marginTop: 10 }} testID="host-plan-error">{error}</Txt>
+          <Txt size={12.5} color={c.fail} style={{ marginTop: 10 }} testID="host-plan-error">{error}</Txt>
         ) : null}
         <PrimaryButton
           label={busy ? t('renewingPlan') : t('mcardPay', { total })}
@@ -191,7 +194,7 @@ export function ListingMembershipCard({ listing, onPaid }: {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -199,22 +202,22 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.cardXs,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
   },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  member: { borderColor: 'rgba(240,185,11,0.4)', backgroundColor: 'rgba(240,185,11,0.1)' },
-  due: { borderColor: 'rgba(196,46,46,0.3)', backgroundColor: 'rgba(196,46,46,0.05)' },
-  free: { borderColor: 'rgba(133,111,64,0.3)', backgroundColor: 'rgba(133,111,64,0.05)' },
+  member: { borderColor: c.blush2, backgroundColor: c.rTint },
+  due: { borderColor: c.failLine, backgroundColor: c.failBg },
+  free: { borderColor: c.warmline, backgroundColor: c.cremeHi },
   payBtn: {
     alignSelf: 'flex-start',
     marginTop: 10,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.chip,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     minHeight: touch,
     justifyContent: 'center',
   },
-  payBtnQuiet: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  payBtnQuiet: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline },
 });

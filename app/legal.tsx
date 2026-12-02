@@ -1,10 +1,10 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Body, Card, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
+import { Box, PageHead, useAg } from '@/ag';
+import { Body, Screen, ScreenHeader, Slab, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { legalDisplayUrl, openLegal, type LegalDocId } from '@/lib/legal';
-import { colors } from '@/theme';
 
 /**
  * Legal & policies.
@@ -45,30 +45,33 @@ type LegalNoteKey =
 
 export default function LegalScreen() {
   const { t } = useI18n();
+  const { c } = useAg();
 
   return (
     <Screen>
-      <ScreenHeader title={t('legalTitle')} />
+      <ScreenHeader />
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 8 }}>
+        <PageHead eyebrow={t('agTabAccount')} title={t('legalTitle')} />
+
         {/* Every policy on one page of the site; the rows below open each document on its own. */}
         <Touch
           accessibilityRole="link"
           accessibilityLabel={legalDisplayUrl('policies')}
           onPress={() => void openLegal('policies', t('legalOpenFailed'))}
         >
-          <Card style={[styles.row, styles.officialCard]}>
+          <Box tone="blush" flat style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={14} color={colors.green}>
+              <Txt font="bodyBold" size={14} color={c.r}>
                 {t('legalAllPolicies')}
               </Txt>
-              <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+              <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
                 All of aangan's policies for travellers and hosts, in one place
               </Txt>
             </View>
-            <Txt size={15} color={colors.green}>
+            <Txt size={15} color={c.r}>
               ↗
             </Txt>
-          </Card>
+          </Box>
         </Touch>
 
         <Slab>{t('legalSectionLabel')}</Slab>
@@ -80,23 +83,23 @@ export default function LegalScreen() {
             accessibilityLabel={t(doc.titleKey)}
             onPress={() => void openLegal(doc.id, t('legalOpenFailed'))}
           >
-            <Card style={styles.row}>
+            <Box flat style={styles.row}>
               <View style={{ flex: 1 }}>
-                <Txt font="bodySemi" size={14}>
+                <Txt font="bodySemi" size={14} color={c.inkStrong}>
                   {t(doc.titleKey)}
                 </Txt>
-                <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+                <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
                   {t(doc.noteKey)}
                 </Txt>
               </View>
-              <Txt size={15} color={colors.textFaint}>
+              <Txt size={15} color={c.inkFaint}>
                 ↗
               </Txt>
-            </Card>
+            </Box>
           </Touch>
         ))}
 
-        <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 6 }}>
+        <Txt size={11.5} lineHeight={17} color={c.inkFaint} style={{ marginTop: 6 }}>
           {t('legalOpensWeb')}
         </Txt>
       </Body>
@@ -113,9 +116,5 @@ const styles = StyleSheet.create({
     // 60 tall: a comfortable target for a row people reach for rarely and need to hit.
     minHeight: 60,
     paddingVertical: 13,
-  },
-  officialCard: {
-    backgroundColor: colors.mist,
-    borderColor: colors.greenTintBorder,
   },
 });
