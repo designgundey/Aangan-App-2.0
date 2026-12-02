@@ -64,4 +64,4 @@ export { HostFeedbackCard } from './HostFeedbackCard';
 export { HostPageCard, HostReviewsCard, DeliveryRequestsPanel, Stars } from './HostExtras';
 export { ShareStoryButton, DeliveryRequestSheet, MyDeliveries, ListingHostLinks } from './AfterTrip';
 export { HostMiniSite } from './HostMiniSite';
-export type { MiniSiteData, MiniSiteActions } from './HostMiniSite';
+export type { MiniSiteData } from './HostMiniSite';

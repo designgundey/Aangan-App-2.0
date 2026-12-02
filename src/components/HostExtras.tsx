@@ -1,203 +1,213 @@
 import { useRouter } from 'expo-router';
-import { ArrowSquareOut, Package, ShareNetwork, SlidersHorizontal, Star, WhatsappLogo } from 'phosphor-react-native';
-import React, { useEffect, useState } from 'react';
-import { Linking, Share, StyleSheet, View } from 'react-native';
+import { Check, Copy, Package, Phone, ShareNetwork, Star, WhatsappLogo, X } from 'phosphor-react-native';
+import * as Clipboard from 'expo-clipboard';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
-import { isApiEnabled } from '@/api/client';
+import { AgSheet, AgText, Box, Button, MenuIcon, Status, TextField, useAg, useAgStyles, type Ag } from '@/ag';
+import { ApiError, isApiEnabled } from '@/api/client';
 import { answerDelivery, hostDeliveries, type DeliveryRequestDTO, type ProviderStatsDTO } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { waLink, waShare } from '@/lib/tripMessages';
-import { radius, touch } from '@/theme';
 
-import { Txt } from './Txt';
-import { Touch } from './ui';
+import { useToast } from './Toast';
 
 /**
- * The host dashboard's extra cards, the same as the website's
- * frontend/src/components/provider/dashboard/HostExtras.tsx.
+ * The host dashboard's extra cards, exactly as the website's
+ * frontend/src/components/provider/dashboard/HostExtras.tsx: the public page card, ratings and
+ * reviews, and the home delivery requests.
  */
 
-/** The host's public page (aanganerp.in/<type>/<name>): open it or share it. */
-export function HostPageCard({ path, live }: { path?: string | null; live: boolean }) {
+/** Five small stars, filled up to `value`. */
+export function Stars({ value, size = 15 }: { value: number; size?: number }) {
+  const { c } = useAg();
+  return (
+    <View style={{ flexDirection: 'row', gap: 2 }} accessible accessibilityLabel={`${value.toFixed(1)} / 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} size={size} weight={n <= Math.round(value) ? 'fill' : 'regular'} color={n <= Math.round(value) ? c.star : c.inkFaint} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The host's public page (aanganerp.in/<type>/<name>): open it, customise it, copy the link, and
+ * share it on WhatsApp once travellers can see it. `planActive` tells the two private reasons apart
+ * (awaiting approval, or no active plan); without it the page reads as waiting for the plan.
+ */
+export function HostPageCard({ path, live, planActive, name }: { path?: string | null; live: boolean; planActive?: boolean; name?: string }) {
   const router = useRouter();
   const { t } = useI18n();
+  const toast = useToast();
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   if (!path) return null;
   const url = `${WEB_BASE}${path}`;
+  const copy = () => {
+    Clipboard.setStringAsync(url).then(() => toast.success(t('hpLinkCopied'))).catch(() => {});
+  };
   return (
-    <View style={styles.card} testID="host-page-card">
-      <Txt font="bodyBold" size={10.5} color={c.inkMuted}>{t('hostCardTitle').toUpperCase()}</Txt>
-      <Txt font="bodyBold" size={14} style={{ marginTop: 2 }} numberOfLines={1}>{url.replace(/^https?:\/\//, '')}</Txt>
-      {!live ? <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 2 }}>{t('hostCardPrivate')}</Txt> : null}
-      <View style={styles.row}>
-        <Touch accessibilityRole="link" onPress={() => router.push(`/host${path}` as never)} style={styles.pill} testID="host-page-open">
-          <ArrowSquareOut size={14} color={c.r} weight="bold" />
-          <Txt font="bodyBold" size={12} color={c.r}>{t('siteOpenPage')}</Txt>
-        </Touch>
-        <Touch accessibilityRole="link" onPress={() => router.push('/provider/website' as never)} style={styles.pill} testID="host-page-customise-card">
-          <SlidersHorizontal size={14} color={c.r} weight="bold" />
-          <Txt font="bodyBold" size={12} color={c.r}>{t('siteCustomise')}</Txt>
-        </Touch>
-        <Touch accessibilityRole="button" onPress={() => void Share.share({ message: url })} style={styles.pill}>
-          <ShareNetwork size={14} color={c.r} weight="bold" />
-          <Txt font="bodyBold" size={12} color={c.r}>{t('hostShare')}</Txt>
-        </Touch>
-        <Touch accessibilityRole="link" onPress={() => void Linking.openURL(waShare(`See my page on aangan: ${url}`))} style={[styles.pill, styles.wa]}>
-          {/* White on WhatsApp's own brand green. */}
-          <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
-          <Txt font="bodyBold" size={12} color="#FFFFFF">{t('hostShareWhatsapp')}</Txt>
-        </Touch>
+    <Box testID="host-page-card">
+      <View style={styles.head}>
+        <MenuIcon icon="globe" />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AgText variant="section" accessibilityRole="header">{t('hxPageTitle')}</AgText>
+          <AgText variant="small" numberOfLines={1}>{url.replace(/^https?:\/\//, '')}</AgText>
+        </View>
       </View>
-    </View>
+      {!live ? <Status>{t(planActive ? 'hxPrivateApproved' : 'hxPrivateActive')}</Status> : null}
+      <View style={styles.row}>
+        <Button size="sm" go label={t('hxOpenMyPage')} onPress={() => router.push(`/host${path}` as never)} testID="host-page-open" />
+        <Button size="sm" variant="tonal" icon="filter" label={t('siteCustomise')} onPress={() => router.push('/provider/website' as never)} testID="host-page-customise-card" />
+        <Button size="sm" icon={<Copy size={18} color={c.r} />} label={t('hpCopyLink')} onPress={copy} testID="host-page-copy-card" />
+        {live ? (
+          <Button size="sm" icon={<ShareNetwork size={18} color={c.r} />} label={t('hostShareWhatsapp')}
+            onPress={() => void Linking.openURL(waShare(t('hxShareMessage', { name: name ?? '', url }))).catch(() => {})} testID="host-page-share-card" />
+        ) : null}
+      </View>
+    </Box>
   );
 }
 
-/** Average stars and the latest three reviews. */
+/** Board: "Ratings and Reviews" on every host dashboard. */
 export function HostReviewsCard({ stats }: { stats: ProviderStatsDTO | null }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
+  const { t } = useI18n();
   if (!stats) return null;
-  const reviews = stats.recent_reviews ?? [];
+  const avg = stats.average_rating || 0;
+  const recent = stats.recent_reviews ?? [];
   return (
-    <View style={styles.card} testID="host-reviews-card">
-      <Txt font="bodyBold" size={10.5} color={c.inkMuted}>RATINGS AND REVIEWS</Txt>
-      <View style={[styles.row, { marginTop: 4 }]}>
-        <Stars value={stats.average_rating} />
-        <Txt font="bodyBold" size={13}>
-          {stats.review_count > 0 ? `${stats.average_rating.toFixed(1)} · ${stats.review_count} review${stats.review_count === 1 ? '' : 's'}` : 'No reviews yet'}
-        </Txt>
-      </View>
-      {reviews.slice(0, 3).map((r, i) => (
-        <View key={i} style={styles.review}>
-          <View style={styles.row}>
-            <Stars value={r.rating} size={11} />
-            <Txt font="bodyBold" size={12}>{r.author}</Txt>
-          </View>
-          {r.comment ? <Txt size={12} color={c.ink7} style={{ marginTop: 2 }}>{r.comment}</Txt> : null}
-          {r.listing_title ? <Txt size={10.5} color={c.inkMuted}>{r.listing_title}</Txt> : null}
+    <Box testID="host-reviews-card">
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        <AgText variant="section" accessibilityRole="header">{t('hxRatingsTitle')}</AgText>
+        <View style={[styles.row, { gap: 6 }]}>
+          <Stars value={avg} />
+          <AgText variant="label">{avg ? avg.toFixed(1) : '–'}</AgText>
+          <AgText variant="small" style={{ letterSpacing: 0 }}>({stats.review_count || 0})</AgText>
         </View>
-      ))}
-    </View>
+      </View>
+      {recent.length ? (
+        <View style={{ gap: 10 }}>
+          {recent.slice(0, 3).map((r, i) => (
+            <View key={i} style={styles.item}>
+              <View style={[styles.row, { gap: 6 }]}>
+                <Stars value={r.rating} size={12} />
+                <AgText variant="hint" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }}>{r.author}</AgText>
+                {r.listing_title ? <AgText variant="hint">· {r.listing_title}</AgText> : null}
+              </View>
+              {r.comment ? <AgText variant="small" color={c.ink7} style={{ marginTop: 4, letterSpacing: 0 }}>{r.comment}</AgText> : null}
+            </View>
+          ))}
+        </View>
+      ) : (
+        <AgText variant="small">{t('hxNoReviews')}</AgText>
+      )}
+    </Box>
   );
 }
 
-export function Stars({ value, size = 14 }: { value: number; size?: number }) {
-  const { c } = useAg();
-  return (
-    <View style={{ flexDirection: 'row', gap: 1 }} accessibilityLabel={`${value.toFixed(1)} out of 5`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={size} color={n <= Math.round(value) ? c.star : c.outline} weight="fill" />
-      ))}
-    </View>
-  );
-}
-
-const STATUS: Record<string, string> = {
-  open: 'New request',
-  accepted: 'Accepted',
-  delivered: 'Delivered',
-  declined: 'Declined',
-  cancelled: 'Cancelled by guest',
+const STATUS_KEY: Record<string, StringKey> = {
+  open: 'hxStatusOpen', accepted: 'hxStatusAccepted', declined: 'hxStatusDeclined', delivered: 'hxStatusDelivered', cancelled: 'hxStatusCancelled',
 };
+const STATUS_TONE: Record<string, 'ok' | 'no' | 'info' | 'pending'> = { delivered: 'ok', declined: 'no', accepted: 'info' };
 
-/** Home delivery requests for a café, shop or homestay. */
+/** "2 Dec, 04:30 pm", as the website's request line (en-IN). */
+const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Board, Restaurant / Cafe: "Asking for home delivery". The host answers each request. */
 export function DeliveryRequestsPanel() {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
+  const { t } = useI18n();
+  const toast = useToast();
   // Null until the first answer, so the empty line does not flash before the list.
   const [items, setItems] = useState<DeliveryRequestDTO[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const load = () => hostDeliveries().then(setItems).catch(() => setItems((prev) => prev ?? []));
+  // Accepting asks for an optional note for the guest first (the website's prompt).
+  const [accepting, setAccepting] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(() => hostDeliveries().then(setItems).catch(() => setItems((prev) => prev ?? [])), []);
   useEffect(() => {
     if (isApiEnabled()) void load();
-  }, []);
+  }, [load]);
   if (!items) return null;
-  // Empty, the panel still says how requests arrive, as on the website.
-  if (!items.length) {
-    return (
-      <View style={styles.card} testID="host-deliveries">
-        <View style={styles.row}>
-          <Package size={16} color={c.r} weight="bold" />
-          <Txt font="bodyBold" size={14}>Home delivery requests</Txt>
-        </View>
-        <Txt size={12.5} lineHeight={18} color={c.inkMuted} style={{ marginTop: 6 }}>
-          No requests yet. Guests can ask from your listing page while home delivery is on.
-        </Txt>
-      </View>
-    );
-  }
 
-  const answer = async (id: string, status: 'accepted' | 'declined' | 'delivered') => {
+  const answer = async (id: string, status: 'accepted' | 'declined' | 'delivered', hostNote?: string) => {
     setBusy(id);
     try {
-      await answerDelivery(id, status);
+      await answerDelivery(id, status, hostNote);
       await load();
-    } catch {
-      // The list reloads on the next visit.
+    } catch (err) {
+      toast.error(err instanceof ApiError && err.message ? err.message : t('hxUpdateFailed'));
     } finally {
       setBusy(null);
     }
   };
+  const open = items.filter((r) => r.status === 'open' || r.status === 'accepted');
+  const shown = open.length ? open : items.slice(0, 5);
 
   return (
-    <View style={styles.card} testID="host-deliveries">
-      <View style={styles.row}>
-        <Package size={16} color={c.r} weight="bold" />
-        <Txt font="bodyBold" size={14}>Home delivery requests</Txt>
+    <Box testID="host-deliveries">
+      <View style={styles.head}>
+        <MenuIcon icon={<Package size={20} color={c.r} />} />
+        <AgText variant="section" accessibilityRole="header">{t('hxDeliveryTitle')}</AgText>
       </View>
-      {items.map((r) => (
-        <View key={r.id} style={styles.review}>
-          <View style={styles.row}>
-            <Txt font="bodyBold" size={12.5} style={{ flex: 1 }}>{r.customer?.name || 'Guest'}</Txt>
-            <Txt font="bodyBold" size={11} color={c.inkMuted}>{STATUS[r.status] || r.status}</Txt>
-          </View>
-          <Txt size={12} color={c.ink7}>{r.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</Txt>
-          <Txt size={11.5} color={c.inkMuted}>To: {r.address}</Txt>
-          {r.note ? <Txt size={11.5} color={c.inkMuted}>Note: {r.note}</Txt> : null}
-          <View style={[styles.row, { marginTop: 6, flexWrap: 'wrap' }]}>
-            {r.status === 'open' ? (
-              <>
-                <SmallButton label="Accept" onPress={() => answer(r.id, 'accepted')} disabled={busy === r.id} primary />
-                <SmallButton label="Decline" onPress={() => answer(r.id, 'declined')} disabled={busy === r.id} />
-              </>
-            ) : null}
-            {r.status === 'accepted' ? (
-              <>
-                <SmallButton label="Mark delivered" onPress={() => answer(r.id, 'delivered')} disabled={busy === r.id} primary />
-                <SmallButton label="Decline" onPress={() => answer(r.id, 'declined')} disabled={busy === r.id} />
-              </>
-            ) : null}
-            {r.phone && (r.status === 'open' || r.status === 'accepted') ? (
-              <>
-                <SmallButton label="Call" onPress={() => void Linking.openURL(`tel:${r.phone}`)} />
-                <SmallButton label="WhatsApp" onPress={() => void Linking.openURL(waLink(r.phone, `Namaste! About your delivery request on aangan.`))} />
-              </>
-            ) : null}
-          </View>
+      {items.length === 0 ? (
+        <AgText variant="small">{t('hxNoRequests')}</AgText>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {shown.map((r) => (
+            <View key={r.id} style={[styles.item, { gap: 8 }]} testID={`delivery-${r.id}`}>
+              <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AgText variant="label">{r.customer?.name || t('hxGuest')}</AgText>
+                  <AgText variant="small">{r.listing_title} · {when(r.created_at)}</AgText>
+                </View>
+                <Status tone={STATUS_TONE[r.status] ?? 'pending'}>{STATUS_KEY[r.status] ? t(STATUS_KEY[r.status]) : r.status}</Status>
+              </View>
+              <AgText variant="small" color={c.inkStrong} style={{ letterSpacing: 0 }}>{r.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</AgText>
+              <AgText variant="small">{t('hxDeliverTo', { address: r.address })}{r.note ? ` · “${r.note}”` : ''}</AgText>
+              <View style={styles.row}>
+                <Button size="sm" icon={<Phone size={18} color={c.r} />} label={t('hxCall')} onPress={() => void Linking.openURL(`tel:${r.phone}`).catch(() => {})} />
+                <Button size="sm" icon={<WhatsappLogo size={18} color={c.r} />} label={t('hxWhatsapp')}
+                  onPress={() => void Linking.openURL(waLink(r.phone, t('hxWaOrder', { name: r.customer?.name || '', listing: r.listing_title ?? '' }))).catch(() => {})} />
+                {r.status === 'open' ? (
+                  <>
+                    <Button variant="primary" size="sm" icon={<Check size={18} color={c.onR} />} label={t('hxAccept')} disabled={busy !== null}
+                      onPress={() => { setNote(''); setAccepting(r.id); }} testID={`delivery-accept-${r.id}`} />
+                    <Button variant="stop" size="sm" icon={<X size={18} color={c.fail} />} label={t('hxDecline')} disabled={busy !== null}
+                      onPress={() => void answer(r.id, 'declined')} />
+                  </>
+                ) : null}
+                {r.status === 'accepted' ? (
+                  <Button size="sm" icon={<Check size={18} color={c.r} />} label={t('hxDelivered')} disabled={busy !== null}
+                    onPress={() => void answer(r.id, 'delivered')} testID={`delivery-done-${r.id}`} />
+                ) : null}
+              </View>
+            </View>
+          ))}
         </View>
-      ))}
-    </View>
-  );
-}
-
-function SmallButton({ label, onPress, disabled, primary }: { label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  return (
-    <Touch accessibilityRole="button" accessibilityLabel={label} onPress={disabled ? undefined : onPress}
-      style={[styles.pill, primary && { backgroundColor: c.r, borderColor: c.r }, disabled && { opacity: 0.5 }]}>
-      <Txt font="bodyBold" size={12} color={primary ? c.onR : c.r}>{label}</Txt>
-    </Touch>
+      )}
+      <AgSheet visible={accepting !== null} onClose={() => setAccepting(null)} title={t('hxAccept')} testID="delivery-accept-sheet"
+        footer={(
+          <Button variant="primary" block center label={t('hxAccept')} disabled={busy !== null} testID="delivery-accept-send"
+            onPress={() => {
+              const id = accepting;
+              setAccepting(null);
+              if (id) void answer(id, 'accepted', note.trim() || undefined);
+            }} />
+        )}>
+        <TextField label={t('hxAcceptNote')} value={note} onChangeText={setNote} maxLength={200} testID="delivery-accept-note" />
+      </AgSheet>
+    </Box>
   );
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.cardXs, padding: 15 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: c.hairline, marginTop: 10, minHeight: touch },
-  wa: { backgroundColor: '#25D366', borderColor: '#25D366' }, // WhatsApp's brand green
-  review: { borderTopWidth: 1, borderTopColor: c.hairline, marginTop: 10, paddingTop: 10 },
+  item: { borderRadius: 16, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface, padding: 12 },
 });
