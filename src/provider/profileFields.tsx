@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { PHOTO_KINDS, type PhotoKind } from '@/lib/photoGroups';
 import { pickImage, PickCancelled } from '@/media/pick';
+import { AgText, useAg } from '@/ag';
 import { colors, radius, touch } from '@/theme';
 
 /**
@@ -65,30 +66,21 @@ export const numStr = (v: unknown) => (typeof v === 'number' && Number.isFinite(
 
 /* ── Pieces ───────────────────────────────────────────────────────────────── */
 
+/** A host form's card, as the website's (.ag-box): creme, warm line, an 18/24 heading and a small note. */
 export function Card({ title, note, children, testID }: { title?: string; note?: string; children: React.ReactNode; testID?: string }) {
+  const ag = useAg();
   return (
-    <View style={formStyles.card} testID={testID}>
-      {title ? (
-        <Txt font="displayBlack" size={20} color={colors.ink}>
-          {title}
-        </Txt>
-      ) : null}
-      {note ? (
-        <Txt size={13} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 4 }}>
-          {note}
-        </Txt>
-      ) : null}
-      <View style={{ gap: 14, marginTop: title || note ? 16 : 0 }}>{children}</View>
+    <View style={[formStyles.card, { backgroundColor: ag.c.creme, borderColor: ag.c.warmline, boxShadow: ag.shadow.warm }]} testID={testID}>
+      {title ? <AgText variant="section" accessibilityRole="header">{title}</AgText> : null}
+      {note ? <AgText variant="small" style={{ marginTop: 4 }}>{note}</AgText> : null}
+      <View style={{ gap: 16, marginTop: title || note ? 14 : 0 }}>{children}</View>
     </View>
   );
 }
 
+/** A field's label (.ag-field: 500 14/20 in ink). */
 export function Label({ text }: { text: string }) {
-  return (
-    <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.2}>
-      {text.toUpperCase()}
-    </Txt>
-  );
+  return <AgText variant="label">{text}</AgText>;
 }
 
 export function Field({
@@ -128,7 +120,7 @@ export function Field({
         maxLength={maxLength}
         accessibilityLabel={label}
         testID={testID}
-        style={[formStyles.input, multiline && { minHeight: 96, textAlignVertical: 'top' }, editable === false && { opacity: 0.7 }]}
+        style={[formStyles.input, multiline && { minHeight: 120, borderRadius: 18, paddingTop: 14, textAlignVertical: 'top' }, editable === false && { opacity: 0.7 }]}
       />
       {hint ? (
         <Txt size={12} color={colors.inkSoft} style={{ marginTop: 4 }}>
@@ -192,7 +184,7 @@ export function Chips({ options, selected, onChange, label }: { options: string[
             onPress={() => onChange(on ? selected.filter((x) => x !== o) : [...selected, o])}
             style={[formStyles.chip, on && formStyles.chipOn]}
           >
-            <Txt font="bodyBold" size={13} color={on ? colors.button : colors.inkSoft} numberOfLines={1}>
+            <Txt font="bodyMedium" size={14} color={on ? '#FFFFFF' : colors.ink} numberOfLines={1}>
               {label(o)}
             </Txt>
           </Touch>
@@ -499,37 +491,38 @@ export function PhotoGallery({
 
 export const formStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  card: { padding: 18, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mist },
-  divider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  card: { padding: 16, borderRadius: 22, borderWidth: 1 },
+  divider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#E9E5DD' },
   input: {
     marginTop: 6,
-    minHeight: 48,
-    paddingHorizontal: 14,
+    minHeight: 56,
+    paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: radius.input,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#B8B8B8',
     backgroundColor: colors.surface,
     color: colors.ink,
-    fontSize: 15,
+    fontFamily: 'NotoSans_400Regular',
+    fontSize: 16,
   },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingHorizontal: 14, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, paddingHorizontal: 18, minHeight: 56, borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
   searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: 10 },
   driverCard: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  driverCardOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.08)' },
+  driverCardOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.08)' },
   rowPhoto: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   kindPill: { position: 'absolute', left: 4, bottom: 4, maxWidth: 76, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(20,32,26,0.7)' },
   kindOption: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
+  kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.12)' },
   addAmenity: { alignSelf: 'flex-end', height: 44, paddingHorizontal: 16, borderRadius: radius.input, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, maxWidth: '100%', minHeight: touch, justifyContent: 'center' },
-  chipOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
-  smallBtn: { paddingHorizontal: 16, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  chip: { paddingHorizontal: 16, height: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface, maxWidth: '100%', justifyContent: 'center' },
+  chipOn: { borderColor: colors.button, backgroundColor: colors.button },
+  smallBtn: { paddingHorizontal: 18, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   removePhoto: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(20,32,26,0.7)', alignItems: 'center', justifyContent: 'center' },
   addPhoto: { width: 84, height: 84, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  rowCard: { padding: 10, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  unitBtn: { minHeight: 48, paddingHorizontal: 12, justifyContent: 'center', borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mist },
+  rowCard: { padding: 10, borderRadius: 18, borderWidth: 1, borderColor: '#E9E5DD', backgroundColor: 'rgba(255,255,255,0.62)' },
+  unitBtn: { minHeight: 56, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.mist },
   iconBtn: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

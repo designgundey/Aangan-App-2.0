@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  stepNext: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.06)' },
+  stepNext: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.06)' },
 });

@@ -543,7 +543,7 @@ export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
 const styles = StyleSheet.create({
   roleRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   roleCard: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.tile, padding: 12, backgroundColor: colors.surface },
-  roleCardOn: { borderColor: colors.green, backgroundColor: 'rgba(31,102,86,0.06)' },
+  roleCardOn: { borderColor: colors.green, backgroundColor: 'rgba(133,111,64,0.06)' },
   notice: {
     padding: 14,
     borderRadius: radius.card,

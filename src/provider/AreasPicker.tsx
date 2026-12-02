@@ -193,5 +193,5 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  chipOn: { borderColor: colors.button, backgroundColor: 'rgba(31,102,86,0.12)' },
+  chipOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.12)' },
 });

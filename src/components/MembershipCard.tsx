@@ -128,6 +128,6 @@ const styles = StyleSheet.create({
   },
   warn: { borderColor: 'rgba(240,185,11,0.4)', backgroundColor: 'rgba(240,185,11,0.1)' },
   lapsed: { borderColor: 'rgba(196,46,46,0.3)', backgroundColor: 'rgba(196,46,46,0.05)' },
-  free: { borderColor: 'rgba(31,102,86,0.3)', backgroundColor: 'rgba(31,102,86,0.05)' },
+  free: { borderColor: 'rgba(133,111,64,0.3)', backgroundColor: 'rgba(133,111,64,0.05)' },
   reviews: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
 });

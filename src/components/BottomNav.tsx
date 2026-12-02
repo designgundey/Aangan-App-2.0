@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   // Five equal columns, as the site's `grid-cols-5`.
   item: { flex: 1, height: '100%', alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 1 },
   itemPill: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 26 },
-  itemPillOn: { backgroundColor: 'rgba(31,102,86,0.12)' },
+  itemPillOn: { backgroundColor: 'rgba(133,111,64,0.12)' },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   avatar: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
   avatarOn: { borderWidth: 2, borderColor: colors.button },

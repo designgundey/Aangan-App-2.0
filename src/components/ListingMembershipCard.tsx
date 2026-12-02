@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   member: { borderColor: 'rgba(240,185,11,0.4)', backgroundColor: 'rgba(240,185,11,0.1)' },
   due: { borderColor: 'rgba(196,46,46,0.3)', backgroundColor: 'rgba(196,46,46,0.05)' },
-  free: { borderColor: 'rgba(31,102,86,0.3)', backgroundColor: 'rgba(31,102,86,0.05)' },
+  free: { borderColor: 'rgba(133,111,64,0.3)', backgroundColor: 'rgba(133,111,64,0.05)' },
   payBtn: {
     alignSelf: 'flex-start',
     marginTop: 10,
