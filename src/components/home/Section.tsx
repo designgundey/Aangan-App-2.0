@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAg } from '@/ag';
 import { useI18n } from '@/i18n';
-import { colors, touch } from '@/theme';
+import { touch } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -22,17 +23,18 @@ export function SectionHead({
   /** Route for the "See all" link. Omitted, the link is not rendered. */
   seeAll?: string;
 }) {
+  const { c } = useAg();
   const { t } = useI18n();
 
   return (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
         {eyebrow ? (
-          <Txt font="displayBlack" size={11} color={colors.flag} style={styles.eyebrow}>
+          <Txt font="displayBlack" size={11} color={c.fail} style={styles.eyebrow}>
             {eyebrow.toUpperCase()}
           </Txt>
         ) : null}
-        <Txt font="displayBlack" size={26} color={colors.ink} style={{ marginTop: 2 }}>
+        <Txt font="displayBlack" size={26} color={c.inkStrong} style={{ marginTop: 2 }}>
           {title}
         </Txt>
       </View>
@@ -44,7 +46,7 @@ export function SectionHead({
           // bottom line because the row aligns to the bottom.
           style={({ pressed }) => [styles.seeAll, pressed ? { opacity: 0.6 } : null]}
         >
-          <Txt font="bodyBold" size={14} color={colors.pine}>
+          <Txt font="bodyBold" size={14} color={c.r}>
             {t('homeSeeAll')} →
           </Txt>
         </Pressable>

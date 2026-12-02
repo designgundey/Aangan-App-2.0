@@ -18,7 +18,7 @@ export const SPLASH_DRAW_MS = 1800;
  */
 export function SplashWordmark({
   width,
-  color = '#FFFFFF',
+  color = '#FFFFFF', // only used over a photo or the accent; the splash passes its own ink
   play = true,
   onDrawn,
 }: {

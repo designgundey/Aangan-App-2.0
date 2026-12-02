@@ -3,6 +3,7 @@ import { Newspaper, PencilSimpleLine } from 'phosphor-react-native';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { useAg } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import {
   deletePost,
@@ -18,7 +19,7 @@ import { useNavClearance } from '@/components/useNavClearance';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useAudience } from '@/lib/audience';
-import { colors, gutter, readingMax } from '@/theme';
+import { gutter, readingMax } from '@/theme';
 
 /**
  * HOST FEED — what hosts say about their own places, newest first, for everyone.
@@ -27,6 +28,7 @@ import { colors, gutter, readingMax } from '@/theme';
  * (with the reason) above the feed. Readers get Report on every post that is not theirs.
  */
 export default function FeedScreen() {
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
@@ -130,8 +132,8 @@ export default function FeedScreen() {
   const heading = (
     <View testID="feed-heading">
       <View style={styles.eyebrow}>
-        <Newspaper size={14} color={colors.flag} weight="bold" />
-        <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>
+        <Newspaper size={14} color={c.fail} weight="bold" />
+        <Txt font="bodyBold" size={11} color={c.fail} letterSpacing={1.4}>
           {t('feedStripEyebrow').toUpperCase()}
         </Txt>
       </View>
@@ -144,7 +146,7 @@ export default function FeedScreen() {
   const header = (
     <View>
       {heading}
-      <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 6 }}>
+      <Txt size={13} lineHeight={19} color={c.inkMuted} style={{ marginTop: 6 }}>
         {t('feedSubtitle')}
       </Txt>
       {business && canPost ? (
@@ -155,7 +157,7 @@ export default function FeedScreen() {
         />
       ) : business && signedIn && (reason === 'not_verified' || reason === 'plan_not_live') ? (
         <Card style={styles.note}>
-          <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
+          <Txt size={12.5} lineHeight={18} color={c.inkMuted}>
             {reason === 'not_verified' ? t('feedCannotPostUnverified') : t('feedCannotPostPlan')}
           </Txt>
         </Card>
@@ -175,7 +177,7 @@ export default function FeedScreen() {
         <>
           <View style={[styles.list, { paddingTop: 14 }]}>{heading}</View>
           <View style={styles.centre}>
-            <ActivityIndicator color={colors.green} />
+            <ActivityIndicator color={c.r} />
           </View>
         </>
       ) : (
@@ -198,24 +200,24 @@ export default function FeedScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <PencilSimpleLine size={28} color={colors.textFaint} />
-              <Txt size={13} lineHeight={19} color={colors.textMuted} center style={{ marginTop: 8 }}>
+              <PencilSimpleLine size={28} color={c.inkFaint} />
+              <Txt size={13} lineHeight={19} color={c.inkMuted} center style={{ marginTop: 8 }}>
                 {error ?? t('feedEmpty')}
               </Txt>
             </View>
           }
-          ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.green} style={{ marginTop: 16 }} /> : !signedIn ? (
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={c.r} style={{ marginTop: 16 }} /> : !signedIn ? (
             // As the website's feed: an invitation for visitors who run a business.
-            <Txt size={13} color={colors.textMuted} center style={{ marginTop: 22 }}>
+            <Txt size={13} color={c.inkMuted} center style={{ marginTop: 22 }}>
               {t('feedHostCta')}{' '}
-              <Txt font="bodyBold" size={13} color={colors.pine} style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/provider/join' as never)}>
+              <Txt font="bodyBold" size={13} color={c.r} style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/provider/join' as never)}>
                 {t('feedHostCtaLink')}
               </Txt>
             </Txt>
           ) : null}
           onEndReached={() => void more()}
           onEndReachedThreshold={0.5}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.green} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.r} />}
         />
       )}
 

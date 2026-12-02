@@ -10,8 +10,9 @@ import {
   toISODate,
   type SearchQuery,
 } from '@/data/search';
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { useI18n } from '@/i18n';
-import { colors, radius, shadow, useLayout, touch } from '@/theme';
+import { radius, shadow, useLayout, touch } from '@/theme';
 
 import { DateRangePicker } from './DateRangePicker';
 import { GuestPicker, partyLabel } from './GuestPicker';
@@ -36,6 +37,8 @@ export function SearchWidget({
   onSearch: (next: SearchQuery) => void;
   variant?: 'full' | 'bar';
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { isWide } = useLayout();
   const [draft, setDraft] = useState<SearchQuery>(query);
@@ -73,13 +76,13 @@ export function SearchWidget({
           <Txt font="bodyBold" size={13.5} numberOfLines={1}>
             {query.dest}
           </Txt>
-          <Txt size={11.5} color={colors.textFaint} numberOfLines={1}>
+          <Txt size={11.5} color={c.inkFaint} numberOfLines={1}>
             {formatDateLong(query.checkIn)} – {formatDateLong(query.checkOut)} ·{' '}
             {partyLabel(query)}
           </Txt>
         </View>
         <View style={styles.editPill}>
-          <Txt font="bodyBold" size={11.5} color={colors.green}>
+          <Txt font="bodyBold" size={11.5} color={c.r}>
             {t('searchEdit')}
           </Txt>
         </View>
@@ -114,7 +117,7 @@ export function SearchWidget({
       <Txt font="bodyBold" size={14.5} numberOfLines={1} style={{ marginTop: 3 }}>
         {formatDateLong(draft.checkIn)} – {formatDateLong(draft.checkOut)}
       </Txt>
-      <Txt size={11} color={colors.textFaint}>
+      <Txt size={11} color={c.inkFaint}>
         {nights} {nights === 1 ? t('night') : t('nights')}
       </Txt>
     </Touch>
@@ -172,7 +175,7 @@ export function SearchWidget({
                   {d}
                 </Txt>
                 {active ? (
-                  <Txt font="bodyBold" size={14} color={colors.green}>
+                  <Txt font="bodyBold" size={14} color={c.r}>
                     ✓
                   </Txt>
                 ) : null}
@@ -220,7 +223,7 @@ export function SearchWidget({
               }}
               style={styles.quickPill}
             >
-              <Txt font="bodySemi" size={12} color={colors.green}>
+              <Txt font="bodySemi" size={12} color={c.r}>
                 {preset.label}
               </Txt>
             </Touch>
@@ -258,35 +261,35 @@ export function normalizeRange(checkIn: string, checkOut: string): { checkIn: st
   return { checkIn, checkOut: toISODate(addDays(fromISODate(checkIn), 1)) };
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   widget: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     padding: 6,
   },
   widgetWide: { flexDirection: 'row', alignItems: 'stretch', borderRadius: radius.chip, padding: 7 },
   field: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.cardXs, minHeight: touch, justifyContent: 'center' },
   fieldWide: { flex: 1, justifyContent: 'center', minWidth: 0 },
-  hRule: { height: 1, backgroundColor: colors.border, marginHorizontal: 12 },
-  vRule: { width: 1, backgroundColor: colors.border, marginVertical: 8 },
+  hRule: { height: 1, backgroundColor: c.hairline, marginHorizontal: 12 },
+  vRule: { width: 1, backgroundColor: c.hairline, marginVertical: 8 },
   cta: { marginTop: 6 },
   ctaWide: { paddingHorizontal: 26, marginLeft: 6, alignSelf: 'center' },
   summaryBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.chip,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   editPill: {
     borderWidth: 1.5,
-    borderColor: colors.green,
+    borderColor: c.r,
     borderRadius: radius.chip,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -295,19 +298,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.cardXs,
     paddingHorizontal: 14,
     paddingVertical: 13,
   },
-  destRowActive: { borderColor: colors.green, backgroundColor: colors.greenTint },
+  destRowActive: { borderColor: c.r, backgroundColor: c.soft },
   quickRow: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
   quickPill: {
     borderWidth: 1,
-    borderColor: colors.greenTintBorder,
-    backgroundColor: colors.greenTint,
+    borderColor: c.warmline,
+    backgroundColor: c.soft,
     borderRadius: radius.chip,
     paddingHorizontal: 13,
     paddingVertical: 7,

@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { getListing } from '@/api/endpoints';
 import { isApiEnabled } from '@/api/client';
 import {
@@ -41,7 +42,7 @@ import {
   type TripPlan,
 } from '@/lib/tripPlanner';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { gutter, radius } from '@/theme';
 
 type StayChoice = { id: string; title: string; lat: number | null; lng: number | null };
 
@@ -63,6 +64,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
  * built by `lib/tripPlanner`, a pure function; this screen only collects input and renders it.
  */
 export default function PlanScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const params = useLocalSearchParams<{
     id?: string;
     stay?: string;
@@ -193,7 +196,7 @@ export default function PlanScreen() {
       <Screen>
         <ScreenHeader title={t('tripPlanTitle')} />
         <View style={styles.empty}>
-          <Txt size={14} color={colors.textMuted} center>
+          <Txt size={14} color={c.inkMuted} center>
             {t('planNotFound')}
           </Txt>
           <SecondaryButton
@@ -218,7 +221,7 @@ export default function PlanScreen() {
             <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5 }}>
               {plan.title}
             </Txt>
-            <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 4 }}>
+            <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 4 }}>
               {formatDateLong(plan.input.checkIn)} – {formatDateLong(plan.input.checkOut)} ·{' '}
               {t('planSummary', {
                 days: plan.days.length,
@@ -230,7 +233,7 @@ export default function PlanScreen() {
 
           <Card style={styles.note}>
             <Slab size={9.5}>{t('planSeasonTitle')}</Slab>
-            <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 5 }}>
+            <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 5 }}>
               {plan.seasonTip}
             </Txt>
           </Card>
@@ -241,7 +244,7 @@ export default function PlanScreen() {
             <DayCard key={day.index} plan={plan} day={day} onSwap={swap} />
           ))}
 
-          <Txt size={11.5} color={colors.textFaint} center>
+          <Txt size={11.5} color={c.inkFaint} center>
             {t('planApprox')}
           </Txt>
 
@@ -266,7 +269,7 @@ export default function PlanScreen() {
             </View>
             {state.plans?.some((p) => p.id === plan.id) ? (
               <Touch accessibilityRole="button" accessibilityLabel={t('planDelete')} onPress={remove} style={{ paddingVertical: 8 }}>
-                <Txt font="bodySemi" size={12.5} color={colors.danger} center>
+                <Txt font="bodySemi" size={12.5} color={c.fail} center>
                   {t('planDelete')}
                 </Txt>
               </Touch>
@@ -286,7 +289,7 @@ export default function PlanScreen() {
     <Screen>
       <ScreenHeader title={t('tripPlanTitle')} />
       <Body bottomPad={30} contentContainerStyle={{ gap: 18, paddingTop: 6 }}>
-        <Txt size={13} lineHeight={20} color={colors.textBody}>
+        <Txt size={13} lineHeight={20} color={c.ink7}>
           {t('planCtaBody')}
         </Txt>
 
@@ -319,7 +322,7 @@ export default function PlanScreen() {
             <Txt font="bodyBold" size={13.5} numberOfLines={1} style={{ marginTop: 3 }}>
               {formatDateLong(checkIn)} – {formatDateLong(checkOut)}
             </Txt>
-            <Txt size={11} color={colors.textFaint}>
+            <Txt size={11} color={c.inkFaint}>
               {nights} {nights === 1 ? t('night') : t('nights')}
             </Txt>
           </Touch>
@@ -347,10 +350,10 @@ export default function PlanScreen() {
                 onPress={() => setPace(p.id)}
                 style={[styles.pace, pace === p.id && styles.paceOn]}
               >
-                <Txt font="bodyBold" size={13} color={pace === p.id ? colors.cream : colors.text} center>
+                <Txt font="bodyBold" size={13} color={pace === p.id ? c.onR : c.inkStrong} center>
                   {t(p.label)}
                 </Txt>
-                <Txt size={10.5} color={pace === p.id ? colors.textOnDarkMuted : colors.textFaint} center>
+                <Txt size={10.5} color={pace === p.id ? 'rgba(255,255,255,0.78)' : c.inkFaint} center>
                   {t(p.hint)}
                 </Txt>
               </Touch>
@@ -366,7 +369,7 @@ export default function PlanScreen() {
                 key={i.id}
                 label={`${i.emoji} ${i.title}`}
                 active={interests.includes(i.id as InterestId)}
-                activeBackground={colors.green}
+                activeBackground={c.r}
                 onPress={() =>
                   setInterests((cur) =>
                     cur.includes(i.id as InterestId)
@@ -419,6 +422,8 @@ export default function PlanScreen() {
 /* ── Pieces ───────────────────────────────────────────────────────────────── */
 
 function TransportCard({ plan }: { plan: TripPlan }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const km = Math.round(plan.days.reduce((n, d) => n + d.cabKm, 0));
@@ -426,7 +431,7 @@ function TransportCard({ plan }: { plan: TripPlan }) {
   return (
     <Card style={styles.note}>
       <Slab size={9.5}>{t('planTransportTitle')}</Slab>
-      <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 5 }}>
+      <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 5 }}>
         {plan.cabDays === 0
           ? t('planTransportNone')
           : t('planTransportBody', { days: plan.cabDays, total: plan.days.length, km })}
@@ -436,14 +441,14 @@ function TransportCard({ plan }: { plan: TripPlan }) {
         <>
           <View style={styles.driverRow}>
             <View style={{ flex: 1 }}>
-              <Txt size={11} color={colors.textFaint}>
+              <Txt size={11} color={c.inkFaint}>
                 {plan.driver ? t('planDriverSuggested') : t('planEstimate')}
               </Txt>
               <Txt font="bodyBold" size={14} numberOfLines={1}>
                 {plan.driver ? plan.driver.name : t('planDriverNone')}
               </Txt>
               {plan.driver?.rating ? (
-                <Txt size={11.5} color={colors.textMuted}>
+                <Txt size={11.5} color={c.inkMuted}>
                   ★ {plan.driver.rating.toFixed(1)}
                   {plan.driver.dayRate ? ` · ${inr(plan.driver.dayRate)}/day` : ''}
                 </Txt>
@@ -460,7 +465,7 @@ function TransportCard({ plan }: { plan: TripPlan }) {
           <Txt size={12.5} font="bodySemi" style={{ marginTop: 10 }}>
             {t('planEstimate')}: {inr(plan.cabEstimate)}
           </Txt>
-          <Txt size={11} color={colors.textFaint} style={{ marginTop: 2 }}>
+          <Txt size={11} color={c.inkFaint} style={{ marginTop: 2 }}>
             {t('planEstimateNote')}
           </Txt>
         </>
@@ -478,6 +483,8 @@ function DayCard({
   day: PlanDay;
   onSwap: (stopId: string) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const route = dayRouteUrl(plan, day);
 
@@ -488,19 +495,19 @@ function DayCard({
           <Txt font="displayBold" size={16}>
             {day.title}
           </Txt>
-          <Txt size={11.5} color={colors.textMuted}>
+          <Txt size={11.5} color={c.inkMuted}>
             {formatDateLong(day.date)}
           </Txt>
         </View>
         <View style={[styles.tag, day.needsCab ? styles.tagCab : styles.tagWalk]}>
-          <Txt font="bodySemi" size={10.5} color={day.needsCab ? colors.orangeInk : colors.green}>
+          <Txt font="bodySemi" size={10.5} color={day.needsCab ? c.fail : c.r}>
             {day.needsCab ? `${t('planCabNeeded')} · ${Math.round(day.cabKm)} km` : t('planWalkable')}
           </Txt>
         </View>
       </View>
 
       {day.stops.length === 0 ? (
-        <Txt size={12.5} color={colors.textFaint} style={{ paddingVertical: 10 }}>
+        <Txt size={12.5} color={c.inkFaint} style={{ paddingVertical: 10 }}>
           {t('planEmptyDay')}
         </Txt>
       ) : (
@@ -516,7 +523,7 @@ function DayCard({
           onPress={() => void Linking.openURL(route).catch(() => {})}
           style={styles.routeBtn}
         >
-          <Txt font="bodyBold" size={12.5} color={colors.green} center>
+          <Txt font="bodyBold" size={12.5} color={c.r} center>
             🧭 {t('planDayRoute')}
           </Txt>
         </Touch>
@@ -534,13 +541,15 @@ function StopRow({
   last: boolean;
   onSwap: (stopId: string) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
 
   return (
     <View style={styles.stop}>
       <View style={styles.timeCol}>
-        <Txt font="bodyBold" size={11.5} color={colors.green}>
+        <Txt font="bodyBold" size={11.5} color={c.r}>
           {clock12(stop.start)}
         </Txt>
       </View>
@@ -552,16 +561,16 @@ function StopRow({
         <Txt font="bodyBold" size={14}>
           {stop.name}
         </Txt>
-        <Txt size={11.5} color={colors.textMuted}>
+        <Txt size={11.5} color={c.inkMuted}>
           {stop.meal ? `${t('planMealTag')} · ` : ''}
           {stop.area} · {stop.durationMin} min
         </Txt>
         {stop.note ? (
-          <Txt size={12} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
+          <Txt size={12} lineHeight={18} color={c.ink7} style={{ marginTop: 4 }}>
             {stop.note}
           </Txt>
         ) : null}
-        <Txt size={11} color={colors.textFaint} style={{ marginTop: 5 }}>
+        <Txt size={11} color={c.inkFaint} style={{ marginTop: 5 }}>
           {stop.legMode === 'walk' ? '🚶' : '🚕'} {stop.legKm} km · ~{stop.legMin} min{' '}
           {stop.legMode === 'walk' ? t('planWalk') : t('planCab')}
         </Txt>
@@ -576,7 +585,7 @@ function StopRow({
               )
             }
           >
-            <Txt font="bodyBold" size={11.5} color={colors.green}>
+            <Txt font="bodyBold" size={11.5} color={c.r}>
               {t('planDirections')}
             </Txt>
           </Touch>
@@ -586,7 +595,7 @@ function StopRow({
               accessibilityLabel={`${t('planViewDetails')}: ${stop.name}`}
               onPress={() => router.push(`/listing/${stop.listingId}` as never)}
             >
-              <Txt font="bodyBold" size={11.5} color={colors.green}>
+              <Txt font="bodyBold" size={11.5} color={c.r}>
                 {t('planViewDetails')}
               </Txt>
             </Touch>
@@ -596,7 +605,7 @@ function StopRow({
             accessibilityLabel={`${t('planSwap')}: ${stop.name}`}
             onPress={() => onSwap(stop.id)}
           >
-            <Txt font="bodySemi" size={11.5} color={colors.textMuted}>
+            <Txt font="bodySemi" size={11.5} color={c.inkMuted}>
               {t('planSwap')}
             </Txt>
           </Touch>
@@ -606,50 +615,51 @@ function StopRow({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: gutter },
   label: { marginBottom: 8 },
   pills: { gap: 8, paddingRight: gutter },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row2: { flexDirection: 'row', gap: 10 },
   field: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   pace: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     paddingVertical: 12,
     paddingHorizontal: 6,
     gap: 2,
   },
-  paceOn: { backgroundColor: colors.green, borderColor: colors.green },
+  paceOn: { backgroundColor: c.r, borderColor: c.r },
   note: { paddingHorizontal: 16, paddingVertical: 14 },
   driverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   day: { paddingHorizontal: 16, paddingVertical: 14 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   tag: { borderRadius: radius.chip, paddingHorizontal: 10, paddingVertical: 5 },
-  tagCab: { backgroundColor: colors.orangeSoft },
-  tagWalk: { backgroundColor: colors.greenTint },
+  tagCab: { backgroundColor: c.failBg },
+  tagWalk: { backgroundColor: c.soft },
   stop: { flexDirection: 'row', gap: 10 },
   timeCol: { width: 62, paddingTop: 2 },
   rail: { alignItems: 'center', width: 12 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green, marginTop: 4 },
-  dotMeal: { backgroundColor: colors.gold },
-  line: { flex: 1, width: 2, backgroundColor: colors.border, marginTop: 3 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.r, marginTop: 4 },
+  // Meals were the gold dot; amber is the nearest theme colour that still reads as a dot.
+  dotMeal: { backgroundColor: c.pending },
+  line: { flex: 1, width: 2, backgroundColor: c.hairline, marginTop: 3 },
   stopBody: { flex: 1, minWidth: 0 },
   stopActions: { flexDirection: 'row', gap: 16, marginTop: 8 },
   routeBtn: {
     marginTop: 14,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
     paddingTop: 12,
   },
 });

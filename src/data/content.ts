@@ -311,6 +311,7 @@ export type Driver = {
   name: string;
   vehicle: string;
   monogram: string;
+  /** Sample data only: no screen paints this (Phase 6 check, 2026-12-02), so the literals below stay. */
   monogramColor: string;
   /**
    * Departure time and remaining seats are shared-jeep facts the backend has nowhere to store  - 
@@ -435,6 +436,7 @@ export type Trail = {
   id: string;
   name: string;
   difficulty: string;
+  /** Sample data only: no screen paints this (Phase 6 check, 2026-12-02), so the literals below stay. */
   difficultyColor: string;
   meta: string;
   chips?: string[];

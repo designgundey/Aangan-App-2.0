@@ -4,9 +4,10 @@ import { Mountains } from 'phosphor-react-native';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { colors, gutter, radius, useLayout } from '@/theme';
+import { gutter, radius, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -19,6 +20,8 @@ import { Txt } from '../Txt';
  * nothing to carry over here — the rail is swiped.
  */
 export function SpotRail({ spots }: { spots: ListingDTO[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { width } = useLayout();
   // The site shows `w-[70%]` of the viewport per tile at phone width, so a
@@ -57,12 +60,12 @@ export function SpotRail({ spots }: { spots: ListingDTO[] }) {
             <Txt size={10} color="rgba(255,255,255,0.9)" style={styles.place} numberOfLines={1}>
               {s.location.toUpperCase()}
             </Txt>
-            <Txt font="displayBlack" size={19} lineHeight={22} color="#FFFFFF" numberOfLines={2}>
+            <Txt font="displayBlack" size={19} lineHeight={22} color="#FFFFFF" /* on the photo */ numberOfLines={2}>
               {s.title}
             </Txt>
             <View style={styles.pill}>
-              <Mountains size={12} color={colors.pine} />
-              <Txt font="bodyBold" size={12} color={colors.pine}>
+              <Mountains size={12} color={c.r} />
+              <Txt font="bodyBold" size={12} color={c.r}>
                 {t('ctaExplore')}
               </Txt>
             </View>
@@ -73,14 +76,14 @@ export function SpotRail({ spots }: { spots: ListingDTO[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   rail: { gap: 12, paddingHorizontal: gutter, paddingBottom: 8 },
   card: {
     borderRadius: radius.card,
     overflow: 'hidden',
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
   },
   caption: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14 },
   place: { letterSpacing: 1.4, marginBottom: 2 },
@@ -93,7 +96,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
 });

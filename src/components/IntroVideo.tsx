@@ -2,7 +2,6 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
-import { colors } from '@/theme';
 
 /** An uploaded intro video, rather than an older YouTube or Instagram link. */
 export const isVideoFile = (url: string) => /\.(mp4|mov|webm)(\?|$)/i.test(url) || /\/videos\//.test(url);
@@ -30,5 +29,5 @@ export function IntroVideo({ uri, height = 200 }: { uri: string; height?: number
 }
 
 const styles = StyleSheet.create({
-  video: { width: '100%', borderRadius: 16, backgroundColor: colors.ink, overflow: 'hidden' },
+  video: { width: '100%', borderRadius: 16, backgroundColor: 'black' /* the video's letterbox: black in both modes, as a <video> is */, overflow: 'hidden' },
 });

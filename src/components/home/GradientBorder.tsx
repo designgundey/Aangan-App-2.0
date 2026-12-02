@@ -105,7 +105,7 @@ export function GradientBorder({
             // an error, so the web preview keeps a still streak.
             <Rect
               {...rect}
-              stroke="#FFFFFF"
+              stroke="#FFFFFF" // the white streak: this border only runs over the photo hero
               strokeWidth={width + 0.5}
               strokeLinecap="round"
               strokeDasharray={[g.p * HEAD_SHARE, g.p * (1 - HEAD_SHARE)]}
@@ -122,7 +122,7 @@ export function GradientBorder({
               />
               <AnimatedRect
                 {...rect}
-                stroke="#FFFFFF"
+                stroke="#FFFFFF" // the white streak, over the photo hero
                 strokeWidth={width + 0.5}
                 strokeLinecap="round"
                 strokeDasharray={[g.p * HEAD_SHARE, g.p * (1 - HEAD_SHARE)]}

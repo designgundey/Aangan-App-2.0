@@ -3,11 +3,12 @@ import { Heart } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, gutter, radius, useLayout } from '@/theme';
+import { button as buttonSize, gutter, radius, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -20,6 +21,8 @@ import { Txt } from '../Txt';
  * the quick-pick rail, and the site labels it `cta.book_now` here.
  */
 export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { width } = useLayout();
   const { state, toggleSaved, usingApi } = useStore();
@@ -62,17 +65,17 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
           </Pressable>
 
           <View style={styles.body}>
-            <Txt font="displayBold" size={16} color={colors.ink} numberOfLines={2}>
+            <Txt font="displayBold" size={16} color={c.inkStrong} numberOfLines={2}>
               {h.title}
             </Txt>
-            <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 2 }}>
+            <Txt size={11} color={c.ink7} numberOfLines={1} style={{ marginTop: 2 }}>
               {h.location}
             </Txt>
             <View style={styles.priceRow}>
-              <Txt font="displayBlack" size={14} color={colors.pine}>
+              <Txt font="displayBlack" size={14} color={c.r}>
                 ₹{h.price.toLocaleString('en-IN')}
               </Txt>
-              <Txt size={10} color={colors.inkSoft}>
+              <Txt size={10} color={c.ink7}>
                 {t('perHead')}
               </Txt>
             </View>
@@ -84,7 +87,7 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
                 onPress={() => router.push(`/listing/${h.id}` as never)}
                 style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
               >
-                <Txt font="bodyBold" size={buttonSize.small.font} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} numberOfLines={1}>
                   {t('ctaBookNow')}
                 </Txt>
               </Pressable>
@@ -98,7 +101,7 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
                 <Heart
                   size={20}
                   weight={isSaved(h.id) ? 'fill' : 'regular'}
-                  color={isSaved(h.id) ? '#ED4956' : colors.ink}
+                  color={isSaved(h.id) ? c.r : c.inkStrong}
                 />
               </Pressable>
             </View>
@@ -109,13 +112,13 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   grid: { gap: 12 },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     overflow: 'hidden',
     flexDirection: 'row',
   },
@@ -131,7 +134,7 @@ const styles = StyleSheet.create({
     minHeight: buttonSize.small.height,
     paddingHorizontal: 6,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
   },
   heartCta: {
     width: buttonSize.small.height,
@@ -140,8 +143,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

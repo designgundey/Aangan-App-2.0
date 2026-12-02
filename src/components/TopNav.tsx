@@ -2,9 +2,10 @@ import { usePathname, useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, contentMax, radius, useLayout, touch } from '@/theme';
+import { contentMax, radius, useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Logo } from './Logo';
@@ -72,6 +73,8 @@ export function TopNav({
   /** Provider mode has its own account row, so it opts out of the guest cluster. */
   showAccount?: boolean;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useI18n();
@@ -106,7 +109,7 @@ export function TopNav({
                 <Txt
                   font={active ? 'bodyBold' : 'bodySemi'}
                   size={13.5}
-                  color={active ? colors.green : colors.textBody}
+                  color={active ? c.r : c.ink7}
                 >
                   {link.icon ? `${link.icon} ` : ''}
                   {link.label}
@@ -125,7 +128,7 @@ export function TopNav({
                 onPress={() => router.push('/pass')}
                 style={styles.passBtn}
               >
-                <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                <Txt font="bodyBold" size={12.5} color={c.onR}>
                   🎟 {t('passPerYear')}
                 </Txt>
               </Touch>
@@ -137,7 +140,7 @@ export function TopNav({
               onPress={() => router.push('/trips')}
               style={styles.link}
             >
-              <Txt font="bodySemi" size={13.5} color={colors.textBody}>
+              <Txt font="bodySemi" size={13.5} color={c.ink7}>
                 🎒 {isDesktop ? t('navMyTrips') : ''}
               </Txt>
             </Touch>
@@ -151,7 +154,7 @@ export function TopNav({
               <Txt size={16}>🔔</Txt>
               {unreadCount > 0 ? (
                 <View style={styles.dot}>
-                  <Txt font="bodyBold" size={9} color={colors.limeInk}>
+                  <Txt font="bodyBold" size={9} color={c.rPress}>
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </Txt>
                 </View>
@@ -172,11 +175,11 @@ export function TopNav({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   bar: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: c.hairline,
   },
   inner: {
     width: '100%',
@@ -190,10 +193,10 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   links: { flexDirection: 'row', alignItems: 'center', gap: 2, flex: 1, flexWrap: 'wrap' },
   link: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.chip, minHeight: touch, justifyContent: 'center' },
-  linkActive: { backgroundColor: colors.greenTint },
+  linkActive: { backgroundColor: c.soft },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.chip,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -215,7 +218,7 @@ const styles = StyleSheet.create({
     height: 15,
     paddingHorizontal: 3,
     borderRadius: 8,
-    backgroundColor: colors.lime,
+    backgroundColor: c.rTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
