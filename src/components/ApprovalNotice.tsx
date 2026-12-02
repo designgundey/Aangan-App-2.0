@@ -1,30 +1,27 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Icon, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
-import { verificationSteps, type Headline, type StepKey } from '@/lib/verificationSteps';
+import { verificationSteps, type Headline } from '@/lib/verificationSteps';
 import { myProvider, providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { prettyPhone } from '@/lib/prettyPhone';
 import { useStore } from '@/state/store';
-import { button as buttonSize, radius, touch } from '@/theme';
-
-import { Txt } from './Txt';
-import { ProgressBar, Touch } from './ui';
 
 /**
- * Shows a host exactly where their verification is, instead of leaving them with a vague
- * "awaiting approval" state and an empty booking inbox: plan paid, documents sent, team
- * reviewing, live (src/lib/verificationSteps.ts). The website shows the same tracker
- * (components/provider/dashboard/VerificationTracker.tsx).
+ * Shows a host exactly where their verification is: plan paid, documents sent, team reviewing,
+ * live (src/lib/verificationSteps.ts). Laid out like the website's tracker
+ * (components/provider/dashboard/VerificationTracker.tsx in NextStepCard.tsx): a ring with n/4,
+ * what to do and one line of detail, round buttons to call support and to go, then what the
+ * profile still lacks (a link, never in the way: documents can go first, 2026-11-27) and the
+ * document the team turned down.
  *
- * The server keeps their listings out of the feed and refuses bookings until an admin approves
- * their documents; without this the dashboard just reads "0 requests" and looks broken. Renders
- * nothing once they are approved, or for anyone who is not a provider.
+ * Renders nothing once they are approved, or for anyone who is not a provider.
  */
 export function ApprovalNotice() {
   const styles = useAgStyles(makeStyles);
@@ -33,8 +30,7 @@ export function ApprovalNotice() {
   const router = useRouter();
   const { state, usingApi } = useStore();
   const [verification, setVerification] = useState<ProviderProfileDTO['verification']>();
-  // What the business profile still lacks: documents are refused until it is complete, so the
-  // tracker asks for that first (same as the website's VerificationTracker).
+  // What the business profile still lacks: shown as a link under the step.
   const [missing, setMissing] = useState<{ key: string; label: string }[]>([]);
 
   useEffect(() => {
@@ -46,165 +42,135 @@ export function ApprovalNotice() {
   }, [usingApi, state.signedIn, state.provider?.approvalPending]);
 
   if (!state.provider?.approvalPending) return null;
-  const phone = state.user.phone || t('approvalPhoneMissing');
   // Do not claim a human review started until the server confirms it. Older backends and a
   // transient profile fetch failure therefore land on the conservative "submitted" step.
   const status = verification?.status ?? 'submitted';
-  const changesRequested = status === 'changes_requested';
   const { steps, done, total, headline } = verificationSteps(status, state.provider.planActive);
   // On the free start (pay later) the first step is done but nothing was paid.
   const freeStart = state.provider.planActive && !!state.provider.grace;
-  const stepLabel: Record<StepKey, StringKey> = {
-    paid: freeStart ? 'verifyStepFree' : 'verifyStepPaid',
-    sent: 'verifyStepSent',
-    review: 'verifyStepReview',
-    live: 'verifyStepLive',
+  const titles: Record<Headline, StringKey> = {
+    pay: 'verifyTitlePay',
+    send: 'verifyTitleSend',
+    waiting: 'verifyTitleWaiting',
+    reviewing: 'verifyTitleReviewing',
+    changes: 'verifyTitleChanges',
+    live: 'verifyTitleLive',
   };
-  const headlineKeys: Record<Headline, [StringKey, StringKey]> = {
-    pay: ['verifyTitlePay', 'verifyBodyPay'],
-    send: ['verifyTitleSend', freeStart ? 'verifyBodySendFree' : 'verifyBodySend'],
-    waiting: ['verifyTitleWaiting', 'verifyBodyWaiting'],
-    reviewing: ['verifyTitleReviewing', 'verifyBodyReviewing'],
-    changes: ['verifyTitleChanges', 'verifyBodyChanges'],
-    live: ['verifyTitleLive', 'verifyBodyLive'],
+  const bodies: Record<Headline, StringKey> = {
+    pay: 'verifyBodyPay',
+    send: freeStart ? 'kvBodySendFree' : 'kvBodySend',
+    waiting: 'kvBodyWaiting',
+    reviewing: 'kvBodyReviewing',
+    changes: 'verifyBodyChanges',
+    live: 'verifyBodyLive',
   };
-  const profileFirst = headline === 'send' && missing.length > 0;
-  const [titleKey, bodyKey] = profileFirst ? (['verifyTitleProfile', 'verifyBodyProfile'] as [StringKey, StringKey]) : headlineKeys[headline];
-  const cta: StringKey = profileFirst ? 'verifyCtaProfile' : headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta';
-  return (
-    <View style={styles.card} testID="verification-tracker">
-      <Txt font="displayBold" size={16} color={c.inkStrong}>
-        {t(titleKey)}
-      </Txt>
-      <Txt size={12} lineHeight={18} color={c.inkMuted} style={{ marginTop: 5 }}>
-        {t(bodyKey)}
-      </Txt>
-      {profileFirst
-        ? missing.map((m) => (
-          <Txt key={m.key} font="bodyBold" size={12} lineHeight={18} color={c.inkStrong}>
-            • {m.label}
-          </Txt>
-        ))
-        : null}
-      <View style={styles.progressHead}>
-        <Txt font="bodyBold" size={11.5} color={c.r}>
-          {t('approvalProgress')}
-        </Txt>
-        <Txt font="bodyBold" size={11.5} color={c.inkMuted}>
-          {done}/{total}
-        </Txt>
-      </View>
-      <ProgressBar value={done / total} />
-      <View style={styles.steps}>
-        {steps.map((step, index) => (
-          <View key={step.key} style={styles.step} testID={`verification-step-${step.key}-${step.state}`}>
-            <View
-              style={[
-                styles.dot,
-                step.state === 'done' ? styles.dotDone : step.state === 'attention' ? styles.dotAttention : styles.dotWaiting,
-              ]}
-            >
-              <Txt
-                font="bodyBold"
-                size={10.5}
-                color={step.state === 'done' || step.state === 'attention' ? c.onR : c.inkMuted}
-              >
-                {step.state === 'done' ? '✓' : step.state === 'attention' ? '!' : String(index + 1)}
-              </Txt>
-            </View>
-            <Txt
-              font={step.state === 'current' || step.state === 'attention' ? 'bodyBold' : 'bodyMedium'}
-              size={12}
-              color={step.state === 'attention' ? c.fail : step.state === 'current' ? c.inkStrong : c.inkMuted}
-            >
-              {t(stepLabel[step.key])}
-            </Txt>
-          </View>
-        ))}
-      </View>
+  // While the team checks, the phone matters more than the general wording.
+  const detail = headline === 'reviewing' || headline === 'waiting'
+    ? t('kvKeepPhoneBody', { phone: prettyPhone(state.user.phone || t('approvalPhoneMissing')) })
+    : t(bodies[headline]);
+  const goLabel = t(headline === 'send' ? 'verifyCtaSend' : headline === 'changes' ? 'verifyCtaChanges' : 'approvalPendingCta');
+  const canGo = headline !== 'pay';
+  const onGo = () => router.push('/provider/kyc');
+  const supportPhone = verification?.support_phone;
+  // The step the host is on (or the last), for tests and screen readers.
+  const current = steps.find((s) => s.state !== 'done') ?? steps[steps.length - 1];
 
-      {changesRequested ? (
-        <View style={styles.actionRequired}>
-          <Txt font="bodyBold" size={11.5} color={c.fail}>{t('approvalActionRequired')}</Txt>
-          {verification?.action_document ? (
-            <Txt font="bodyBold" size={12} lineHeight={17} color={c.inkStrong} style={{ marginTop: 2 }}>
-              {verification.action_document}
-            </Txt>
+  const R = 20;
+  const C = 2 * Math.PI * R;
+  const frac = Math.min(1, Math.max(0, done / total));
+
+  return (
+    <Box style={styles.card} testID="verification-tracker">
+      <View style={styles.row}>
+        <View
+          style={styles.ring}
+          accessibilityRole="progressbar"
+          accessibilityLabel={t('kvNextStep')}
+          accessibilityValue={{ min: 0, max: total, now: done }}
+          testID={`verification-step-${current.key}-${current.state}`}
+        >
+          <Svg width={48} height={48} viewBox="0 0 48 48" style={styles.ringSvg}>
+            <Circle cx={24} cy={24} r={R} stroke={c.hairline} strokeWidth={4} fill="none" />
+            <Circle cx={24} cy={24} r={R} stroke={c.r} strokeWidth={4} fill="none" strokeLinecap="round"
+              strokeDasharray={`${C} ${C}`} strokeDashoffset={C * (1 - frac)} />
+          </Svg>
+          <AgText variant="tag" color={c.inkStrong} style={styles.ringFig}>{`${done}/${total}`}</AgText>
+        </View>
+        <View style={styles.text}>
+          {canGo ? (
+            <Press accessibilityRole="button" accessibilityLabel={goLabel} onPress={onGo} haptic={false}>
+              <AgText variant="lead" color={c.ink7} numberOfLines={1}>{t(titles[headline])}</AgText>
+            </Press>
+          ) : (
+            <AgText variant="lead" color={c.ink7} numberOfLines={1}>{t(titles[headline])}</AgText>
+          )}
+          <AgText variant="small" numberOfLines={1}>{detail}</AgText>
+        </View>
+        <View style={styles.acts}>
+          {supportPhone ? (
+            <Press
+              accessibilityRole="button"
+              accessibilityLabel={t('approvalCallSupport')}
+              onPress={() => void callProvider(supportPhone, { unavailable: t('contactUnavailable'), failed: t('contactFailed') })}
+              style={styles.rowic}
+              testID="verification-call-support"
+            >
+              <Icon name="phone" size={18} color={c.r} />
+            </Press>
           ) : null}
-          {verification?.action_message ? (
-            <Txt size={11.5} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>
-              {verification.action_message}
-            </Txt>
+          {canGo ? (
+            <Press accessibilityRole="button" accessibilityLabel={goLabel} onPress={onGo}
+              style={[styles.rowic, styles.rowicGo]} testID="verification-tracker-go">
+              <Icon name="arrowne" size={18} color={c.onR} />
+            </Press>
           ) : null}
         </View>
+      </View>
+
+      {missing.length > 0 && headline !== 'pay' ? (
+        <Press accessibilityRole="link" onPress={() => router.push('/provider/profile')} style={styles.missing}
+          testID="verification-profile-missing">
+          <AgText variant="small" color={c.ink7} style={styles.underline}>
+            {missing[0].label}
+            {missing.length > 1 ? ` · ${t('kvNMore', { count: missing.length - 1 })}` : ''}
+          </AgText>
+        </Press>
       ) : null}
 
-      <View style={styles.callout}>
-        <Txt font="bodyBold" size={11.5} color={c.r}>
-          {t('approvalCallTitle')}
-        </Txt>
-        <Txt size={11.5} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>
-          {t('approvalCallBody', { phone: prettyPhone(phone) })}
-        </Txt>
-      </View>
-      <Touch
-        accessibilityRole="button"
-        accessibilityLabel={t(cta)}
-        onPress={() => router.push(profileFirst ? '/provider/profile' : '/provider/kyc')}
-        style={styles.cta}
-      >
-        <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
-          {t(cta)}
-        </Txt>
-      </Touch>
-      {verification?.support_phone ? (
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel={t('approvalCallSupport')}
-          onPress={() => void callProvider(verification.support_phone, {
-            unavailable: t('contactUnavailable'), failed: t('contactFailed'),
-          })}
-          style={styles.supportCta}
-        >
-          <Txt font="bodyBold" size={12} color={c.r}>{t('approvalCallSupport')}</Txt>
-        </Touch>
+      {/* A required document to redo (changes), or an optional one the team turned down: say which and why. */}
+      {headline === 'changes' || verification?.action_required ? (
+        <Box tone="blush" flat style={styles.action} testID="verification-action">
+          <AgText variant="eyebrow">{t('kvActionNeeded')}</AgText>
+          {verification?.action_document ? <AgText variant="lead">{verification.action_document}</AgText> : null}
+          {verification?.action_message ? (
+            <AgText variant="small" color={c.ink7}>{verification.action_message}</AgText>
+          ) : null}
+        </Box>
       ) : null}
-    </View>
+    </Box>
   );
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  card: {
-    marginTop: 12,
-    padding: 15,
-    borderRadius: radius.cardSm,
+  card: { marginTop: 12, gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
+  ring: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  ringSvg: { position: 'absolute', top: 0, left: 0, transform: [{ rotate: '-90deg' }] },
+  ringFig: { fontFamily: 'NotoSans_600SemiBold' },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  acts: { flexDirection: 'row', gap: 8 },
+  rowic: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: c.pending,
+    borderColor: c.outline,
     backgroundColor: c.surface,
-  },
-  progressHead: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 15, marginBottom: 7 },
-  steps: { gap: 8, marginTop: 13 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { backgroundColor: c.r },
-  dotWaiting: { backgroundColor: c.soft, borderWidth: 1, borderColor: c.outline },
-  dotAttention: { backgroundColor: c.fail },
-  callout: {
-    marginTop: 14,
-    borderRadius: radius.cardXs,
-    backgroundColor: c.soft,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-  },
-  actionRequired: { marginTop: 12, borderRadius: radius.cardXs, backgroundColor: c.failBg, paddingHorizontal: 11, paddingVertical: 10 },
-  cta: {
-    alignSelf: 'flex-start',
-    marginTop: 10,
-    backgroundColor: c.r,
-    borderRadius: radius.chip,
-    minHeight: buttonSize.small.height,
-    paddingHorizontal: buttonSize.small.padX,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  supportCta: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 6, paddingVertical: 4, minHeight: touch, justifyContent: 'center' },
+  rowicGo: { backgroundColor: c.r, borderColor: c.r },
+  missing: { minHeight: 44, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
+  action: { gap: 4, padding: 14 },
 });
