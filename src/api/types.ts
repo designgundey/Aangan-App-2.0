@@ -44,8 +44,17 @@ export type ListingDTO = {
   provider_verified: boolean;
   /** The host's public page (/driver/<slug> etc.), on GET /api/listings/:id. */
   host_page_path?: string | null;
+  /** This listing's own membership: true only inside a paid year (one membership per listing). */
   provider_member?: boolean;
-  /** The host's free start is used up and unpaid: the page is up, new bookings are refused. */
+  /** This listing's membership card number, e.g. "AGN-00042"; null on the free start. */
+  member_no?: string | null;
+  /** The listing's yearly plan, on GET /api/bookings/provider (older servers omit it). */
+  plan?: ListingPlanDTO;
+  /** A ride search (drivers): how this driver fits the trip, server lib/driverMatch.ts. */
+  trip_match?: 'covers' | 'serves' | 'unlisted' | 'other' | null;
+  /** A ride search: straight-line km from the search's point to where the driver works. */
+  distance_km?: number | null;
+  /** This listing's free start is used up and unpaid: the page is up, new bookings are refused. */
   bookings_paused?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
@@ -149,6 +158,8 @@ export type NotificationDTO = {
   body: string;
   /** The booking this is about, when it is about one. */
   ref_id: string | null;
+  /** For a message from the team: the screen key or https address it opens. */
+  link?: string | null;
   unread: boolean;
   created_at: string;
 };
@@ -213,7 +224,27 @@ export type ProviderDTO = {
    * are paused until the host pays. Null once paid; absent on older servers.
    */
   grace?: { used: number; limit: number; paused: boolean } | null;
+  /** The GST registration the plan is invoiced to (saved at the last plan payment); null when none. */
+  gstin?: string | null;
+  gst_legal_name?: string | null;
 };
+
+/**
+ * One listing's yearly membership as GET /api/bookings/provider sends it (server
+ * lib/listingPlan.ts). Prices are in paise. A shop lists free; spots and events have no plan.
+ */
+export type ListingPlanDTO =
+  | { needed: false; free: boolean }
+  | {
+      needed: true;
+      member: boolean;
+      lapsed: boolean;
+      on_free_start: boolean;
+      grace: { used: number; limit: number; paused: boolean } | null;
+      expires_at: string | null;
+      member_no: string | null;
+      price: { base: number; gst: number; total: number; platform_fee: number };
+    };
 
 /** A booking as the provider sees it — with the guest's contact attached. */
 export type ProviderBookingDTO = BookingDTO & {
@@ -221,6 +252,26 @@ export type ProviderBookingDTO = BookingDTO & {
   listing: Partial<ListingDTO> | null;
   /** What the booking is worth to the host, from the server (older servers omit it). */
   amount?: number;
+  /** The room, the driver trip and the cancelling details (server detailFields). */
+  room_name?: string | null;
+  pickup_place?: string | null;
+  drop_place?: string | null;
+  /** "09:30" */
+  pickup_time?: string | null;
+  days?: number | null;
+  cancel_reason?: string | null;
+  cancel_note?: string | null;
+  /** 'guest' | 'host' | 'admin' */
+  cancelled_by?: string | null;
+  cancel_late?: boolean | null;
+  /** The host declined the request (a host cancel of a pending booking). */
+  declined?: boolean;
+  /** A guest's open request to cancel a confirmed booking, for the host to answer. */
+  cancel_request?: { reason: string | null; note: string | null; requested_at: string; late: boolean } | null;
+  /** The guest asked to cancel and the host kept the booking. */
+  cancel_request_kept?: boolean;
+  /** The host may say the guest never came (POST /bookings/:id/no-show). */
+  no_show_open?: boolean;
 };
 
 /** GET /api/bookings/provider */
@@ -243,6 +294,8 @@ export type KycDocDTO = {
   doc_type: string;
   status: string;
   rejection_reason: string | null;
+  /** The stored file's type (image/jpeg, application/pdf, video/mp4…), for its thumbnail. */
+  content_type?: string;
   uploaded_at: string;
   reviewed_at: string | null;
 };
@@ -259,6 +312,8 @@ export type ChecklistItemDTO = {
   state: 'missing' | 'in_review' | 'done' | 'rejected';
   /** Present on a KYC row that is a video; absent for a photo or scan. */
   media?: 'video';
+  /** Present on the location row when one listing's place still needs verifying (newer servers). */
+  listing_id?: string;
   /** Present on the location row: how this kind of business proves where it is. */
   action?: 'maps_link' | 'live_capture';
 };

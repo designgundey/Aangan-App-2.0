@@ -1,20 +1,29 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ShareNetwork, WhatsappLogo } from 'phosphor-react-native';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Share, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Heart, Star } from 'phosphor-react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AgScope, AgText, Box, Button, FONT, PageHead, Press, Seg, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError } from '@/api/client';
 import { hostPage, type HostPageDTO } from '@/api/endpoints';
-import { Body, HostMiniSite, ListingHostLinks, Screen, ScreenHeader, Stars, Touch, Txt } from '@/components';
+import { Body, HostMiniSite, ListingHostLinks, Screen, ScreenHeader } from '@/components';
+import { directionUrl, featuredListing, reviewDate, servicePath, servicesKey } from '@/components/hostpage/logic';
+import { ServiceCard } from '@/components/hostpage/ServiceCard';
+import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
-import { fixMediaUrl } from '@/lib/mediaUrl';
-import { waLink, waShare } from '@/lib/tripMessages';
-import { colors, radius, touch } from '@/theme';
+import { useStore } from '@/state/store';
+import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 
 /**
- * A host's public page: aanganerp.in/<type>/<business-name>, the same as the website's
- * frontend/src/pages/HostPage.tsx. The mini-site with live Call / WhatsApp / Direction (locked
- * without the pass), home delivery where offered, the host's listings and their reviews.
+ * A host's public page, aanganerp.in/<type>/<business-name>, exactly as the website's
+ * frontend/src/pages/HostPage.tsx: the mini-site in the business's own colour, with the address to
+ * copy and share, the actions under the name (Ask to book, home delivery, Direction for a homestay,
+ * Save), "Book with …" services, the story, photos and reviews, laid out as the host set it on
+ * Customise your page (app/provider/website.tsx).
+ *
+ * The host looking at their own page has two views, as on the website: "Your view" for editing
+ * (Edit page, Customise page, each listing opens its editor, no booking) and "Guest view", exactly
+ * what travellers get. Phone numbers are never shown here: they open on a confirmed booking.
  */
 export default function HostPageScreen() {
   const { type, slug } = useLocalSearchParams<{ type: string; slug: string }>();
@@ -24,6 +33,7 @@ export default function HostPageScreen() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setData(null);
     setMissing(false);
     hostPage(String(type), String(slug), controller.signal)
       .then(setData)
@@ -36,111 +46,177 @@ export default function HostPageScreen() {
     return () => controller.abort();
   }, [type, slug, router]);
 
-  if (missing) {
-    return (
-      <Screen>
-        <ScreenHeader />
-        <View style={styles.centre}>
-          <Txt font="displayBold" size={16} center>This page is not available</Txt>
-          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 6 }}>The host may not be live on aangan yet.</Txt>
-        </View>
-      </Screen>
-    );
-  }
-  if (!data) {
-    return (
-      <Screen>
-        <ScreenHeader />
-        <View style={styles.centre}><ActivityIndicator color={colors.pine} /></View>
-      </Screen>
-    );
-  }
+  // Back from Customise page, Edit page or a listing's editor: read the page again, so the host
+  // sees what they just saved. The first focus is the load above.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focused.current) {
+        focused.current = true;
+        return;
+      }
+      const controller = new AbortController();
+      hostPage(String(type), String(slug), controller.signal).then(setData).catch(() => {});
+      return () => controller.abort();
+    }, [type, slug])
+  );
 
-  const { page, contact } = data;
+  if (missing) return <Missing />;
+  if (!data) return <Loading />;
+  // The whole page in the business's own colour (profile.theme), when the host picked one.
+  return (
+    <AgScope themeKey={data.page.theme}>
+      <HostPageView data={data} />
+    </AgScope>
+  );
+}
+
+function Loading() {
+  const { t } = useI18n();
+  return (
+    <Screen>
+      <ScreenHeader />
+      <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
+        <AgText variant="small" testID="host-page-loading">{t('hpLoading')}</AgText>
+      </View>
+    </Screen>
+  );
+}
+
+function Missing() {
+  const { t } = useI18n();
+  const router = useRouter();
+  return (
+    <Screen>
+      <ScreenHeader />
+      <View style={{ paddingHorizontal: 16, paddingTop: 4, gap: 16 }} testID="host-page-missing">
+        <PageHead title={t('hostMissingTitle')} sub={t('hpMissingBody')} />
+        <Button label={t('hostExplore')} go onPress={() => router.replace('/explore' as never)} testID="host-page-explore" />
+      </View>
+    </Screen>
+  );
+}
+
+function HostPageView({ data }: { data: HostPageDTO }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const { state, toggleSaved } = useStore();
+  const [viewAs, setViewAs] = useState<'owner' | 'traveller'>('owner');
+  const { page, listings, reviews } = data;
+  const own = data.own === true;
+  const ownerView = own && viewAs === 'owner';
   const url = `${WEB_BASE}${page.path}`;
-  const direction =
-    typeof page.latitude === 'number' && typeof page.longitude === 'number'
-      ? `https://www.google.com/maps/dir/?api=1&destination=${page.latitude},${page.longitude}`
-      : page.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.location)}` : null;
-  const first = data.listings[0];
+  const direction = directionUrl(page, ownerView);
+  // Ask to book and Save go to the listing the host picked (Customise your page), else the first.
+  const first = featuredListing(listings, page.site?.featured);
+  const saved = !!first && state.savedIds.includes(first.id);
+  const [liked, setLiked] = useOptimisticSaved(saved);
+  const save = async () => {
+    if (!first) return;
+    setLiked(!liked);
+    try {
+      await toggleSaved(first.id);
+    } catch (err) {
+      setLiked(saved);
+      if (err instanceof ApiError && err.isSupportRequired) router.push('/pass');
+      else if (err instanceof ApiError && err.isAuth) router.push('/(onboarding)/login');
+    }
+  };
+  const go = (path: string) => router.push(path as never);
 
   return (
     <Screen>
-      <ScreenHeader title={page.name} />
-      <Body bottomPad={30} contentContainerStyle={{ gap: 14, paddingTop: 10 }}>
+      <ScreenHeader />
+      <Body padded={false} bottomPad={96} contentContainerStyle={styles.main} testID="host-page">
         {data.not_live ? (
-          <View style={styles.notice} testID="host-page-not-live">
-            <Txt font="bodyBold" size={12.5} color={colors.orangeInk}>Only you can see this page until your plan is live and approved.</Txt>
-          </View>
+          <Box tone="blush" flat testID="host-page-not-live">
+            <AgText variant="small" color={c.inkStrong} style={{ letterSpacing: 0 }}>{t('hpNotLive')}</AgText>
+          </Box>
         ) : null}
 
         <HostMiniSite
           data={{ ...page, joinedAt: page.joinedAt ?? null, rating: page.rating ?? null }}
-          actions={{
-            call: contact.phone ? `tel:${contact.phone}` : null,
-            whatsapp: contact.whatsapp || contact.phone ? waLink(contact.whatsapp || contact.phone, `Namaste! I found ${page.name} on aangan.`) : null,
-            direction,
-            locked: contact.locked,
-          }}
-        />
-
-        {page.homeDelivery && first ? (
-          <ListingHostLinks listingId={first.id} place={page.name} type={first.type} extras={first.extras} />
-        ) : null}
-
-        <View style={styles.row}>
-          <Touch accessibilityRole="button" onPress={() => void Share.share({ title: page.name, message: url })} style={styles.pill}>
-            <ShareNetwork size={14} color={colors.green} weight="bold" />
-            <Txt font="bodyBold" size={12} color={colors.green}>Share</Txt>
-          </Touch>
-          <Touch accessibilityRole="link" onPress={() => void Linking.openURL(waShare(`${page.name} on aangan: ${url}`))} style={[styles.pill, styles.wa]}>
-            <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
-            <Txt font="bodyBold" size={12} color="#FFFFFF">Share on WhatsApp</Txt>
-          </Touch>
-        </View>
-
-        {data.listings.length ? (
-          <View style={{ gap: 10 }} testID="host-page-listings">
-            <Txt font="displayBold" size={17}>Book with {page.name}</Txt>
-            {data.listings.map((l) => (
-              <Touch key={l.id} accessibilityRole="link" onPress={() => router.push((l.type === 'homestay' ? `/stay/${l.id}` : `/listing/${l.id}`) as never)} style={styles.listing}>
-                {l.image ? <Image source={{ uri: fixMediaUrl(l.image) }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: colors.mist }]} />}
-                <View style={{ flex: 1 }}>
-                  <Txt font="bodyBold" size={14} numberOfLines={1}>{l.title}</Txt>
-                  <Txt size={12} color={colors.textMuted} numberOfLines={1}>{l.location}</Txt>
-                  {l.price ? <Txt font="bodyBold" size={12.5} color={colors.green}>from ₹{l.price.toLocaleString('en-IN')}</Txt> : null}
-                </View>
-              </Touch>
-            ))}
-          </View>
-        ) : null}
-
-        {data.reviews.length ? (
-          <View style={{ gap: 10 }} testID="host-page-reviews">
-            <Txt font="displayBold" size={17}>What guests say</Txt>
-            {data.reviews.map((r) => (
-              <View key={r.id} style={styles.review}>
-                <View style={styles.row}>
-                  <Stars value={r.rating} size={12} />
-                  <Txt font="bodyBold" size={12.5}>{r.author}</Txt>
-                </View>
-                {r.comment ? <Txt size={13} color={colors.textBody} style={{ marginTop: 4 }}>{r.comment}</Txt> : null}
+          copyUrl={url}
+          ownerView={ownerView}
+          underAddress={own ? (
+            <View style={{ gap: 6 }} testID="own-page-preview">
+              <Seg<'owner' | 'traveller'> value={viewAs} onChange={setViewAs} label={t('hostViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264 }}
+                options={[
+                  { value: 'owner', label: t('hostViewOwner'), testID: 'page-view-as-owner' },
+                  { value: 'traveller', label: t('hostViewGuest'), testID: 'page-view-as-traveller' },
+                ]} />
+              <AgText variant="small">{t(ownerView ? 'hpViewOwnerNote' : 'hostViewGuestNote')}</AgText>
+            </View>
+          ) : null}
+          services={listings.length > 0 ? (
+            <View style={{ gap: 12 }} testID="host-page-services">
+              <View>
+                <AgText variant="eyebrow">{t(servicesKey(listings.length), { count: listings.length })}</AgText>
+                <AgText variant="section" accessibilityRole="header" style={styles.svcTitle}>{t('hostBookWith', { name: page.name })}</AgText>
               </View>
-            ))}
-          </View>
-        ) : null}
+              {listings.map((l) => (
+                <ServiceCard key={l.id} l={l} ownerView={ownerView} onPress={() => go(servicePath(l, ownerView))} />
+              ))}
+            </View>
+          ) : null}
+          reviews={(
+            <Box testID="host-page-reviews">
+              <AgText variant="section" accessibilityRole="header">{t('hpReviews')}</AgText>
+              {reviews.length === 0 ? (
+                <AgText variant="body" color={c.inkMuted} style={{ fontSize: 16, lineHeight: 24 }}>{t('hostNoReviews')}</AgText>
+              ) : reviews.map((r) => (
+                <View key={r.id} style={{ gap: 2 }}>
+                  <View style={styles.starline} accessible accessibilityLabel={t('agOutOf5', { value: r.rating })}>
+                    <Star size={18} weight="fill" color={c.star} />
+                    <AgText variant="lead" color={c.star} style={{ fontFamily: FONT[600], lineHeight: 24 }}>{r.rating}</AgText>
+                  </View>
+                  {r.comment ? <AgText variant="body" style={{ fontSize: 16, lineHeight: 24 }}>{r.comment}</AgText> : null}
+                  <AgText variant="small">{r.author}, {reviewDate(r.created_at)}</AgText>
+                </View>
+              ))}
+            </Box>
+          )}
+          actions={(
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.acts} testID="host-page-actions">
+              {ownerView ? (
+                <>
+                  <Button variant="primary" size="sm" go label={t('hostEditPage')} onPress={() => go('/provider/profile')} testID="host-page-edit" />
+                  <Button variant="tonal" size="sm" icon="filter" label={t('siteCustomise')} onPress={() => go('/provider/website')} testID="host-page-customise" />
+                </>
+              ) : (
+                <>
+                  {first ? (
+                    <Button variant="primary" size="sm" go label={t('hpAskToBook')} onPress={() => go(servicePath(first, false))} testID="host-page-book" />
+                  ) : null}
+                  {page.homeDelivery && first ? (
+                    <ListingHostLinks listingId={first.id} place={page.name} type={first.type} extras={{ ...first.extras, home_delivery: true }} />
+                  ) : null}
+                  {direction ? (
+                    <Button variant="tonal" size="sm" icon="pin" label={t('miniDirection')} onPress={() => void Linking.openURL(direction).catch(() => {})} testID="mini-site-direction" />
+                  ) : null}
+                  {first ? (
+                    <Press accessibilityRole="button" accessibilityLabel={t(liked ? 'hostSaved' : 'save')} accessibilityState={{ selected: liked }}
+                      onPress={() => void save()} style={styles.rowic} testID="host-page-save">
+                      <Heart size={18} color={c.r} weight={liked ? 'fill' : 'regular'} />
+                    </Press>
+                  ) : null}
+                </>
+              )}
+              {/* Share and Copy sit on the address pill above. */}
+            </ScrollView>
+          )}
+        />
       </Body>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  notice: { backgroundColor: colors.orangeSoft, borderRadius: radius.cardXs, padding: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, minHeight: touch },
-  wa: { backgroundColor: '#25D366', borderColor: '#25D366' },
-  listing: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 10 },
-  thumb: { width: 64, height: 64, borderRadius: 12 },
-  review: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 12 },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  main: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
+  acts: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 },
+  rowic: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  svcTitle: { marginTop: 2, fontSize: 22, lineHeight: 28, letterSpacing: -0.22 },
+  starline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

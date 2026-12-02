@@ -25,10 +25,13 @@ import { sightCount, type TripPlan } from '@/lib/tripPlanner';
 import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useStore, type Booking } from '@/state/store';
-import { colors, gutter, radius, useLayout, touch } from '@/theme';
+import { gutter, radius, useLayout, touch } from '@/theme';
+import { PageHead, useAg, useAgStyles, type Ag, type AgColours } from '@/ag';
 
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const { state, syncBookings } = useStore();
@@ -61,18 +64,7 @@ export default function TripsScreen() {
     <Screen>
       <ScreenHeader />
       <View style={styles.header}>
-        <View style={styles.eyebrow}>
-          <Ticket size={13} color={colors.flag} weight="bold" />
-          <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>
-            {t('tripsEyebrow').toUpperCase()}
-          </Txt>
-        </View>
-        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5, marginTop: 4 }}>
-          {t('tripsTitle')}
-        </Txt>
-        <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 4 }}>
-          {t('tripsLead')}
-        </Txt>
+        <PageHead eyebrow={t('tripsEyebrow')} title={t('tripsTitle')} sub={t('tripsLead')} />
         <View style={[styles.summary, isWide && styles.summaryWide]}>
           <TripStat value={state.bookings.length} label={t('tripsTotal')} tone="total"
             active={filter === 'all'} onPress={() => setFilter('all')} />
@@ -97,8 +89,8 @@ export default function TripsScreen() {
       <Body bottomPad={30} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
         {list.length === 0 ? (
           <View style={{ alignItems: 'center', paddingVertical: 28, gap: 6 }} testID="trips-empty">
-            <Txt font="displayBold" size={17} color={colors.ink}>{t('tripsEmptyTitle')}</Txt>
-            <Txt size={13} color={colors.textMuted} center>{t('tripsEmpty')}</Txt>
+            <Txt font="displayBold" size={17} color={c.inkStrong}>{t('tripsEmptyTitle')}</Txt>
+            <Txt size={13} color={c.inkMuted} center>{t('tripsEmpty')}</Txt>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
               <PrimaryButton label={t('tripsBrowseHomestays')} onPress={() => router.push('/category/homestay' as never)} />
               <SecondaryButton label={t('tripsFindDriver')} onPress={() => router.push('/category/driver' as never)} />
@@ -113,8 +105,8 @@ export default function TripsScreen() {
         {/* The website's "Explore more in Darjeeling" under the trips. */}
         <View style={{ marginTop: 10 }} testID="trips-explore-more">
           <View style={styles.eyebrow}>
-            <Compass size={18} color={colors.pine} weight="bold" />
-            <Txt font="displayBold" size={17} color={colors.ink}>{t('tripsExploreMore')}</Txt>
+            <Compass size={18} color={c.r} weight="bold" />
+            <Txt font="displayBold" size={17} color={c.inkStrong}>{t('tripsExploreMore')}</Txt>
           </View>
           <View style={styles.exploreGrid}>
             {([
@@ -124,8 +116,8 @@ export default function TripsScreen() {
               [t('tripsExploreEvents'), '/category/event', Ticket],
             ] as const).map(([label, href, Icon]) => (
               <Touch key={href} accessibilityRole="link" onPress={() => router.push(href as never)} style={styles.exploreTile}>
-                <View style={styles.exploreIcon}><Icon size={18} color={colors.pine} /></View>
-                <Txt font="displayBold" size={13.5} color={colors.ink}>{label}</Txt>
+                <View style={styles.exploreIcon}><Icon size={18} color={c.r} /></View>
+                <Txt font="displayBold" size={13.5} color={c.inkStrong}>{label}</Txt>
               </Touch>
             ))}
           </View>
@@ -135,7 +127,7 @@ export default function TripsScreen() {
           <View style={{ gap: 10, marginTop: 6 }}>
             <Slab>{t('planSavedHeading')}</Slab>
             {plans.length === 0 ? (
-              <Txt size={12.5} color={colors.textFaint}>
+              <Txt size={12.5} color={c.inkFaint}>
                 {t('planSavedEmpty')}
               </Txt>
             ) : (
@@ -151,6 +143,8 @@ export default function TripsScreen() {
 
 /** A saved itinerary: tapping it reopens the planner on that plan. */
 function PlanCard({ plan }: { plan: TripPlan }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   return (
@@ -163,7 +157,7 @@ function PlanCard({ plan }: { plan: TripPlan }) {
         <Txt font="displayBold" size={15}>
           {plan.title}
         </Txt>
-        <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+        <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
           {formatRange(plan.input.checkIn, plan.input.checkOut)} · {plan.days.length} days ·{' '}
           {sightCount(plan)} places
         </Txt>
@@ -173,6 +167,8 @@ function PlanCard({ plan }: { plan: TripPlan }) {
 }
 
 function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -184,8 +180,8 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
     <View style={styles.afterTrip} testID={`after-trip-${booking.id}`}>
       {!booking.reviewed && !rated ? (
         <Touch accessibilityRole="button" onPress={() => setRateOpen(true)} style={styles.ratePill} testID={`rate-trip-${booking.id}`}>
-          <Star size={13} color="#FFFFFF" weight="fill" />
-          <Txt font="bodyBold" size={12} color="#FFFFFF">{t('afterTripRate')}</Txt>
+          <Star size={13} color={c.onR} weight="fill" />
+          <Txt font="bodyBold" size={12} color={c.onR}>{t('afterTripRate')}</Txt>
         </Touch>
       ) : null}
       <ShareStoryButton place={booking.title} />
@@ -214,12 +210,12 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
         >
           <View style={styles.darkCard}>
             <View style={styles.rowBetween}>
-              <Badge label={t('statusConfirmed')} background={colors.lime} color={colors.limeInk} />
-              <Txt mono size={10.5} color={colors.sage}>
+              <Badge label={t('statusConfirmed')} background={c.onR} color={c.rPress} />
+              <Txt mono size={10.5} color="rgba(255,255,255,0.78)">
                 {booking.code}
               </Txt>
             </View>
-            <Txt font="displayBold" size={16} color={colors.cream} style={{ marginTop: 9 }}>
+            <Txt font="displayBold" size={16} color={c.onR} style={{ marginTop: 9 }}>
               {booking.title}
             </Txt>
             <Txt size={13} color="rgba(255,255,255,0.88)" style={{ marginTop: 3 }}>
@@ -229,13 +225,13 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
             <View style={styles.details}>
               {booking.dates ? (
                 <View style={styles.detailRow}>
-                  <Txt size={12.5} color={colors.sage}>{t('tripDates')}</Txt>
-                  <Txt font="bodyBold" size={12.5} color={colors.cream}>{booking.dates}</Txt>
+                  <Txt size={12.5} color="rgba(255,255,255,0.78)">{t('tripDates')}</Txt>
+                  <Txt font="bodyBold" size={12.5} color={c.onR}>{booking.dates}</Txt>
                 </View>
               ) : null}
               <View style={styles.detailRow}>
-                <Txt size={12.5} color={colors.sage}>{t('payAtStayShort')}</Txt>
-                <Txt font="bodyBold" size={12.5} color={colors.cream}>
+                <Txt size={12.5} color="rgba(255,255,255,0.78)">{t('payAtStayShort')}</Txt>
+                <Txt font="bodyBold" size={12.5} color={c.onR}>
                   {inr(payableAmount(booking.amount, booking.appliedDiscount))}
                 </Txt>
               </View>
@@ -243,7 +239,7 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
             {/* The whole card opens the confirmation screen, where Call, WhatsApp and Directions
                 are real buttons. Two button-shaped boxes here looked tappable and only ever opened
                 that screen, so they are one plain row saying so. */}
-            <Txt font="bodySemi" size={12} color={colors.lime} style={{ marginTop: 14 }}>
+            <Txt font="bodySemi" size={12} color={c.onR} style={{ marginTop: 14 }}>
               {t('tripOpenHint')} →
             </Txt>
             <Touch
@@ -252,7 +248,7 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
               onPress={() => setCancelOpen(true)}
               style={styles.cancelLink}
             >
-              <Txt font="bodySemi" size={11.5} color={colors.textOnDarkMuted} center>
+              <Txt font="bodySemi" size={11.5} color={'rgba(255,255,255,0.78)'} center>
                 {t('cancelBooking')}
               </Txt>
             </Touch>
@@ -284,20 +280,20 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
           <View style={styles.rowBetween}>
             <Badge
               label={booking.status === 'accepted' ? t('statusAcceptedConfirm') : t('statusAwaiting')}
-              background={booking.status === 'accepted' ? colors.greenTint : colors.orangeSoft}
-              color={booking.status === 'accepted' ? colors.green : colors.orangeInk}
+              background={booking.status === 'accepted' ? c.soft : c.failBg}
+              color={booking.status === 'accepted' ? c.r : c.fail}
             />
-            <Txt size={11} color={colors.textFaint}>
+            <Txt size={11} color={c.inkFaint}>
               {t('tripBookedOn', { date: sentOn })}
             </Txt>
           </View>
           <Txt font="displayBold" size={15} style={{ marginTop: 9 }}>
             {booking.title}
           </Txt>
-          <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+          <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
             {booking.subtitle}
           </Txt>
-          <Txt size={11.5} color={booking.status === 'accepted' ? colors.green : colors.textFaint} style={{ marginTop: 9 }}>
+          <Txt size={11.5} color={booking.status === 'accepted' ? c.r : c.inkFaint} style={{ marginTop: 9 }}>
             {booking.status === 'accepted' ? t('tripAcceptedNote') : t('tripWaitingNote')}
           </Txt>
         </Card>
@@ -310,14 +306,14 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
       <Card style={styles.card}>
         <View style={styles.rowBetween}>
           <Badge label={t('statusTicket')} />
-          <Txt size={11} color={colors.textFaint}>
+          <Txt size={11} color={c.inkFaint}>
             {booking.dates}
           </Txt>
         </View>
         <Txt font="displayBold" size={15} style={{ marginTop: 9 }}>
           {booking.title}
         </Txt>
-        <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+        <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
           {booking.subtitle}
         </Txt>
       </Card>
@@ -330,17 +326,17 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
     <Card style={styles.card}>
       <Badge
         label={isCancelled ? t('statusCancelled') : t('statusDeclined')}
-        background={colors.border}
-        color={colors.textMuted}
+        background={c.hairline}
+        color={c.inkMuted}
       />
-      <Txt font="displayBold" size={15} style={{ marginTop: 9 }} color={colors.textMuted}>
+      <Txt font="displayBold" size={15} style={{ marginTop: 9 }} color={c.inkMuted}>
         {booking.title}
       </Txt>
-      <Txt size={12} color={colors.textFaint} style={{ marginTop: 2 }}>
+      <Txt size={12} color={c.inkFaint} style={{ marginTop: 2 }}>
         {booking.subtitle}
       </Txt>
       {isCancelled ? (
-        <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 7 }}>
+        <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 7 }}>
           {t('cancelledHostTold')}
         </Txt>
       ) : null}
@@ -348,12 +344,14 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
   );
 }
 
-/** Flat colours, as on the website: total light teal, upcoming middle teal, completed light green. */
-const STAT_TONES = {
-  total: { bg: '#DDF0F1', ink: '#0E4A4F' },
-  upcoming: { bg: '#8FCFD3', ink: '#083A3E' },
-  completed: { bg: '#DDF3E1', ink: '#1E5A2E' },
-} as const;
+/** Flat colours from the theme: total a soft tint, upcoming the accent's blush, completed the ok green. */
+const statTones = (c: AgColours) => ({
+  total: { bg: c.rTint, ink: c.rPress },
+  upcoming: { bg: c.blush2, ink: c.rPress },
+  completed: { bg: c.okBg, ink: c.ok },
+});
+
+type StatTone = 'total' | 'upcoming' | 'completed';
 
 function TripStat({
   value,
@@ -364,11 +362,13 @@ function TripStat({
 }: {
   value: number;
   label: string;
-  tone: keyof typeof STAT_TONES;
+  tone: StatTone;
   active: boolean;
   onPress: () => void;
 }) {
-  const c = STAT_TONES[tone];
+  const styles = useAgStyles(makeStyles);
+  const { c: theme } = useAg();
+  const c = statTones(theme)[tone];
   return (
     <Touch
       accessibilityRole="button"
@@ -391,19 +391,19 @@ function TripStat({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   afterTrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -4 },
-  ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.button, minHeight: touch },
+  ratePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: c.r, minHeight: touch },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   header: { paddingHorizontal: gutter, paddingTop: 6 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   exploreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  exploreTile: { flexBasis: '47%', flexGrow: 1, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  exploreIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mist, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  exploreTile: { flexBasis: '47%', flexGrow: 1, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  exploreIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   summary: { flexDirection: 'row', gap: 8, marginTop: 14 },
   summaryWide: { maxWidth: 430 },
   summaryCard: { flex: 1, minHeight: 70, paddingHorizontal: 11, paddingVertical: 10, borderRadius: radius.card },
-  summaryOn: { borderWidth: 2, borderColor: colors.button },
+  summaryOn: { borderWidth: 2, borderColor: c.r },
   details: {
     marginTop: 10,
     padding: 10,
@@ -413,8 +413,9 @@ const styles = StyleSheet.create({
   },
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   card: { paddingHorizontal: 17, paddingVertical: 15 },
+  // The confirmed booking is a brand band: the accent with white on it.
   darkCard: {
-    backgroundColor: colors.ink,
+    backgroundColor: c.r,
     borderRadius: radius.card,
     paddingHorizontal: 17,
     paddingVertical: 15,

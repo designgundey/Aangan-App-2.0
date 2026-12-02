@@ -1,4 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+
+import { coloursFor } from '@/ag/tokens';
 
 import type { OrderResponse } from '@/api/endpoints';
 import type { RazorpaySuccess } from 'react-native-razorpay';
@@ -88,7 +91,8 @@ export async function openCheckout(
       description,
       order_id: order.order.id,
       prefill,
-      theme: { color: '#1F6656' },
+      // The person's own theme colour (saved by src/ag/ThemeProvider under 'aangan-theme'), light set.
+      theme: { color: coloursFor(await AsyncStorage.getItem('aangan-theme').catch(() => null), 'light').r },
     });
   } catch (err) {
     const code = (err as { code?: number })?.code;

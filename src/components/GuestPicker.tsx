@@ -1,10 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Card, Touch } from './ui';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 export type Party = { adults: number; children: number; rooms: number };
 
@@ -25,6 +26,8 @@ export function GuestPicker({
   /** For screens that plan a party, not a booking — the number of rooms means nothing there. */
   hideRooms?: boolean;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const set = (key: keyof Party, next: number) => {
     const { min, max } = LIMITS[key];
     const clamped = Math.max(min, Math.min(max, next));
@@ -51,7 +54,7 @@ export function GuestPicker({
             <Txt font="bodyBold" size={13.5}>
               {row.label}
             </Txt>
-            <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 1 }}>
+            <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 1 }}>
               {row.meta}
             </Txt>
           </View>
@@ -62,7 +65,7 @@ export function GuestPicker({
               onPress={() => set(row.key, value[row.key] - 1)}
               style={[styles.btn, styles.btnIdle]}
             >
-              <Txt font="bodyBold" size={16} color={colors.textFaint}>
+              <Txt font="bodyBold" size={16} color={c.inkFaint}>
                 −
               </Txt>
             </Touch>
@@ -73,9 +76,9 @@ export function GuestPicker({
               accessibilityRole="button"
               accessibilityLabel={`More ${row.label.toLowerCase()}`}
               onPress={() => set(row.key, value[row.key] + 1)}
-              style={[styles.btn, { backgroundColor: colors.green }]}
+              style={[styles.btn, { backgroundColor: c.r }]}
             >
-              <Txt font="bodyBold" size={16} color={colors.surface}>
+              <Txt font="bodyBold" size={16} color={c.onR}>
                 +
               </Txt>
             </Touch>
@@ -94,7 +97,7 @@ export function partyLabel(p: Party): string {
   return bits.join(' · ');
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -105,6 +108,6 @@ const styles = StyleSheet.create({
   },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   btn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
-  btnIdle: { borderWidth: 1.5, borderColor: colors.borderStrong },
+  btnIdle: { borderWidth: 1.5, borderColor: c.outline },
   count: { minWidth: 26 },
 });

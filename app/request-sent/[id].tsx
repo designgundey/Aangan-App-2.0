@@ -9,10 +9,13 @@ import { useI18n } from '@/i18n';
 import { useBooking, useStore } from '@/state/store';
 import { payableAmount } from '@/lib/discount';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, gutter, radius } from '@/theme';
+import { gutter, radius } from '@/theme';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /** 09 · BOOKING REQUEST SENT — waits for the provider to confirm. */
 export default function RequestSent() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -55,7 +58,7 @@ export default function RequestSent() {
     return (
       <Screen>
         <View style={styles.empty}>
-          <Txt size={14} color={colors.textMuted}>
+          <Txt size={14} color={c.inkMuted}>
             That request is no longer available.
           </Txt>
           <SecondaryButton
@@ -78,32 +81,32 @@ export default function RequestSent() {
     {
       key: 'sent',
       dot: '✓',
-      dotBg: colors.green,
-      dotFg: colors.surface,
+      dotBg: c.r,
+      dotFg: c.onR,
       title: t('stepSent'),
       meta: `Today, ${sentAt}`,
       lineStyle: 'solid' as const,
-      titleColor: colors.text,
+      titleColor: c.inkStrong,
     },
     {
       key: 'confirm',
       dot: accepted ? '✓' : '2',
-      dotBg: accepted ? colors.green : colors.lime,
-      dotFg: accepted ? colors.surface : colors.limeInk,
+      dotBg: accepted ? c.r : c.rTint,
+      dotFg: accepted ? c.onR : c.rPress,
       title: accepted ? t('stepHostAccepted') : t('stepHostConfirms'),
       meta: accepted ? t('stepHostAcceptedMeta') : t('stepHostConfirmsMeta'),
       lineStyle: accepted ? ('solid' as const) : ('dashed' as const),
-      titleColor: colors.text,
+      titleColor: c.inkStrong,
     },
     {
       key: 'done',
       dot: '3',
-      dotBg: colors.greenTint,
-      dotFg: colors.textMuted,
+      dotBg: c.soft,
+      dotFg: c.inkMuted,
       title: t('stepYouGet'),
       meta: t('stepYouGetMeta'),
       lineStyle: null,
-      titleColor: colors.textFaint,
+      titleColor: c.inkFaint,
     },
   ];
 
@@ -117,7 +120,7 @@ export default function RequestSent() {
         <Txt font="displayBlack" size={27} lineHeight={30} style={styles.title}>
           {accepted ? t('requestAcceptedTitle') : `${t('requestSentTitle')} ${booking.providerFirstName ?? ''}!`}
         </Txt>
-        <Txt size={13.5} lineHeight={21} color={colors.textMuted} style={{ marginTop: 8 }}>
+        <Txt size={13.5} lineHeight={21} color={c.inkMuted} style={{ marginTop: 8 }}>
           {accepted ? t('requestAcceptedBody') : t('requestSentBody')}
         </Txt>
 
@@ -126,11 +129,11 @@ export default function RequestSent() {
             <Txt font="bodyBold" size={14.5} style={{ flex: 1 }} numberOfLines={2}>
               {booking.title}
             </Txt>
-            <Txt font="displayBold" size={14} color={colors.green}>
+            <Txt font="displayBold" size={14} color={c.r}>
               ₹{payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')}
             </Txt>
           </View>
-          <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
+          <Txt size={12} color={c.inkMuted} style={{ marginTop: 3 }}>
             {booking.subtitle}
           </Txt>
         </Card>
@@ -149,8 +152,8 @@ export default function RequestSent() {
                     style={[
                       styles.line,
                       s.lineStyle === 'dashed'
-                        ? { borderColor: colors.borderStrong, borderStyle: 'dashed' }
-                        : { borderColor: colors.green },
+                        ? { borderColor: c.outline, borderStyle: 'dashed' }
+                        : { borderColor: c.r },
                     ]}
                   />
                 ) : null}
@@ -159,7 +162,7 @@ export default function RequestSent() {
                 <Txt font="bodyBold" size={13.5} color={s.titleColor}>
                   {s.title}
                 </Txt>
-                <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 2 }}>
+                <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 2 }}>
                   {s.meta}
                 </Txt>
               </View>
@@ -207,14 +210,14 @@ export default function RequestSent() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 30, paddingBottom: 16 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   icon: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.greenTint,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },

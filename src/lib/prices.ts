@@ -4,11 +4,12 @@ import { api, isApiEnabled } from '@/api/client';
 
 /**
  * What each payment costs, in paise (pricing cards, 2026-11-08):
- *   - Host plan, every year: ₹499 for homestays and drivers, ₹99 for cafes, shops and guides,
- *     each + 18% GST + the 2% payment gateway fee (₹598.80 / ₹118.80).
+ *   - Host plan, every year and per listing (2026-11-25): ₹499 for homestays, drivers and guides,
+ *     ₹99 for cafes, each + 18% GST (₹588.82 / ₹116.82); local shops list free. There is no
+ *     platform fee (removed 2026-11-23).
  *   - aangan pass: ₹1 for the first year, then ₹12 a year. GST is already in that price and there
  *     is no fee, so the traveller pays exactly ₹1 or ₹12.
- *   - Booking fee (no pass): ₹1 + GST + fee (₹1.20).
+ *   - Booking fee (no pass): ₹1, GST included (2026-11-25), like the pass.
  * The server owns the numbers (GET /api/payments/prices, backend lib/pricing.ts); the fallback is
  * the same rule, so the breakup still shows offline or on the bundled demo. Same as the website's
  * frontend/src/lib/prices.ts.
@@ -26,6 +27,8 @@ export type PriceBreakup = {
 export type PricedFlow =
   | 'provider_registration'
   | 'provider_renewal'
+  | 'listing_plan'
+  | 'listing_renewal'
   | 'host_plan_small'
   | 'platform_support'
   | 'platform_support_renewal'
@@ -35,6 +38,9 @@ export type PricedFlow =
 export const BASE_PRICES: Record<PricedFlow, number> = {
   provider_registration: 49_900,
   provider_renewal: 49_900,
+  // One listing's year (first or renewal); a cafe listing pays the host_plan_small price.
+  listing_plan: 49_900,
+  listing_renewal: 49_900,
   host_plan_small: 9_900,
   platform_support: 100,
   platform_support_renewal: 1_200,
@@ -42,11 +48,13 @@ export const BASE_PRICES: Record<PricedFlow, number> = {
 };
 
 /** Prices that already include GST and carry no fee: the pass. */
-export const GST_INCLUDED_FLOWS: PricedFlow[] = ['platform_support', 'platform_support_renewal'];
+export const GST_INCLUDED_FLOWS: PricedFlow[] = ['platform_support', 'platform_support_renewal', 'booking_commission'];
 
-/** Cafes, shops and guides pay the ₹99 plan; homestays and drivers the ₹499 one. */
-const SMALL_HOST_TYPES = ['cafe', 'shop', 'guide'];
+/** Cafes pay the ₹99 plan; homestays, drivers and guides the ₹499 one; local shops list free. */
+const SMALL_HOST_TYPES = ['cafe'];
 export const isSmallHostType = (type?: string | null) => !!type && SMALL_HOST_TYPES.includes(type);
+const FREE_HOST_TYPES = ['shop'];
+export const isFreeHostType = (type?: string | null) => !!type && FREE_HOST_TYPES.includes(type);
 export const hostPlanFlow = (type?: string | null): PricedFlow =>
   isSmallHostType(type) ? 'host_plan_small' : 'provider_registration';
 
@@ -54,7 +62,7 @@ export const hostPlanFlow = (type?: string | null): PricedFlow =>
 export const flowBreakup = (flow: PricedFlow) =>
   GST_INCLUDED_FLOWS.includes(flow) ? gstIncludedOf(BASE_PRICES[flow]) : breakupOf(BASE_PRICES[flow]);
 
-export function breakupOf(base: number, gstRate = 18, feeRate = 2): PriceBreakup {
+export function breakupOf(base: number, gstRate = 18, feeRate = 0): PriceBreakup {
   const gst = Math.round((base * gstRate) / 100);
   const fee = Math.round((base * feeRate) / 100);
   return { base, gst, platform_fee: fee, total: base + gst + fee, gst_rate: gstRate, platform_fee_rate: feeRate };
@@ -103,11 +111,14 @@ export function usePrice(flow: PricedFlow): PriceBreakup {
   return prices[flow];
 }
 
-/** A host's yearly plan, by business type. The first year and each renewal cost the same. */
+/**
+ * A host's yearly plan, by business type. The first year and each renewal cost the same. A shop
+ * lists free on the server; the sign-up card still quotes it the small price, as it did before.
+ */
 export function useHostPlanPrice(type?: string | null): PriceBreakup {
   const full = usePrice('provider_registration');
   const small = usePrice('host_plan_small');
-  return isSmallHostType(type) ? small : full;
+  return isSmallHostType(type) || isFreeHostType(type) ? small : full;
 }
 
 /**

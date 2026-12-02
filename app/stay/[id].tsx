@@ -33,12 +33,14 @@ import { useI18n } from '@/i18n';
 import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { hostFor, offersFor } from '@/lib/listingMeta';
+import { openDirections } from '@/lib/contact';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { photoKindsFrom } from '@/lib/photoGroups';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
+import { BusinessBrowseNote, useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * 02 · HOMESTAY DETAIL — the website's listing page for a homestay (frontend/src/pages/
@@ -48,6 +50,8 @@ import { colors, radius, touch } from '@/theme';
  * carries the search's dates and guests into booking.
  */
 export default function StayDetail() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const params = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -90,7 +94,7 @@ export default function StayDetail() {
       <Screen>
         <ScreenHeader />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.pine} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -104,7 +108,7 @@ export default function StayDetail() {
           <Txt font="displayBold" size={16} center>
             {t('stayUnavailableTitle')}
           </Txt>
-          <Txt size={12.5} color={colors.textMuted} center style={{ marginTop: 6 }}>
+          <Txt size={12.5} color={c.inkMuted} center style={{ marginTop: 6 }}>
             {error ?? t('stayUnavailableBody')}
           </Txt>
           <PrimaryButton
@@ -117,15 +121,10 @@ export default function StayDetail() {
     );
   }
 
-  // On the business side a host sees only their own listing, as a preview with booking off.
+  // On the business side a host's own listing is a preview with booking off; anyone else's can be
+  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && stay.providerId === state.provider.id;
-  if (side === 'business' && !ownPreview) {
-    return (
-      <Screen>
-        <BusinessModeNotice />
-      </Screen>
-    );
-  }
+  const browsing = side === 'business' && !ownPreview;
 
   // The host's price for the requested nights, settled with the host directly.
   const guestCount = query.adults + query.children;
@@ -180,7 +179,7 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          ownPreview || !available ? undefined : <StickyPriceCard
+          browsing ? <BusinessBrowseNote /> : ownPreview || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
             onPress={goBook}
@@ -191,7 +190,7 @@ export default function StayDetail() {
       >
         {ownPreview ? (
           <View style={styles.previewBar}>
-            <Txt font="bodySemi" size={13} color="#FFFFFF" center>
+            <Txt font="bodySemi" size={13} color={c.onR} center>
               {t('businessGatePreview')}
             </Txt>
           </View>
@@ -203,10 +202,18 @@ export default function StayDetail() {
           location={stay.area}
           price={price}
           verified={verified}
+          member={stay.providerMember === true}
+          memberNo={stay.memberNo}
           liked={liked}
           onToggleSave={onToggleSave}
           onShare={share}
           fallbackRoute="/category/homestay"
+          rating={summary?.count ? summary.average : stay.rating}
+          reviewCount={summary?.count ?? stay.reviews}
+          onDirections={typeof stay.latitude === 'number' && typeof stay.longitude === 'number'
+            ? () => void openDirections({ latitude: stay.latitude as number, longitude: stay.longitude as number, label: `${stay.name}, ${stay.area}` },
+              { unavailable: t('contactUnavailable'), failed: t('contactFailed') })
+            : undefined}
         />
 
         <DetailBody>
@@ -254,41 +261,41 @@ export default function StayDetail() {
 
               <View style={styles.priceBox}>
                 <View style={styles.row}>
-                  <Receipt size={14} color={colors.inkSoft} />
-                  <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>
+                  <Receipt size={14} color={c.ink7} />
+                  <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4}>
                     {t('detailPriceDetails')}
                   </Txt>
                 </View>
                 {unpriced ? (
-                  <Txt size={14} color={colors.ink} style={{ marginTop: 12 }}>
+                  <Txt size={14} color={c.inkStrong} style={{ marginTop: 12 }}>
                     {t('askHostPrice')}
                   </Txt>
                 ) : (
                   <>
                     <View style={[styles.between, { marginTop: 12 }]}>
-                      <Txt size={14} color={colors.ink}>
+                      <Txt size={14} color={c.inkStrong}>
                         {priceLabel} × {guestCount} × {nights}
                       </Txt>
-                      <Txt font="bodyBold" size={14} color={colors.ink}>
+                      <Txt font="bodyBold" size={14} color={c.inkStrong}>
                         {inr(hostTotal)}
                       </Txt>
                     </View>
-                    <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 4 }}>
+                    <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 4 }}>
                       {stayFacts} · {t('paidToHostNote')}
                     </Txt>
                   </>
                 )}
                 {datesTaken ? (
-                  <Txt font="bodyBold" size={12} color={colors.danger} style={{ marginTop: 8 }}>
+                  <Txt font="bodyBold" size={12} color={c.fail} style={{ marginTop: 8 }}>
                     {t('datesTakenShort')}
                   </Txt>
                 ) : null}
                 <View style={styles.divider} />
-                <Txt font="bodyBold" size={14} color={colors.pine}>
+                <Txt font="bodyBold" size={14} color={c.r}>
                   {t('detailFree')}
                 </Txt>
                 <Touch accessibilityRole="link" onPress={() => router.push('/legal' as never)} style={{ marginTop: 2, alignSelf: 'flex-start', minHeight: touch, justifyContent: 'center' }}>
-                  <Txt font="bodySemi" size={12} color={colors.pine} style={{ textDecorationLine: 'underline' }}>
+                  <Txt font="bodySemi" size={12} color={c.r} style={{ textDecorationLine: 'underline' }}>
                     {t('detailFeesLink')}
                   </Txt>
                 </Touch>
@@ -296,7 +303,7 @@ export default function StayDetail() {
 
               <PrimaryButton label={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')} arrow onPress={goBook} disabled={unpriced} style={{ marginTop: 16 }} />
               {/* Contact and the exact pin unlock only once a booking is confirmed. */}
-              <Txt size={12} lineHeight={18} color={colors.inkSoft} center style={{ marginTop: 12 }}>
+              <Txt size={12} lineHeight={18} color={c.ink7} center style={{ marginTop: 12 }}>
                 {t('bookingPrivacyBody')}
               </Txt>
             </ActionCard>
@@ -339,13 +346,15 @@ export default function StayDetail() {
 }
 
 function Field({ label, value, onPress, style }: { label: string; value: string; onPress: () => void; style?: object }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <View style={[{ flex: 1 }, style]}>
-      <Txt font="bodySemi" size={12} color={colors.ink} style={{ marginBottom: 6 }}>
+      <Txt font="bodySemi" size={12} color={c.inkStrong} style={{ marginBottom: 6 }}>
         {label}
       </Txt>
       <Touch accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={styles.field}>
-        <Txt size={14} color={colors.ink} numberOfLines={1}>
+        <Txt size={14} color={c.inkStrong} numberOfLines={1}>
           {value}
         </Txt>
       </Touch>
@@ -353,7 +362,7 @@ function Field({ label, value, onPress, style }: { label: string; value: string;
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -362,19 +371,19 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.input,
   },
   priceBox: {
     marginTop: 20,
     padding: 16,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.card,
   },
-  divider: { height: 1, backgroundColor: colors.line, marginVertical: 14 },
-  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
+  divider: { height: 1, backgroundColor: c.hairline, marginVertical: 14 },
+  previewBar: { backgroundColor: c.r, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

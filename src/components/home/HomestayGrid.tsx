@@ -3,23 +3,26 @@ import { Heart } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, gutter, radius, useLayout } from '@/theme';
+import { button as buttonSize, gutter, radius, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
 
 /**
- * The site's homestay quick-pick: a two-column grid of square photos with the
- * name, place, price and a red Reserve pill.
+ * The site's homestay quick-pick: one wide card per row, the photo beside the name, place, price
+ * and a red Reserve pill (every card wide, as on the website since 2026-11-26).
  *
  * Unlike the feed cards, this button keeps the site's booking wording — it is
  * the quick-pick rail, and the site labels it `cta.book_now` here.
  */
 export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { width } = useLayout();
   const { state, toggleSaved, usingApi } = useStore();
@@ -27,7 +30,9 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   useEffect(() => setFlipped({}), [state.savedIds]);
   const isSaved = (id: string) => flipped[id] ?? state.savedIds.includes(id);
-  const cardW = Math.floor((width - gutter * 2 - 12) / 2);
+  const cardW = Math.floor(width - gutter * 2);
+  const photoW = Math.floor(cardW * 0.45);
+  const photoH = Math.max(170, Math.round(photoW * 0.9));
 
   const toggleSave = (id: string) => {
     const here = `/listing/${id}`;
@@ -54,22 +59,23 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
             accessibilityRole="button"
             accessibilityLabel={h.title}
             onPress={() => router.push(`/listing/${h.id}` as never)}
+            style={{ width: photoW }}
           >
-            <Photo uri={h.image} label={h.title} height={cardW} width="100%" />
+            <Photo uri={h.image} label={h.title} height={photoH} width={photoW} />
           </Pressable>
 
           <View style={styles.body}>
-            <Txt font="displayBold" size={14} color={colors.ink} numberOfLines={1}>
+            <Txt font="displayBold" size={16} color={c.inkStrong} numberOfLines={2}>
               {h.title}
             </Txt>
-            <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 2 }}>
+            <Txt size={11} color={c.ink7} numberOfLines={1} style={{ marginTop: 2 }}>
               {h.location}
             </Txt>
             <View style={styles.priceRow}>
-              <Txt font="displayBlack" size={14} color={colors.pine}>
+              <Txt font="displayBlack" size={14} color={c.r}>
                 ₹{h.price.toLocaleString('en-IN')}
               </Txt>
-              <Txt size={10} color={colors.inkSoft}>
+              <Txt size={10} color={c.ink7}>
                 {t('perHead')}
               </Txt>
             </View>
@@ -81,7 +87,7 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
                 onPress={() => router.push(`/listing/${h.id}` as never)}
                 style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
               >
-                <Txt font="bodyBold" size={buttonSize.small.font} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} numberOfLines={1}>
                   {t('ctaBookNow')}
                 </Txt>
               </Pressable>
@@ -95,7 +101,7 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
                 <Heart
                   size={20}
                   weight={isSaved(h.id) ? 'fill' : 'regular'}
-                  color={isSaved(h.id) ? '#ED4956' : colors.ink}
+                  color={isSaved(h.id) ? c.r : c.inkStrong}
                 />
               </Pressable>
             </View>
@@ -106,16 +112,17 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  grid: { gap: 12 },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     overflow: 'hidden',
+    flexDirection: 'row',
   },
-  body: { padding: 12 },
+  body: { flex: 1, padding: 12, justifyContent: 'center' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 8 },
   ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
   cta: {
@@ -127,7 +134,7 @@ const styles = StyleSheet.create({
     minHeight: buttonSize.small.height,
     paddingHorizontal: 6,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
   },
   heartCta: {
     width: buttonSize.small.height,
@@ -136,8 +143,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

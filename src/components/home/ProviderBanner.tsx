@@ -4,9 +4,10 @@ import { ArrowRight } from 'phosphor-react-native';
 import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useHostSignupInfo } from '@/provider/form/QuickFill';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -15,13 +16,14 @@ const RED_PANDA = 'https://images.unsplash.com/photo-1542880941-1abfea46bba6?w=4
 
 /** The pine-gradient provider call-to-action that closes the site's home page. */
 export function ProviderBanner() {
+  const { c } = useAg();
   const { t } = useI18n();
   // Hosts start free (server lib/hostGrace.ts), so the chip leads with that, as on the website.
   const { grace_bookings } = useHostSignupInfo();
 
   return (
     <LinearGradient
-      colors={[colors.pine, colors.pineDark]}
+      colors={[c.r, c.rPress]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.banner}
@@ -30,12 +32,12 @@ export function ProviderBanner() {
 
       <View style={styles.body}>
         <View style={styles.chip}>
-          <Txt font="displayBlack" size={11} color={colors.ink}>
+          <Txt font="displayBlack" size={11} color={c.rPress}>
             {t('freeChip', { count: grace_bookings })}
           </Txt>
         </View>
 
-        <Txt font="displayBlack" size={26} lineHeight={30} color="#FFFFFF" style={{ marginTop: 12 }}>
+        <Txt font="displayBlack" size={26} lineHeight={30} color={c.onR} style={{ marginTop: 12 }}>
           {t('providerOnboardTitle')}
         </Txt>
         <Txt size={14} lineHeight={20} color="rgba(255,255,255,0.9)" style={{ marginTop: 8 }}>
@@ -46,12 +48,12 @@ export function ProviderBanner() {
           accessibilityRole="button"
           accessibilityLabel={t('heroCtaProvider')}
           onPress={() => router.push('/provider/join' as never)}
-          style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.cta, { backgroundColor: c.onR }, pressed && styles.pressed]}
         >
-          <Txt font="displayBlack" size={14} color={colors.pine}>
+          <Txt font="displayBlack" size={14} color={c.r}>
             {t('heroCtaProvider')}
           </Txt>
-          <ArrowRight size={16} color={colors.pine} weight="bold" />
+          <ArrowRight size={16} color={c.r} weight="bold" />
         </Pressable>
       </View>
     </LinearGradient>
@@ -77,7 +79,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 13,
     borderRadius: radius.pill,
-    backgroundColor: '#FFFFFF',
   },
   panda: {
     position: 'absolute',

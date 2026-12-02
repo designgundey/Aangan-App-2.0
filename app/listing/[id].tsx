@@ -48,7 +48,7 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
+import { BusinessBrowseNote, useAgStyles, useAg, type Ag } from '@/ag';
 
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
@@ -70,6 +70,8 @@ const CATEGORY: Record<string, StringKey> = {
  * built from the same sections.
  */
 export default function ListingDetail() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
@@ -126,7 +128,7 @@ export default function ListingDetail() {
       <Screen>
         <ScreenHeader />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.pine} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -137,7 +139,7 @@ export default function ListingDetail() {
       <Screen>
         <ScreenHeader />
         <View style={styles.centre}>
-          <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+          <Txt size={13} lineHeight={20} color={c.inkMuted} center>
             {error ?? t('listingGone')}
           </Txt>
         </View>
@@ -145,15 +147,10 @@ export default function ListingDetail() {
     );
   }
 
-  // On the business side a host sees only their own listing, as a preview with booking off.
+  // On the business side a host's own listing is a preview with booking off; anyone else's can be
+  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && item.provider_id === state.provider.id;
-  if (side === 'business' && !ownPreview) {
-    return (
-      <Screen>
-        <BusinessModeNotice />
-      </Screen>
-    );
-  }
+  const browsing = side === 'business' && !ownPreview;
 
   const type = item.type;
   const behaviour = behaviourFor(type);
@@ -223,10 +220,10 @@ export default function ListingDetail() {
 
   return (
     <Screen edges="none">
-      <DetailPage sticky={sticky}>
+      <DetailPage sticky={browsing ? <BusinessBrowseNote /> : sticky}>
         {ownPreview ? (
           <View style={styles.previewBar}>
-            <Txt font="bodySemi" size={13} color="#FFFFFF" center>
+            <Txt font="bodySemi" size={13} color={c.onR} center>
               {t('businessGatePreview')}
             </Txt>
           </View>
@@ -238,10 +235,15 @@ export default function ListingDetail() {
           location={item.location}
           price={price}
           verified={item.provider_verified}
+          member={item.provider_member === true}
+          memberNo={item.member_no}
           liked={liked}
           onToggleSave={() => void onSave()}
           onShare={share}
           fallbackRoute={`/category/${type}`}
+          rating={item.rating}
+          reviewCount={item.review_count}
+          onDirections={directions}
         />
 
         <DetailBody>
@@ -338,7 +340,7 @@ export default function ListingDetail() {
               <ActionCard>
                 {available ? (
                   <>
-                    <Txt size={14} lineHeight={21} color={colors.inkSoft}>
+                    <Txt size={14} lineHeight={21} color={c.ink7}>
                       {isGuide ? t('detailGuideReserveNote') : t('detailDriverReserveNote')}
                     </Txt>
                     <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
@@ -399,7 +401,7 @@ export default function ListingDetail() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
+  previewBar: { backgroundColor: c.r, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

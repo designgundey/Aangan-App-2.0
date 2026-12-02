@@ -3,6 +3,7 @@ import { Check, HandHeart } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { PassOffer, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { rupees, usePassPrice } from '@/lib/prices';
 import { openLegal } from '@/lib/legal';
@@ -10,13 +11,15 @@ import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, formMax, radius, touch } from '@/theme';
+import { formMax, radius, touch } from '@/theme';
 
 /**
  * 08 · TOURIST PASS — the website's /support "invitation": what the pass costs and what it does,
- * the price lines, "Take the pass", and the way out to pay ₹1.20 per booking instead.
+ * the price lines, "Take the pass", and the way out to pay ₹1 per booking instead.
  */
 export default function PassScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
@@ -73,25 +76,25 @@ export default function PassScreen() {
       >
         <View style={styles.panel} testID="support-screen">
           <View style={styles.icon}>
-            <HandHeart size={26} color="#FFFFFF" weight="bold" />
+            <HandHeart size={26} color={c.onR} weight="bold" />
           </View>
-          <Txt font="bodyBold" size={11.5} color={colors.pine} letterSpacing={1.6} center style={{ marginTop: 16 }}>
+          <Txt font="bodyBold" size={11.5} color={c.r} letterSpacing={1.6} center style={{ marginTop: 16 }}>
             {t('passEyebrow').toUpperCase()}
           </Txt>
-          <Txt font="displayBlack" size={26} lineHeight={31} color={colors.ink} center style={{ marginTop: 4, letterSpacing: -0.5 }}>
+          <Txt font="displayBlack" size={26} lineHeight={31} color={c.inkStrong} center style={{ marginTop: 4, letterSpacing: -0.5 }}>
             {t('passInviteTitle')}
           </Txt>
 
           {/* The price is for someone deciding; a pass holder (the website never shows them this
               page) sees only that their pass is active. */}
           {owned ? (
-            <Txt font="bodySemi" size={14} lineHeight={20} color={colors.ink} style={{ marginTop: 20 }}>
+            <Txt font="bodySemi" size={14} lineHeight={20} color={c.inkStrong} style={{ marginTop: 20 }}>
               {t('passAmountLine')}
             </Txt>
           ) : (
             <>
               <PassOffer renewing={!firstPass} style={styles.offer} />
-              <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 14 }}>
+              <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 14 }}>
                 {t('passInviteBody')}
               </Txt>
               <PriceBreakup
@@ -110,8 +113,8 @@ export default function PassScreen() {
             style={{ marginTop: 24 }}
           />
           <View style={styles.reassure}>
-            <Check size={11} color={colors.inkSoft} weight="bold" />
-            <Txt size={11.5} color={colors.inkSoft}>
+            <Check size={11} color={c.ink7} weight="bold" />
+            <Txt size={11.5} color={c.ink7}>
               {!owned
                 ? t('passReassurance')
                 : state.hasPass && state.passUntil && !state.passLifetime
@@ -121,14 +124,14 @@ export default function PassScreen() {
           </View>
 
           {error ? (
-            <Txt size={13} lineHeight={18} color={colors.flag} center style={{ marginTop: 14 }} testID="support-error">
+            <Txt size={13} lineHeight={18} color={c.fail} center style={{ marginTop: 14 }} testID="support-error">
               {error}
             </Txt>
           ) : null}
 
           {owned ? null : (
             <Touch accessibilityRole="button" onPress={leave} style={{ marginTop: 12, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }} testID="support-skip">
-              <Txt size={12.5} color={colors.inkSoft} style={styles.underline}>
+              <Txt size={12.5} color={c.ink7} style={styles.underline}>
                 {t('passSkip')}
               </Txt>
             </Touch>
@@ -139,7 +142,7 @@ export default function PassScreen() {
             onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
             style={{ marginTop: 10, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }}
           >
-            <Txt size={12} color={colors.inkSoft} style={styles.underline}>
+            <Txt size={12} color={c.ink7} style={styles.underline}>
               {t('passPrivacy')}
             </Txt>
           </Touch>
@@ -149,8 +152,8 @@ export default function PassScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  offer: { marginTop: 20, padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  offer: { marginTop: 20, padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
   content: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -161,16 +164,16 @@ const styles = StyleSheet.create({
   panel: {
     padding: 24,
     borderRadius: radius.hero,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
   },
   icon: {
     alignSelf: 'center',
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: colors.pine,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },

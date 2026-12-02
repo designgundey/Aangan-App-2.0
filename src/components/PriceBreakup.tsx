@@ -3,13 +3,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { rupees, type PriceBreakup as Breakup } from '@/lib/prices';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from './Txt';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
- * The lines of a payment before it opens: the plan, pass or fee, 18% GST, the 2% payment gateway
- * fee (host plans only) and the total charged. `wasBase` shows the usual price struck through
+ * The lines of a payment before it opens: the plan, pass or fee, 18% GST and the total charged.
+ * aangan takes no platform fee; a fee line shows only for an old payment that carried one. `wasBase` shows the usual price struck through
  * beside a launch price. Same as the website's components/PriceBreakup.tsx.
  */
 export function PriceBreakup({
@@ -27,10 +28,12 @@ export function PriceBreakup({
   wasBase?: number;
   style?: object;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const dark = tone === 'dark';
-  const soft = dark ? colors.textOnDarkMuted : colors.textMuted;
-  const strong = dark ? colors.cream : colors.ink;
+  const soft = dark ? 'rgba(255,255,255,0.78)' : c.inkMuted;
+  const strong = dark ? c.onR : c.inkStrong;
   // The pass: the price already holds the GST, so it is one line and nothing is added on top.
   if (breakup.gst_included) {
     return (
@@ -89,7 +92,7 @@ export function PriceBreakup({
           </Txt>
         </View>
       ))}
-      <View style={[styles.row, styles.total, { borderTopColor: dark ? colors.limeGlow : colors.line }]}>
+      <View style={[styles.row, styles.total, { borderTopColor: dark ? 'rgba(255,255,255,0.30)' /* line on a dark panel */ : c.hairline }]}>
         <Txt font="bodyBold" size={13.5} color={strong} style={{ flex: 1 }}>
           {t('priceTotal')}
         </Txt>
@@ -101,10 +104,10 @@ export function PriceBreakup({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   box: { borderRadius: radius.cardXs, borderWidth: 1, padding: 12, gap: 6 },
-  light: { backgroundColor: colors.surface, borderColor: colors.line },
-  dark: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: colors.limeGlow },
+  light: { backgroundColor: c.surface, borderColor: c.hairline },
+  dark: { backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.30)' /* line on a dark panel */ },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   total: { borderTopWidth: 1, paddingTop: 7, marginTop: 2 },
   was: { textDecorationLine: 'line-through' },

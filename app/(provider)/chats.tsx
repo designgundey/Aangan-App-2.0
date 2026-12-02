@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { Body, Card, Monogram, Screen, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { callProvider, canContact, whatsappProvider } from '@/lib/contact';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { gutter, radius } from '@/theme';
 
 /**
  * The host's guests, and how to reach each of them.
@@ -20,6 +21,8 @@ import { colors, gutter, radius } from '@/theme';
  * call or a message.
  */
 export default function ProviderChats() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state, syncProviderInbox, usingApi } = useStore();
 
@@ -55,7 +58,7 @@ export default function ProviderChats() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Txt size={12} color={colors.textMuted}>
+        <Txt size={12} color={c.inkMuted}>
           {state.provider?.businessName}
         </Txt>
         <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5 }}>
@@ -66,7 +69,7 @@ export default function ProviderChats() {
       <Body bottomPad={24} contentContainerStyle={{ gap: 10, paddingTop: 14 }}>
         {guests.length === 0 ? (
           <Card style={styles.empty}>
-            <Txt size={13} lineHeight={20} color={colors.textMuted} center>
+            <Txt size={13} lineHeight={20} color={c.inkMuted} center>
               {t('chatsEmpty')}
             </Txt>
           </Card>
@@ -79,14 +82,14 @@ export default function ProviderChats() {
               size={44}
               corner={16}
               fontSize={16}
-              background={colors.ink}
-              color={colors.cream}
+              background={c.inkStrong}
+              color={c.page}
             />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt font="bodyBold" size={13.5} numberOfLines={1}>
                 {guest.name}
               </Txt>
-              <Txt size={12} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 2 }}>
+              <Txt size={12} color={c.inkMuted} numberOfLines={1} style={{ marginTop: 2 }}>
                 {guest.subject}
               </Txt>
             </View>
@@ -122,7 +125,7 @@ export default function ProviderChats() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: 12 },
   empty: { padding: 22 },
   thread: {
@@ -140,6 +143,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // WhatsApp's own brand green.
   whatsapp: { backgroundColor: '#25D366' },
-  call: { backgroundColor: colors.greenTint, borderWidth: 1, borderColor: colors.greenTintBorder },
+  call: { backgroundColor: c.soft, borderWidth: 1, borderColor: c.warmline },
 });

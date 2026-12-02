@@ -20,13 +20,17 @@ import {
   SealCheck,
   ShieldCheck,
   SignOut,
+  SlidersHorizontal,
   Storefront,
   Ticket,
   type IconProps,
 } from 'phosphor-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
+import { accentOf, AgText, Box, Button, Icon, IconButton, MenuIcon, MenuRow, PageHead, PALETTES, useAg, useAgStyles, useAgTheme, type Ag } from '@/ag';
+import { Wordmark } from '@/components/Wordmark';
+import { mix as mixColour } from '@/lib/businessTheme';
 import { TravellerPanels } from '@/components/TravellerPanels';
 import { Avatar, Body, Card, PassCard as MemberCard, PriceBreakup, ProgressBar, Screen, Touch, Txt } from '@/components';
 import { rupees, useHostPlanPrice } from '@/lib/prices';
@@ -36,11 +40,10 @@ import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { hostGate } from '@/lib/hostGate';
 import { renewalState } from '@/lib/hostPlan';
 import { graceLeft } from '@/lib/hostQuickFill';
-import { useHostSignupInfo } from '@/provider/form/QuickFill';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { button as buttonSize, colors, radius, touch } from '@/theme';
+import { button as buttonSize, radius, touch } from '@/theme';
 
 /**
  * 14 · PROFILE.
@@ -55,9 +58,10 @@ import { button as buttonSize, colors, radius, touch } from '@/theme';
  * and a row that opens nothing is worse than no row.
  */
 export default function ProfileScreen() {
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
-  const { state, setMode, signOut, usingApi } = useStore();
+  const { state, signOut, usingApi } = useStore();
   const photo = useProfilePhoto();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -75,21 +79,11 @@ export default function ProfileScreen() {
     }
   };
 
+  // The Account tab, as the website's (TouristDashboard): who you are, the menu, then the rest.
   return (
     <Screen>
-      <Body bottomPad={28} contentContainerStyle={{ paddingTop: 14 }}>
-        <View style={styles.titleRow}>
-          <Txt font="displayBlack" size={26} style={{ letterSpacing: -0.4 }}>
-            {t('profileTitle')}
-          </Txt>
-          {state.provider ? (
-            <ModeSwitch
-              value={isHost ? 'provider' : 'tourist'}
-              onChange={setMode}
-              labels={[t('profileTraveller'), t('profileHost')]}
-            />
-          ) : null}
-        </View>
+      <Body padded={false} bottomPad={28} contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 16, gap: 16 }}>
+        <PageHead eyebrow={t('agYourAccount')} title={t('agTabAccount')} />
 
         {identified ? (
           <IdentityCard onPhoto={photo.edit} photoBusy={photo.busy} />
@@ -97,25 +91,140 @@ export default function ProfileScreen() {
           <SignedOutCard onSignIn={() => router.push('/(onboarding)/login?next=%2Fprofile')} />
         )}
 
+        <AccountMenu identified={identified} isHost={isHost} />
+
         {identified && !isHost ? <CompletionCard onPhoto={photo.choose} /> : null}
 
         {isHost ? <HostSide /> : <TravellerSide identified={identified} />}
 
+        <BusinessCard isHost={isHost} />
+
+        <AccountFoot />
+
         {usingApi && state.signedIn ? (
-          <Touch
-            accessibilityRole="button"
-            onPress={onSignOut}
-            disabled={signingOut}
-            style={styles.signOut}
-          >
-            <SignOut size={18} color={colors.ink} />
-            <Txt font="bodyBold" size={14} color={colors.ink}>
-              {t('signOut')}
-            </Txt>
-          </Touch>
+          <Button icon={<SignOut size={18} color={c.inkStrong} />} label={t('signOut')} onPress={() => void onSignOut()}
+            disabled={signingOut} style={{ alignSelf: 'center' }} testID="profile-sign-out" />
         ) : null}
       </Body>
     </Screen>
+  );
+}
+
+/**
+ * The website's menu card: a host's business pages first (in Business mode), then Profile, Theme
+ * colour (with its swatches) and Membership. Language is left out: the app is English only.
+ */
+function AccountMenu({ identified, isHost }: { identified: boolean; isHost: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { c } = useAg();
+  const { theme } = useAgTheme();
+  const { state } = useStore();
+  const pal = PALETTES.find((p) => p.key === theme);
+  const accent = accentOf(theme);
+  const go = (to: string) => () => router.push(to as never);
+  const arrow = <Icon name="arrowne" size={18} color={c.inkFaint} />;
+  const passOn = !!state.user.supportExpiresAt && new Date(state.user.supportExpiresAt) > new Date();
+  const rows = [
+    ...(isHost
+      ? [
+          { key: 'bdash', icon: 't_dash' as const, title: t('agBusinessDashboard'), sub: undefined, onPress: go('/(provider)/dashboard') },
+          { key: 'bprof', icon: 'bag' as const, title: t('hpOpen'), sub: state.provider?.businessName || undefined, onPress: go('/provider/profile') },
+          { key: 'blist', icon: 'home' as const, title: t('tileListings'), sub: undefined, onPress: go('/provider/listings') },
+        ]
+      : []),
+    {
+      key: 'profile', icon: 'person' as const, title: t('editProfile'), sub: identified ? maskPhone(state.user.phone) : undefined,
+      onPress: go(identified ? '/edit-profile' : '/(onboarding)/login?next=%2Fedit-profile'),
+    },
+  ];
+  return (
+    <Box style={{ gap: 0, paddingVertical: 4 }} testID="account-menu">
+      {rows.map((r) => <MenuRow key={r.key} icon={r.icon} title={r.title} sub={r.sub} right={arrow} onPress={r.onPress} testID={`account-${r.key}`} />)}
+      <MenuRow icon="sun" title={t('agThemeTitle')} sub={pal ? `${pal.name} · ${pal.en}` : accent} onPress={go('/theme')} testID="account-theme"
+        right={(
+          <View style={{ flexDirection: 'row', paddingLeft: 4, marginRight: 4 }}>
+            {/* The palette's own dark and light shades (mixing targets, not page colours), as on the Theme screen. */}
+            {[accent, mixColour(accent, '#0B0A08', 0.68), mixColour(accent, '#FFFFFF', 0.86)].map((col, i) => (
+              <View key={i} style={{ width: 14, height: 14, marginLeft: i ? -4 : 0, borderRadius: 7, borderWidth: 2, borderColor: c.creme, backgroundColor: col }} />
+            ))}
+          </View>
+        )} />
+      <MenuRow icon="badge" title={isHost ? t('agBusinessMembership') : t('agMembership')}
+        sub={isHost ? undefined : passOn ? t('agPassActive') : t('agGetPass')} right={arrow} last
+        onPress={go(isHost ? '/(provider)/dashboard' : '/pass')} testID="account-pass" />
+    </Box>
+  );
+}
+
+/** "For businesses" / "Going somewhere?": the way across between the two sides (the website's biz card). */
+function BusinessCard({ isHost }: { isHost: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state, setMode } = useStore();
+  const provider = state.provider;
+  return (
+    <View style={{ gap: 8 }}>
+      <AgText variant="eyebrow">{isHost ? t('agGoingSomewhere') : t('agForBusinesses')}</AgText>
+      <Box tone="blush" testID="account-business-card">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <MenuIcon icon={isHost ? 't_trip' : 'bag'} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AgText variant="lead" numberOfLines={1}>
+              {isHost ? t('profileTraveller') : provider ? provider.businessName || t('profileHost') : t('agBizStart')}
+            </AgText>
+            <AgText variant="small">
+              {isHost ? t('agTravelBoxSub') : provider ? t('agBusinessDashboard') : t('agBizBoxSub')}
+            </AgText>
+          </View>
+        </View>
+        {isHost ? (
+          <Button go label={t('agSwitchTraveller')} onPress={() => setMode('tourist')} testID="account-switch-traveller" />
+        ) : provider ? (
+          <Button go label={t('agCheckBusiness')} onPress={() => { setMode('provider'); router.push('/(provider)/dashboard' as never); }} testID="account-switch-business" />
+        ) : (
+          <Button go label={t('agJoinCta')} onPress={() => router.push('/provider/join')} testID="account-switch-business" />
+        )}
+      </Box>
+    </View>
+  );
+}
+
+/** The help card that closes the Account tab (the website's AccountFoot). */
+function AccountFoot() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { c } = useAg();
+  const arrow = <Icon name="arrowne" size={16} color={c.inkFaint} />;
+  return (
+    <Box testID="account-foot">
+      <View style={{ gap: 2 }}>
+        <Wordmark height={18} color={c.inkStrong} />
+        <AgText variant="small">{t('agByStudio')}</AgText>
+      </View>
+      {/* The website's four links, in its order: About, Know Studio 1947, Travel responsibly, Policies. */}
+      <View>
+        <MenuRow title={t('agAboutAangan')} right={arrow} onPress={() => router.push('/about' as never)} testID="account-about" />
+        <MenuRow title={t('pgKnowStudio')} right={arrow} onPress={() => void Linking.openURL('https://www.1947.io')} />
+        <MenuRow title={t('pgTravelResp')} right={arrow} onPress={() => router.push('/responsible' as never)} />
+        <MenuRow title={t('agPolicies')} right={arrow} onPress={() => router.push('/legal')} last />
+      </View>
+      <AgText variant="small">
+        {t('agHelp1')} <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold' }}>+91 90932 77919</AgText>
+        {'\n'}{t('agCallHours')}
+        {'\n'}{t('pgHelp2')}{' '}
+        <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold' }} accessibilityRole="link"
+          onPress={() => void Linking.openURL('mailto:aanganerp@gmail.com')} testID="account-help-email">aanganerp@gmail.com</AgText>
+      </AgText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button size="sm" icon="phone" label={t('agCall')} accessibilityLabel={t('pgCallUs', { phone: '+91 90932 77919' })}
+          onPress={() => void Linking.openURL('tel:+919093277919')} testID="account-help" />
+        <Button size="sm" icon="mail" label={t('pgEmail')} accessibilityLabel={t('pgEmailUs', { email: 'aanganerp@gmail.com' })}
+          onPress={() => void Linking.openURL('mailto:aanganerp@gmail.com')} />
+        <IconButton label={t('pgFollowInsta')} icon="insta" onPress={() => void Linking.openURL('https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D')} />
+        <IconButton label={t('pgFollowFb')} icon="fb" onPress={() => void Linking.openURL('https://www.facebook.com/profile.php?id=61594349938326')} />
+      </View>
+    </Box>
   );
 }
 
@@ -125,8 +234,6 @@ function TravellerSide({ identified }: { identified: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
-  // Hosts start free, so the invitation leads with that (as on the website's banner).
-  const signupInfo = useHostSignupInfo();
 
   const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
   const provider = state.provider;
@@ -138,30 +245,6 @@ function TravellerSide({ identified }: { identified: boolean }) {
       {/* Board: Aangan Points, Aangan Awards, total travel and feedback for aangan. */}
       <TravellerPanels />
 
-      {/* A registered host already has the Traveller / Host switch at the top of the screen, so
-          this card is only the invitation to list, for everyone else. */}
-      {provider ? null : (
-        <Touch
-          accessibilityRole="button"
-          onPress={() => router.push('/provider/join')}
-          style={styles.hostPromo}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.inline}>
-              <Txt font="displayBold" size={15} color={colors.ink}>
-                {t('hostPromoTitle')}
-              </Txt>
-              <Pill label={t('freeChip', { count: signupInfo.grace_bookings })} tone="gold" />
-            </View>
-            <Txt size={12.5} lineHeight={18} color={colors.textBody} style={{ marginTop: 4 }}>
-              {t('hostPromoBody')}
-            </Txt>
-          </View>
-          <View style={styles.roundGo}>
-            <ArrowRight size={18} color={colors.cream} weight="bold" />
-          </View>
-        </Touch>
-      )}
 
       <SectionTitle>{t('sectionYourAangan')}</SectionTitle>
       <RowGroup
@@ -212,9 +295,11 @@ function TravellerSide({ identified }: { identified: boolean }) {
 }
 
 function PassCard() {
+  const styles = useAgStyles(makeStyles);
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
+  const { c } = useAg();
 
   // Three states. Paid (or exempt, as a registered host or an admin): for life. Free time from a
   // referral: active until a date, and the ₹1 is still worth buying. Neither: not active.
@@ -239,24 +324,24 @@ function PassCard() {
         memberId={state.user.id}
         until={state.passUntil}
       />
-      <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
+      <Txt font="displayBlack" size={17} color={c.onR} style={{ marginTop: 16, letterSpacing: -0.3 }}>
         {title}
       </Txt>
-      <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
+      <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
         {body}
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
-        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
-          <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream}>
+        <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={[styles.goldBtn, { backgroundColor: c.onR }]}>
+          <Txt font="bodyBold" size={buttonSize.main.font} color={c.r}>
             {active ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
         {active ? null : (
           <View style={{ alignItems: 'flex-end' }}>
-            <Txt font="displayBlack" size={18} color={colors.cream}>
+            <Txt font="displayBlack" size={18} color={c.onR}>
               {t('passPrice')}
             </Txt>
-            <Txt size={11} color={colors.textOnDarkFaint}>
+            <Txt size={11} color="rgba(255,255,255,0.88)">
               {t('passPriceUnit')}
             </Txt>
           </View>
@@ -269,13 +354,15 @@ function PassCard() {
 /* ── Host ────────────────────────────────────────────────────────────────── */
 
 function HostSide() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, renewProvider, completeProviderRegistration, startFreeRegistration, usingApi } = useStore();
   const provider = state.provider!;
   const [renewing, setRenewing] = useState(false);
   const [renewError, setRenewError] = useState<string | null>(null);
-  // ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides; renewal costs the same.
+  // ₹499 a year for homestays, drivers and guides, ₹99 for cafes; renewal costs the same.
   const firstYearPrice = useHostPlanPrice(provider.role);
   const renewalPrice = firstYearPrice;
 
@@ -347,6 +434,8 @@ function HostSide() {
   const tiles: { Icon: React.ComponentType<IconProps>; title: string; sub: string; go: string }[] = [
     // The business profile (app/provider/profile.tsx): details, photos, prices, availability.
     { Icon: IdentificationCard, title: t('hpOpen'), sub: t('hpOpenSub'), go: '/provider/profile' },
+    // How the public page reads (app/provider/website.tsx): headline, notice, section order.
+    { Icon: SlidersHorizontal, title: t('siteTitle'), sub: t('siteTileSub'), go: '/provider/website' },
     { Icon: Storefront, title: t('tileListings'), sub: t('tileListingsSub'), go: '/provider/listings' },
     { Icon: CalendarBlank, title: t('tileBookings'), sub: t('tileBookingsSub'), go: '/(provider)/bookings' },
     { Icon: ChartLineUp, title: t('tileDashboard'), sub: t('tileDashboardSub'), go: '/(provider)/dashboard' },
@@ -410,14 +499,14 @@ function HostSide() {
           validityLabel={badge}
           badgeLabel={badge}
         />
-        <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
+        <Txt font="displayBlack" size={17} color={c.onR} style={{ marginTop: 16, letterSpacing: -0.3 }}>
           {title}
         </Txt>
-        <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
+        <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
           {body}
         </Txt>
         {grace && provider.coOwner ? (
-          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+          <Txt size={12.5} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
             {t('ownersPlanMain')}
           </Txt>
         ) : grace ? (
@@ -432,16 +521,16 @@ function HostSide() {
             testID="host-plan-grace-pay"
           >
             {renewing ? (
-              <ActivityIndicator color={colors.cream} />
+              <ActivityIndicator color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('gracePayCta', { total: rupees(firstYearPrice.total) })}
               </Txt>
             )}
           </Touch>
           </>
         ) : provider.coOwner && (lapsed || renewable) ? (
-          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+          <Txt size={12.5} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
             {t('ownersPlanMain')}
           </Txt>
         ) : lapsed || renewable ? (
@@ -454,9 +543,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator color={colors.cream} />
+              <ActivityIndicator color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('renewPlan', { total: rupees(renewalPrice.total) })}
               </Txt>
             )}
@@ -474,9 +563,9 @@ function HostSide() {
             testID="host-plan-start-free"
           >
             {renewing ? (
-              <ActivityIndicator size="small" color={colors.cream} />
+              <ActivityIndicator size="small" color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('freeCta')}
               </Txt>
             )}
@@ -489,9 +578,9 @@ function HostSide() {
             style={[styles.goldBtn, { marginTop: 16, alignSelf: 'flex-start' }]}
           >
             {renewing ? (
-              <ActivityIndicator size="small" color={colors.cream} />
+              <ActivityIndicator size="small" color={c.onR} />
             ) : (
-              <Txt font="bodyBold" size={13.5} color={colors.cream}>
+              <Txt font="bodyBold" size={13.5} color={c.onR}>
                 {t('freePayNow', { total: rupees(firstYearPrice.total) })}
               </Txt>
             )}
@@ -499,7 +588,7 @@ function HostSide() {
           </>
         )}
         {renewError ? (
-          <Txt size={12} color={colors.orange} style={{ marginTop: 10 }}>
+          <Txt size={12} color={c.fail} style={{ marginTop: 10 }}>
             {renewError}
           </Txt>
         ) : null}
@@ -516,12 +605,12 @@ function HostSide() {
           >
             <View style={styles.tileHeader}>
               <IconBox Icon={Icon} />
-              <ArrowUpRight size={17} color={colors.textMuted} />
+              <ArrowUpRight size={17} color={c.inkMuted} />
             </View>
             <Txt font="bodyBold" size={14} style={{ marginTop: 12 }}>
               {title}
             </Txt>
-            <Txt size={11.5} lineHeight={16} color={colors.textMuted} style={{ marginTop: 2 }}>
+            <Txt size={11.5} lineHeight={16} color={c.inkMuted} style={{ marginTop: 2 }}>
               {sub}
             </Txt>
           </Touch>
@@ -546,6 +635,8 @@ function HostSide() {
 /* ── Identity ────────────────────────────────────────────────────────────── */
 
 function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: boolean }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, setMode } = useStore();
@@ -564,11 +655,11 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
         <Avatar uri={user.avatar} letter={named ? user.monogram : undefined} size={60} />
         {photoBusy ? (
           <View style={styles.avatarBusy}>
-            <ActivityIndicator color={colors.cream} />
+            <ActivityIndicator color={c.onR} />
           </View>
         ) : null}
         <View style={styles.cameraBadge}>
-          <Camera size={12} color={colors.ink} weight="bold" />
+          <Camera size={12} color={c.rPress} weight="bold" />
         </View>
       </Touch>
 
@@ -583,50 +674,30 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
               font="displayBlack"
               size={18}
               numberOfLines={1}
-              color={named ? colors.ink : colors.textBody}
+              color={named ? c.inkStrong : c.ink7}
               style={{ flexShrink: 1, letterSpacing: -0.2 }}
             >
               {named ? user.name : t('addYourName')}
             </Txt>
-            <PencilSimple size={15} color={colors.textMuted} />
+            <PencilSimple size={15} color={c.inkMuted} />
           </View>
-          <Txt font="bodyBold" size={11.5} color={colors.green} style={{ marginTop: 5 }}>
+          <Txt font="bodyBold" size={11.5} color={c.r} style={{ marginTop: 5 }}>
             {t('editProfile')} ›
           </Txt>
-          <Txt size={12} color={colors.textMuted} style={{ marginTop: 3 }}>
+          <Txt size={12} color={c.inkMuted} style={{ marginTop: 3 }}>
             {[maskPhone(user.phone), state.signedIn ? t('phoneVerified') : null]
               .filter(Boolean)
               .join(' · ')}
           </Txt>
         </Touch>
-        {/* Below the phone: which side you are on, and the way across to the business side. */}
-        {state.mode !== 'provider' ? (
-          <View style={styles.sideRow}>
-            <View style={styles.sideTag} testID="profile-mode-tag">
-              <Txt font="bodyBold" size={10.5} color="#0E4A4F" style={{ letterSpacing: 0.8 }}>
-                {t('profileTraveller').toUpperCase()}
-              </Txt>
-            </View>
-            <Touch
-              accessibilityRole="button"
-              testID="profile-switch-business"
-              onPress={() => (state.provider ? setMode('provider') : router.push('/provider/join'))}
-              style={styles.switchPill}
-            >
-              <Storefront size={13} color={colors.button} />
-              <Txt font="bodyBold" size={11.5} color={colors.button}>
-                {t('switchToBusiness')}
-              </Txt>
-              <ArrowRight size={12} color={colors.button} />
-            </Touch>
-          </View>
-        ) : null}
       </View>
     </Card>
   );
 }
 
 function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <Card style={styles.identity}>
@@ -635,12 +706,12 @@ function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
         <Txt font="displayBlack" size={18} style={{ letterSpacing: -0.2 }}>
           {t('notSignedIn')}
         </Txt>
-        <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
+        <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 3 }}>
           {t('signInPrompt')}
         </Txt>
       </View>
       <Touch accessibilityRole="button" onPress={onSignIn} style={styles.signInBtn}>
-        <Txt font="bodyBold" size={buttonSize.small.font} color={colors.cream}>
+        <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR}>
           {t('signIn')}
         </Txt>
       </Touch>
@@ -650,6 +721,8 @@ function SignedOutCard({ onSignIn }: { onSignIn: () => void }) {
 
 /** Hidden once everything is filled in: a finished checklist is just noise. */
 function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
@@ -669,7 +742,7 @@ function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
         <Txt font="bodyBold" size={13.5}>
           {t('finishProfile')}
         </Txt>
-        <Txt size={12} color={colors.textMuted}>
+        <Txt size={12} color={c.inkMuted}>
           {t('finishProfileProgress', { done, total })}
         </Txt>
       </View>
@@ -684,8 +757,8 @@ function CompletionCard({ onPhoto }: { onPhoto: () => void }) {
             onPress={chips[key].onPress}
             style={styles.chip}
           >
-            <Plus size={12} color={colors.green} weight="bold" />
-            <Txt font="bodySemi" size={12.5} color={colors.ink}>
+            <Plus size={12} color={c.r} weight="bold" />
+            <Txt font="bodySemi" size={12.5} color={c.inkStrong}>
               {chips[key].label}
             </Txt>
           </Touch>
@@ -707,51 +780,36 @@ type RowSpec = {
 
 function RowGroup({ rows }: { rows: RowSpec[] }) {
   const router = useRouter();
+  const { c } = useAg();
   return (
-    <Card style={styles.group}>
-      {rows.map(({ Icon, title, sub, value, go }, i) => (
-        <Touch
+    <Box style={{ gap: 0, paddingVertical: 4 }}>
+      {rows.map(({ Icon: RowIcon, title, sub, value, go }, i) => (
+        <MenuRow
           key={title}
-          accessibilityRole="button"
-          accessibilityLabel={title}
+          icon={<RowIcon size={20} color={c.r} />}
+          title={title}
+          sub={sub}
+          last={i === rows.length - 1}
           onPress={() => router.push(go as never)}
-          style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
-        >
-          <IconBox Icon={Icon} />
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13.5}>
-              {title}
-            </Txt>
-            <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }} numberOfLines={1}>
-              {sub}
-            </Txt>
-          </View>
-          {value ? (
-            <Txt size={12} color={colors.textMuted}>
-              {value}
-            </Txt>
-          ) : null}
-          <CaretRight size={14} color={colors.textFaint} />
-        </Touch>
+          right={value ? <AgText variant="small">{value}</AgText> : <Icon name="arrowne" size={18} color={c.inkFaint} />}
+        />
       ))}
-    </Card>
+    </Box>
   );
 }
 
-function IconBox({ Icon }: { Icon: React.ComponentType<IconProps> }) {
+function IconBox({ Icon: BoxIcon }: { Icon: React.ComponentType<IconProps> }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
-    <View style={styles.iconBox}>
-      <Icon size={17} color={colors.green} />
+    <View style={[styles.iconBox, { backgroundColor: c.rTint }]}>
+      <BoxIcon size={17} color={c.r} />
     </View>
   );
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return (
-    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
-      {children}
-    </Txt>
-  );
+  return <AgText variant="eyebrow" style={{ marginTop: 8 }}>{children}</AgText>;
 }
 
 function Pill({
@@ -763,8 +821,10 @@ function Pill({
   tone: 'gold' | 'green' | 'dim';
   icon?: React.ReactNode;
 }) {
-  const bg = tone === 'gold' ? colors.gold : tone === 'green' ? colors.pineLight : colors.onDarkFillStrong;
-  const fg = tone === 'dim' ? colors.textOnDarkMuted : tone === 'gold' ? colors.ink : colors.cream;
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const bg = tone === 'gold' ? c.rTint : tone === 'green' ? c.r : 'rgba(255,255,255,0.12)';
+  const fg = tone === 'dim' ? 'rgba(255,255,255,0.78)' : tone === 'gold' ? c.rPress : c.onR;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       {icon}
@@ -784,6 +844,8 @@ function ModeSwitch({
   onChange: (mode: 'tourist' | 'provider') => void;
   labels: [string, string];
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const options = [
     { mode: 'tourist' as const, label: labels[0] },
     { mode: 'provider' as const, label: labels[1] },
@@ -800,7 +862,7 @@ function ModeSwitch({
             onPress={() => onChange(mode)}
             style={[styles.switchItem, on && styles.switchItemOn]}
           >
-            <Txt font="bodyBold" size={14.5} color={on ? colors.cream : colors.textBody}>
+            <Txt font="bodyBold" size={14.5} color={on ? c.onR : c.ink7}>
               {label}
             </Txt>
           </Touch>
@@ -810,7 +872,7 @@ function ModeSwitch({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -822,13 +884,13 @@ const styles = StyleSheet.create({
 
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   sideRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
-  sideTag: { backgroundColor: '#DDF0F1', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  sideTag: { backgroundColor: c.rTint, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   switchPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: colors.button,
+    borderColor: c.r,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -842,7 +904,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: 30,
-    backgroundColor: 'rgba(20,32,26,0.45)',
+    // A dark scrim over the photo while it uploads, the same in both modes.
+    backgroundColor: 'rgba(11,10,8,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -853,14 +916,14 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.gold,
+    backgroundColor: c.rTint,
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   signInBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.small.padX,
     minHeight: buttonSize.small.height,
@@ -874,21 +937,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.outline,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
     minHeight: touch,
   },
 
+  // The pass and host plan band: the accent's press shade with white on it.
   darkCard: {
     marginTop: 12,
-    backgroundColor: colors.ink,
+    backgroundColor: c.rPress,
     borderRadius: radius.panel,
     padding: 18,
   },
   goldBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.main.padX,
     minHeight: buttonSize.main.height,
@@ -896,35 +960,15 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
 
-  hostPromo: {
-    marginTop: 12,
-    backgroundColor: colors.mist,
-    borderWidth: 1,
-    borderColor: colors.greenTintBorder,
-    borderRadius: radius.card,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  roundGo: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
   sectionTitle: { marginTop: 22, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
   iconBox: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -933,9 +977,9 @@ const styles = StyleSheet.create({
   tile: {
     width: '48.5%',
     flexGrow: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.card,
     padding: 14,
   },
@@ -947,11 +991,11 @@ const styles = StyleSheet.create({
 
   switch: {
     flexDirection: 'row',
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderRadius: radius.pill,
     padding: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
   },
   switchItem: {
     borderRadius: radius.pill,
@@ -962,7 +1006,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   switchItemOn: {
-    backgroundColor: colors.green,
+    backgroundColor: c.r,
+    // A black drop shadow, the same in both modes.
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -977,9 +1022,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.outline,
     borderRadius: radius.pill,
     paddingVertical: 13,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
   },
 });

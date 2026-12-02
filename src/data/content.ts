@@ -83,7 +83,11 @@ export type Stay = {
   /** The host's public page path, e.g. /homestay/mist-and-pine. */
   hostPagePath?: string | null;
   providerVerified?: boolean;
-  /** The host's free start is used up and unpaid: new bookings are refused (server lib/hostGrace.ts). */
+  /** This listing's paid membership is live (one membership per listing): the Member badge. */
+  providerMember?: boolean;
+  /** Its membership card number, e.g. AGN-00042. */
+  memberNo?: string | null;
+  /** This listing's free start is used up and unpaid: new bookings are refused (server lib/listingPlan.ts). */
   bookingsPaused?: boolean;
 };
 
@@ -307,6 +311,7 @@ export type Driver = {
   name: string;
   vehicle: string;
   monogram: string;
+  /** Sample data only: no screen paints this (Phase 6 check, 2026-12-02), so the literals below stay. */
   monogramColor: string;
   /**
    * Departure time and remaining seats are shared-jeep facts the backend has nowhere to store  - 
@@ -333,7 +338,7 @@ export const DRIVERS: Driver[] = [
     name: 'Suraj Rai',
     vehicle: 'Bolero',
     monogram: 'S',
-    monogramColor: '#2C5E3B',
+    monogramColor: '#5E4F2E',
     departs: '11:30 AM',
     seatsLeft: 3,
     rating: 4.8,
@@ -431,6 +436,7 @@ export type Trail = {
   id: string;
   name: string;
   difficulty: string;
+  /** Sample data only: no screen paints this (Phase 6 check, 2026-12-02), so the literals below stay. */
   difficultyColor: string;
   meta: string;
   chips?: string[];
@@ -457,7 +463,7 @@ export const TRAILS: Trail[] = [
     id: 'happy-valley',
     name: 'Happy Valley estate walk',
     difficulty: 'Easy',
-    difficultyColor: '#2C5E3B',
+    difficultyColor: '#5E4F2E',
     meta: '2 km · 90 min · plucking demo · ₹250',
     price: 250,
     category: 'trails',
@@ -466,7 +472,7 @@ export const TRAILS: Trail[] = [
     id: 'rhodo',
     name: 'Rhododendron walk · Tiger Hill',
     difficulty: 'Easy',
-    difficultyColor: '#2C5E3B',
+    difficultyColor: '#5E4F2E',
     meta: '3 km · Sat 6 AM · guide Dawa · ₹350',
     price: 350,
     category: 'flora',

@@ -4,7 +4,7 @@
  * Mirrors the server (HOST_RENEWAL_WINDOW_DAYS in the backend's config): renewal opens 30 days
  * before the year ends and stays open after it lapses. Earlier than that the server answers 409,
  * so the button is not offered at all rather than shown and then refused. It exists to stop a
- * second ₹999 being paid by accident: a double tap, or a first payment still settling.
+ * second year being paid by accident: a double tap, or a first payment still settling.
  */
 export const RENEWAL_WINDOW_DAYS = 30;
 

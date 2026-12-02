@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 
-import { colors } from '@/theme';
+import { useAg } from '@/ag';
 
 /**
  * Provider routes.
@@ -17,11 +17,12 @@ import { colors } from '@/theme';
  * guest through the call and WhatsApp actions on the booking itself.
  */
 export default function ProviderLayout() {
+  const { c } = useAg();
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: colors.bg },
+        contentStyle: { backgroundColor: c.page },
         animation: 'slide_from_right',
       }}
     >

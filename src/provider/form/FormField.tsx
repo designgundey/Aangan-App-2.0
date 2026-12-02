@@ -1,8 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { Card, Slab, Touch, Txt } from '@/components';
-import { colors } from '@/theme';
 
 /**
  * One labelled text field, the same in host setup and the listing editor, so a host sees the
@@ -36,6 +36,8 @@ export function FormField({
   invalid?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'characters';
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const plain = keyboard === 'email-address' || keyboard === 'url';
   return (
     <Card style={[styles.field, invalid && styles.fieldInvalid]}>
@@ -44,7 +46,7 @@ export function FormField({
         <TextInput
           value={value}
           placeholder={placeholder}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           onChangeText={onChange}
           accessibilityLabel={label}
           keyboardType={keyboard ?? 'default'}
@@ -64,7 +66,7 @@ export function FormField({
           hitSlop={10}
           style={styles.trailingBtn}
         >
-          {trailingBusy ? <ActivityIndicator size="small" color={colors.green} /> : <Txt size={18}>{trailing}</Txt>}
+          {trailingBusy ? <ActivityIndicator size="small" color={c.r} /> : <Txt size={18}>{trailing}</Txt>}
         </Touch>
       ) : trailing ? (
         <Txt size={16}>{trailing}</Txt>
@@ -73,7 +75,7 @@ export function FormField({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   field: {
     marginTop: 10,
     paddingHorizontal: 14,
@@ -82,11 +84,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  fieldInvalid: { borderColor: colors.danger, borderWidth: 1.5 },
+  fieldInvalid: { borderColor: c.fail, borderWidth: 1.5 },
   input: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'NotoSans_600SemiBold',
     fontSize: 14,
-    color: colors.text,
+    color: c.inkStrong,
     marginTop: 3,
     padding: 0,
   },

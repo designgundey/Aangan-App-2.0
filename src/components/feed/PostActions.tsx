@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import {
   addPostComment,
@@ -34,7 +35,7 @@ import { WEB_BASE } from '@/lib/legal';
 import { applyReaction, REACTIONS, topReactions, type ReactionKind } from '@/lib/reactions';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 /** The link that opens one post on the website's feed. */
 export const postLink = (id: string) => `${WEB_BASE}/feed?post=${encodeURIComponent(id)}`;
@@ -51,6 +52,8 @@ export function PostActionBar({
   onEngagement: (e: PostEngagement) => void;
   onComment: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -118,7 +121,7 @@ export function PostActionBar({
         {mine && mine !== 'heart' ? (
           <Txt size={19}>{mineEmoji}</Txt>
         ) : (
-          <Heart size={21} weight={mine ? 'fill' : 'regular'} color={mine ? colors.danger : colors.ink} />
+          <Heart size={21} weight={mine ? 'fill' : 'regular'} color={mine ? c.fail : c.inkStrong} />
         )}
         {top.length > 1 ? <Txt size={13}>{top.join('')}</Txt> : null}
         {engagement.like_count ? <Txt font="bodyBold" size={13}>{engagement.like_count}</Txt> : null}
@@ -131,14 +134,14 @@ export function PostActionBar({
         style={styles.barBtn}
         testID={`post-react-${post.id}`}
       >
-        <Smiley size={19} color={colors.textMuted} />
+        <Smiley size={19} color={c.inkMuted} />
       </Touch>
       <Touch accessibilityRole="button" accessibilityLabel={t('feedComment')} onPress={onComment} style={styles.barBtn} testID={`post-comment-${post.id}`}>
-        <ChatCircle size={21} color={colors.ink} />
+        <ChatCircle size={21} color={c.inkStrong} />
         {engagement.comment_count ? <Txt font="bodyBold" size={13}>{engagement.comment_count}</Txt> : null}
       </Touch>
       <Touch accessibilityRole="button" accessibilityLabel={t('feedShare')} onPress={share} style={[styles.barBtn, { marginLeft: 'auto' }]} testID={`post-share-${post.id}`}>
-        <ShareNetwork size={21} color={colors.ink} />
+        <ShareNetwork size={21} color={c.inkStrong} />
       </Touch>
     </View>
   );
@@ -161,6 +164,8 @@ export function PostViewer({
   onClose: () => void;
   focusComment?: boolean;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
@@ -232,19 +237,19 @@ export function PostViewer({
               <Txt font="bodyBold" size={14} numberOfLines={1} style={{ flexShrink: 1 }}>
                 {post.host.name}
               </Txt>
-              {post.host.verified ? <SealCheck size={14} weight="fill" color={colors.green} /> : null}
+              {post.host.verified ? <SealCheck size={14} weight="fill" color={c.r} /> : null}
             </View>
-            <Txt size={11} color={colors.textMuted} numberOfLines={1}>
+            <Txt size={11} color={c.inkMuted} numberOfLines={1}>
               {post.host.location}
             </Txt>
           </View>
           <Touch accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close} testID="post-viewer-close">
-            <X size={20} color={colors.ink} />
+            <X size={20} color={c.inkStrong} />
           </Touch>
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <Txt size={15} lineHeight={23} color={colors.textBody}>
+          <Txt size={15} lineHeight={23} color={c.ink7}>
             {post.body}
           </Txt>
           {photos.map((src, i) => (
@@ -253,28 +258,28 @@ export function PostViewer({
 
           <PostActionBar post={post} engagement={engagement} onEngagement={onEngagement} onComment={() => inputRef.current?.focus()} />
 
-          <Txt font="bodyBold" size={11} color={colors.textMuted} style={{ marginTop: 14, letterSpacing: 1 }}>
+          <Txt font="bodyBold" size={11} color={c.inkMuted} style={{ marginTop: 14, letterSpacing: 1 }}>
             {t('feedComments').toUpperCase()}
           </Txt>
           {comments === null ? (
-            <ActivityIndicator color={colors.green} style={{ marginTop: 16 }} />
+            <ActivityIndicator color={c.r} style={{ marginTop: 16 }} />
           ) : comments.length === 0 ? (
-            <Txt size={13} color={colors.textMuted} style={{ marginTop: 10 }}>
+            <Txt size={13} color={c.inkMuted} style={{ marginTop: 10 }}>
               {t('feedNoComments')}
             </Txt>
           ) : (
-            comments.map((c) => (
-              <View key={c.id} style={styles.comment}>
-                <Avatar uri={fixMediaUrl(c.user.avatar)} letter={(c.user.name || '?').charAt(0).toUpperCase()} size={30} />
+            comments.map((cm) => (
+              <View key={cm.id} style={styles.comment}>
+                <Avatar uri={fixMediaUrl(cm.user.avatar)} letter={(cm.user.name || '?').charAt(0).toUpperCase()} size={30} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt size={13.5} lineHeight={19}>
-                    <Txt font="bodyBold" size={13.5}>{c.user.name} </Txt>
-                    {c.body}
+                    <Txt font="bodyBold" size={13.5}>{cm.user.name} </Txt>
+                    {cm.body}
                   </Txt>
-                  {c.can_delete ? (
-                    <Touch accessibilityRole="button" onPress={() => void remove(c)} style={styles.deleteBtn}>
-                      <Trash size={11} color={colors.danger} />
-                      <Txt font="bodyBold" size={11} color={colors.danger}>{t('feedDelete')}</Txt>
+                  {cm.can_delete ? (
+                    <Touch accessibilityRole="button" onPress={() => void remove(cm)} style={styles.deleteBtn}>
+                      <Trash size={11} color={c.fail} />
+                      <Txt font="bodyBold" size={11} color={c.fail}>{t('feedDelete')}</Txt>
                     </Touch>
                   ) : null}
                 </View>
@@ -291,7 +296,7 @@ export function PostViewer({
             maxLength={500}
             editable={signedIn}
             placeholder={signedIn ? t('feedCommentPlaceholder') : t('feedCommentSignIn')}
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={c.inkFaint}
             style={styles.input}
             testID="post-comment-input"
           />
@@ -303,7 +308,7 @@ export function PostViewer({
             style={[styles.send, (sending || (signedIn && !draft.trim())) && { opacity: 0.5 }]}
             testID="post-comment-send"
           >
-            {sending ? <ActivityIndicator color="#FFFFFF" /> : <PaperPlaneRight size={18} weight="fill" color="#FFFFFF" />}
+            {sending ? <ActivityIndicator color={c.onR} /> : <PaperPlaneRight size={18} weight="fill" color={c.onR} />}
           </Touch>
         </View>
       </KeyboardAvoidingView>
@@ -311,7 +316,7 @@ export function PostViewer({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   picker: {
     position: 'absolute',
     bottom: '100%',
@@ -322,17 +327,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: 'black', // a shadow, black in both modes
     shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
   pick: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
-  pickOn: { backgroundColor: colors.mist },
+  pickOn: { backgroundColor: c.soft },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -340,10 +345,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   barBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, height: touch, paddingHorizontal: 8, borderRadius: touch / 2 },
-  viewer: { flex: 1, backgroundColor: colors.surface },
+  viewer: { flex: 1, backgroundColor: c.surface },
   viewerHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -351,7 +356,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: c.hairline,
   },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   close: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
@@ -364,17 +369,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   input: {
     flex: 1,
     height: 44,
     paddingHorizontal: 16,
     borderRadius: 22,
-    backgroundColor: colors.mist,
-    color: colors.text,
-    fontFamily: 'DMSans_500Medium',
+    backgroundColor: c.soft,
+    color: c.inkStrong,
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
   },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
 });

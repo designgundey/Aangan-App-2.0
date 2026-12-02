@@ -137,6 +137,8 @@ export function listingToStay(dto: ListingDTO): Stay {
     providerVerified: dto.provider_verified,
     hostPagePath: dto.host_page_path ?? null,
     bookingsPaused: dto.bookings_paused === true,
+    providerMember: dto.provider_member === true,
+    memberNo: dto.member_no ?? null,
   };
 }
 
@@ -150,8 +152,11 @@ export function listingsToStays(items: ListingDTO[]): Stay[] {
  * A stable colour per listing, so a driver's monogram doesn't change hue between renders or
  * between devices. Picked from the brand palette rather than generated, because an arbitrary
  * hash-to-hex lands outside the design system as often as not.
+ *
+ * Kept literal (Phase 6): this is data on the adapted listing (`monogramColor`) and no screen paints it
+ * today; a screen that does should draw the monogram from the theme instead.
  */
-const MONOGRAM_COLORS = ['#2C5E3B', '#E07B39', '#1E4029', '#A86416', '#B0483A'];
+const MONOGRAM_COLORS = ['#5E4F2E', '#E07B39', '#1E4029', '#A86416', '#B0483A'];
 
 function monogramColorFor(id: string): string {
   let sum = 0;

@@ -1,132 +1,122 @@
-import { useRouter } from 'expo-router';
-import { CalendarCheck, CaretRight, Star, WarningCircle } from 'phosphor-react-native';
+import { CalendarCheck, Star, WarningCircle } from 'phosphor-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AgText, Box, Button, FieldError, MenuIcon, useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { graceLeft } from '@/lib/hostQuickFill';
-import { rupees, useHostPlanPrice } from '@/lib/prices';
-import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
-import { Touch } from './ui';
-import { Txt } from './Txt';
+import { isFreeHostType, rupees } from '@/lib/prices';
 
-const RENEW_SOON_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { useHostPlan } from './HostPassLine';
+import { PriceBreakup } from './PriceBreakup';
 
 /**
- * The host's yearly plan, worded as the website's HostPlanCard ("Membership card"): when it ends,
- * when renewal opens, and the reviews when given. Renewing is on Profile, so the card opens it.
+ * The host's yearly plan, laid out, worded and paid as the website's HostPlanCard ("Membership
+ * card"): an icon, the eyebrow, when it ends or what is due, the reviews when given, then the
+ * price and Pay / Start free once payment is due (renewal opens 30 days before the end). Pay opens
+ * the confirm sheet with the price and the optional GST details (useHostPlan). Lapsed or paused
+ * turns the card blush. A co-owner is told the main owner pays.
  */
 export function MembershipCard({ reviews }: { reviews?: { count: number; average: number } | null }) {
-  const router = useRouter();
-  const { state } = useStore();
+  const { c } = useAg();
   const { t } = useI18n();
-  const provider = state.provider;
-  // ₹499 a year for homestays and drivers, ₹99 for cafes, shops and guides (plus GST and fee).
-  const firstYear = useHostPlanPrice(provider?.role);
-  const price = rupees(firstYear.base);
+  const { provider, busy, err, firstYear, registrationPending: pending, grace, notStarted, lapsed, daysLeft, soon, until, canRenew, startFree, renew, sheet } = useHostPlan();
   if (!provider) return null;
+  const price = rupees(firstYear.base);
 
-  // The free start (server lib/hostGrace.ts): live without paying until the first bookings.
-  const grace = provider.planActive ? provider.grace ?? null : null;
-  if (grace) {
-    const paused = grace.paused;
-    const Mark = paused ? WarningCircle : CalendarCheck;
+  if (isFreeHostType(provider.role) && provider.planActive) {
     return (
-      <Touch
-        accessibilityRole="button"
-        accessibilityLabel="Membership card"
-        onPress={() => router.push('/profile' as never)}
-        style={[styles.card, paused ? styles.lapsed : styles.free]}
-        testID="membership-card"
-      >
-        <Mark size={22} color={paused ? colors.flag : colors.pine} weight="bold" />
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={10.5} color={colors.inkSoft} letterSpacing={1.2}>
-            {t('graceLabel').toUpperCase()}
-          </Txt>
-          <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 2 }} testID="membership-grace-title">
-            {paused ? t('gracePausedTitle') : t('graceTitle', { used: grace.used, limit: grace.limit })}
-          </Txt>
-          <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 2 }}>
-            {paused
-              ? t('gracePausedBody', { total: rupees(firstYear.total) })
-              : t('graceBody', { count: graceLeft(grace), total: rupees(firstYear.total) })}
-          </Txt>
-        </View>
-        <CaretRight size={18} color={colors.inkSoft} weight="bold" />
-      </Touch>
+      <Box testID="membership-card">
+        <AgText variant="eyebrow">{t('pdPlanLabel')}</AgText>
+        <AgText variant="lead">{t('shopFree')}</AgText>
+        <AgText variant="small">{t('shopFreeBody')}</AgText>
+      </Box>
     );
   }
 
-  const expiresAt = provider.planExpiresAt ?? null;
-  const pending = !expiresAt;
-  const expiry = expiresAt ? Date.parse(expiresAt) : Number.NaN;
-  const lapsed = !pending && !provider.planActive;
-  const daysLeft = Math.ceil((expiry - Date.now()) / DAY_MS);
-  const soon = !pending && !lapsed && daysLeft <= RENEW_SOON_DAYS;
-  const until = pending ? '' : new Date(expiry).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  // Lapsed or paused needs attention (blush); everything else is the plain creme panel.
+  const alarm = lapsed || !!grace?.paused;
+  const coOwner = !!provider.coOwner;
 
-  const title = pending
-    ? 'Activate your host plan'
-    : lapsed
-      ? 'Your plan has ended'
-      : provider.approvalPending ? `Plan paid until ${until}` : `Live until ${until}`;
-  const body = pending
-    ? `${price} a year, plus 18% GST and a 2% platform fee, to publish listings and start receiving booking requests.`
-    : lapsed
-      ? `Your listings are hidden from travellers and not taking bookings. Renew for ${price} + 18% GST + 2% platform fee to bring them back straight away.`
-      : soon
-        ? `Ends in ${Math.max(daysLeft, 0)} day${Math.max(daysLeft, 0) === 1 ? '' : 's'}. Renew for ${price} + 18% GST + 2% platform fee to keep your listings live.`
-        : `Renewal opens 30 days before your plan ends. It is ${price} a year + 18% GST + 2% platform fee, and the new year starts when this one ends.`;
-  const warn = pending || soon;
-  const Icon = lapsed ? WarningCircle : CalendarCheck;
+  const eyebrow = grace ? t('graceLabel') : pending ? t('listingsStatusPending') : t('pdPlanLabel');
+  const title = grace
+    ? grace.paused ? t('gracePausedTitle') : t('graceTitle', { used: grace.used, limit: grace.limit })
+    : notStarted
+      ? t('startFreeTitle')
+      : pending
+        ? t('gatePayTitle')
+        : lapsed
+          ? t('hostPlanLapsedTitle')
+          : provider.approvalPending ? t('pdPlanPaidUntil', { date: until }) : t('hostPlanLiveTitle', { date: until });
+  const days = Math.max(daysLeft, 0);
+  const body = grace
+    ? grace.paused
+      ? t('gracePausedBody', { total: rupees(firstYear.total) })
+      : t('graceBody', { count: graceLeft(grace), total: rupees(firstYear.total) })
+    : notStarted
+      ? t('startFreeBody', { total: rupees(firstYear.total) })
+      : pending
+        ? t('pdPlanActivateBody', { price })
+        : lapsed
+          ? t('pdPlanLapsedBody', { price })
+          : soon
+            ? t(days === 1 ? 'pdPlanEndsSoonOne' : 'pdPlanEndsSoon', { count: days, price })
+            : t('pdPlanRenewBody', { price });
+  const Mark = alarm ? WarningCircle : CalendarCheck;
+  const total = rupees(firstYear.total);
 
   return (
-    <Touch
-      accessibilityRole="button"
-      accessibilityLabel="Membership card"
-      onPress={() => router.push('/profile' as never)}
-      style={[styles.card, lapsed ? styles.lapsed : warn ? styles.warn : null]}
-      testID="membership-card"
-    >
-      <Icon size={22} color={lapsed ? colors.flag : pending ? colors.gold : colors.pine} weight="bold" />
-      <View style={{ flex: 1 }}>
-        <Txt font="bodyBold" size={10.5} color={colors.inkSoft} letterSpacing={1.2}>
-          {pending ? 'PAYMENT PENDING' : 'MEMBERSHIP CARD'}
-        </Txt>
-        <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 2 }}>{title}</Txt>
-        <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 2 }}>{body}</Txt>
-        {reviews !== undefined && !pending ? (
-          <View style={styles.reviews} testID="membership-reviews">
-            <Star size={14} color={colors.gold} weight="fill" />
-            <Txt font="bodyBold" size={12.5} color={colors.ink}>
-              {reviews && reviews.count > 0
-                ? `${reviews.count} review${reviews.count === 1 ? '' : 's'} · ${reviews.average} average`
-                : 'No reviews yet'}
-            </Txt>
-          </View>
-        ) : null}
+    <Box tone={alarm ? 'blush' : undefined} testID="membership-card">
+      <View style={styles.row}>
+        <MenuIcon icon={<Mark size={20} color={alarm ? c.fail : c.r} weight="bold" />} />
+        <View style={styles.body}>
+          <AgText variant="eyebrow">{eyebrow}</AgText>
+          <AgText variant="boxTitle" testID={grace ? 'membership-grace-title' : 'host-plan-title'}>{title}</AgText>
+          <AgText variant="small">{body}</AgText>
+          {reviews !== undefined && !pending ? (
+            <View style={styles.reviews} testID="membership-reviews">
+              <Star size={15} color={c.star} weight="fill" />
+              <AgText variant="meta" color={c.inkStrong}>
+                {reviews && reviews.count > 0
+                  ? t(reviews.count === 1 ? 'pdPlanReviewsOne' : 'pdPlanReviews', { count: reviews.count, average: reviews.average })
+                  : t('pdPlanNoReviews')}
+              </AgText>
+            </View>
+          ) : null}
+        </View>
       </View>
-      <CaretRight size={18} color={colors.inkSoft} weight="bold" />
-    </Touch>
+      {err ? <FieldError>{err}</FieldError> : null}
+      {canRenew && coOwner ? <AgText variant="small" testID="host-plan-owner-pays">{t('ownersPlanMain')}</AgText> : null}
+      {canRenew && !coOwner ? (
+        <PriceBreakup breakup={firstYear} label={pending ? t('priceHostFirstYear') : t('priceHostRenewal')} />
+      ) : null}
+      {(notStarted || canRenew) && !coOwner ? (
+        <View style={styles.acts}>
+          {notStarted ? (
+            <Button variant="primary" go label={t('freeCta')} disabled={busy} onPress={() => void startFree()} testID="host-plan-start-free" />
+          ) : null}
+          {canRenew ? (
+            <Button
+              variant={notStarted ? 'std' : 'primary'}
+              go={!notStarted}
+              disabled={busy}
+              onPress={renew}
+              testID="host-plan-renew"
+              label={busy
+                ? t('renewingPlan')
+                : grace ? t('gstPayCta', { total }) : pending ? t('hostPlanActivateCta', { total }) : t('mcardRenew', { total })}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {sheet}
+    </Box>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    padding: 15,
-    borderRadius: radius.cardXs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  warn: { borderColor: 'rgba(240,185,11,0.4)', backgroundColor: 'rgba(240,185,11,0.1)' },
-  lapsed: { borderColor: 'rgba(196,46,46,0.3)', backgroundColor: 'rgba(196,46,46,0.05)' },
-  free: { borderColor: 'rgba(31,102,86,0.3)', backgroundColor: 'rgba(31,102,86,0.05)' },
-  reviews: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  reviews: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  acts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

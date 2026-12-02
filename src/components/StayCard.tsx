@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { AMENITIES, type Stay } from '@/data/content';
 import {
   inr,
@@ -11,7 +12,7 @@ import {
   type SearchQuery,
 } from '@/data/search';
 import { useI18n } from '@/i18n';
-import { colors, shadow } from '@/theme';
+import { shadow } from '@/theme';
 
 import { Photo } from './Photo';
 import { Txt } from './Txt';
@@ -35,6 +36,8 @@ export function StayCard({
   query: SearchQuery;
   layout?: 'row' | 'tile';
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
 
@@ -54,11 +57,11 @@ export function StayCard({
       <Txt font="displayBlack" size={layout === 'tile' ? 18 : 16}>
         {inr(perNight)}
       </Txt>
-      <Txt size={10.5} color={colors.textFaint}>
+      <Txt size={10.5} color={c.inkFaint}>
         {t('perHead')}
       </Txt>
       {nights > 0 ? (
-        <Txt size={10.5} color={colors.textMuted} style={{ marginTop: 1 }}>
+        <Txt size={10.5} color={c.inkMuted} style={{ marginTop: 1 }}>
           {t('forNights', { count: nights })}
         </Txt>
       ) : null}
@@ -79,12 +82,12 @@ export function StayCard({
                 {stay.shortName}
               </Txt>
               <View style={styles.ratingPill}>
-                <Txt font="bodyBold" size={11.5} color={colors.cream}>
+                <Txt font="bodyBold" size={11.5} color={c.onR}>
                   {stay.rating > 0 ? `★ ${stay.rating.toFixed(1)}` : t('ratingNew')}
                 </Txt>
               </View>
             </View>
-            <Txt size={11.5} color={colors.textMuted} numberOfLines={1} style={{ marginTop: 3 }}>
+            <Txt size={11.5} color={c.inkMuted} numberOfLines={1} style={{ marginTop: 3 }}>
               {stay.distanceKm > 0
                 ? `${stay.blurb} · ${stay.distanceKm} km ${t('fromCentre')}`
                 : stay.blurb}
@@ -112,12 +115,12 @@ export function StayCard({
               {stay.shortName}
             </Txt>
             <View style={styles.ratingPill}>
-              <Txt font="bodyBold" size={11} color={colors.cream}>
+              <Txt font="bodyBold" size={11} color={c.onR}>
                 {stay.rating > 0 ? `★ ${stay.rating.toFixed(1)}` : t('ratingNew')}
               </Txt>
             </View>
           </View>
-          <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }} numberOfLines={1}>
+          <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 2 }} numberOfLines={1}>
             {stay.blurb}
           </Txt>
           <View style={styles.chipRow}>
@@ -132,7 +135,7 @@ export function StayCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, padding: 11, alignItems: 'flex-start' },
   rowTag: { position: 'absolute', top: -9, right: 12, zIndex: 2 },
   rowBody: { flex: 1, minWidth: 0 },
@@ -142,7 +145,7 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', gap: 6, marginTop: 7, flexWrap: 'wrap' },
   strike: { textDecorationLine: 'line-through' },
   ratingPill: {
-    backgroundColor: colors.green,
+    backgroundColor: c.r,
     borderRadius: 8,
     paddingHorizontal: 7,
     paddingVertical: 3,
@@ -154,7 +157,7 @@ const styles = StyleSheet.create({
     marginTop: 11,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   tilePrice: { alignItems: 'flex-start' },
 });

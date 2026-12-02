@@ -4,11 +4,12 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { postReview, suggestionForAangan } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Sheet } from './Sheet';
 import { Slab, Txt } from './Txt';
 import { PrimaryButton, SecondaryButton, Touch } from './ui';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * Leaving a review.
@@ -42,6 +43,8 @@ export function ReviewSheet({
   /** After a finished trip: also ask for a suggestion for aangan, tied to this booking. */
   bookingId?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
 
   const [rating, setRating] = useState(0);
@@ -134,12 +137,12 @@ export function ReviewSheet({
           value={comment}
           onChangeText={(v) => setComment(v.slice(0, MAX_COMMENT))}
           placeholder={t('reviewCommentHint')}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           accessibilityLabel={t('reviewCommentLabel')}
           multiline
           style={styles.input}
         />
-        <Txt size={11} color={colors.textFaint} style={{ marginTop: 4, textAlign: 'right' }}>
+        <Txt size={11} color={c.inkFaint} style={{ marginTop: 4, textAlign: 'right' }}>
           {comment.length}/{MAX_COMMENT}
         </Txt>
 
@@ -152,7 +155,7 @@ export function ReviewSheet({
               value={suggestion}
               onChangeText={(v) => setSuggestion(v.slice(0, 2000))}
               placeholder={t('afterTripSuggestionHint')}
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={c.inkFaint}
               accessibilityLabel={t('afterTripSuggestion')}
               multiline
               style={[styles.input, { minHeight: 64 }]}
@@ -162,7 +165,7 @@ export function ReviewSheet({
         ) : null}
 
         {error ? (
-          <Txt size={12} lineHeight={18} color={colors.danger} style={{ marginTop: 8 }}>
+          <Txt size={12} lineHeight={18} color={c.fail} style={{ marginTop: 8 }}>
             {error}
           </Txt>
         ) : null}
@@ -171,21 +174,21 @@ export function ReviewSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10 },
   stars: { flexDirection: 'row', gap: 4, marginTop: 6 },
   // 48 square: a star is a target, not a glyph.
   star: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
-    color: colors.text,
+    color: c.inkStrong,
     marginTop: 6,
     minHeight: 90,
     textAlignVertical: 'top',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     borderRadius: radius.tile,
     paddingHorizontal: 13,
     paddingVertical: 11,

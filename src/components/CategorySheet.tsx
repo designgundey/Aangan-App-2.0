@@ -21,11 +21,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { listListings } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
 import { FROM_CATEGORIES } from '@/state/categorySheet';
-import { bottomNavH, colors, radius, touch } from '@/theme';
+import { bottomNavH, radius, touch } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -45,6 +46,9 @@ const PHOTOS: Record<string, string> = {
  * Each tile's wash over its photo. All greens now, from moss to deep pine, so the sheet reads as
  * one family instead of the red, purple and amber washes it had; the shade still varies a little
  * so neighbouring tiles do not blur together.
+ *
+ * Kept literal (Phase 6): these are washes over photos, which stay dark in both modes, as are the
+ * white labels, the glass pills and PHOTO_BASE (the dark stand-in while a photo loads) below.
  */
 const TONES: Record<string, { top: string; bottom: string }> = {
   spot: { top: 'rgba(78,130,97,0.30)', bottom: 'rgba(14,34,22,0.90)' },
@@ -57,7 +61,7 @@ const TONES: Record<string, { top: string; bottom: string }> = {
   biodiversity: { top: 'rgba(90,140,80,0.30)', bottom: 'rgba(18,36,20,0.90)' },
 };
 
-const PHOTO_BASE = '#2C3A2F';
+const PHOTO_BASE = '#2C3A2F'; // the photo's dark stand-in, under white labels: same in both modes
 const COUNT_LIMIT = 200;
 
 type Category = {
@@ -112,6 +116,8 @@ function useListingCounts(visible: boolean) {
  * of its own as on the website, so back and the tab bar behave like any other screen.
  */
 export function CategorySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -147,16 +153,16 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
       >
         <View style={styles.head}>
           <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={11} color={colors.ink} style={styles.eyebrow}>
+            <Txt font="bodyBold" size={11} color={c.inkStrong} style={styles.eyebrow}>
               {t('navDiscover').toUpperCase()}
             </Txt>
-            <Txt font="displayBlack" size={26} color={colors.ink} style={{ letterSpacing: -0.4 }}>
+            <Txt font="displayBlack" size={26} color={c.inkStrong} style={{ letterSpacing: -0.4 }}>
               {t('navCategories')}
             </Txt>
           </View>
           <View style={styles.headRight}>
             <View style={styles.region}>
-              <Txt font="bodySemi" size={11.5} color={colors.textBody}>
+              <Txt font="bodySemi" size={11.5} color={c.ink7}>
                 {t('catRegion')}
               </Txt>
             </View>
@@ -166,20 +172,20 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
               onPress={onClose}
               style={styles.closeBtn}
             >
-              <X size={17} color={colors.ink} />
+              <X size={17} color={c.inkStrong} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.search}>
-          <MagnifyingGlass size={17} color={colors.textMuted} />
+          <MagnifyingGlass size={17} color={c.inkMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={search}
             returnKeyType="search"
             placeholder={t('catSearchPlaceholder')}
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={c.inkFaint}
             accessibilityLabel={t('catSearchPlaceholder')}
             style={styles.searchInput}
           />
@@ -194,19 +200,19 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
         >
           <View style={styles.heroTags}>
             <View style={styles.mostVisited}>
-              <Txt font="bodyBold" size={10} color="#FFFFFF" style={{ letterSpacing: 1 }}>
+              <Txt font="bodyBold" size={10} color="#FFFFFF" /* on the photo */ style={{ letterSpacing: 1 }}>
                 {t('catMostVisited')}
               </Txt>
             </View>
             <View style={styles.spotOffbeatPill}>
-              <Txt font="bodyBold" size={9} color="#FFFFFF" style={{ letterSpacing: 0.8 }}>
+              <Txt font="bodyBold" size={9} color="#FFFFFF" /* on the photo */ style={{ letterSpacing: 0.8 }}>
                 OFFBEAT
               </Txt>
             </View>
           </View>
           <View style={styles.heroBottom}>
             <View style={{ flex: 1 }}>
-              <Txt font="displayBlack" size={24} color="#FFFFFF" style={styles.shadow}>
+              <Txt font="displayBlack" size={24} color="#FFFFFF" /* on the photo */ style={styles.shadow}>
                 {t(SPOTS.label)}
               </Txt>
               <Txt size={12.5} color="rgba(255,255,255,0.88)" style={[styles.shadow, { marginTop: 2 }]}>
@@ -214,7 +220,7 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
               </Txt>
             </View>
             <View style={styles.heroGo}>
-              <ArrowUpRight size={18} weight="bold" color={colors.ink} />
+              <ArrowUpRight size={18} weight="bold" color={c.inkStrong} />
             </View>
           </View>
         </PhotoTile>
@@ -235,10 +241,10 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
                 style={styles.tile}
               >
                 <View style={styles.badge}>
-                  <ArrowUpRight size={15} color="#FFFFFF" weight="bold" />
+                  <ArrowUpRight size={15} color="#FFFFFF" /* on the photo */ weight="bold" />
                 </View>
                 <View>
-                  <Txt font="displayBold" size={16} color="#FFFFFF" style={styles.shadow} numberOfLines={1}>
+                  <Txt font="displayBold" size={16} color="#FFFFFF" /* on the photo */ style={styles.shadow} numberOfLines={1}>
                     {t(category.label)}
                   </Txt>
                   <Txt size={11.5} color="rgba(255,255,255,0.85)" style={[styles.shadow, { marginTop: 1 }]} numberOfLines={1}>
@@ -257,17 +263,17 @@ export function CategorySheet({ visible, onClose }: { visible: boolean; onClose:
           style={({ pressed }) => [styles.browse, pressed && styles.pressed]}
         >
           <View style={styles.browseIcon}>
-            <SquaresFour size={18} color={colors.green} />
+            <SquaresFour size={18} color={c.r} />
           </View>
           <View style={{ flex: 1 }}>
             <Txt font="bodyBold" size={14}>
               {t('catBrowseAll')}
             </Txt>
-            <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 1 }}>
+            <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 1 }}>
               {counts ? t('catBrowseAllCount', { n: countText(counts.total) }) : t('catBrowseAllSub')}
             </Txt>
           </View>
-          <ArrowRight size={17} color={colors.textMuted} />
+          <ArrowRight size={17} color={c.inkMuted} />
         </Pressable>
       </ScrollView>
     </View>
@@ -291,6 +297,7 @@ function PhotoTile({
   style: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
   const uri = PHOTOS[category.key];
@@ -325,18 +332,18 @@ function PhotoTile({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   // Fills the window beneath the bottom bar, which is painted after it.
-  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg },
+  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.page },
   content: { paddingHorizontal: 16 },
 
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 14, paddingHorizontal: 2 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   eyebrow: { letterSpacing: 1.8, marginBottom: 2 },
   region: {
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -345,9 +352,9 @@ const styles = StyleSheet.create({
     width: touch,
     height: touch,
     borderRadius: touch / 2,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -357,18 +364,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.input,
     paddingHorizontal: 14,
     height: 46,
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
-    color: colors.text,
+    color: c.inkStrong,
     padding: 0,
   },
 
@@ -405,7 +412,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -433,9 +440,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.panel,
     padding: 16,
   },
@@ -443,7 +450,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },

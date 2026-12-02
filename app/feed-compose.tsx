@@ -12,18 +12,21 @@ import {
   updatePost,
   uploadListingImage,
 } from '@/api/endpoints';
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { FilterPill, Photo, PrimaryButton, Screen, ScreenHeader, Slab, Touch, Txt, useToast } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { PickCancelled, pickImage } from '@/media/pick';
-import { colors, formMax, radius } from '@/theme';
+import { formMax, radius } from '@/theme';
 
 /**
  * Write or edit a feed post. Photos upload the moment they are picked (as listing photos do), so
  * the save only sends URLs. The optional listing chips are the host's own listings.
  */
 export default function FeedCompose() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
@@ -95,7 +98,7 @@ export default function FeedCompose() {
       <Screen>
         <ScreenHeader title={t('feedEditTitle')} />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.green} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -110,13 +113,13 @@ export default function FeedCompose() {
             value={body}
             onChangeText={(v) => setBody(v.slice(0, MAX_POST_LEN))}
             placeholder={t('feedComposePlaceholder')}
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={c.inkFaint}
             accessibilityLabel={t('feedCompose')}
             multiline
             autoFocus={!editing}
             style={styles.input}
           />
-          <Txt size={11} color={colors.textFaint} style={{ marginTop: 4, textAlign: 'right' }}>
+          <Txt size={11} color={c.inkFaint} style={{ marginTop: 4, textAlign: 'right' }}>
             {body.length}/{MAX_POST_LEN}
           </Txt>
 
@@ -132,16 +135,16 @@ export default function FeedCompose() {
                   onPress={() => setPhotos(photos.filter((_, j) => j !== i))}
                   style={styles.remove}
                 >
-                  <X size={12} color="#fff" />
+                  <X size={12} color="#FFFFFF" /* on the dark scrim over the photo */ />
                 </Touch>
               </View>
             ))}
             {photos.length < MAX_POST_PHOTOS ? (
               <Touch accessibilityRole="button" accessibilityLabel={t('addPhoto')} onPress={() => void addPhoto()} disabled={uploading} style={styles.add}>
                 {uploading ? (
-                  <ActivityIndicator color={colors.green} />
+                  <ActivityIndicator color={c.r} />
                 ) : (
-                  <Txt font="bodyBold" size={11} color={colors.textMuted} center>
+                  <Txt font="bodyBold" size={11} color={c.inkMuted} center>
                     + {t('addPhoto')}
                   </Txt>
                 )}
@@ -164,7 +167,7 @@ export default function FeedCompose() {
           ) : null}
 
           {error ? (
-            <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
+            <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 12 }}>
               {error}
             </Txt>
           ) : null}
@@ -181,19 +184,19 @@ export default function FeedCompose() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 40, width: '100%', maxWidth: formMax, alignSelf: 'center' },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 15,
     lineHeight: 22,
-    color: colors.text,
+    color: c.inkStrong,
     minHeight: 150,
     textAlignVertical: 'top',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     borderRadius: radius.tile,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -216,7 +219,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: colors.border,
+    borderColor: c.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 4,

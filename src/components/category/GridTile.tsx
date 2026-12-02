@@ -4,9 +4,10 @@ import { ArrowRight, MapPin } from 'phosphor-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
-import { button as buttonSize, colors, radius } from '@/theme';
+import { button as buttonSize, radius } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -48,6 +49,8 @@ export function GridTile({
   /** Canonical stay-search query, retained when a result becomes a booking. */
   searchParams?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const badge = priceBadge(item, t);
   const open = () => {
@@ -69,7 +72,7 @@ export function GridTile({
           />
 
           <View style={styles.caption}>
-            <Txt font="displayBlack" size={13} lineHeight={16} color="#FFFFFF" numberOfLines={2}>
+            <Txt font="displayBlack" size={13} lineHeight={16} color="#FFFFFF" /* on the photo */ numberOfLines={2}>
               {item.title}
             </Txt>
             <View style={styles.placeRow}>
@@ -82,7 +85,7 @@ export function GridTile({
 
           {badge ? (
             <View style={styles.badge}>
-              <Txt font="displayBlack" size={11} color="#FFFFFF" numberOfLines={1}>
+              <Txt font="displayBlack" size={11} color="#FFFFFF" /* on the photo */ numberOfLines={1}>
                 {badge}
               </Txt>
             </View>
@@ -96,22 +99,22 @@ export function GridTile({
           onPress={open}
           style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
         >
-          <Txt font="bodyBold" size={buttonSize.small.font} color="#FFFFFF" numberOfLines={1}>
+          <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} numberOfLines={1}>
             {t(CTA_LABEL[item.type] ?? 'viewDetails')}
           </Txt>
-          <ArrowRight size={12} color="#FFFFFF" weight="bold" />
+          <ArrowRight size={12} color={c.onR} weight="bold" />
         </Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   tile: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     overflow: 'hidden',
   },
   caption: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 10 },
@@ -136,7 +139,7 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: buttonSize.small.height,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

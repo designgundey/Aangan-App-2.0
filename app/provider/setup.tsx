@@ -1,228 +1,757 @@
 import { Redirect, useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Card, PrimaryButton, ProgressBar, Screen, ScreenHeader, Slab, Txt, useToast } from '@/components';
-import { useI18n } from '@/i18n';
-import { useKeyboardOpen } from '@/components/useKeyboardOpen';
-import type { StringKey } from '@/i18n/strings';
-import { useStore } from '@/state/store';
+import { AgText, Box, Button, Chip, FieldError, Icon, Press, TextField, useAg } from '@/ag';
+import { reverseGeocode, uploadListingImage } from '@/api/endpoints';
+import { Body, LocationCard, Screen, ScreenHeader } from '@/components';
+import type { ProviderRoleId } from '@/data/content';
+import { useI18n, type StringKey } from '@/i18n';
+import { costForTwo } from '@/lib/cafePrice';
+import { nearestAreaLabel } from '@/lib/hostQuickFill';
+import {
+  capPrice,
+  defaultPrice,
+  describeListing,
+  firstRoom,
+  isValidPhone,
+  last10,
+  listedItems,
+  listedRooms,
+  MAX_PRICE,
+  NAME_MAX,
+  offerLabels,
+  PRESETS,
+  setupStepsFor,
+  startingPrice,
+  stepProblem,
+  wizardExtras,
+  type HostType,
+  type SetupStep,
+  type StepProblem,
+  type WizDish,
+  type WizRoom,
+} from '@/lib/setupForm';
 import { PickCancelled, pickImage } from '@/media/pick';
-import { setupMissing } from '@/lib/setupForm';
-import { normaliseVehicleNumber, VEHICLE_TYPE_MAX_LENGTH } from '@/lib/vehicle';
-import { setOnboardingPhoto } from '@/provider/onboardingPhoto';
-import { FormField as Field } from '@/provider/form/FormField';
-import { PhotoField } from '@/provider/form/PhotoField';
-import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
-import { roleCopy } from '@/provider/form/roleCopy';
-import { DescriptionChips, HelpWhatsApp, HereNowButton, PriceChips } from '@/provider/form/QuickFill';
-import { colors } from '@/theme';
+import { AreasPicker, type Area } from '@/provider/AreasPicker';
+import { hasPlaceToVerify, readMapsLink, type PhoneFix } from '@/provider/listingLocation';
+import { clearOnboardingAreas, getOnboardingAreas, setOnboardingAreas } from '@/provider/onboardingAreas';
+import { clearOnboardingLocationCheck, setOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
+import { clearOnboardingPhoto, hostedPhoto, isLocalPhoto } from '@/provider/onboardingPhoto';
+import { usePlacePicker } from '@/provider/form/PlaceField';
+import { HelpWhatsApp } from '@/provider/form/QuickFill';
+import { clearSetupDraft, getAnySetupDraft, getSetupAgreed, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
+import { NextButton, TYPE_ICON, WizardFrame, WizChip } from '@/provider/form/Wizard';
+import { Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
+import { useStore } from '@/state/store';
 
-/** P2 · LISTING SETUP & VERIFICATION (KYC) */
+/** The business type's name, as the type tiles say it (the description starts with it). */
+const TYPE_TITLE: Record<ProviderRoleId, StringKey> = {
+  homestay: 'wzTHomestay',
+  driver: 'wzTDriver',
+  guide: 'wzTGuide',
+  cafe: 'wzTCafe',
+  shop: 'wzTShop',
+};
+
+/** Each step check's words (the website's ob.wz.* copy). */
+const PROBLEM_KEY: Record<Exclude<StepProblem, ''>, StringKey> = {
+  agree: 'wzAgreeNeeded',
+  noPlace: 'wzNoPlace',
+  outside: 'wzLocOutside',
+  nameEmpty: 'wzBadName',
+  nameShort: 'wzNameShort',
+  nameMash: 'wzNameMash',
+  nameLong: 'wzNameLong',
+  phone: 'wzBadPhone',
+  needRoom: 'wzNeedRoom',
+  priceRange: 'wzPriceRange',
+  needSleeps: 'wzNeedSleeps',
+  noPrice: 'wzNPrice',
+  needDish: 'wzMnNeed',
+  needItem: 'wzShNeed',
+};
+
+/**
+ * Host sign-up, steps 2 on: the website's one-question-per-screen wizard
+ * (frontend/src/components/provider/onboard/wizard/HostWizard.tsx, useHostWizard.ts), after the
+ * type and I Agree picked on /provider/join. Where is it → your name and WhatsApp number → what you
+ * give and the photos → the rooms (a homestay), the day price (a driver or guide) or the menu /
+ * goods (a cafe or shop) → a driver's pickup areas → Travellers will see this → Your listing is up.
+ *
+ * Nothing is paid here: "Put my listing up" registers the business on its free start (store
+ * registerProvider, mode 'free'), with the same body the website posts to /providers/onboard, and
+ * the yearly pass is offered on the dashboard afterwards. The answers are kept in setupDraft for
+ * this app run, so going back to the type screen or out to sign in loses nothing; photos picked
+ * while signed out stay on the phone and go up at "Put my listing up".
+ */
 export default function ProviderSetup() {
-  const keyboardOpen = useKeyboardOpen();
   const router = useRouter();
   const { t } = useI18n();
-  const { state, setProvider } = useStore();
+  const { c } = useAg();
+  const { state, setProvider, registerProvider, activatePlan, setMode, usingApi } = useStore();
 
   const provider = state.provider;
-  const role = provider?.role ?? 'homestay';
+  // Signing in at the review can leave no local provider (a new host has no server row yet), but
+  // the answers are still in the draft: rebuild the provider from it instead of starting over.
+  const [orphan] = useState(() => (state.provider ? null : getAnySetupDraft()));
+  const role = provider?.role ?? orphan?.role ?? 'homestay';
+  useEffect(() => {
+    if (!state.provider && orphan) setProvider({ role: orphan.role, businessName: orphan.name, location: orphan.location, upi: '', planActive: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orphan, state.provider]);
   const isDriver = role === 'driver';
-  const copy = roleCopy(role);
-  // Prefer the signed-in person's name even when this device still has an old onboarding draft
-  // created by the previous build's demo placeholders.
-  const [name, setName] = useState(state.user.name.trim() || provider?.businessName || '');
-  const [upi, setUpi] = useState(provider?.upi ?? '');
-  // Required by POST /api/providers/onboard, and the first thing a guest reads about a place.
-  const [description, setDescription] = useState('');
-  // Without one the first listing goes live at ₹0, and a guest could book it.
-  const [price, setPrice] = useState('');
-  // A driver's vehicle, and the number on its plate — the verification photo is checked against it.
-  const [vehicle, setVehicle] = useState('');
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [photo, setPhoto] = useState('');
-  const [pickingPhoto, setPickingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [showErrors, setShowErrors] = useState(false);
-  const toast = useToast();
+  const isPerson = role === 'driver' || role === 'guide';
+  const isFood = role === 'cafe' || role === 'shop';
+  const steps = setupStepsFor(role);
+  // Homestays, cafes and shops have a place to confirm at sign-up (sent as `location_check`).
+  const hasPlace = hasPlaceToVerify(role);
+
+  // Read once: the answers given before (this app run), for this business type.
+  const [saved] = useState(() => getSetupDraft(role));
+  const [step, setStep] = useState<SetupStep | 'done'>(saved?.step && saved.step !== 'type' ? saved.step : 'place');
+  // A driver or guide lists under their own name; a homestay, cafe or shop under the business's.
+  const [name, setName] = useState(
+    saved?.name ?? (isPerson ? state.user.name.trim() || provider?.businessName || '' : provider?.businessName || '')
+  );
+  const [phone, setPhone] = useState(saved?.phone ?? last10(state.user.phone));
+  // A driver's or guide's day price, starting at the middle chip as on the website.
+  const [price, setPrice] = useState(saved?.price ?? defaultPrice(role));
+  // A homestay always has at least one room to fill in.
+  const [rooms, setRooms] = useState<WizRoom[]>(saved?.rooms?.length ? saved.rooms : role === 'homestay' ? [firstRoom(t('wzRStd'))] : []);
+  const [menu, setMenu] = useState<WizDish[]>(saved?.menu ?? []);
+  const [offers, setOffers] = useState<string[]>(saved?.offers ?? []);
+  const [photos, setPhotos] = useState<string[]>(saved?.photos ?? []);
+  // Where a driver picks travellers up (optional: their base counts already), sent in `extras.areas`.
+  const [areas, setAreas] = useState<Area[]>(() => saved?.areas ?? getOnboardingAreas());
 
   // The place the host means: a label plus a pin on the map, shared with the listing editor.
-  const place = usePlacePicker(provider?.location ?? '');
+  const place = usePlacePicker(saved?.location ?? provider?.location ?? '', saved?.pin ?? null);
   const location = place.location;
   const pin = place.pin;
 
-  const missing: StringKey[] = setupMissing({ name, location, pin, description, price, upi, isDriver, vehicleNumber });
-  const err = (k: StringKey) => showErrors && missing.includes(k);
+  // An optional Google Maps link, which also moves the pin there, and the phone's own reading when
+  // the host used their location, kept as read (with its accuracy) even if the pin moves after.
+  const [mapsUrl, setMapsUrl] = useState(saved?.mapsUrl ?? '');
+  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'bad'>('');
+  const [gps, setGps] = useState<PhoneFix | null>(saved?.gps ?? null);
 
-  const choosePhoto = async () => {
-    setPhotoError(null);
-    setPickingPhoto(true);
+  const [err, setErr] = useState('');
+  // The step that can fix what the server refused at "Put my listing up" (a name, the place).
+  const [fixAt, setFixAt] = useState<SetupStep | null>(null);
+  // A step opened from the review card's Edit: its button goes straight back to the review.
+  const [toReview, setToReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Why the place could not be confirmed at sign-up (it can be, on the listing's page).
+  const [locationNote, setLocationNote] = useState<string | null>(null);
+  const scroller = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (pin?.source === 'gps' && typeof pin.accuracy === 'number') {
+      setGps({ latitude: pin.latitude, longitude: pin.longitude, accuracy: Math.round(pin.accuracy), mocked: pin.mocked });
+    }
+  }, [pin]);
+
+  // A pin with no name yet (a link or My location away from the known places): its street or area
+  // name from the geocoder, as the website names a pin, else "Pinned location".
+  useEffect(() => {
+    if (!pin || location.trim()) return;
+    const controller = new AbortController();
+    const fallback = t('wzLocPinned');
+    const named = (label: string) => {
+      if (!controller.signal.aborted) place.reset(label, { ...pin, label });
+    };
+    if (!usingApi) named(fallback);
+    else reverseGeocode(pin.latitude, pin.longitude, controller.signal).then((n) => named(n || fallback)).catch(() => named(fallback));
+    return () => controller.abort();
+    // `place.reset` is stable; only a new pin asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin?.latitude, pin?.longitude]);
+
+  useEffect(() => {
+    const link = mapsUrl.trim();
+    if (!hasPlace || link.length < 8) {
+      setLinkState('');
+      return;
+    }
+    setLinkState('reading');
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      readMapsLink(link, controller.signal)
+        .then((p) => {
+          if (controller.signal.aborted) return;
+          const label = place.location.trim() ? place.location : (nearestAreaLabel(p.latitude, p.longitude) ?? '');
+          place.reset(label, { latitude: p.latitude, longitude: p.longitude, source: 'saved', label });
+          setLinkState('ok');
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setLinkState('bad');
+        });
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // Only the pasted link starts a read; `place.reset` is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapsUrl, hasPlace]);
+
+  // Signed in on the way (at "Put my listing up"): their number fills an empty WhatsApp field.
+  useEffect(() => {
+    if (!phone && state.user.phone) setPhone(last10(state.user.phone));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.user.phone]);
+
+  // Keep the answers for this app run, until the listing is up.
+  useEffect(() => {
+    if (step === 'done' || !provider) return;
+    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas });
+  }, [role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas, provider]);
+
+  const i = step === 'done' ? steps.length : Math.max(1, steps.indexOf(step));
+
+  /** What the step still needs, in the website's words ('' when it is complete). */
+  const problemAt = (s: SetupStep): string => {
+    const problem = stepProblem(s, { role, agreed: getSetupAgreed(), pin, name, phone, price, rooms, menu });
+    return problem ? t(PROBLEM_KEY[problem], { max: NAME_MAX }) : '';
+  };
+
+  const goTo = (s: SetupStep | 'done', error = '') => {
+    setErr(error);
+    setFixAt(null);
+    if (s === 'review' || s === 'done') setToReview(false);
+    setStep(s);
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  };
+  const edit = (s: SetupStep) => {
+    setToReview(true);
+    goTo(s);
+  };
+  const next = () => {
+    if (step === 'done' || step === 'review') return;
+    const problem = problemAt(step);
+    if (problem) {
+      setErr(problem);
+      return;
+    }
+    goTo(toReview ? 'review' : steps[i + 1]);
+  };
+  const toDashboard = () => {
+    setMode('provider');
+    router.replace('/(provider)/dashboard');
+  };
+  // Back is one question back, as on the website; from the first one here, the type screen.
+  const back = () => {
+    if (busy) return;
+    if (step === 'done') toDashboard();
+    // A cold start (after sign-in, or a restored screen) has nothing behind it: go to the type screen.
+    else if (i <= 1) (router.canGoBack() ? router.back() : router.replace('/provider/join'));
+    else goTo(steps[i - 1]);
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
+      if (step !== 'done' && i <= 1) return false;
+      back();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  /**
+   * One picked photo's URL: uploaded straight away when signed in, kept on the phone (a data: URI)
+   * until "Put my listing up" when not. A cancelled pick throws an empty message (nothing to show).
+   */
+  const pickPhoto = async (): Promise<string> => {
     try {
       const file = await pickImage();
-      setPhoto(file.dataUrl);
-      setOnboardingPhoto(file);
-    } catch (err) {
-      if (!(err instanceof PickCancelled)) setPhotoError((err as Error).message);
-    } finally {
-      setPickingPhoto(false);
+      if (usingApi && state.signedIn) return await uploadListingImage(file.dataUrl, file.filename);
+      return file.dataUrl;
+    } catch (e) {
+      if (e instanceof PickCancelled) throw new Error('');
+      throw new Error((e as Error)?.message || t('wzUploadFailed'));
     }
   };
 
-  const next = () => {
-    if (!provider) return;
-    if (missing.length > 0) {
-      setShowErrors(true);
-      toast.error(`${t('setupMissingPrefix')} ${missing.map((k) => t(k)).join(', ')}`);
+  /** "Put my listing up": register on the free start with the website's onboarding body. */
+  const submit = async () => {
+    if (busy || !provider) return;
+    // Anything still missing sends the host to the question that asks it (I Agree: the type screen).
+    for (const s of steps) {
+      const problem = problemAt(s);
+      if (!problem) continue;
+      if (s === 'type') router.replace('/provider/join');
+      else goTo(s, problem);
       return;
     }
-    setProvider({
-      ...provider,
-      businessName: name.trim(),
-      location: location.trim(),
-      upi: upi.trim(),
-    });
-    const vehicleParams = isDriver
-      ? `&vehicle=${encodeURIComponent(vehicle.trim())}&plate=${encodeURIComponent(normaliseVehicleNumber(vehicleNumber) ?? '')}`
-      : '';
-    const pinParams = pin ? `&lat=${pin.latitude}&lng=${pin.longitude}` : '';
-    router.push(
-      `/provider/plan?description=${encodeURIComponent(description.trim())}&price=${Number(price)}${pinParams}${vehicleParams}`
-    );
+    const label = location.trim() || t('wzLocPinned');
+    setProvider({ ...provider, businessName: name.trim(), location: label });
+    setOnboardingAreas(isDriver ? areas : []);
+    setOnboardingLocationCheck(hasPlace ? { mapsUrl, fix: gps } : null);
+
+    if (!usingApi) {
+      // Demo path — no server to register against.
+      activatePlan();
+      clearSetupDraft();
+      setMode('provider');
+      goTo('done');
+      return;
+    }
+    if (!state.signedIn) {
+      // The answers wait in setupDraft; signing in comes straight back to this review.
+      router.push(`/(onboarding)/login?next=${encodeURIComponent('/provider/setup')}` as never);
+      return;
+    }
+
+    setBusy(true);
+    setErr('');
+    try {
+      // Photos picked before signing in go up now: the listing's, each dish's and each room's.
+      const sentPhotos = (await Promise.all(photos.map(hostedPhoto))).filter(Boolean);
+      const sentMenu = await Promise.all(menu.map(async (m) => (m.photo && isLocalPhoto(m.photo) ? { ...m, photo: await hostedPhoto(m.photo) } : m)));
+      const sentRooms = await Promise.all(
+        rooms.map(async (r) => (r.photos?.length ? { ...r, photos: (await Promise.all(r.photos.map(hostedPhoto))).filter(Boolean) } : r))
+      );
+      setPhotos(sentPhotos);
+      setMenu(sentMenu);
+      setRooms(sentRooms);
+
+      const offerWords = offerLabels(role, offers, (k) => t(offerKey(k)));
+      await registerProvider({
+        role,
+        businessName: name.trim(),
+        location: label,
+        upi: '',
+        // The server needs a description; the wizard asks none, as on the website.
+        description: describeListing(t('wzDescribe', { what: t(TYPE_TITLE[role]), place: label, name: name.trim() }), offerWords),
+        contactPhone: phone,
+        priceFrom: startingPrice(role, { price, rooms: sentRooms, menu: sentMenu }),
+        // The pin picked on the place step, so the listing is on the map from the start.
+        latitude: pin?.latitude,
+        longitude: pin?.longitude,
+        images: sentPhotos.slice(0, 1),
+        extras: wizardExtras(
+          {
+            role,
+            name: name.trim(),
+            phone,
+            price,
+            rooms: sentRooms,
+            menu: sentMenu,
+            photos: sentPhotos,
+            offers,
+            hostName: state.user.name.trim() || name.trim(),
+          },
+          {
+            offer: (k) => t(offerKey(k)),
+            dayRoute: t('wzDayRoute'),
+            dayService: t('wzDayService'),
+            roomN: (n) => t('wzRoomN', { n }),
+          }
+        ),
+        // No payment at sign-up: the free start, and the pass is offered on the dashboard.
+        mode: 'free',
+      });
+      // The pickup areas and the place check went with the sign-up itself (store registerProvider).
+      clearOnboardingAreas();
+      clearOnboardingLocationCheck();
+      clearOnboardingPhoto();
+      // A place check that failed does not block the sign-up: the done screen says so once.
+      setLocationNote(takeOnboardingLocationError());
+      clearSetupDraft();
+      setMode('provider');
+      goTo('done');
+    } catch (e) {
+      const detail = (e as Error).message || '';
+      setErr(detail);
+      // The server names the field it refused: offer that step.
+      setFixAt(/^(Business name|Name)\b/.test(detail) ? 'name' : /^Location\b/.test(detail) ? 'place' : null);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Reached without choosing a business type first (a restored or deep-linked screen): there is
-  // no draft to save into, so send them back to pick one rather than leave Save doing nothing.
+  // no draft to save into, so send them back to pick one.
   if (!state.hydrated) return null;
-  if (!provider) return <Redirect href="/provider/join" />;
+  if (!provider && step !== 'done' && !orphan) return <Redirect href="/provider/join" />;
 
+  const nextLabel = toReview ? t('wzBackReview') : t('wzNext');
+  const cta = (
+    <>
+      <NextButton label={nextLabel} onPress={next} testID="wz-next" />
+      <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
+    </>
+  );
+  const frame = { total: steps.length, at: i, error: err };
+  const fix = fixAt
+    ? { label: fixAt === 'place' ? t('wzFixPlace') : t('wzFixName'), onPress: () => goTo(fixAt) }
+    : null;
+
+  const nameLabel = role === 'homestay' ? t('wzNmStay') : isFood ? t('wzNmShop') : t('wzName');
+  const phoneBad = phone.length === 10 && !isValidPhone(phone);
+
+  let body: React.ReactNode = null;
+  if (step === 'place') {
+    body = (
+      <WizardFrame {...frame} title={t('wzWhere')} sub={hasPlace ? t('wzWhereSubLink') : t('wzWhereSub')} cta={cta} testID="wz-step-place">
+        {/* 1. The Google Maps link first: it sets the exact pin and confirms the place. */}
+        {hasPlace ? (
+          <>
+            <View style={{ gap: 6 }}>
+              <View style={styles.labelRow}>
+                <AgText variant="label">{t('wzLinkLabel')}</AgText>
+                <View style={[styles.rec, { backgroundColor: c.rTint }]}>
+                  <AgText variant="tag" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{t('wzLinkTag')}</AgText>
+                </View>
+              </View>
+              <TextField
+                value={mapsUrl}
+                onChangeText={setMapsUrl}
+                placeholder="https://maps.app.goo.gl/..."
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={t('wzLinkLabel')}
+                hint={linkState === 'reading' ? t('lvWzLinkReading') : linkState === 'ok' ? t('lvWzLinkOk') : t('wzLinkHow')}
+                error={linkState === 'bad' ? t('lvWzLinkBad') : undefined}
+                style={{ borderColor: linkState === 'bad' ? c.fail : c.blush2 }}
+                testID="wz-maps-link"
+              />
+            </View>
+            <View style={styles.or} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
+              <AgText variant="meta">{t('wzOrFind')}</AgText>
+              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
+            </View>
+          </>
+        ) : null}
+        {/* 2. Find it: search and My location side by side, matches right under the search. */}
+        <View style={{ gap: 8 }}>
+          <View style={styles.locRow}>
+            <View style={[styles.search, { borderColor: c.hairline, backgroundColor: c.surface }]}>
+              <Icon name="search" size={18} color={c.r} />
+              <TextInput
+                value={location}
+                onChangeText={place.onText}
+                placeholder={t('wzFind')}
+                placeholderTextColor={c.inkMuted}
+                accessibilityLabel={t('wzFind')}
+                autoCorrect={false}
+                style={[styles.searchInput, { color: c.inkStrong }]}
+                testID="wz-place-search"
+              />
+            </View>
+            <Button
+              label={place.locating ? t('wzLocating') : t('wzMyLoc')}
+              icon={place.locating ? <ActivityIndicator size="small" color={c.r} /> : 'locate'}
+              onPress={() => void place.useMine()}
+              disabled={place.locating}
+              style={[styles.myLoc, { borderColor: c.blush2 }]}
+              testID="location-here"
+            />
+          </View>
+          {place.places.length > 0 ? (
+            <View style={styles.chips}>
+              {place.places.map((p) => (
+                <WizChip key={`${p.latitude},${p.longitude}`} icon="pin" label={p.label} onPress={() => place.pick(p)} testID={`wz-place-${p.label}`} />
+              ))}
+            </View>
+          ) : null}
+          {place.searching ? <AgText variant="small">{t('placeSearching')}</AgText> : null}
+          {!place.searching && place.searched && place.places.length === 0 ? <AgText variant="small">{t('wzNone')}</AgText> : null}
+          <FieldError>{place.error}</FieldError>
+          {!pin ? (
+            <View style={styles.locHint} testID="wz-loc-hint">
+              <Icon name="locate" size={16} color={c.r} />
+              <AgText variant="small" style={{ flex: 1 }}>{t('wzLocHint')}</AgText>
+            </View>
+          ) : null}
+        </View>
+        {/* 3. Check it: the picked place and its pin. */}
+        {pin ? (
+          <View style={{ gap: 8 }} testID="wz-place-picked">
+            <LocationCard latitude={pin.latitude} longitude={pin.longitude} label={location || t('wzPlaceName')} verified={pin.verified === true} />
+            <View style={styles.meta}>
+              {typeof pin.accuracy === 'number' ? (
+                <AgText variant="small" color={pin.accuracy > 100 ? c.inkStrong : undefined}>
+                  {pin.accuracy > 100 ? t('wzLocWeak', { m: Math.round(pin.accuracy) }) : t('wzLocAcc', { m: Math.round(pin.accuracy) })}
+                </AgText>
+              ) : null}
+              <AgText variant="small" testID="wz-place-ll" style={{ fontVariant: ['tabular-nums'] }}>
+                {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
+              </AgText>
+            </View>
+          </View>
+        ) : null}
+      </WizardFrame>
+    );
+  } else if (step === 'name') {
+    body = (
+      <WizardFrame {...frame} title={t('wzWho')} fix={fix} cta={cta} testID="wz-step-name">
+        <TextField label={nameLabel} value={name} onChangeText={setName} autoComplete="off" maxLength={NAME_MAX} testID="wz-name" />
+        <TextField
+          label={t('wzPhone')}
+          value={phone}
+          onChangeText={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))}
+          keyboardType="number-pad"
+          maxLength={10}
+          autoComplete="tel"
+          hint={t('wzPhoneHint')}
+          error={phoneBad ? t('wzBadPhone') : undefined}
+          testID="onboard-phone"
+        />
+      </WizardFrame>
+    );
+  } else if (step === 'extras') {
+    body = (
+      <WizardFrame {...frame} title={t('wzOffers')} cta={cta} testID="wz-step-extras">
+        <OffersPicker role={role} offers={offers} onChange={setOffers} />
+        <PhotosGrid role={role} photos={photos} onChange={setPhotos} pickPhoto={pickPhoto} />
+      </WizardFrame>
+    );
+  } else if (step === 'price' && role === 'homestay') {
+    body = (
+      <WizardFrame {...frame} title={t('wzPrHow')} sub={t('wzRoomsSub')} cta={cta} testID="wz-step-price">
+        <RoomsEditor rooms={rooms} onChange={setRooms} pickPhoto={pickPhoto} />
+      </WizardFrame>
+    );
+  } else if (step === 'price') {
+    const n = Number(price) || 0;
+    const bump = (by: number) => setPrice(String(Math.min(MAX_PRICE, Math.max(0, n + by))));
+    const presets = PRESETS[role as HostType] ?? [];
+    body = (
+      <WizardFrame {...frame} title={t('wzPrDay')} cta={cta} testID="wz-step-price">
+        <Box style={{ gap: 8 }}>
+          <View style={styles.stepper}>
+            <Press accessibilityRole="button" accessibilityLabel={t('wzMinus')} onPress={() => bump(-100)} hitSlop={4} style={[styles.round, { backgroundColor: c.rTint }]}>
+              <AgText variant="section" color={c.r}>−</AgText>
+            </Press>
+            <View style={styles.priceEdit}>
+              <AgText style={[styles.priceText, { color: c.r }]}>₹</AgText>
+              <TextInput
+                value={price}
+                onChangeText={(v) => setPrice(capPrice(v))}
+                keyboardType="number-pad"
+                accessibilityLabel={t('wzPrice')}
+                style={[styles.priceText, styles.priceInput, { color: c.r, borderBottomColor: c.blush2 }]}
+                testID="onboard-price"
+              />
+            </View>
+            <Press accessibilityRole="button" accessibilityLabel={t('wzPlus')} onPress={() => bump(100)} hitSlop={4} style={[styles.round, { backgroundColor: c.rTint }]}>
+              <AgText variant="section" color={c.r}>+</AgText>
+            </Press>
+          </View>
+          <AgText variant="small" style={{ textAlign: 'center' }}>{t('wzPrEditS')}</AgText>
+        </Box>
+        <View style={styles.chips}>
+          {presets.map((v) => (
+            <Chip key={v} label={`₹${v.toLocaleString('en-IN')}`} on={n === v} onPress={() => setPrice(String(v))} testID={`wz-price-${v}`} />
+          ))}
+        </View>
+      </WizardFrame>
+    );
+  } else if (step === 'menu') {
+    const shop = role === 'shop';
+    body = (
+      <WizardFrame {...frame} title={shop ? t('wzShH') : t('wzMnH')} sub={shop ? t('wzShS') : t('wzMnS')} cta={cta} testID="wz-step-menu">
+        <MenuEditor shop={shop} menu={menu} onChange={setMenu} pickPhoto={pickPhoto} onError={setErr} />
+      </WizardFrame>
+    );
+  } else if (step === 'areas') {
+    body = (
+      <WizardFrame
+        {...frame}
+        title={t('areasTitle')}
+        sub={`${t('areasSub', { place: location.trim() })} ${t('areasOptional')}`}
+        cta={cta}
+        testID="wz-step-areas"
+      >
+        <AreasPicker areas={areas} onChange={setAreas} base={pin ? { lat: pin.latitude, lng: pin.longitude } : null} testID="setup-areas" />
+      </WizardFrame>
+    );
+  } else if (step === 'review') {
+    // A cafe shows a meal for two from its whole menu, as its card will.
+    const forTwo = role === 'cafe' ? costForTwo(menu) : 0;
+    const from = forTwo || startingPrice(role, { price, rooms, menu });
+    // A homestay priced room by room shows its cheapest room, for the room.
+    const unit = forTwo ? t('wzForTwo') : role === 'homestay' ? t('wzRoomNight') : isPerson ? t('wzDay') : '';
+    const cover = photos[0];
+    const offerWords = offerLabels(role, offers, (k) => t(offerKey(k)));
+    const roomsUp = role === 'homestay' ? listedRooms(rooms, (n) => t('wzRoomN', { n })) : [];
+    const items = isFood ? listedItems(role, menu) : [];
+    const editChips: [SetupStep, string][] = [
+      ['name', t('wzEditName')],
+      ['place', t('wzEditPlace')],
+      ['extras', t('wzEditPhotos')],
+      ...(isPerson ? ([['price', t('wzEditPrice')]] as [SetupStep, string][]) : []),
+    ];
+    body = (
+      <WizardFrame
+        {...frame}
+        title={t('wzReview')}
+        fix={fix}
+        testID="wz-step-review"
+        cta={
+          <>
+            <NextButton label={busy ? t('wzLoading') : t('wzPut')} onPress={() => void submit()} disabled={busy} testID="onboard-submit" />
+            <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
+          </>
+        }
+      >
+        {/* One card: the listing as it shows in search, then its parts, each labelled. */}
+        <View style={[styles.review, { borderColor: c.hairline, backgroundColor: c.surface }]} testID="wz-review-card">
+          <View style={styles.card}>
+            <View style={[styles.pic, { backgroundColor: c.creme2 }]}>
+              {cover ? (
+                <>
+                  <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  <View style={styles.picTag}>
+                    <Icon name={TYPE_ICON[role]} size={14} color="#FFFFFF" />
+                  </View>
+                </>
+              ) : (
+                <Icon name={TYPE_ICON[role]} size={36} color={c.r} />
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <AgText variant="lead">{name.trim()}</AgText>
+              <AgText variant="small">{location.trim()}</AgText>
+              {from > 0 ? (
+                <AgText variant="lead">
+                  ₹{from.toLocaleString('en-IN')} {unit ? <AgText variant="small">{unit}</AgText> : null}
+                </AgText>
+              ) : null}
+            </View>
+          </View>
+          {/* Last-minute changes: each opens its step and comes straight back here. */}
+          <View style={styles.rvEdit} testID="wz-review-edits">
+            {editChips.map(([to, label]) => (
+              <WizChip key={to} label={label} onPress={() => edit(to)} testID={`wz-edit-${to}`} />
+            ))}
+          </View>
+          {offerWords.length ? (
+            <ReviewPart title={t('wzRvOffers')} onEdit={() => edit('extras')} testID="offers">
+              <View style={styles.facts}>
+                {offerWords.map((l) => (
+                  <Fact key={l} icon="check">{l}</Fact>
+                ))}
+              </View>
+            </ReviewPart>
+          ) : null}
+          {roomsUp.length ? (
+            <ReviewPart title={t('wzRvRooms')} onEdit={() => edit('price')} testID="rooms">
+              <ReviewRooms rooms={roomsUp} />
+            </ReviewPart>
+          ) : null}
+          {items.length ? (
+            <ReviewPart title={role === 'shop' ? t('wzShH') : t('wzMnH')} onEdit={() => edit('menu')} testID="menu">
+              <ReviewItems items={items} />
+            </ReviewPart>
+          ) : null}
+          {isDriver && areas.length > 0 ? (
+            <ReviewPart title={t('wzRvAreas')} onEdit={() => edit('areas')} testID="areas">
+              <View style={styles.facts} testID="wz-review-areas">
+                {areas.map((a) => (
+                  <Fact key={a.name} icon="pin">{a.name}</Fact>
+                ))}
+              </View>
+            </ReviewPart>
+          ) : null}
+          <ReviewPart title={t('wzRvPhone')} onEdit={() => edit('name')} testID="phone">
+            <AgText variant="body" color={c.inkMuted}>+91 {phone}</AgText>
+          </ReviewPart>
+        </View>
+      </WizardFrame>
+    );
+  } else if (step === 'done') {
+    body = (
+      <View style={{ gap: 16, paddingTop: 8 }} testID="wz-done">
+        {/* The place could not be confirmed at sign-up: it can be, on the listing's page. */}
+        {locationNote ? (
+          <Box tone="blush" flat testID="wz-location-note">
+            <AgText variant="body" color={c.inkStrong}>{t('lvSignupNote', { reason: locationNote })}</AgText>
+          </Box>
+        ) : null}
+        <Box tone="blush" style={styles.done} testID="wz-done-card">
+          <View style={[styles.big, { borderColor: c.r, backgroundColor: c.blush }]}>
+            <Icon name="party" size={32} color={c.r} />
+          </View>
+          <AgText variant="question" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+            {t('wzInTitle')}
+          </AgText>
+          <AgText variant="body" style={{ textAlign: 'center', fontSize: 16, lineHeight: 24 }}>{t('wzInBody')}</AgText>
+          <Button variant="primary" go label={t('wzBiz')} onPress={toDashboard} style={styles.doneBtn} testID="wz-dashboard" />
+          <Button
+            go
+            icon="plus"
+            label={isDriver ? t('wzAddVeh') : t('wzAddProp')}
+            onPress={() => {
+              setMode('provider');
+              router.replace('/provider/listing-editor');
+            }}
+            style={styles.doneBtn}
+            testID="wz-another"
+          />
+        </Box>
+      </View>
+    );
+  }
 
   return (
     <Screen>
-      <ScreenHeader />
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.titleRow}>
-            <Txt font="displayBlack" size={23} style={{ flex: 1, letterSpacing: -0.5 }}>
-              {t('setupTitle')}
-            </Txt>
-            <Slab>
-              {t('step')} 2/3
-            </Slab>
-          </View>
-          <View style={{ marginTop: 10 }}>
-            <ProgressBar value={0.66} />
-          </View>
-
-          <Field
-            label={t('fieldBusinessName')}
-            value={name}
-            placeholder={t(copy.name)}
-            onChange={setName}
-            invalid={err('setupMissingName')}
-          />
-          {/* Easiest for a host standing at their own door: one tap, no typing, no map. */}
-          <HereNowButton busy={place.locating} onPress={() => void place.useMine()} />
-          <PlaceField
-            picker={place}
-            label={t('fieldLocation')}
-            placeholder={t(copy.location)}
-            invalid={err('setupMissingLocation') || err('setupMissingPin')}
-          />
-          <Field
-            label={t(copy.descriptionLabel)}
-            value={description}
-            placeholder={t(copy.description)}
-            onChange={setDescription}
-            multiline
-            invalid={err('setupMissingDescription')}
-          />
-          <DescriptionChips type={role} text={description} place={location} onChange={setDescription} />
-
-          <Field
-            label={t(copy.priceLabel)}
-            value={price}
-            onChange={(v) => setPrice(v.replace(/[^0-9]/g, ''))}
-            keyboard="numeric"
-            invalid={err('setupMissingPrice')}
-          />
-          <PriceChips type={role} value={price} onPick={setPrice} />
-
-          {/* Straight after the price, in the order the validation reports it. It used to sit under
-              the photo and the verification note, below the fold behind the Save bar, so a host who
-              had filled everything visible was refused for a field they could not see. */}
-          <Field
-            label={t('fieldUpi')}
-            value={upi}
-            placeholder="e.g. yourname@bank"
-            onChange={setUpi}
-            keyboard="email-address"
-            invalid={err('setupMissingUpi')}
-          />
-          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 6, marginLeft: 4 }}>
-            {t('quickUpiLater')}
-          </Txt>
-
-          {isDriver ? (
-            <>
-              <Field
-                label={t('fieldVehicle')}
-                value={vehicle}
-                placeholder={t('setupVehiclePh')}
-                onChange={(v) => setVehicle(v.slice(0, VEHICLE_TYPE_MAX_LENGTH))}
-              />
-              <Field
-                label={t('fieldVehicleNumber')}
-                value={vehicleNumber}
-                placeholder={t('setupVehicleNumberPh')}
-                onChange={(v) => setVehicleNumber(v.toUpperCase())}
-                autoCapitalize="characters"
-                invalid={err('setupMissingVehicleNumber')}
-              />
-            </>
-          ) : null}
-
-          <PhotoField
-            label={t(copy.photoLabel)}
-            uri={photo}
-            busy={pickingPhoto}
-            error={photoError}
-            note={t('setupPhotoNote')}
-            onPress={() => void choosePhoto()}
-          />
-
-          <Slab style={{ marginTop: 13 }}>{t('fieldVerification')}</Slab>
-          <Card style={styles.nextStepCard}>
-            <Txt size={12} lineHeight={18} color={colors.textMuted}>
-              {t('setupVerificationLater')}
-            </Txt>
-          </Card>
-
-          <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
-            {t('verifyNote48')}
-          </Txt>
-          <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
-        </ScrollView>
-
-        <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>
-          <PrimaryButton label={`${t('saveContinue')} →`} onPress={next} />
-        </View>
+      <ScreenHeader onBack={back} />
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <Body ref={scroller} contentContainerStyle={styles.page}>
+          {body}
+        </Body>
       </KeyboardAvoidingView>
     </Screen>
   );
 }
 
+/** A labelled part of the review card, with an Edit that opens its step and comes back. */
+function ReviewPart({ title, onEdit, testID, children }: { title: string; onEdit: () => void; testID: string; children: React.ReactNode }) {
+  const { t } = useI18n();
+  const { c } = useAg();
+  return (
+    <View style={[styles.part, { borderTopColor: c.hairline }]}>
+      <View style={styles.partHead}>
+        <AgText variant="eyebrow" accessibilityRole="header" style={{ flex: 1 }}>{title}</AgText>
+        <Button variant="text" size="sm" label={t('edit')} onPress={onEdit} testID={`wz-edit-part-${testID}`} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  nextStepCard: { marginTop: 7, paddingHorizontal: 14, paddingVertical: 11 },
-  footer: { paddingHorizontal: 24, paddingBottom: 70, paddingTop: 8 },
-  // The lift is for the bottom of the screen; with the keyboard up it only hides the field.
-  footerTyping: { paddingBottom: 12 },
+  page: { paddingTop: 8 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rec: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999 },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  orLine: { flex: 1, height: 1 },
+  locRow: { flexDirection: 'row', gap: 8 },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1 },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 15, padding: 0 },
+  myLoc: { height: 52, minHeight: 52, paddingLeft: 16, paddingRight: 16, flexShrink: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  locHint: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  priceEdit: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  priceText: { fontFamily: 'NotoSans_600SemiBold', fontSize: 28, lineHeight: 34 },
+  priceInput: { minWidth: 130, paddingVertical: 2, paddingHorizontal: 0, borderBottomWidth: 2, textAlign: 'center' },
+  review: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10 },
+  pic: { width: 104, height: 104, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  picTag: { position: 'absolute', left: 6, bottom: 6, width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
+  rvEdit: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 14 },
+  part: { gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1 },
+  partHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 32 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  done: { alignItems: 'center', gap: 12, paddingVertical: 28, paddingHorizontal: 12 },
+  big: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  doneBtn: { width: 260, maxWidth: '100%', alignSelf: 'center', paddingRight: 6 },
 });

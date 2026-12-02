@@ -1,10 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { AMENITIES, type AmenityId, type PropertyType } from '@/data/content';
 import { PRICE_CEIL, PRICE_FLOOR, inr, type Filters } from '@/data/search';
 import { useI18n } from '@/i18n';
-import { colors, touch } from '@/theme';
+import { touch } from '@/theme';
 
 import { Slab, Txt } from './Txt';
 import { Touch } from './ui';
@@ -128,6 +129,8 @@ function CheckRow({
   active: boolean;
   onPress: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="checkbox"
@@ -138,7 +141,7 @@ function CheckRow({
     >
       <View style={[styles.box, active && styles.boxOn]}>
         {active ? (
-          <Txt font="bodyBold" size={11} color={colors.cream}>
+          <Txt font="bodyBold" size={11} color={c.onR}>
             ✓
           </Txt>
         ) : null}
@@ -156,17 +159,17 @@ export function priceBandLabel(f: Filters): string | null {
   return `${inr(f.minPrice)} – ${f.maxPrice >= PRICE_CEIL ? `${inr(PRICE_CEIL)}+` : inr(f.maxPrice)}`;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, minHeight: touch },
   box: {
     width: 19,
     height: 19,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxOn: { backgroundColor: colors.green, borderColor: colors.green },
+  boxOn: { backgroundColor: c.r, borderColor: c.r },
 });

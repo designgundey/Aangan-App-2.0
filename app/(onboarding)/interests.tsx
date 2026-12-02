@@ -2,17 +2,20 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { Card, PrimaryButton, Screen, ScreenHeader, Tag, Touch, Txt } from '@/components';
 import { INTERESTS } from '@/data/content';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 const MIN_PICKS = 3;
 
 /** 0C · PICK YOUR VIBE (PERSONALIZATION) */
 export default function InterestsScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const router = useRouter();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
@@ -48,7 +51,7 @@ export default function InterestsScreen() {
         <Txt font="displayBlack" size={28} lineHeight={31} style={styles.title}>
           {t('interestsTitle')}
         </Txt>
-        <Txt size={13} color={colors.textMuted} style={{ marginTop: 6 }}>
+        <Txt size={13} color={c.inkMuted} style={{ marginTop: 6 }}>
           {t('interestsSubtitle')}
         </Txt>
 
@@ -69,14 +72,14 @@ export default function InterestsScreen() {
                   <Txt
                     font="bodyBold"
                     size={14}
-                    color={on ? colors.cream : colors.text}
+                    color={on ? c.onR : c.inkStrong}
                     style={{ marginTop: 8 }}
                   >
                     {item.title}
                   </Txt>
                   <Txt
                     size={11}
-                    color={on ? colors.textOnDarkMuted : colors.textFaint}
+                    color={on ? 'rgba(255,255,255,0.78)' /* soft white on the accent */ : c.inkFaint}
                     style={{ marginTop: 2 }}
                   >
                     {item.meta}
@@ -89,7 +92,7 @@ export default function InterestsScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: navClear + 12 }]}>
-        <Txt size={12.5} color={colors.textMuted}>
+        <Txt size={12.5} color={c.inkMuted}>
           {picked.length} {t('interestsPicked')}
         </Txt>
         <PrimaryButton
@@ -103,7 +106,7 @@ export default function InterestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 30,
@@ -126,7 +129,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     minHeight: 118,
   },
-  tileOn: { backgroundColor: colors.green, borderColor: colors.green },
+  tileOn: { backgroundColor: c.r, borderColor: c.r },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

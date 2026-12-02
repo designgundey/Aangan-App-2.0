@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getOnboardingAreas } from '@/provider/onboardingAreas';
+import { getOnboardingLocationCheck, onboardWithLocationCheck } from '@/provider/onboardingLocation';
 import { AppState, Platform } from 'react-native';
 import React, {
   createContext,
@@ -11,6 +13,7 @@ import React, {
 } from 'react';
 
 import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSide } from '@/api/client';
+import { askToSwitch, SwitchAsked } from '@/ag/switchPrompt';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
@@ -19,6 +22,7 @@ import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { formatTripDates, nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import type { GstPayload } from '@/lib/gstin';
 import type { TripPlan } from '@/lib/tripPlanner';
 import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
 
@@ -36,6 +40,12 @@ export type BookingType = 'stay' | 'ride' | 'walk';
 
 export type Booking = {
   id: string;
+  /**
+   * Host inbox only: whether a pending booking waits for the host's Accept (the server's
+   * awaiting_host). False means it waits for the guest's payment, so the host has nothing to answer.
+   * Absent from an older server, read as waiting on the host.
+   */
+  awaitingHost?: boolean;
   type: BookingType;
   /** Provider-facing entity id (stay id, driver id, trail id). */
   subjectId: string;
@@ -91,6 +101,25 @@ export type Booking = {
   /** Board, after completion: finished trips ask for a review, then a trip story. */
   completed?: boolean;
   reviewed?: boolean;
+  /** Host inbox: the host-side details the website's booking card reads (server detailFields). */
+  host?: HostBookingDetails;
+};
+
+/** The host inbox's extra fields for one booking (GET /api/bookings/provider). */
+export type HostBookingDetails = {
+  acceptedAt?: string | null;
+  pickupTime?: string | null;
+  pickupPlace?: string | null;
+  dropPlace?: string | null;
+  days?: number | null;
+  cancelReason?: string | null;
+  cancelNote?: string | null;
+  cancelledBy?: string | null;
+  cancelLate?: boolean;
+  declined?: boolean;
+  cancelRequest?: { reason: string | null; note: string | null; late: boolean } | null;
+  cancelRequestKept?: boolean;
+  noShowOpen?: boolean;
 };
 
 export type AppNotification = {
@@ -99,6 +128,8 @@ export type AppNotification = {
   refId?: string | null;
   /** The server's event kind (`booking_request`, `booking_confirmed`…), when it sent one. */
   kind?: string;
+  /** Where a message from the team leads (lib/notificationLink.ts). */
+  link?: string | null;
   icon: string;
   iconTone: 'green' | 'orange';
   title: string;
@@ -130,7 +161,7 @@ export type ProviderProfile = {
   /** Mirrors `status === 'active'` on the server: the ₹499 registration has settled. */
   planActive: boolean;
   /**
-   * End of the current paid year (₹499 the first year, ₹999 each year after). Undefined on the
+   * End of the current paid year (₹499 a year, + 18% GST). Undefined on the
    * demo path and before the first payment.
    */
   planExpiresAt?: string | null;
@@ -155,6 +186,9 @@ export type ProviderProfile = {
    * `paused` means new bookings are refused until the host pays. Null once paid.
    */
   grace?: { used: number; limit: number; paused: boolean } | null;
+  /** The GST registration the plan was last invoiced to (GET /providers/me), to start the GST step filled in. */
+  gstin?: string | null;
+  gstLegalName?: string | null;
 };
 
 export type User = {
@@ -701,14 +735,20 @@ type StoreValue = {
     /** A driver's vehicle and the number on its plate. */
     vehicle?: string;
     vehicleNumber?: string;
+    /** The sign-up wizard's photos (the first is the cover), sent as the onboarding body's `images`. */
+    images?: string[];
+    /** The sign-up wizard's listing extras (rooms, menu, goods, offers, photos...), as the website sends them. */
+    extras?: Record<string, unknown>;
     mode?: 'free' | 'pay';
+    /** The optional GST step on Pay now (lib/gstin.ts): null when not GST-registered. */
+    gst?: GstPayload;
   }) => Promise<void>;
   /** Settles the ₹499 first-year payment for an existing provider profile (also ends the free start). */
-  completeProviderRegistration: () => Promise<void>;
+  completeProviderRegistration: (gst?: GstPayload) => Promise<void>;
   /** Puts an existing unpaid sign-up on the free start. */
   startFreeRegistration: () => Promise<void>;
-  /** Pays the ₹999 renewal for the signed-in host's plan year, then re-reads the provider row. */
-  renewProvider: () => Promise<void>;
+  /** Pays the yearly renewal for the signed-in host's plan year, then re-reads the provider row. */
+  renewProvider: (gst?: GstPayload) => Promise<void>;
   /** Pulls the saved-listing ids from the server. */
   syncFavorites: () => Promise<void>;
   /** Pulls how many accounts the user's invite code has brought in. */
@@ -1188,6 +1228,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       booking_confirmed: { icon: '✅', iconTone: 'green', accent: true },
       booking_cancelled: { icon: '😔', iconTone: 'orange' },
       booking_expired: { icon: '⏳', iconTone: 'orange' },
+      announcement: { icon: '📣', iconTone: 'green', accent: true },
     };
     dispatch({
       type: 'setNotifications',
@@ -1195,6 +1236,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         id: n.id,
         refId: n.ref_id,
         kind: n.kind,
+        link: n.link ?? null,
         title: n.title,
         body: n.body,
         at: Date.parse(n.created_at) || Date.now(),
@@ -1247,6 +1289,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * and the screen sends the guest to the pass.
    */
   const toggleSaved = useCallback<StoreValue['toggleSaved']>(async (listingId) => {
+    // On the business side saving asks to switch to Traveller first; nothing is saved, and the
+    // caller's heart flips back as for any failed save.
+    if (stateRef.current.mode === 'provider' && askToSwitch('save')) throw new SwitchAsked();
     const on = !stateRef.current.savedIds.includes(listingId);
     // Saving belongs to an account. A heart tapped while signed out used to fill and live only on
     // the phone until the next sign-in replaced it; refuse it so the caller can ask them to sign in.
@@ -1304,6 +1349,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The server's figure when it sends one (the same rule as its revenue total).
         amount: typeof dto.amount === 'number' ? dto.amount : bookingAmount(dto.listing_type, price, dto.guests, nights),
         status: mapStatus(dto.status),
+        awaitingHost: dto.awaiting_host,
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,
         guests: dto.guests,
@@ -1319,6 +1365,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         routeName: dto.route_name ?? undefined,
         services: dto.services ?? [],
         completed: dto.completed ?? false,
+        room: dto.room_name ?? undefined,
+        host: {
+          acceptedAt: dto.accepted_at ?? null,
+          pickupTime: dto.pickup_time ?? null,
+          pickupPlace: dto.pickup_place ?? null,
+          dropPlace: dto.drop_place ?? null,
+          days: dto.days ?? null,
+          cancelReason: dto.cancel_reason ?? null,
+          cancelNote: dto.cancel_note ?? null,
+          cancelledBy: dto.cancelled_by ?? null,
+          cancelLate: !!dto.cancel_late,
+          declined: !!dto.declined,
+          cancelRequest: dto.cancel_request
+            ? { reason: dto.cancel_request.reason, note: dto.cancel_request.note, late: !!dto.cancel_request.late }
+            : null,
+          cancelRequestKept: !!dto.cancel_request_kept,
+          noShowOpen: !!dto.no_show_open,
+        },
       };
     });
 
@@ -1366,6 +1430,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         approvalPending: dto.approval_pending === true,
         coOwner: dto.access === 'co_owner',
         grace: dto.grace ?? null,
+        gstin: dto.gstin ?? null,
+        gstLegalName: dto.gst_legal_name ?? null,
       },
     });
   }, []);
@@ -1390,7 +1456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (!stateRef.current.signedIn) throw new Error('Sign in before registering as a provider.');
 
-      const dto = await apiEndpoints.onboardProvider({
+      const onboardInput = {
         business_name: input.businessName,
         business_type: input.role as 'homestay' | 'driver' | 'guide' | 'shop' | 'cafe',
         description: input.description,
@@ -1399,12 +1465,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,
         price_from: input.priceFrom ?? 0,
+        ...(input.images?.length ? { images: input.images } : {}),
         extras: {
+          ...(input.extras ?? {}),
           ...(input.upi ? { upi: input.upi } : {}),
           ...(input.vehicle ? { vehicle: input.vehicle } : {}),
           ...(input.vehicleNumber ? { vehicle_number: input.vehicleNumber } : {}),
+          // A driver's pickup areas, picked on setup (src/provider/onboardingAreas.ts).
+          ...(input.role === 'driver' && getOnboardingAreas().length ? { areas: getOnboardingAreas() } : {}),
         },
-      });
+      };
+      // A homestay's, cafe's or shop's place check from setup (src/provider/onboardingLocation.ts):
+      // the Google Maps link and/or the phone's reading. A failed check does not block sign-up; the
+      // server's `location_check_error` is kept there for the plan screen to show.
+      const locationCheck =
+        input.role === 'homestay' || input.role === 'cafe' || input.role === 'shop' ? getOnboardingLocationCheck() : null;
+      const dto = locationCheck
+        ? await onboardWithLocationCheck(onboardInput, locationCheck)
+        : await apiEndpoints.onboardProvider(onboardInput);
 
       if (dto.status !== 'active' && input.mode === 'free') {
         await apiEndpoints.startFree();
@@ -1413,7 +1491,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           await apiEndpoints.payProviderRegistration(dto.id, {
             name: input.businessName,
             contact: input.contactPhone,
-          });
+          }, input.gst);
         } catch (err) {
           // The sheet succeeded but /verify was lost. The webhook settles the order on its own,
           // so wait for the host to turn active instead of reporting a failure that would invite
@@ -1433,7 +1511,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Lets a host finish the ₹499 registration from a blocked listing screen. */
-  const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async () => {
+  const completeProviderRegistration = useCallback<StoreValue['completeProviderRegistration']>(async (gst) => {
     if (!isApiEnabled()) {
       const provider = stateRef.current.provider;
       if (provider) dispatch({ type: 'setProvider', payload: { ...provider, planActive: true } });
@@ -1447,7 +1525,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await apiEndpoints.payProviderRegistration(provider.id, {
         name: provider.businessName,
         contact: stateRef.current.user.phone,
-      });
+      }, gst);
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
       // A host on the free start is already active; the payment shows as their year starting.
@@ -1477,7 +1555,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * Renews the host's plan year. The amount lives on the server; renewing early adds the year on
    * top of the current expiry, so there is no reason to hide the button until it lapses.
    */
-  const renewProvider = useCallback<StoreValue['renewProvider']>(async () => {
+  const renewProvider = useCallback<StoreValue['renewProvider']>(async (gst) => {
     if (!isApiEnabled() || !stateRef.current.signedIn) {
       throw new Error('Sign in before renewing your plan.');
     }
@@ -1488,10 +1566,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await apiEndpoints.renewProviderPlan(provider.id, {
         name: provider.businessName,
         contact: stateRef.current.user.phone,
-      });
+      }, gst);
     } catch (err) {
       if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
-      // A renewal stacks a year onto the expiry, so a second payment is a real second ₹999.
+      // A renewal stacks a year onto the expiry, so a second payment is a real second payment.
       // Settled means the expiry moved.
       await waitForSettlement(async () => {
         const next = (await apiEndpoints.myProvider())?.plan_expires_at ?? null;
@@ -1836,7 +1914,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateProviderProfile,
       verifyLocation,
       pendingRequests: (isApiEnabled()
-        ? state.providerRequests.filter((b) => b.status === 'pending')
+        ? state.providerRequests.filter((b) => b.status === 'pending' && b.awaitingHost !== false)
         : [...pendingFromUser, ...seeded]
       ).sort((a, b) => b.createdAt - a.createdAt),
       unreadCount: state.notifications.filter((n) => n.unread).length,

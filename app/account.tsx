@@ -3,13 +3,14 @@ import { CaretRight, DeviceMobile, EnvelopeSimple } from 'phosphor-react-native'
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { listBlockedUsers, unblockUser, type BlockedPerson } from '@/api/endpoints';
 import { Body, Card, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { maskPhone } from '@/lib/profile';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius, touch } from '@/theme';
+import { gutter, radius, touch } from '@/theme';
 
 /**
  * 14C · ACCOUNT AND PRIVACY.
@@ -22,6 +23,8 @@ import { colors, gutter, radius, touch } from '@/theme';
  * row is read-only. Signing in is itself the WhatsApp OTP check, which is why it reads Verified.
  */
 export default function AccountScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, deleteAccount } = useStore();
@@ -53,18 +56,18 @@ export default function AccountScreen() {
         <Card style={styles.group}>
           <View style={[styles.row, styles.rowDivider]}>
             <IconBox>
-              <DeviceMobile size={17} color={colors.green} />
+              <DeviceMobile size={17} color={c.r} />
             </IconBox>
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={13.5}>
                 {t('accountPhone')}
               </Txt>
-              <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }}>
+              <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 1 }}>
                 {maskPhone(state.user.phone)}
               </Txt>
             </View>
             {state.signedIn ? (
-              <Txt font="bodyBold" size={12} color={colors.green}>
+              <Txt font="bodyBold" size={12} color={c.r}>
                 {t('phoneVerified')}
               </Txt>
             ) : null}
@@ -77,22 +80,22 @@ export default function AccountScreen() {
             style={styles.row}
           >
             <IconBox>
-              <EnvelopeSimple size={17} color={colors.green} />
+              <EnvelopeSimple size={17} color={c.r} />
             </IconBox>
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={13.5}>
                 {t('accountEmail')}
               </Txt>
-              <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }} numberOfLines={1}>
+              <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 1 }} numberOfLines={1}>
                 {email || t('accountEmailSub')}
               </Txt>
             </View>
             {email ? null : (
-              <Txt font="bodyBold" size={12} color={colors.green}>
+              <Txt font="bodyBold" size={12} color={c.r}>
                 {t('accountAdd')}
               </Txt>
             )}
-            <CaretRight size={14} color={colors.textFaint} />
+            <CaretRight size={14} color={c.inkFaint} />
           </Touch>
         </Card>
 
@@ -100,13 +103,13 @@ export default function AccountScreen() {
 
         <SectionTitle>{t('accountDeleteSection')}</SectionTitle>
         <Card style={styles.danger}>
-          <Txt font="bodyBold" size={14} color={colors.danger}>
+          <Txt font="bodyBold" size={14} color={c.fail}>
             {t('accountDeleteWarn')}
           </Txt>
-          <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 6 }}>
+          <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 6 }}>
             {t('accountDeleteBody')}
           </Txt>
-          <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 8 }}>
+          <Txt size={12} lineHeight={18} color={c.inkMuted} style={{ marginTop: 8 }}>
             {t('accountDeleteWeb')}
           </Txt>
           <Touch
@@ -114,7 +117,7 @@ export default function AccountScreen() {
             onPress={() => setConfirm(true)}
             style={styles.deleteOutline}
           >
-            <Txt font="bodyBold" size={13.5} color={colors.danger} center>
+            <Txt font="bodyBold" size={13.5} color={c.fail} center>
               {t('accountDeleteCta')}
             </Txt>
           </Touch>
@@ -127,22 +130,22 @@ export default function AccountScreen() {
             <Txt font="displayBold" size={17}>
               {t('deleteAccountTitle')}
             </Txt>
-            <Txt size={13} lineHeight={20} color={colors.textBody} style={{ marginTop: 8 }}>
+            <Txt size={13} lineHeight={20} color={c.ink7} style={{ marginTop: 8 }}>
               {t('deleteAccountBody')}
             </Txt>
             {error ? (
-              <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 10 }}>
+              <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 10 }}>
                 {error}
               </Txt>
             ) : null}
             <View style={{ marginTop: 18, gap: 10 }}>
               <Touch accessibilityRole="button" onPress={onDelete} disabled={busy} style={styles.deleteBtn}>
-                <Txt font="bodyBold" size={13.5} color={colors.surface} center>
+                <Txt font="bodyBold" size={13.5} color={c.onR} center>
                   {busy ? t('deletingAccount') : t('deleteAccountConfirm')}
                 </Txt>
               </Touch>
               <Touch accessibilityRole="button" onPress={() => setConfirm(false)} disabled={busy}>
-                <Txt font="bodySemi" size={13} color={colors.textMuted} center>
+                <Txt font="bodySemi" size={13} color={c.inkMuted} center>
                   {t('cancel')}
                 </Txt>
               </Touch>
@@ -155,14 +158,17 @@ export default function AccountScreen() {
 }
 
 function SectionTitle({ children }: { children: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
-    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
+    <Txt font="bodyBold" size={12.5} color={c.ink7} style={styles.sectionTitle}>
       {children}
     </Txt>
   );
 }
 
 function IconBox({ children }: { children: React.ReactNode }) {
+  const styles = useAgStyles(makeStyles);
   return <View style={styles.iconBox}>{children}</View>;
 }
 
@@ -171,6 +177,8 @@ function IconBox({ children }: { children: React.ReactNode }) {
  * the list is empty, which it is for almost everyone.
  */
 function BlockedPeople() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const toast = useToast();
   const [people, setPeople] = useState<BlockedPerson[]>([]);
@@ -200,7 +208,7 @@ function BlockedPeople() {
   return (
     <>
       <SectionTitle>{t('blockedTitle')}</SectionTitle>
-      <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginBottom: 8, marginLeft: 2 }}>
+      <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginBottom: 8, marginLeft: 2 }}>
         {t('blockedExplain')}
       </Txt>
       <Card style={styles.group}>
@@ -216,7 +224,7 @@ function BlockedPeople() {
               onPress={() => void unblock(p)}
               style={styles.unblockBtn}
             >
-              <Txt font="bodyBold" size={12} color={colors.text}>
+              <Txt font="bodyBold" size={12} color={c.inkStrong}>
                 {busyId === p.id ? t('unblocking') : t('unblock')}
               </Txt>
             </Touch>
@@ -227,10 +235,10 @@ function BlockedPeople() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   unblockBtn: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -240,12 +248,12 @@ const styles = StyleSheet.create({
   sectionTitle: { marginTop: 18, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
   iconBox: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -253,7 +261,7 @@ const styles = StyleSheet.create({
   deleteOutline: {
     marginTop: 14,
     borderWidth: 1,
-    borderColor: colors.danger,
+    borderColor: c.fail,
     borderRadius: radius.pill,
     paddingVertical: 12,
     minHeight: touch,
@@ -261,19 +269,20 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(23,33,27,0.5)',
+    // A dark scrim behind the dialog, the same in both modes.
+    backgroundColor: 'rgba(11,10,8,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: gutter,
   },
   modalCard: {
     width: '100%',
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
     borderRadius: radius.card,
     padding: 20,
   },
   deleteBtn: {
-    backgroundColor: colors.danger,
+    backgroundColor: c.fail,
     borderRadius: radius.pill,
     paddingVertical: 13,
     paddingHorizontal: 16,

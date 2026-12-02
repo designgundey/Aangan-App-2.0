@@ -13,9 +13,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import type { UserDTO } from '@/api/types';
 import { hasRealName } from '@/lib/profile';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { LoginForm, type LoginPhase } from './LoginForm';
 import { PrimaryButton } from './ui';
@@ -61,6 +62,8 @@ function LoginDialog({
   blurTarget: React.RefObject<View | null>;
   onClose: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const insets = useSafeAreaInsets();
   // One value drives the whole entrance: the backdrop fades in and the card grows from 92%.
   const shown = useRef(new Animated.Value(0)).current;
@@ -129,15 +132,15 @@ function LoginDialog({
         <Animated.View style={[styles.card, { opacity: shown, transform: [{ scale }] }]}>
           <View style={styles.head}>
             <View style={{ flex: 1 }}>
-              <Txt font="displayBlack" size={22} color={colors.ink}>
+              <Txt font="displayBlack" size={22} color={c.inkStrong}>
                 {title}
               </Txt>
-              <Txt size={12.5} color={colors.textMuted} style={{ marginTop: 2 }}>
+              <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 2 }}>
                 {subtitle}
               </Txt>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={styles.closeBtn}>
-              <X size={18} color={colors.ink} />
+              <X size={18} color={c.inkStrong} />
             </Pressable>
           </View>
 
@@ -150,12 +153,12 @@ function LoginDialog({
             {phase === 'done' ? (
               <View style={styles.done}>
                 <View style={styles.doneIcon}>
-                  <CheckCircle size={44} color={colors.green} weight="fill" />
+                  <CheckCircle size={44} color={c.r} weight="fill" />
                 </View>
-                <Txt font="displayBlack" size={20} color={colors.ink} center style={{ marginTop: 12 }}>
+                <Txt font="displayBlack" size={20} color={c.inkStrong} center style={{ marginTop: 12 }}>
                   {firstName ? `Welcome, ${firstName}` : 'Welcome to aangan'}
                 </Txt>
-                <Txt size={13} lineHeight={19} color={colors.textMuted} center style={{ marginTop: 6 }}>
+                <Txt size={13} lineHeight={19} color={c.inkMuted} center style={{ marginTop: 6 }}>
                   Your trips, saved places and pass now follow you on any device you sign in on.
                 </Txt>
                 <PrimaryButton label="Start exploring" onPress={close} style={{ marginTop: 22, alignSelf: 'stretch' }} />
@@ -184,7 +187,8 @@ function LoginDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  // A near-black scrim over the blurred app.
   dim: { backgroundColor: 'rgba(6,16,10,0.35)' },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: 18 },
   card: {
@@ -192,12 +196,12 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     maxHeight: '100%',
     alignSelf: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.panel,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 20,
-    shadowColor: '#000',
+    shadowColor: '#000', // shadows stay black in both modes
     shadowOpacity: 0.3,
     shadowRadius: 30,
     shadowOffset: { width: 0, height: 12 },
@@ -208,13 +212,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: c.hairline,
   },
   closeBtn: {
     width: touch,
     height: touch,
     borderRadius: touch / 2,
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
@@ -224,7 +228,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },

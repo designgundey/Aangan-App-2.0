@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
+import { AgText, Icon, useAg, useAgStyles, type Ag } from '@/ag';
 import { getHostSignupInfo, type HostSignupInfo } from '@/api/endpoints';
 import { isApiEnabled } from '@/api/client';
 import { Touch, Txt } from '@/components';
@@ -13,7 +14,7 @@ import {
   isHostType,
   toggleDescriptionChip,
 } from '@/lib/hostQuickFill';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 /**
  * Tap-to-fill pieces of the quick host sign-up, for hosts who find typing hard. The website has
@@ -22,6 +23,8 @@ import { colors, radius, touch } from '@/theme';
  */
 
 function Pill({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="button"
@@ -31,9 +34,9 @@ function Pill({ label, on, onPress, testID }: { label: string; on: boolean; onPr
       style={[styles.pill, on && styles.pillOn]}
       testID={testID}
     >
-      <Txt font="bodyBold" size={12.5} color={on ? colors.cream : colors.text}>
+      <AgText variant="buttonSmall" color={on ? c.onR : c.inkStrong}>
         {label}
-      </Txt>
+      </AgText>
     </Touch>
   );
 }
@@ -51,12 +54,13 @@ export function DescriptionChips({
   onChange: (next: string) => void;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
   if (!isHostType(type)) return null;
   return (
     <View style={styles.block} testID="description-chips">
-      <Txt size={11.5} color={colors.textMuted} style={styles.hint}>
+      <AgText variant="small" style={styles.hint}>
         {t('quickTapDescribe')}
-      </Txt>
+      </AgText>
       <View style={styles.row}>
         {DESCRIPTION_CHIPS[type].map((chip) => (
           <Pill
@@ -74,12 +78,13 @@ export function DescriptionChips({
 /** Common prices as one-tap choices. */
 export function PriceChips({ type, value, onPick }: { type: string; value: string; onPick: (v: string) => void }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
   if (!isHostType(type)) return null;
   return (
     <View style={styles.block} testID="price-chips">
-      <Txt size={11.5} color={colors.textMuted} style={styles.hint}>
+      <AgText variant="small" style={styles.hint}>
         {t('quickTapPrice')}
-      </Txt>
+      </AgText>
       <View style={styles.row}>
         {PRICE_SUGGESTIONS[type].map((p) => (
           <Pill
@@ -93,9 +98,6 @@ export function PriceChips({ type, value, onPick }: { type: string; value: strin
     </View>
   );
 }
-
-/** WhatsApp's own green, for the help button's outline and words. */
-const WHATSAPP = '#128C4A';
 
 const FALLBACK: HostSignupInfo = { support_phone: null, grace_bookings: 2 };
 let cached: Promise<HostSignupInfo> | null = null;
@@ -120,23 +122,29 @@ export function useHostSignupInfo(): HostSignupInfo {
   return info;
 }
 
-/** "Need help? WhatsApp us": a chat with the team, message written. Hidden without a number. */
+/**
+ * "Support": a chat with the team on WhatsApp, message written (the website's quiet underlined
+ * link beside Next, .ag-onboard-help). Hidden without a number.
+ */
 export function HelpWhatsApp({ type, name, phone }: { type?: string; name?: string; phone?: string }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { support_phone } = useHostSignupInfo();
   const link = helpWhatsAppLink(support_phone, { type: isHostType(type) ? type : null, name, phone });
   if (!link) return null;
   return (
     <Touch
       accessibilityRole="link"
-      accessibilityLabel={t('quickHelp')}
+      accessibilityLabel={t('wzHelpAria')}
       onPress={() => void Linking.openURL(link)}
       style={styles.help}
       testID="host-help-whatsapp"
     >
-      <Txt font="bodyBold" size={13.5} color={WHATSAPP}>
-        {t('quickHelp')}
-      </Txt>
+      <Icon name="wa" size={18} color={c.ok} />
+      <AgText variant="buttonSmall" style={styles.helpText}>
+        {t('wzHelp')}
+      </AgText>
     </Touch>
   );
 }
@@ -144,6 +152,8 @@ export function HelpWhatsApp({ type, name, phone }: { type?: string; name?: stri
 /** The big "I am here now" button: the phone's position, no typing and no map. */
 export function HereNowButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="button"
@@ -153,43 +163,41 @@ export function HereNowButton({ busy, onPress }: { busy: boolean; onPress: () =>
       style={styles.here}
       testID="location-here"
     >
-      {busy ? <ActivityIndicator color={colors.cream} /> : null}
-      <Txt font="bodyBold" size={14} color={colors.cream}>
+      {busy ? <ActivityIndicator color={c.onR} /> : null}
+      <Txt font="bodyBold" size={14} color={c.onR}>
         {busy ? t('quickLocating') : `📍 ${t('quickHereNow')}`}
       </Txt>
     </Touch>
   );
 }
 
-const styles = StyleSheet.create({
-  block: { marginTop: 8 },
-  hint: { marginBottom: 6, marginLeft: 4 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  block: {},
+  hint: { marginBottom: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // .ag-onboard-pchip: a blush pill, filled with the accent when on.
   pill: {
     minHeight: touch,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.blush2,
+    backgroundColor: c.blush,
     justifyContent: 'center',
   },
-  pillOn: { backgroundColor: colors.button, borderColor: colors.button },
+  pillOn: { backgroundColor: c.r, borderColor: c.r },
   help: {
-    marginTop: 14,
     minHeight: touch,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: WHATSAPP,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
+    gap: 6,
   },
+  helpText: { textDecorationLine: 'underline', textDecorationColor: c.outline },
   here: {
     marginTop: 14,
     minHeight: touch,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',

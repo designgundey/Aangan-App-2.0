@@ -1,4 +1,3 @@
-export { colors } from './colors';
 export { fonts, mono, fontFor } from './typography';
 export type { Script } from './typography';
 export { breakpoints, contentMax, readingMax, formMax, layoutFor, useLayout, pick } from './layout';
@@ -64,7 +63,8 @@ export const gutter = 22;
  */
 // The floating pill bar: 64 tall plus a little air above it. The gap below it is the safe-area
 // inset (at least 10), added wherever this is used.
-export const bottomNavH = 72;
+/** The tab bar's height above the safe area (src/ag/chrome.tsx AgTabBar, the website's --tabbar-h). */
+export const bottomNavH = 60;
 
 /** Standard elevation for the raised "most loved" style cards. */
 export const shadow = {

@@ -6,9 +6,10 @@ import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, touch } from '@/theme';
+import { touch } from '@/theme';
 
 import { Txt } from '../Txt';
 import { Wordmark } from '../Wordmark';
@@ -22,7 +23,7 @@ const HERO_POSTER = 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w
  * The home hero, laid out as the website's (frontend/src/pages/Discover.tsx + Header.tsx): the
  * video under a black wash, the wordmark top left and the account on the right (the host feed is a
  * tab in the bottom bar),
- * then "aangan. Every experience.", the line under it, and the search bar.
+ * then "aangan. Explore locally.", the line under it, and the search bar.
  */
 export function HomeHero({
   height,
@@ -33,6 +34,8 @@ export function HomeHero({
   /** Kept for callers; the website's hero has no Explore button, so nothing uses it here. */
   onExplore?: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { state, usingApi } = useStore();
@@ -106,7 +109,7 @@ export function HomeHero({
 
       {/* ── Header: wordmark left, account right ── */}
       <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <Wordmark height={26} color="#FFFFFF" />
+        <Wordmark height={26} color="#FFFFFF" /* on the photo */ />
         <View style={styles.topRight}>
           {isGuest ? (
             <Pressable
@@ -115,7 +118,7 @@ export function HomeHero({
               onPress={login.open}
               style={({ pressed }) => [styles.loginBtn, pressed && { opacity: 0.85 }]}
             >
-              <Txt font="bodyBold" size={12} color="#FFFFFF">
+              <Txt font="bodyBold" size={12} color={c.onR}>
                 {t('heroLogIn')}
               </Txt>
             </Pressable>
@@ -129,7 +132,7 @@ export function HomeHero({
               {state.user.avatar ? (
                 <Image source={{ uri: state.user.avatar }} style={styles.avatarImg} />
               ) : (
-                <Txt font="bodyBold" size={15} color="#FFFFFF">
+                <Txt font="bodyBold" size={15} color={c.onR}>
                   {initial}
                 </Txt>
               )}
@@ -140,7 +143,7 @@ export function HomeHero({
 
       {/* ── Headline, line, search ── */}
       <View style={[styles.body, { paddingTop: insets.top + 60 }]}>
-        <Txt font="displayBlack" size={38.4} lineHeight={41.5} color="#FFFFFF" style={styles.title}>
+        <Txt font="displayBlack" size={38.4} lineHeight={41.5} color="#FFFFFF" /* on the photo */ style={styles.title}>
           {t('heroTitle1')}
           {'\n'}
           {t('heroTitle2')}
@@ -154,7 +157,7 @@ export function HomeHero({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   hero: { overflow: 'hidden' },
   topBar: {
     position: 'absolute',
@@ -173,7 +176,7 @@ const styles = StyleSheet.create({
     height: touch,
     paddingHorizontal: 14,
     borderRadius: touch / 2,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -182,7 +185,7 @@ const styles = StyleSheet.create({
     height: touch,
     borderRadius: touch / 2,
     overflow: 'hidden',
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.85)',
     alignItems: 'center',

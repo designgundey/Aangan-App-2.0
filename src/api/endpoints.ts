@@ -1,4 +1,6 @@
-import { api, setToken } from './client';
+import { Platform } from 'react-native';
+
+import { api, API_BASE, ApiError, getRequestSide, getToken, setToken } from './client';
 import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type {
@@ -21,7 +23,9 @@ import type {
   WeatherDTO,
 } from './types';
 import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
+import type { GstPayload } from '@/lib/gstin';
 import type { ReactionKind } from '@/lib/reactions';
+import type { SiteLayout } from '@/lib/hostSite';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -158,10 +162,29 @@ export type SearchInterpretation = {
   corrected: string | null;
 };
 
+/**
+ * A ride search, for drivers (GET /api/listings, server lib/driverMatch.ts): the trip, the place
+ * filter and the traveller's position. The server weighs every driver and pages after, and sends
+ * each one's `trip_match` and `distance_km`. The position is rounded to about a kilometre.
+ */
+export type RideQuery = { from?: string; to?: string; place?: string; near?: { lat: number; lng: number } | null; within?: number | null };
+function putRide(qs: URLSearchParams, ride?: RideQuery) {
+  if (!ride) return;
+  if (ride.from?.trim()) qs.set('from', ride.from.trim());
+  if (ride.to?.trim()) qs.set('to', ride.to.trim());
+  if (ride.place?.trim()) qs.set('place', ride.place.trim());
+  if (ride.near) {
+    qs.set('near_lat', ride.near.lat.toFixed(2));
+    qs.set('near_lng', ride.near.lng.toFixed(2));
+    if (ride.within) qs.set('within', String(ride.within));
+  }
+}
+
 /** A search: results best match first, and what the words were read as. */
-export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal }) {
+export async function searchListings(params: { q: string; type?: string; limit?: number; signal?: AbortSignal; ride?: RideQuery }) {
   const qs = new URLSearchParams({ q: params.q, limit: String(params.limit ?? 60) });
   if (params.type) qs.set('type', params.type);
+  if (params.type === 'driver') putRide(qs, params.ride);
   const res = await api.get<{ items: ListingDTO[]; search?: SearchInterpretation }>(`/api/listings?${qs}`, {
     signal: params.signal,
   });
@@ -173,11 +196,13 @@ export async function listListings(params: {
   q?: string;
   limit?: number;
   signal?: AbortSignal;
+  ride?: RideQuery;
 }): Promise<ListingDTO[]> {
   const qs = new URLSearchParams();
   if (params.type) qs.set('type', params.type);
   if (params.q) qs.set('q', params.q);
   if (params.limit) qs.set('limit', String(params.limit));
+  if (params.type === 'driver') putRide(qs, params.ride);
   const suffix = qs.toString() ? `?${qs}` : '';
   const res = await api.get<{ items: ListingDTO[] }>(`/api/listings${suffix}`, {
     signal: params.signal,
@@ -191,6 +216,12 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
   // without the token. Anonymous callers still get the listing, just without the number.
   const res = await api.get<{ item: ListingDTO }>(`/api/listings/${id}`, { signal, auth: true });
   return res.item;
+}
+
+/** How many listings a traveller can find: About's "places mapped so far" (GET /listings/count). */
+export async function listingsCount(signal?: AbortSignal): Promise<number> {
+  const res = await api.get<{ count: number }>('/api/listings/count', { signal });
+  return res.count;
 }
 
 /**
@@ -258,13 +289,17 @@ export function cancelBooking(id: string) {
  * The backend's fixed-price flows. Base prices live server-side in `config.AMOUNTS` and are never
  * sent by the client (src/lib/prices.ts):
  *   platform_support      ₹1    — the aangan pass, first year, GST included; ₹12 every year after
- *   booking_commission    ₹1    — the convenience fee on one booking without the pass (₹1.20 with GST and the 2% platform fee)
- *   provider_registration ₹499  — a homestay's or driver's year (₹598.80 with GST and fee); ₹99 (₹118.80) for a cafe, shop or guide
- *   provider_renewal      ₹499  — each year after that, the same price (₹99 for the small plan)
+ *   booking_commission    ₹1    — the convenience fee on one booking without the pass (GST included: exactly ₹1)
+ *   listing_plan          ₹499  — one listing's first year (₹588.82 with GST): homestays, drivers and guides; ₹99 (₹116.82) for a cafe; shops free
+ *   listing_renewal       ₹499  — that listing's next year, the same price. Reference: the listing id.
+ *   provider_registration ₹499  — the sign-up's first payment; the server settles one listing's year with it (reference: provider id)
+ *   provider_renewal      ₹499  — the older business-wide renewal; now renews one listing (the earliest-expiring)
  */
 export type PaymentFlow =
   | 'platform_support'
   | 'booking_commission'
+  | 'listing_plan'
+  | 'listing_renewal'
   | 'provider_registration'
   | 'provider_renewal'
   | 'donation';
@@ -277,10 +312,15 @@ export type OrderResponse = {
   breakup?: PriceBreakup | null;
 };
 
-export function createOrder(flow: PaymentFlow, referenceId: string) {
+/**
+ * `gst` (host plan flows only, as the website sends it): { gstin, legal_name } invoices the plan to
+ * that GST registration and saves it on the business; null clears it; left out keeps what is saved.
+ * An invalid GSTIN is a 400 with code `invalid_gstin`.
+ */
+export function createOrder(flow: PaymentFlow, referenceId: string, gst?: GstPayload) {
   return api.post<OrderResponse>(
     '/api/payments/order',
-    { flow, reference_id: referenceId },
+    { flow, reference_id: referenceId, ...(gst !== undefined ? { gst } : {}) },
     { auth: true }
   );
 }
@@ -315,6 +355,8 @@ export function verifyPayment(input: {
 const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
   platform_support: 'aangan pass · 1 year',
   booking_commission: 'Convenience fee · one booking',
+  listing_plan: 'aangan membership · first year',
+  listing_renewal: 'aangan membership · 1 year',
   provider_registration: 'aangan host plan · first year',
   provider_renewal: 'aangan host plan · 1 year',
   donation: 'Donation to aangan',
@@ -324,14 +366,16 @@ const FLOW_DESCRIPTION: Record<PaymentFlow, string> = {
  * What each flow may charge, as the app shows it before paying. The server creates the order, but
  * checking it here stops a mismatched server from charging a figure the payer was never shown.
  * The pass has two prices (₹1 the first year, ₹12 after; the server picks one from the payer's
- * history), and a host plan two (₹598.80 for homestays and drivers, ₹118.80 for cafes, shops and
- * guides; the server picks one from the business type).
+ * history), and a host plan two (₹588.82 for homestays, drivers and guides, ₹116.82 for cafes; the
+ * server picks one from the listing's or business's type).
  */
 const EXPECTED_ORDER_AMOUNTS: Partial<Record<PaymentFlow, number[]>> = {
-  provider_registration: [flowBreakup('provider_registration').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
-  provider_renewal: [flowBreakup('provider_renewal').total, flowBreakup('host_plan_small').total], // ₹598.80 / ₹118.80
+  provider_registration: [flowBreakup('provider_registration').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  provider_renewal: [flowBreakup('provider_renewal').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  listing_plan: [flowBreakup('listing_plan').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
+  listing_renewal: [flowBreakup('listing_renewal').total, flowBreakup('host_plan_small').total], // ₹588.82 / ₹116.82
   platform_support: [flowBreakup('platform_support').total, flowBreakup('platform_support_renewal').total], // ₹1 / ₹12
-  booking_commission: [flowBreakup('booking_commission').total], // ₹1.20
+  booking_commission: [flowBreakup('booking_commission').total], // ₹1, GST included
 };
 
 /**
@@ -360,10 +404,14 @@ export class PaymentUnconfirmed extends Error {
 export async function payFixedFlow(
   flow: PaymentFlow,
   referenceId: string,
-  prefill?: CheckoutPrefill
+  prefill?: CheckoutPrefill,
+  /** The total the payer was shown, when the screen showed the server's own figure for this one. */
+  shownTotal?: number,
+  /** A host plan's optional GST details (createOrder). */
+  gst?: GstPayload
 ): Promise<void> {
-  const order = await createOrder(flow, referenceId);
-  const expected = EXPECTED_ORDER_AMOUNTS[flow];
+  const order = await createOrder(flow, referenceId, gst);
+  const expected = shownTotal !== undefined ? [shownTotal] : EXPECTED_ORDER_AMOUNTS[flow];
   if (expected !== undefined && !expected.includes(order.amount)) {
     throw new Error(
       `The price on the server (${rupees(order.amount)}) does not match the price shown (${expected.map(rupees).join(' or ')}). Nothing was charged; please update the app.`
@@ -400,9 +448,43 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('platform_support', userId, prefill);
 }
 
-/** The ₹1 convenience fee (₹1.20 with GST and the 2% platform fee) on one booking, for a traveller without the pass. Paying it confirms the booking. */
+/** The ₹1 convenience fee (GST included) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
+}
+
+/**
+ * A donation of the giver's own amount (paise; ₹10 to ₹1,00,000, checked again by the server).
+ * The only flow whose amount is sent from here, as the website's Donate page does. It grants
+ * nothing. Resolves to the amount the server's order (or its record) says was paid.
+ */
+export async function payDonation(userId: string, amountPaise: number, prefill?: CheckoutPrefill): Promise<number> {
+  const order = await api.post<OrderResponse>(
+    '/api/payments/order',
+    { flow: 'donation', reference_id: userId, amount: amountPaise },
+    { auth: true }
+  );
+  if (order.mock) {
+    const res = await api.post<{ ok: boolean; record?: { amount?: number } }>(
+      '/api/payments/mock/complete',
+      { order_id: order.order.id, flow: 'donation', reference_id: userId },
+      { auth: true }
+    );
+    return res?.record?.amount ?? order.amount;
+  }
+  const result = await openCheckout(order, FLOW_DESCRIPTION.donation, prefill);
+  try {
+    await verifyPayment({
+      razorpay_order_id: result.razorpay_order_id,
+      razorpay_payment_id: result.razorpay_payment_id,
+      razorpay_signature: result.razorpay_signature,
+      flow: 'donation',
+      reference_id: userId,
+    });
+  } catch (err) {
+    throw new PaymentUnconfirmed((err as Error).message);
+  }
+  return order.amount;
 }
 
 /** A booking that is waiting for the ₹1 fee or the pass before it can be confirmed. */
@@ -461,13 +543,38 @@ export async function startFree(): Promise<ProviderDTO> {
   return res.provider;
 }
 
-/** The first year (₹499, or ₹99 for a cafe, shop or guide, plus GST and fee). Settling it flips a provider to `active` and starts their plan year. */
-export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill) {
-  return payFixedFlow('provider_registration', providerId, prefill);
+/**
+ * The sign-up's first payment (₹499, or ₹99 for a cafe, plus GST). Settling it flips a provider to
+ * `active` and the server gives the first listing its year. From the dashboard, pay per listing
+ * with payListingPlan instead.
+ */
+export function payProviderRegistration(providerId: string, prefill?: CheckoutPrefill, gst?: GstPayload) {
+  return payFixedFlow('provider_registration', providerId, prefill, undefined, gst);
 }
 
-export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill) {
-  return payFixedFlow('provider_renewal', providerId, prefill);
+export function renewProviderPlan(providerId: string, prefill?: CheckoutPrefill, gst?: GstPayload) {
+  return payFixedFlow('provider_renewal', providerId, prefill, undefined, gst);
+}
+
+/**
+ * One listing's yearly membership (one per listing, 2026-11-25): `listing_plan` for its first year
+ * (ends its free start), `listing_renewal` for the next one. The reference is the listing id; the
+ * server prices it by the listing's type. `shownTotal` is the plan.price.total the card showed.
+ */
+export function payListingPlan(
+  listingId: string,
+  flow: 'listing_plan' | 'listing_renewal',
+  shownTotal?: number,
+  prefill?: CheckoutPrefill,
+  gst?: GstPayload
+) {
+  return payFixedFlow(flow, listingId, prefill, shownTotal, gst);
+}
+
+/** How many booking requests wait for the host's Accept or Decline (the Bookings tab's badge). */
+export async function providerWaitingCount(signal?: AbortSignal): Promise<number> {
+  const res = await api.get<{ waiting: number }>('/api/bookings/provider/waiting', { auth: true, signal });
+  return Number(res.waiting) || 0;
 }
 
 /** Bookings against every listing this provider owns, with the guest's contact details. */
@@ -486,6 +593,25 @@ export async function acceptBooking(id: string): Promise<BookingDTO> {
     auth: true,
   });
   return res.booking;
+}
+
+/**
+ * The host declines a request or cancels an accepted or confirmed booking, with a reason from the
+ * host's list and an optional note (website ProviderDashboard: PATCH /bookings/:id/cancel,
+ * `as: 'host'` so a host who booked their own listing is still read as the host).
+ */
+export function hostCancelBooking(id: string, reason: string, note: string) {
+  return api.patch<CancelResponse>(`/api/bookings/${id}/cancel`, { reason, note, as: 'host' }, { auth: true });
+}
+
+/** The guest never came: the booking closes and does not count as a completed trip. */
+export function markNoShow(id: string) {
+  return api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/no-show`, undefined, { auth: true });
+}
+
+/** The host answers a guest's request to cancel a confirmed booking: accept (cancelled) or keep it. */
+export function answerCancelRequest(id: string, answer: 'accept' | 'keep') {
+  return api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/cancel-request/${answer}`, undefined, { auth: true });
 }
 
 /**
@@ -533,11 +659,90 @@ export async function uploadKycDocument(input: {
   doc_type: string;
   file: string;
   filename: string;
-}): Promise<KycDocDTO> {
+}, onProgress?: (pct: number) => void): Promise<KycDocDTO> {
+  if (onProgress) {
+    // The same request, sent through XMLHttpRequest so the screen can show how much has gone.
+    const res = await uploadWithProgress<{ document: KycDocDTO }>('/api/providers/me/kyc', JSON.stringify(input),
+      { 'Content-Type': 'application/json' }, onProgress, 180_000);
+    return res.document;
+  }
   const res = await api.upload<{ document: KycDocDTO }>('/api/providers/me/kyc', input, {
     auth: true,
   });
   return res.document;
+}
+
+/**
+ * POST with upload progress (0 to 100), for the Documents screen's per-file bar (the website's
+ * onUploadProgress). fetch has no upload progress, XMLHttpRequest does, on iOS, Android and web.
+ * Same headers, body and errors as the ordinary client (client.ts request).
+ */
+async function uploadWithProgress<T>(
+  path: string,
+  body: string | Blob,
+  headers: Record<string, string>,
+  onProgress: (pct: number) => void,
+  timeoutMs: number
+): Promise<T> {
+  if (!API_BASE) throw new ApiError(0, 'Could not reach the server. Check your connection.');
+  const base = API_BASE;
+  const token = await getToken();
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${base}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('X-Aangan-Mode', getRequestSide());
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = timeoutMs;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onload = () => {
+      let parsed: { detail?: string; code?: string } | null = null;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        parsed = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (parsed === null && xhr.responseText) reject(new ApiError(xhr.status, 'The server returned a response we could not read.'));
+        else resolve(parsed as T);
+        return;
+      }
+      reject(new ApiError(xhr.status, parsed?.detail || `Request failed (${xhr.status}).`, parsed?.code, parsed));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Could not reach the server. Check your connection.'));
+    xhr.ontimeout = () => reject(new ApiError(0, 'The upload timed out. It may still have gone through — check before sending it again.'));
+    xhr.send(body);
+  });
+}
+
+/**
+ * The owner's own uploaded document, for its thumbnail. The file is private: GET
+ * /providers/kyc/:id/file answers only the owner or an admin, so it goes with the login, as the
+ * website's fetchKycFile does. Returns a URI an <Image> can show (a blob: URL on web, a data: URL
+ * on a phone); call `release` when the thumbnail goes.
+ */
+export async function fetchKycFile(docId: string): Promise<{ uri: string; release: () => void }> {
+  if (!API_BASE) throw new ApiError(0, 'Could not reach the server. Check your connection.');
+  const token = await getToken();
+  const res = await fetch(`${API_BASE}/api/providers/kyc/${encodeURIComponent(docId)}/file`, {
+    headers: { 'X-Aangan-Mode': getRequestSide(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status}).`);
+  const blob = await res.blob();
+  if (Platform.OS === 'web') {
+    const uri = URL.createObjectURL(blob);
+    return { uri, release: () => URL.revokeObjectURL(uri) };
+  }
+  const uri = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read the file.'));
+    reader.readAsDataURL(blob);
+  });
+  return { uri, release: () => {} };
 }
 
 /**
@@ -550,7 +755,13 @@ export async function uploadKycVideo(input: {
   video: Blob;
   contentType: string;
   filename: string;
-}): Promise<KycDocDTO> {
+}, onProgress?: (pct: number) => void): Promise<KycDocDTO> {
+  if (onProgress) {
+    const res = await uploadWithProgress<{ document: KycDocDTO }>(
+      `/api/providers/me/kyc/video?doc_type=${encodeURIComponent(input.doc_type)}`, input.video,
+      { 'Content-Type': input.contentType, 'X-Filename': input.filename }, onProgress, 600_000);
+    return res.document;
+  }
   const res = await api.uploadRaw<{ document: KycDocDTO }>(
     `/api/providers/me/kyc/video?doc_type=${encodeURIComponent(input.doc_type)}`,
     {
@@ -810,6 +1021,12 @@ export async function geocodeSearch(
   return res.results ?? [];
 }
 
+/** A short street or area name for a map pin (GET /api/geocode/reverse), as the website names a pin. */
+export async function reverseGeocode(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+  const res = await api.get<{ name?: string }>(`/api/geocode/reverse?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`, { signal });
+  return res.name ? String(res.name).slice(0, 200) : null;
+}
+
 /* ── Promotions & host stats ─────────────────────────────────────────────── */
 
 export type PromotionDTO = {
@@ -858,9 +1075,16 @@ export type HostPageDTO = {
     location?: string; latitude?: number | null; longitude?: number | null; about?: string; video?: string;
     languages?: string[]; items: { name: string; price: number; unit?: string; photo?: string }[]; gallery: string[];
     available: boolean; homeDelivery?: boolean;
+    /** The host's layout (Customise your page): headline, notice, section order, hidden sections, Ask to book listing. */
+    site?: SiteLayout;
+    /** The business colour (a palette key or "#RRGGBB", profile.theme); absent means aangan's own. */
+    theme?: string;
   };
   contact: { phone: string | null; whatsapp: string | null; locked: boolean };
-  listings: { id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any> }[];
+  listings: {
+    id: string; title: string; type: string; location: string; price: number; image: string; extras?: Record<string, any>;
+    description?: string; available?: boolean; live?: boolean; rating?: number; review_count?: number;
+  }[];
   reviews: { id: string; rating: number; comment: string; author: string; created_at: string }[];
   not_live?: boolean;
   own?: boolean;
@@ -868,6 +1092,19 @@ export type HostPageDTO = {
 
 export function hostPage(type: string, slug: string, signal?: AbortSignal) {
   return api.get<HostPageDTO>(`/api/providers/page/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`, { auth: true, signal });
+}
+
+/** The old /business/<id> address (GET /providers/public/:id): the business, its page path and listings. */
+export type PublicBusinessDTO = {
+  business: {
+    id: string; name: string; type: string; slug?: string | null; page_path?: string | null;
+    description?: string | null; location?: string | null; images?: string[] | null; created_at?: string;
+  };
+  listings: { id: string; title: string; type: string; description?: string; location: string; price: number | null; image: string | null; extras?: Record<string, any> }[];
+};
+
+export function publicBusiness(id: string, signal?: AbortSignal) {
+  return api.get<PublicBusinessDTO>(`/api/providers/public/${encodeURIComponent(id)}`, { signal });
 }
 
 export type DeliveryRequestDTO = {
@@ -967,8 +1204,21 @@ export function getAppVersionPolicy(signal?: AbortSignal) {
   return api.get<AppVersionPolicy>('/api/app/version', { signal });
 }
 
+/** Site switches (GET /api/app/status). `donations` is the legal-pause switch the website's /donate reads. */
+export type AppStatus = { maintenance: boolean; home_delivery: boolean; donations: boolean };
+
+export function getAppStatus(signal?: AbortSignal) {
+  return api.get<AppStatus>('/api/app/status', { signal });
+}
+
 /** What the host sign-up needs: the team's help number (null when unset) and the free bookings. */
-export type HostSignupInfo = { support_phone: string | null; grace_bookings: number };
+export type HostSignupInfo = {
+  support_phone: string | null;
+  grace_bookings: number;
+  /** Hosts live now, and up to three public ones with a photo (Home's "N are in"). */
+  live_hosts?: number;
+  recent_hosts?: { avatar: string }[];
+};
 
 export function getHostSignupInfo(signal?: AbortSignal) {
   return api.get<HostSignupInfo>('/api/app/host-signup', { signal });

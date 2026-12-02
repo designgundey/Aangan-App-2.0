@@ -3,9 +3,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 import { Touch } from './ui';
 import { Txt } from './Txt';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * "Audio story & narration" on a listing: reads the listing's About text aloud with the phone's
@@ -25,6 +26,8 @@ try {
 }
 
 export function AudioGuide({ title, about }: { title: string; about?: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -92,9 +95,9 @@ export function AudioGuide({ title, about }: { title: string; about?: string }) 
     <View style={styles.box} testID="audio-guide-player">
       <View style={styles.head}>
         <View style={styles.headIcon}>
-          <Headphones size={14} color={colors.cream} />
+          <Headphones size={14} color={c.onR} />
         </View>
-        <Txt font="bodyBold" size={11.5} color={colors.pine} letterSpacing={0.8}>
+        <Txt font="bodyBold" size={11.5} color={c.r} letterSpacing={0.8}>
           {t('audioTitle').toUpperCase()}
         </Txt>
       </View>
@@ -106,10 +109,10 @@ export function AudioGuide({ title, about }: { title: string; about?: string }) 
           style={styles.play}
           testID="audio-play-toggle"
         >
-          {playing ? <Pause size={16} color={colors.cream} weight="fill" /> : <Play size={16} color={colors.cream} weight="fill" />}
+          {playing ? <Pause size={16} color={c.onR} weight="fill" /> : <Play size={16} color={c.onR} weight="fill" />}
         </Touch>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt font="bodySemi" size={11.5} color={colors.textMuted}>
+          <Txt font="bodySemi" size={11.5} color={c.inkMuted}>
             {status}
           </Txt>
           <View style={styles.track}>
@@ -124,20 +127,20 @@ export function AudioGuide({ title, about }: { title: string; about?: string }) 
           style={styles.mute}
           testID="audio-mute-toggle"
         >
-          {muted ? <SpeakerSlash size={18} color={colors.danger} /> : <SpeakerHigh size={18} color={colors.textMuted} />}
+          {muted ? <SpeakerSlash size={18} color={c.fail} /> : <SpeakerHigh size={18} color={c.inkMuted} />}
         </Touch>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  box: { marginTop: 24, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.mist, padding: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
-  headIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  box: { marginTop: 24, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.soft, padding: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: c.hairline },
+  headIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
-  play: { width: touch, height: touch, borderRadius: touch / 2, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden', marginTop: 5 },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.button },
+  play: { width: touch, height: touch, borderRadius: touch / 2, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 6, borderRadius: 3, backgroundColor: c.hairline, overflow: 'hidden', marginTop: 5 },
+  fill: { height: 6, borderRadius: 3, backgroundColor: c.r },
   mute: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
 });

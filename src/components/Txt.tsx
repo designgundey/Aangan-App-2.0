@@ -1,8 +1,9 @@
 import React from 'react';
 import { Text, type TextProps, type TextStyle } from 'react-native';
 
+import { useAg } from '@/ag/ThemeProvider';
 import { useI18n } from '@/i18n';
-import { colors, fontFor, fonts, mono as monoFamily } from '@/theme';
+import { fontFor, fonts, mono as monoFamily } from '@/theme';
 
 export type FontToken = keyof typeof fonts;
 
@@ -26,7 +27,7 @@ export type TxtProps = TextProps & {
 export function Txt({
   font = 'body',
   size = 13,
-  color = colors.text,
+  color,
   lineHeight,
   letterSpacing,
   mono,
@@ -36,6 +37,8 @@ export function Txt({
   ...rest
 }: TxtProps) {
   const { script } = useI18n();
+  // The default ink follows the theme and dark mode; a colour passed in still wins.
+  const { c } = useAg();
 
   // The monospace face has no Devanagari or Bengali glyphs, and the wide
   // letter-spacing the design uses on those labels breaks Indic conjuncts.
@@ -45,7 +48,7 @@ export function Txt({
   const resolved: TextStyle = {
     fontFamily: useMono ? monoFamily : fontFor(fonts[mono ? 'bodySemi' : font], script),
     fontSize: size,
-    color,
+    color: color ?? c.inkStrong,
     ...(lineHeight ? { lineHeight } : null),
     ...(letterSpacing != null && (useMono || !mono) ? { letterSpacing } : null),
     ...(center ? { textAlign: 'center' as const } : null),
@@ -61,7 +64,7 @@ export function Txt({
 /** The small uppercase monospace label used above most sections. */
 export function Slab({
   children,
-  color = colors.textMono,
+  color,
   size = 11,
   letterSpacing = 0.9,
   style,
@@ -72,8 +75,9 @@ export function Slab({
   letterSpacing?: number;
   style?: TextProps['style'];
 }) {
+  const { c } = useAg();
   return (
-    <Txt mono size={size} color={color} letterSpacing={letterSpacing} style={style}>
+    <Txt mono size={size} color={color ?? c.inkMuted} letterSpacing={letterSpacing} style={style}>
       {children}
     </Txt>
   );

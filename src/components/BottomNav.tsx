@@ -6,9 +6,9 @@ import React from 'react';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -33,6 +33,8 @@ import { Txt } from './Txt';
  * in a bar-sized view) — rendered in here, it would be clipped to the bar.
  */
 export function BottomNav() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state } = useStore();
   const pathname = usePathname();
@@ -75,7 +77,7 @@ export function BottomNav() {
   // Explore is a screen of its own (app/explore.tsx), as on the website.
   const exploreActive = activeFor(['/explore']);
 
-  const tint = (active: boolean) => (active ? ACTIVE : colors.textBody);
+  const tint = (active: boolean) => (active ? c.r : c.ink7);
 
   const tap = (fn: () => void) => () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -145,7 +147,7 @@ export function BottomNav() {
               />
             ) : state.signedIn && state.user.name ? (
               <View style={[styles.initial, accountActive && styles.initialOn]}>
-                <Txt font="displayBlack" size={11} color={accountActive ? '#FFFFFF' : colors.ink}>
+                <Txt font="displayBlack" size={11} color={accountActive ? c.onR : c.inkStrong}>
                   {state.user.monogram}
                 </Txt>
               </View>
@@ -174,6 +176,8 @@ function Tab({
   accessibilityRole?: 'tab' | 'button';
   expanded?: boolean;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -187,7 +191,7 @@ function Tab({
         <Txt
           font={active ? 'displayBlack' : 'bodyBold'}
           size={10}
-          color={active ? ACTIVE : colors.textBody}
+          color={active ? c.r : c.ink7}
           center
           numberOfLines={1}
         >
@@ -198,15 +202,12 @@ function Tab({
   );
 }
 
-/** The active tab: the button teal, on a pill of the same teal at 12%. */
-const ACTIVE = colors.button;
-
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   // Holds the shadow; the bar inside clips the blur to the pill.
   float: {
     marginHorizontal: 12,
     borderRadius: 32,
-    shadowColor: '#14201A',
+    shadowColor: 'black', // a shadow, black in both modes
     // Deeper than before so the bar still stands out on white screens.
     shadowOpacity: 0.28,
     shadowRadius: 26,
@@ -222,16 +223,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     // Dark enough to see on a white page or a white card behind the bar (website: border-[rgba(20,32,26,0.3)]).
     borderWidth: 1,
-    borderColor: 'rgba(20,32,26,0.3)',
-    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderColor: c.outline,
+    backgroundColor: c.surface,
   },
   // Five equal columns, as the site's `grid-cols-5`.
   item: { flex: 1, height: '100%', alignItems: 'stretch', justifyContent: 'center', paddingHorizontal: 1 },
   itemPill: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 26 },
-  itemPillOn: { backgroundColor: 'rgba(31,102,86,0.12)' },
+  // The active tab: the accent, on a pill of the accent's tint.
+  itemPillOn: { backgroundColor: c.rTint },
   pressed: { opacity: 0.6, transform: [{ scale: 0.95 }] },
   avatar: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)' },
-  avatarOn: { borderWidth: 2, borderColor: colors.button },
-  initial: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mist },
-  initialOn: { backgroundColor: colors.button },
+  avatarOn: { borderWidth: 2, borderColor: c.r },
+  initial: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft },
+  initialOn: { backgroundColor: c.r },
 });

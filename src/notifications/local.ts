@@ -4,9 +4,9 @@ import { Platform } from 'react-native';
 /**
  * On-device booking alerts.
  *
- * These are deliberately local notifications: no phone number, Expo push token, or booking data
- * is sent to a third party. Server-originated push can be added later once the backend has a
- * protected token-registration endpoint and a delivery worker.
+ * The booking confirmation below is a local notification. The server also pushes through Expo
+ * (backend lib/push.ts) to the token `getPushToken` registers; `listenForTaps` opens the right
+ * screen when one of those is tapped.
  *
  * Everything here loads `expo-notifications` lazily, and nothing runs at import time. That
  * matters more than it looks: the module used to be imported at file scope and to call
@@ -116,12 +116,78 @@ export async function getPushToken({ requestPermission = false }: { requestPermi
       perms = await Notifications.requestPermissionsAsync();
     }
     if (!perms.granted) return null;
+    await ensureServerChannel(Notifications);
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     cachedPushToken = data;
     return data;
   } catch {
     return null;
   }
+}
+
+/**
+ * The Android channel the server's pushes use (backend lib/push.ts sends `channelId: 'default'`).
+ * Without it Android files them under a generic "Miscellaneous" channel at low importance, so
+ * a booking request or a message from the team would arrive silently.
+ */
+async function ensureServerChannel(Notifications: NotificationsModule): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Bookings and updates',
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  } catch {
+    // The push still arrives on the fallback channel.
+  }
+}
+
+/** What the server puts in a push's data (backend lib/inApp.ts and lib/broadcast.ts). */
+export type PushTapData = {
+  kind?: string;
+  refId?: string | null;
+  link?: string | null;
+  notificationId?: string;
+};
+
+const asTapData = (raw: unknown): PushTapData => {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  return { kind: str(d.kind), refId: str(d.refId) ?? null, link: str(d.link) ?? null, notificationId: str(d.notificationId) };
+};
+
+/**
+ * Calls `onTap` when the person taps one of our notifications on the phone, including the one
+ * that launched the app from closed. Returns a function that stops listening. Does nothing on
+ * web and in Expo Go.
+ */
+export function listenForTaps(onTap: (data: PushTapData) => void): () => void {
+  let stopped = false;
+  let sub: { remove: () => void } | null = null;
+  const seen = new Set<string>();
+  const handle = (response: { notification: { request: { identifier: string; content: { data?: unknown } } } } | null) => {
+    if (!response || stopped) return;
+    const id = response.notification.request.identifier;
+    // The launch tap is reported by both calls below; act on it once.
+    if (seen.has(id)) return;
+    seen.add(id);
+    onTap(asTapData(response.notification.request.content.data));
+  };
+  if (Platform.OS !== 'web') {
+    void load().then((Notifications) => {
+      if (!Notifications || stopped) return;
+      try {
+        sub = Notifications.addNotificationResponseReceivedListener(handle);
+        void Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
+      } catch {
+        // No notifications in this runtime; the Activity list still works.
+      }
+    });
+  }
+  return () => {
+    stopped = true;
+    sub?.remove();
+  };
 }
 
 /** The token handed out by `getPushToken` this session, so sign-out can remove it. */

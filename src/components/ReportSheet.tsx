@@ -5,12 +5,13 @@ import { ApiError } from '@/api/client';
 import { blockUser, reportContent, type ReportReason } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Sheet } from './Sheet';
 import { Slab, Txt } from './Txt';
 import { FilterPill, PrimaryButton, SecondaryButton } from './ui';
 import { useToast } from './Toast';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 const REASONS: { id: ReportReason; label: StringKey }[] = [
   { id: 'fake', label: 'reportReasonFake' },
@@ -42,6 +43,8 @@ export function ReportSheet({
   onBlocked?: () => void;
   onNeedsAccount?: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const toast = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -114,7 +117,7 @@ export function ReportSheet({
       }
     >
       <View style={{ paddingTop: 6 }}>
-        <Txt size={13} lineHeight={19} color={colors.textMuted}>
+        <Txt size={13} lineHeight={19} color={c.inkMuted}>
           {t('reportIntro')}
         </Txt>
         <Slab size={10} style={{ marginTop: 16 }}>
@@ -132,7 +135,7 @@ export function ReportSheet({
           value={details}
           onChangeText={(v) => setDetails(v.slice(0, MAX_DETAILS))}
           placeholder={t('reportDetailsHint')}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           accessibilityLabel={t('reportDetailsLabel')}
           multiline
           style={styles.input}
@@ -140,7 +143,7 @@ export function ReportSheet({
 
         {target?.type === 'review' || target?.type === 'post' ? (
           <View style={styles.blockBox}>
-            <Txt size={12.5} lineHeight={18} color={colors.textMuted}>
+            <Txt size={12.5} lineHeight={18} color={c.inkMuted}>
               {t('blockExplain', { name: target.authorName })}
             </Txt>
             <SecondaryButton
@@ -153,7 +156,7 @@ export function ReportSheet({
         ) : null}
 
         {error ? (
-          <Txt size={12} lineHeight={18} color={colors.danger} style={{ marginTop: 10 }}>
+          <Txt size={12} lineHeight={18} color={c.fail} style={{ marginTop: 10 }}>
             {error}
           </Txt>
         ) : null}
@@ -162,19 +165,19 @@ export function ReportSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
-    color: colors.text,
+    color: c.inkStrong,
     marginTop: 6,
     minHeight: 70,
     textAlignVertical: 'top',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     borderRadius: radius.tile,
     paddingHorizontal: 13,
     paddingVertical: 11,
@@ -183,6 +186,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
 });

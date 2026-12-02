@@ -3,15 +3,13 @@ import React from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { bottomNavH, colors, contentMax, useLayout } from '@/theme';
+import { useAg, useAgHeaderShown, type AgColours } from '@/ag';
+import { bottomNavH, contentMax, useLayout } from '@/theme';
 
 type Tone = 'light' | 'green' | 'ink';
 
-const TONE_BG: Record<Tone, string> = {
-  light: colors.bg,
-  green: colors.green,
-  ink: colors.ink,
-};
+/** 'green' is the accent band; 'ink' stays an inverted (dark) page in both modes. */
+const toneBg = (tone: Tone, c: AgColours): string => (tone === 'green' ? c.r : tone === 'ink' ? c.inkStrong : c.page);
 
 /**
  * Screen chrome: background tone, status-bar style and top safe-area padding.
@@ -31,10 +29,14 @@ export function Screen({
   edges?: 'top' | 'none';
 }) {
   const insets = useSafeAreaInsets();
+  const { c, dark } = useAg();
+  // The global header (src/ag/chrome.tsx) already sits under the status bar on most screens.
+  const headerShown = useAgHeaderShown();
+  const bg = toneBg(tone, c);
   return (
-    <View style={[styles.root, { backgroundColor: TONE_BG[tone] }, style]}>
-      <StatusBar style={tone === 'light' ? 'dark' : 'light'} />
-      {edges === 'top' ? <View style={{ height: insets.top }} /> : null}
+    <View style={[styles.root, { backgroundColor: bg }, style]}>
+      <StatusBar style={tone === 'light' && !dark ? 'dark' : 'light'} />
+      {edges === 'top' && !headerShown ? <View style={{ height: insets.top }} /> : null}
       {children}
     </View>
   );
@@ -84,11 +86,12 @@ export const Body = React.forwardRef<
 ) {
   const { gutter, isWide } = useLayout();
   const insets = useSafeAreaInsets();
+  // No background of its own: it shows the Screen's (c.page), and a green Screen's band stays green.
   // The bottom nav is an overlay, not a tab bar, so it insets nothing on its
   // own — every scrolling body has to clear it itself. Wide screens use the
   // site header instead and need no allowance, as the site's
   // `pb-[var(--bottom-nav-h)] lg:pb-0` does.
-  const navPad = isWide ? 0 : bottomNavH + Math.max(insets.bottom, 10);
+  const navPad = isWide ? 0 : bottomNavH + insets.bottom;
   return (
     <ScrollView
       ref={ref}

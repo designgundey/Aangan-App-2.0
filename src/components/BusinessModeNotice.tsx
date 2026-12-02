@@ -3,43 +3,36 @@ import { Storefront } from 'phosphor-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AgText, Button, useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
-
-import { Txt } from './Txt';
-import { PrimaryButton, SecondaryButton } from './ui';
 
 /**
- * Shown in place of a travelling screen while a host is on the business side, as the website's
- * TravellerOnly does: switch to Traveller (and stay on this screen), or back to the dashboard.
+ * Shown in place of a travelling screen (trips, saved, the pass, the booking steps) while a host is
+ * on the business side, as the website's TravellerOnly BusinessModeNotice (.ag-done): switch to
+ * Traveller and stay on this screen, or go to the dashboard.
  */
 export function BusinessModeNotice() {
   const { t } = useI18n();
+  const { c } = useAg();
   const { setMode } = useStore();
   return (
-    <View style={styles.wrap} testID="business-mode-gate">
-      <View style={styles.icon}>
-        <Storefront size={30} color={colors.pine} />
+    <View style={[styles.wrap, { backgroundColor: c.page }]} testID="business-mode-gate">
+      <View style={[styles.icon, { backgroundColor: c.rTint }]}>
+        <Storefront size={32} color={c.r} />
       </View>
-      <Txt font="displayBlack" size={24} lineHeight={29} color={colors.ink} center style={{ marginTop: 22 }}>
-        {t('businessGateTitle')}
-      </Txt>
-      <Txt size={15} lineHeight={23} color={colors.inkSoft} center style={{ marginTop: 10 }}>
-        {t('businessGateBody')}
-      </Txt>
-      <PrimaryButton label={t('businessGateSwitch')} arrow onPress={() => setMode('tourist')} style={styles.btn} />
-      <SecondaryButton
-        label={t('businessGateDashboard')}
-        onPress={() => router.replace('/(provider)/dashboard' as never)}
-        style={[styles.btn, { marginTop: 10 }]}
-      />
+      <AgText variant="question" accessibilityRole="header">{t('businessGateTitle')}</AgText>
+      <AgText variant="leadText" color={c.ink7} style={{ fontFamily: 'NotoSans_400Regular' }}>{t('businessGateBody')}</AgText>
+      <View style={styles.stack}>
+        <Button variant="primary" go block label={t('businessGateSwitch')} onPress={() => setMode('tourist')} testID="business-gate-switch" />
+        <Button go block label={t('businessGateDashboard')} onPress={() => router.replace('/(provider)/dashboard' as never)} testID="business-gate-dashboard" />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, backgroundColor: colors.bg },
-  icon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.mist, alignItems: 'center', justifyContent: 'center' },
-  btn: { marginTop: 28, alignSelf: 'stretch' },
+  wrap: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 24 },
+  icon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  stack: { alignSelf: 'stretch', gap: 8, marginTop: 4 },
 });

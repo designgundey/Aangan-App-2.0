@@ -4,13 +4,17 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { coloursFor, DEFAULT_THEME } from '@/ag';
 import { SplashWordmark } from '@/components/SplashWordmark';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 
 /** The website's splash (frontend/index.html, #app-splash): typography only, no photo. */
+// Kept literal: it must match the native launch screen (app.json expo-splash-screen backgroundColor),
+// which is drawn before any theme or mode is read, so the hand-off stays seamless in both modes.
 const SPLASH_BG = '#F7F8F4';
-const SPLASH_INK = '#1F6656';
+/** The default (Mitti) light accent: the saved theme is not read yet when the drawing starts. */
+const SPLASH_INK = coloursFor(DEFAULT_THEME, 'light').r;
 /** A beat on the finished wordmark before moving on, so the drawing reads as complete. */
 const HOLD_MS = 250;
 
@@ -47,7 +51,8 @@ export default function Splash() {
     // Straight on, with no fade of our own: the stack cross-fades this route (app/_layout.tsx),
     // and it keeps the wordmark up until the next screen has drawn.
     const timer = setTimeout(() => {
-      router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
+      // Home on both sides; a host's dashboard opens from Account (the website, 2026-11-27).
+      router.replace('/(tourist)/home');
     }, HOLD_MS);
     return () => clearTimeout(timer);
   }, [drawn, ready, state.hydrated, state.mode, router]);
