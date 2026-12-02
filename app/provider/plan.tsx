@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen, ScreenHeader, useToast } from '@/components';
 import { AgText, FieldError } from '@/ag';
@@ -141,7 +142,10 @@ export default function ProviderPlan() {
           mode={startMode}
           onMode={setStartMode}
           graceBookings={grace_bookings}
-          onStart={() => void join(startMode === 'now' ? 'pay' : 'free')}
+          onStart={() => {
+            if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            void join(startMode === 'now' ? 'pay' : 'free');
+          }}
           busy={busy}
         />
         {error ? (

@@ -1283,7 +1283,7 @@ const en = {
   kvLoadError: 'Could not load your profile',
   kvUploadFailed: 'Upload failed',
   kvRemoveFailed: 'Could not remove the document',
-  kvReloadFailed: 'Document uploaded, but refreshing your profile failed. Reload the page to see the update.',
+  kvReloadFailed: 'Document uploaded, but refreshing the list failed. Pull down or come back later to see it.',
   kvNotActiveYet: 'KYC verification becomes available once your business registration is complete and active. Finish onboarding to unlock this section.',
   kvVideoHint: 'A short video from your phone (MP4 or MOV, up to 25 MB).',
   kvVerifyProgress: 'Getting the Documents verified badge',
@@ -1603,6 +1603,10 @@ const en = {
   planPriceThen: 'then the same each year + 18% GST',
 
   // ── Redesign 7 (bookings): new keys for this screen go directly below this line. ──
+  agBkStPayWait: 'Waiting for payment',
+  agBkDeclineAsk: 'Decline this request?',
+  agBkDeclineAskBody: 'The guest is told you cannot take it, and the dates stay open.',
+  agBkKeep: 'Keep it',
   agBkSub: 'Requests from travellers for your listings. Answer within 24 hours.',
   agBkEmpty: 'No bookings yet. Travellers who find your page can ask to book.',
   agBkMySite: 'My website',

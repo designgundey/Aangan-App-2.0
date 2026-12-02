@@ -219,6 +219,7 @@ export default function ProviderKyc() {
   };
 
   const remove = async (docType: string) => {
+    if (busyDoc) return;
     setBusyDoc(docType);
     setError(null);
     try {
@@ -232,7 +233,7 @@ export default function ProviderKyc() {
     } catch (err) {
       setError((err as Error).message || t('kvRemoveFailed'));
     } finally {
-      setBusyDoc(null);
+      setBusyDoc((p) => (p === docType ? null : p));
     }
   };
 
@@ -397,9 +398,9 @@ export default function ProviderKyc() {
                         <Press
                           accessibilityRole="button"
                           accessibilityLabel={t('kvRemoveA11y', { label: item.label })}
-                          disabled={busy}
+                          disabled={busyDoc !== null}
                           onPress={() => void remove(item.key)}
-                          style={[styles.removeBtn, busy && { opacity: 0.45 }]}
+                          style={[styles.removeBtn, busyDoc !== null && { opacity: 0.45 }]}
                           testID={`kyc-doc-remove-${item.key}`}
                         >
                           <AgText variant="buttonSmall" color={c.fail}>{t('kvRemove')}</AgText>

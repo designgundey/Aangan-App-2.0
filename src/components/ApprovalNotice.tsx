@@ -11,6 +11,7 @@ import { myProvider, providerProfile } from '@/api/endpoints';
 import type { ProviderProfileDTO } from '@/api/types';
 import { callProvider } from '@/lib/contact';
 import { prettyPhone } from '@/lib/prettyPhone';
+import { isFreeHostType } from '@/lib/prices';
 import { useStore } from '@/state/store';
 
 /**
@@ -47,7 +48,7 @@ export function ApprovalNotice() {
   const status = verification?.status ?? 'submitted';
   const { steps, done, total, headline } = verificationSteps(status, state.provider.planActive);
   // On the free start (pay later) the first step is done but nothing was paid.
-  const freeStart = state.provider.planActive && !!state.provider.grace;
+  const freeStart = (state.provider.planActive && !!state.provider.grace) || isFreeHostType(state.provider.role);
   const titles: Record<Headline, StringKey> = {
     pay: 'verifyTitlePay',
     send: 'verifyTitleSend',
@@ -98,13 +99,13 @@ export function ApprovalNotice() {
         </View>
         <View style={styles.text}>
           {canGo ? (
-            <Press accessibilityRole="button" accessibilityLabel={goLabel} onPress={onGo} haptic={false}>
+            <Press accessibilityRole="button" accessibilityLabel={goLabel} onPress={onGo} haptic={false} hitSlop={{ top: 11, bottom: 11 }}>
               <AgText variant="lead" color={c.ink7} numberOfLines={1}>{t(titles[headline])}</AgText>
             </Press>
           ) : (
             <AgText variant="lead" color={c.ink7} numberOfLines={1}>{t(titles[headline])}</AgText>
           )}
-          <AgText variant="small" numberOfLines={1}>{detail}</AgText>
+          <AgText variant="small" numberOfLines={2}>{detail}</AgText>
         </View>
         <View style={styles.acts}>
           {supportPhone ? (

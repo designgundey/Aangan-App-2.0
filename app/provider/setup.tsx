@@ -18,7 +18,7 @@ import { clearOnboardingPhoto, getOnboardingPhoto, setOnboardingPhoto } from '@/
 import { usePlacePicker } from '@/provider/form/PlaceField';
 import { DescriptionChips, HelpWhatsApp, PriceChips } from '@/provider/form/QuickFill';
 import { roleCopy } from '@/provider/form/roleCopy';
-import { clearSetupDraft, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
+import { clearSetupDraft, getAnySetupDraft, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
 import { NextButton, TYPE_ICON, WizardFrame, WizChip } from '@/provider/form/Wizard';
 import { useStore } from '@/state/store';
 
@@ -44,7 +44,14 @@ export default function ProviderSetup() {
   const { state, setProvider, registerProvider, activatePlan, setMode, usingApi } = useStore();
 
   const provider = state.provider;
-  const role = provider?.role ?? 'homestay';
+  // Signing in at the review can leave no local provider (a new host has no server row yet), but
+  // the answers are still in the draft: rebuild the provider from it instead of starting over.
+  const [orphan] = useState(() => (state.provider ? null : getAnySetupDraft()));
+  const role = provider?.role ?? orphan?.role ?? 'homestay';
+  useEffect(() => {
+    if (!state.provider && orphan) setProvider({ role: orphan.role, businessName: orphan.name, location: orphan.location, upi: orphan.upi, planActive: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orphan, state.provider]);
   const isDriver = role === 'driver';
   const isPerson = role === 'driver' || role === 'guide';
   const copy = roleCopy(role);
@@ -182,12 +189,15 @@ export default function ProviderSetup() {
   };
   // Back is one question back, as on the website; from the first one here, the type screen.
   const back = () => {
+    if (busy) return;
     if (step === 'done') toDashboard();
-    else if (i <= 1) router.back();
+    // A cold start (after sign-in, or a restored screen) has nothing behind it: go to the type screen.
+    else if (i <= 1) (router.canGoBack() ? router.back() : router.replace('/provider/join'));
     else goTo(steps[i - 1]);
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
       if (step !== 'done' && i <= 1) return false;
       back();
       return true;
@@ -308,7 +318,7 @@ export default function ProviderSetup() {
   // Reached without choosing a business type first (a restored or deep-linked screen): there is
   // no draft to save into, so send them back to pick one.
   if (!state.hydrated) return null;
-  if (!provider && step !== 'done') return <Redirect href="/provider/join" />;
+  if (!provider && step !== 'done' && !orphan) return <Redirect href="/provider/join" />;
 
   const nextLabel = toReview ? t('wzBackReview') : t('wzNext');
   const cta = (

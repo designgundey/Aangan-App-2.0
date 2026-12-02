@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, FieldError, Icon, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError } from '@/api/client';
@@ -35,8 +35,10 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
   const [error, setError] = useState<string | null>(null);
 
   const s = bookingStage(b);
-  const status = stageStatus(s);
-  const steps = journeySteps(s);
+  // A pending booking the host must answer (the website's awaiting_host); otherwise it waits on payment.
+  const waitsOnHost = s === 0 && b.awaitingHost !== false;
+  const status = stageStatus(s, waitsOnHost);
+  const steps = journeySteps(s, waitsOnHost);
   const at = steps.map((x) => x.done).lastIndexOf(true);
   const provider = state.provider;
   const type = bookingType(b, provider?.role);
@@ -90,6 +92,19 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
     } finally {
       setAction(null);
     }
+  };
+
+  // Declining cancels the guest's request, so it asks first (the website opens its decline sheet).
+  const askDecline = () => {
+    if (action) return;
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm(t('agBkDeclineAsk'))) void act('decline');
+      return;
+    }
+    Alert.alert(t('agBkDeclineAsk'), t('agBkDeclineAskBody'), [
+      { text: t('agBkKeep'), style: 'cancel' },
+      { text: t('decline'), style: 'destructive', onPress: () => void act('decline') },
+    ]);
   };
 
   const open = (url: string) => void Linking.openURL(url).catch(() => {});
@@ -170,11 +185,11 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
         {phone ? ` · ${phone}` : ''}
         {' · '}{t('agBkPlaced')}: {placed}
       </AgText>
-      {s === 0 ? <AgText variant="small" testID={`booking-request-note-${b.id}`}>{t('agBkRequestNote')}</AgText> : null}
+      {waitsOnHost ? <AgText variant="small" testID={`booking-request-note-${b.id}`}>{t('agBkRequestNote')}</AgText> : null}
       {s === 1 ? <AgText variant="small">{t('agBkAcceptedNote')}</AgText> : null}
       <FieldError testID={`booking-error-${b.id}`}>{error}</FieldError>
 
-      {s === 0 ? (
+      {waitsOnHost ? (
         <View style={styles.btns}>
           <Button
             variant="primary"
@@ -190,7 +205,7 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
             icon="close"
             label={action === 'decline' ? t('agBkLoading') : t('decline')}
             disabled={action !== null}
-            onPress={() => void act('decline')}
+            onPress={askDecline}
             testID={`booking-cancel-${b.id}`}
           />
         </View>

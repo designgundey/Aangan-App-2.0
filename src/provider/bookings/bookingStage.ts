@@ -18,13 +18,13 @@ export function bookingStage(b: Pick<Booking, 'status' | 'completed'>): Stage {
 }
 
 /** The status tag on the card: its words and tone. */
-export function stageStatus(s: Stage): { key: StringKey; tone: 'ok' | 'no' | 'pending' } {
+export function stageStatus(s: Stage, waitsOnHost = true): { key: StringKey; tone: 'ok' | 'no' | 'pending' } {
   if (s < 0) return { key: 'agBkStCancelled', tone: 'no' };
   if (s === 3) return { key: 'agBkStDone', tone: 'ok' };
   if (s === 2) return { key: 'agBkStConfirmed', tone: 'ok' };
   if (s === 1) return { key: 'agBkStAccepted', tone: 'ok' };
-  // The app's inbox only holds a pending booking while it waits for the host's answer.
-  return { key: 'agBkStSent', tone: 'pending' };
+  // A pending booking waits on the host's answer, or (awaiting_host false) on the guest's payment.
+  return { key: waitsOnHost ? 'agBkStSent' : 'agBkStPayWait', tone: 'pending' };
 }
 
 /**
@@ -32,9 +32,9 @@ export function stageStatus(s: Stage): { key: StringKey; tone: 'ok' | 'no' | 'pe
  * the host's yes is (or was just) the step in play; the inbox does not say whether an older
  * confirmed booking ever needed it, so it is left out there.
  */
-export function journeySteps(s: Stage): { key: StringKey; done: boolean }[] {
+export function journeySteps(s: Stage, waitsOnHost = true): { key: StringKey; done: boolean }[] {
   const steps: { key: StringKey; done: boolean }[] = [{ key: 'agBkStSent', done: true }];
-  if (s <= 1) steps.push({ key: 'agBkStAccepted', done: s >= 1 });
+  if (s === 1 || (s === 0 && waitsOnHost)) steps.push({ key: 'agBkStAccepted', done: s >= 1 });
   steps.push({ key: 'agBkStGuestConf', done: s >= 2 });
   steps.push({ key: 'agBkStDone', done: s === 3 });
   return steps;

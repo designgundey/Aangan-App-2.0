@@ -26,7 +26,7 @@ export default function ProviderBookings() {
   const live = usingApi && state.signedIn;
 
   // The inbox is the server's, once there is one to ask.
-  const [load, setLoad] = useState<'idle' | 'loading' | 'error'>(live && !state.providerLive ? 'loading' : 'idle');
+  const [load, setLoad] = useState<'idle' | 'error'>('idle');
   const [refreshing, setRefreshing] = useState(false);
   const sync = useCallback(async () => {
     if (!live) return;
@@ -34,7 +34,7 @@ export default function ProviderBookings() {
       await syncProviderInbox();
       setLoad('idle');
     } catch {
-      setLoad((l) => (l === 'loading' ? 'error' : l));
+      setLoad('error');
     }
   }, [live, syncProviderInbox]);
   useEffect(() => {
@@ -70,9 +70,13 @@ export default function ProviderBookings() {
 
   // Every booking against the host's listings: the server's inbox, or the local demo's requests
   // and confirmed bookings when there is no server.
-  const all: Booking[] = state.providerLive
-    ? state.providerRequests
+  // Signed in, only the server's inbox (empty until it answers), never the host's own trips.
+  const all: Booking[] = live
+    ? state.providerLive
+      ? state.providerRequests
+      : []
     : [...pendingRequests, ...state.bookings.filter((b) => b.status === 'confirmed')];
+  const loading = live && !state.providerLive && load !== 'error';
   const scoped = activeId ? all.filter((b) => b.subjectId === activeId) : all;
 
   const onRefresh = async () => {
@@ -114,14 +118,14 @@ export default function ProviderBookings() {
           </View>
         ) : null}
 
-        {load === 'loading' && !all.length ? (
+        {loading && !all.length ? (
           <View style={styles.loading} testID="bookings-loading">
             <ActivityIndicator color={c.r} />
           </View>
         ) : load === 'error' && !all.length ? (
           <Box style={styles.empty} testID="bookings-error">
             <AgText variant="small" style={{ textAlign: 'center' }}>{t('agBkLoadFailed')}</AgText>
-            <Button size="sm" label={t('retry')} onPress={() => { setLoad('loading'); void sync(); }} testID="bookings-retry" />
+            <Button size="sm" label={t('retry')} onPress={() => { setLoad('idle'); void sync(); }} testID="bookings-retry" />
           </Box>
         ) : scoped.length === 0 ? (
           <Box style={styles.empty} testID="bookings-empty">

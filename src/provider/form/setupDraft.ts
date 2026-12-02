@@ -1,3 +1,4 @@
+import type { ProviderRoleId } from '@/data/content';
 import type { SetupStep } from '@/lib/setupForm';
 import type { PhoneFix } from '@/provider/listingLocation';
 
@@ -11,7 +12,7 @@ import type { Pin } from './PlaceField';
  */
 export type SetupDraft = {
   /** The business type these answers were given for; another type starts afresh. */
-  role: string;
+  role: ProviderRoleId;
   step: SetupStep;
   name: string;
   phone: string;
@@ -31,6 +32,11 @@ let draft: SetupDraft | null = null;
 
 export function getSetupDraft(role: string): SetupDraft | null {
   return draft && draft.role === role ? draft : null;
+}
+
+/** The draft whatever its type: signing in can clear the local provider (no server row yet). */
+export function getAnySetupDraft(): SetupDraft | null {
+  return draft;
 }
 
 export function saveSetupDraft(next: SetupDraft) {

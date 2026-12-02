@@ -39,6 +39,12 @@ export type BookingType = 'stay' | 'ride' | 'walk';
 
 export type Booking = {
   id: string;
+  /**
+   * Host inbox only: whether a pending booking waits for the host's Accept (the server's
+   * awaiting_host). False means it waits for the guest's payment, so the host has nothing to answer.
+   * Absent from an older server, read as waiting on the host.
+   */
+  awaitingHost?: boolean;
   type: BookingType;
   /** Provider-facing entity id (stay id, driver id, trail id). */
   subjectId: string;
@@ -1314,6 +1320,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // The server's figure when it sends one (the same rule as its revenue total).
         amount: typeof dto.amount === 'number' ? dto.amount : bookingAmount(dto.listing_type, price, dto.guests, nights),
         status: mapStatus(dto.status),
+        awaitingHost: dto.awaiting_host,
         createdAt: Date.parse(dto.created_at) || Date.now(),
         confirmedAt: dto.confirmed_at ? Date.parse(dto.confirmed_at) : undefined,
         guests: dto.guests,
@@ -1856,7 +1863,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateProviderProfile,
       verifyLocation,
       pendingRequests: (isApiEnabled()
-        ? state.providerRequests.filter((b) => b.status === 'pending')
+        ? state.providerRequests.filter((b) => b.status === 'pending' && b.awaitingHost !== false)
         : [...pendingFromUser, ...seeded]
       ).sort((a, b) => b.createdAt - a.createdAt),
       unreadCount: state.notifications.filter((n) => n.unread).length,
