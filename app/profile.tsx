@@ -40,7 +40,6 @@ import { hasRealName, maskPhone, profileCompletion } from '@/lib/profile';
 import { hostGate } from '@/lib/hostGate';
 import { renewalState } from '@/lib/hostPlan';
 import { graceLeft } from '@/lib/hostQuickFill';
-import { useHostSignupInfo } from '@/provider/form/QuickFill';
 import { useProfilePhoto } from '@/media/useProfilePhoto';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
@@ -224,8 +223,6 @@ function TravellerSide({ identified }: { identified: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
-  // Hosts start free, so the invitation leads with that (as on the website's banner).
-  const signupInfo = useHostSignupInfo();
 
   const trips = state.bookings.filter((b) => b.status === 'confirmed' || b.status === 'ticket').length;
   const provider = state.provider;
@@ -318,7 +315,7 @@ function PassCard() {
       <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
         {title}
       </Txt>
-      <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
+      <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
         {body}
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
@@ -491,11 +488,11 @@ function HostSide() {
         <Txt font="displayBlack" size={17} color={colors.cream} style={{ marginTop: 16, letterSpacing: -0.3 }}>
           {title}
         </Txt>
-        <Txt size={12.5} lineHeight={18} color={colors.textOnDarkMuted} style={{ marginTop: 4 }}>
+        <Txt size={12.5} lineHeight={18} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 4 }}>
           {body}
         </Txt>
         {grace && provider.coOwner ? (
-          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+          <Txt size={12.5} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
             {t('ownersPlanMain')}
           </Txt>
         ) : grace ? (
@@ -519,7 +516,7 @@ function HostSide() {
           </Touch>
           </>
         ) : provider.coOwner && (lapsed || renewable) ? (
-          <Txt size={12.5} color={colors.textOnDarkMuted} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
+          <Txt size={12.5} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 12 }} testID="host-plan-owner-pays">
             {t('ownersPlanMain')}
           </Txt>
         ) : lapsed || renewable ? (
@@ -804,7 +801,7 @@ function Pill({
   icon?: React.ReactNode;
 }) {
   const bg = tone === 'gold' ? colors.gold : tone === 'green' ? colors.pineLight : colors.onDarkFillStrong;
-  const fg = tone === 'dim' ? colors.textOnDarkMuted : tone === 'gold' ? colors.ink : colors.cream;
+  const fg = tone === 'dim' ? 'rgba(255,255,255,0.78)' : tone === 'gold' ? colors.ink : colors.cream;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       {icon}
@@ -935,26 +932,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
-
-  hostPromo: {
-    marginTop: 12,
-    backgroundColor: colors.mist,
-    borderWidth: 1,
-    borderColor: colors.greenTintBorder,
-    borderRadius: radius.card,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  roundGo: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   sectionTitle: { marginTop: 22, marginBottom: 8, marginLeft: 2 },
   group: { overflow: 'hidden' },

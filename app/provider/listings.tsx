@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { ArrowSquareOut, CheckCircle, Clock, MapPin, PencilSimple, Plus, Storefront, Trash } from 'phosphor-react-native';
+import { ArrowSquareOut, MapPin, PencilSimple, Plus, Storefront, Trash } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
+import { Status, useAg } from '@/ag';
 import { deleteListing } from '@/api/endpoints';
 import {
   Body,
@@ -31,6 +32,7 @@ import { colors, radius, touch } from '@/theme';
 export default function ProviderListings() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const toast = useToast();
   const { state, usingApi } = useStore();
   const { listings, loading, error, reload } = useMyListings();
@@ -104,12 +106,9 @@ export default function ProviderListings() {
         </View>
 
         <View style={styles.headActions}>
-          <View style={[styles.status, active ? styles.statusActive : styles.statusPending]} testID="listings-status">
-            {active ? <CheckCircle size={13} color={colors.pine} weight="bold" /> : <Clock size={13} color="#8A6B04" weight="bold" />}
-            <Txt font="bodyBold" size={11.5} color={active ? colors.pine : '#8A6B04'}>
-              {active ? t('listingsStatusActive') : t('listingsStatusPending')}
-            </Txt>
-          </View>
+          <Status tone={active ? 'ok' : 'pending'} testID="listings-status">
+            {active ? t('listingsStatusActive') : t('listingsStatusPending')}
+          </Status>
           <Touch accessibilityRole="button" onPress={addNew} style={styles.addPill} testID="add-listing-cta">
             <Plus size={14} color="#FFFFFF" weight="bold" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">{t('addListing')}</Txt>
@@ -125,17 +124,17 @@ export default function ProviderListings() {
         {hasListingPlans(listings) ? null : <MembershipCard />}
 
         <View style={styles.figures} testID="listings-figures">
-          <View style={[styles.figure, { backgroundColor: colors.pine }]}>
-            <Txt font="bodyBold" size={10} color="rgba(255,255,255,0.9)" letterSpacing={1.4}>{t('listingsTotal').toUpperCase()}</Txt>
+          <View style={[styles.figure, { backgroundColor: c.r }]}>
+            <Txt font="bodyBold" size={11} color="#FFFFFF" letterSpacing={1.4}>{t('listingsTotal').toUpperCase()}</Txt>
             <Txt font="displayBlack" size={26} color="#FFFFFF" style={styles.figureValue}>{String(listings.length)}</Txt>
           </View>
-          <View style={[styles.figure, { backgroundColor: colors.flag }]}>
-            <Txt font="bodyBold" size={10} color="rgba(255,255,255,0.9)" letterSpacing={1.4}>{t('listingsLive').toUpperCase()}</Txt>
+          <View style={[styles.figure, { backgroundColor: c.r }]}>
+            <Txt font="bodyBold" size={11} color="#FFFFFF" letterSpacing={1.4}>{t('listingsLive').toUpperCase()}</Txt>
             <Txt font="displayBlack" size={26} color="#FFFFFF" style={styles.figureValue}>{String(active ? listings.length : 0)}</Txt>
           </View>
-          <View style={[styles.figure, styles.figureWide, { backgroundColor: '#D9A40A' }]}>
-            <Txt font="bodyBold" size={10} color="rgba(255,255,255,0.9)" letterSpacing={1.4}>{t('listingsType').toUpperCase()}</Txt>
-            <Txt font="displayBold" size={19} color="#FFFFFF" numberOfLines={1} style={styles.figureValue}>{businessType}</Txt>
+          <View style={[styles.figure, styles.figureWide, { backgroundColor: c.rTint }]}>
+            <Txt font="bodyBold" size={11} color={c.rPress} letterSpacing={1.4}>{t('listingsType').toUpperCase()}</Txt>
+            <Txt font="displayBold" size={19} color={c.inkStrong} numberOfLines={1} style={styles.figureValue}>{businessType}</Txt>
           </View>
         </View>
 
@@ -223,9 +222,6 @@ export default function ProviderListings() {
 const styles = StyleSheet.create({
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.chip },
-  statusActive: { backgroundColor: 'rgba(0,124,133,0.1)' },
-  statusPending: { backgroundColor: 'rgba(240,185,11,0.2)' },
   addPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.chip, backgroundColor: colors.button, minHeight: touch },
   outlinePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minHeight: touch },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -240,6 +236,6 @@ const styles = StyleSheet.create({
   typeTag: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.chip, backgroundColor: 'rgba(255,255,255,0.9)' },
   cardBody: { padding: 16, paddingBottom: 8 },
   place: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  cardActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(230,232,227,0.5)', marginHorizontal: 16, paddingVertical: 12 },
+  cardActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#E9E5DD', marginHorizontal: 16, paddingVertical: 12 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, minHeight: touch },
 });

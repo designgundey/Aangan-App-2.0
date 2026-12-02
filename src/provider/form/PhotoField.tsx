@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 10,
     right: 10,
-    backgroundColor: 'rgba(23,33,27,0.78)',
+    backgroundColor: 'rgba(11,10,8,0.78)',
     borderRadius: radius.chip,
     paddingHorizontal: 12,
     paddingVertical: 7,

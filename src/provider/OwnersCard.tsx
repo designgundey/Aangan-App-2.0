@@ -181,7 +181,7 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
 const styles = StyleSheet.create({
   card: { padding: 18, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mist },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
-  initial: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,124,133,0.1)', alignItems: 'center', justifyContent: 'center' },
+  initial: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(133,111,64,0.12)', alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   iconBtn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.input, backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: colors.ink },

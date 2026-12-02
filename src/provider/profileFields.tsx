@@ -182,9 +182,10 @@ export function Chips({ options, selected, onChange, label }: { options: string[
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(on ? selected.filter((x) => x !== o) : [...selected, o])}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={[formStyles.chip, on && formStyles.chipOn]}
           >
-            <Txt font="bodyMedium" size={14} color={on ? '#FFFFFF' : colors.ink} numberOfLines={1}>
+            <Txt font="bodyMedium" size={14} color={on ? '#FFFFFF' : colors.ink}>
               {label(o)}
             </Txt>
           </Touch>
@@ -221,7 +222,7 @@ export function AmenityPicker({ presets, selected, onChange }: { presets: string
         <View style={{ flex: 1 }}>
           <Field label={t('hpAmenityCustom')} value={custom} onChange={setCustom} placeholder={t('hpAmenityCustomPh')} testID="profile-amenity-custom" />
         </View>
-        <Touch accessibilityRole="button" onPress={add} style={formStyles.addAmenity} testID="profile-amenity-add">
+        <Touch accessibilityRole="button" accessibilityLabel={t('hpAmenityAdd')} onPress={add} style={formStyles.addAmenity} testID="profile-amenity-add">
           <Txt font="bodyBold" size={13} color={colors.cream}>{t('hpAmenityAdd')}</Txt>
         </Touch>
       </View>
@@ -250,6 +251,7 @@ export function DriverChips({ drivers, selected, onChange }: { drivers: ListingD
           onChangeText={setQ}
           placeholder={t('hpFindDriver')}
           placeholderTextColor={colors.textFaint}
+          accessibilityLabel={t('hpFindDriver')}
           style={formStyles.searchInput}
           testID="recommended-drivers-search"
         />
@@ -344,13 +346,15 @@ export function RowsEditor({
             <Touch
               accessibilityRole="button"
               onPress={() => set(i, { unit: units[(units.indexOf(r.unit) + 1) % units.length] })}
+              accessibilityLabel={t(unitKey(r.unit))}
+              accessibilityHint={t('hpUnitHint')}
               style={formStyles.unitBtn}
             >
               <Txt font="bodyBold" size={13} color={colors.ink}>
                 {t(unitKey(r.unit))}
               </Txt>
             </Touch>
-            <Touch accessibilityRole="button" accessibilityLabel="Remove" onPress={() => onChange(rows.filter((_, j) => j !== i))} style={formStyles.iconBtn}>
+            <Touch accessibilityRole="button" accessibilityLabel={t('hpRemove')} onPress={() => onChange(rows.filter((_, j) => j !== i))} style={formStyles.iconBtn}>
               <Trash size={18} color={colors.inkSoft} />
             </Touch>
           </View>
@@ -420,7 +424,7 @@ export function PhotoGallery({
             <Photo uri={fixMediaUrl(uri)} label={`${i + 1}`} height={84} width={84} radius={radius.input} />
             <Touch
               accessibilityRole="button"
-              accessibilityLabel="Remove photo"
+              accessibilityLabel={t('hpRemovePhoto')}
               onPress={() => onChange(images.filter((_, j) => j !== i))}
               style={formStyles.removePhoto}
               // The badge stays small so it doesn't hide the photo; the tap area is 44.
@@ -507,22 +511,22 @@ export const formStyles = StyleSheet.create({
     fontSize: 16,
   },
   search: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, paddingHorizontal: 18, minHeight: 56, borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
-  searchInput: { flex: 1, color: colors.ink, fontSize: 15, paddingVertical: 10 },
+  searchInput: { flex: 1, color: colors.ink, fontFamily: 'NotoSans_400Regular', fontSize: 16, paddingVertical: 10 },
   driverCard: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   driverCardOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.08)' },
   rowPhoto: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  kindPill: { position: 'absolute', left: 4, bottom: 4, maxWidth: 76, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(20,32,26,0.7)' },
+  kindPill: { position: 'absolute', left: 4, bottom: 4, maxWidth: 76, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(11,10,8,0.7)' },
   kindOption: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.12)' },
-  addAmenity: { alignSelf: 'flex-end', height: 44, paddingHorizontal: 16, borderRadius: radius.input, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+  addAmenity: { alignSelf: 'flex-end', height: 56, paddingHorizontal: 20, borderRadius: 999, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 16, height: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface, maxWidth: '100%', justifyContent: 'center' },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface, maxWidth: '100%', justifyContent: 'center' },
   chipOn: { borderColor: colors.button, backgroundColor: colors.button },
   smallBtn: { paddingHorizontal: 18, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  removePhoto: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(20,32,26,0.7)', alignItems: 'center', justifyContent: 'center' },
+  removePhoto: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,10,8,0.7)', alignItems: 'center', justifyContent: 'center' },
   addPhoto: { width: 84, height: 84, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   rowCard: { padding: 10, borderRadius: 18, borderWidth: 1, borderColor: '#E9E5DD', backgroundColor: 'rgba(255,255,255,0.62)' },
   unitBtn: { minHeight: 56, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.mist },
-  iconBtn: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

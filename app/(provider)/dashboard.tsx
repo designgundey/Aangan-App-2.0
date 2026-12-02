@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, Clock, CurrencyInr, MapPin, Car, SealCheck, Star, UsersThree } from 'phosphor-react-native';
+import { ArrowRight, CalendarBlank, CaretRight, CheckCircle, CurrencyInr, MapPin, Car, Star, UsersThree } from 'phosphor-react-native';
 
 import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
@@ -163,7 +163,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 3 }}>{active ? active.title : kind === 'guide' ? 'Your next guest experience.' : kind === 'driver' ? 'Every ride, in one place.' : 'Your business, at a glance.'}</Txt>
           </View>
           <View style={[styles.points, { backgroundColor: palette.accent }]} testID="dashboard-points">
-            <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.8)">AANGAN POINTS</Txt>
+            <Txt font="bodyBold" size={11} color="#FFFFFF">AANGAN POINTS</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Star size={15} color={"#FFFFFF"} weight="fill" />
               <Txt font="displayBlack" size={18} color={"#FFFFFF"}>{points}</Txt>
@@ -260,12 +260,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
 
 const styles = StyleSheet.create({
   body: { gap: 12, paddingTop: 14 },
-  title: { letterSpacing: -0.6, marginTop: 1 },
   headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -2 },
-  switchPill: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: radius.chip, borderWidth: 1, borderColor: 'rgba(0,124,133,0.3)', minHeight: touch, justifyContent: 'center' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.chip },
-  statusActive: { backgroundColor: 'rgba(0,124,133,0.1)' },
-  statusPending: { backgroundColor: 'rgba(240,185,11,0.2)' },
   kyc: { padding: 16, borderRadius: radius.cardXs, backgroundColor: colors.mist },
   kycBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 6 },
   kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: colors.button, minHeight: touch },

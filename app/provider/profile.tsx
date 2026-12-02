@@ -3,6 +3,7 @@ import { CaretDown, CaretRight, CaretUp, Plus, WarningCircle } from 'phosphor-re
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AgText, useAg } from '@/ag';
 import { listListings, myInviteCode, myProvider, saveBusinessProfile, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
@@ -44,6 +45,7 @@ const KIND_KEY: Record<string, StringKey> = {
 };
 
 export default function BusinessProfile() {
+  const ag = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
@@ -443,7 +445,7 @@ export default function BusinessProfile() {
           </Card>
 
           {/* The rest, folded away: who drives guests on (homestays, cafes, shops) and inviting another host. */}
-          <View style={formStyles.card} testID="profile-more">
+          <View style={[formStyles.card, { backgroundColor: ag.c.creme, borderColor: ag.c.warmline, boxShadow: ag.shadow.warm }]} testID="profile-more">
             <Touch
               accessibilityRole="button"
               accessibilityState={{ expanded: moreOpen }}
@@ -451,9 +453,7 @@ export default function BusinessProfile() {
               style={[formStyles.row, { minHeight: touch }]}
               testID="profile-more-toggle"
             >
-              <Txt font="displayBlack" size={20} color={colors.ink} style={{ flex: 1 }}>
-                {t('hpMore')}
-              </Txt>
+              <AgText variant="section" style={{ flex: 1 }}>{t('hpMore')}</AgText>
               {moreOpen ? <CaretUp size={18} color={colors.ink} /> : <CaretDown size={18} color={colors.ink} />}
             </Touch>
             {moreOpen ? (

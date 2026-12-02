@@ -113,11 +113,11 @@ export function AreasPicker({
               style={[styles.chip, styles.chipOn]}
               testID={`${testID}-chosen-${a.name}`}
             >
-              <MapPin size={14} color={colors.button} weight="bold" />
-              <Txt font="bodyBold" size={13} color={colors.button} numberOfLines={1} style={{ flexShrink: 1 }}>
+              <MapPin size={14} color="#FFFFFF" weight="bold" />
+              <Txt font="bodyMedium" size={14} color="#FFFFFF" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {a.name}
               </Txt>
-              <X size={13} color={colors.button} weight="bold" />
+              <X size={13} color="#FFFFFF" weight="bold" />
             </Touch>
           ))}
         </View>
@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#B8B8B8',
     backgroundColor: colors.surface,
   },
-  chipOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.12)' },
+  chipOn: { borderColor: colors.button, backgroundColor: colors.button },
 });
