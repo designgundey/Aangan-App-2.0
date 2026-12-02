@@ -60,3 +60,37 @@ export function setupMissing(input: SetupInput): SetupMissingKey[] {
   if (input.isDriver && !normaliseVehicleNumber(input.vehicleNumber)) missing.push('setupMissingVehicleNumber');
   return missing;
 }
+
+
+/**
+ * The host sign-up's questions, one per screen, in the website's order (frontend useHostWizard
+ * stepsFor): the business type, where it is, the name and number, what it offers (the description
+ * and photo here), the price, a driver's pickup areas, then the review.
+ */
+export type SetupStep = 'type' | 'place' | 'name' | 'extras' | 'price' | 'areas' | 'review';
+
+export function setupStepsFor(role: string | null | undefined): SetupStep[] {
+  return ['type', 'place', 'name', 'extras', 'price', ...(role === 'driver' ? (['areas'] as const) : []), 'review'];
+}
+
+/** The question each missing answer belongs to, so a step reports only its own and the review can send a host back to it. */
+export const SETUP_KEY_STEP: Record<SetupMissingKey, SetupStep> = {
+  setupMissingLocation: 'place',
+  setupMissingPin: 'place',
+  setupMissingName: 'name',
+  setupMissingDescription: 'extras',
+  setupMissingVehicleNumber: 'extras',
+  setupMissingPrice: 'price',
+  setupMissingUpi: 'price',
+};
+
+/** An Indian mobile number (the website's lib/hostFormChecks isValidPhone): 10 digits from 6 to 9, a +91 or 0 in front dropped. */
+export function isValidPhone(raw: string): boolean {
+  let d = (raw || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d);
+}
+
+/** The last 10 digits of a stored number (+91 98765 43210 → 9876543210), to prefill the WhatsApp field. */
+export const last10 = (p?: string | null) => (p || '').replace(/\D/g, '').slice(-10);
