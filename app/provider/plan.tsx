@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { Screen, ScreenHeader, Txt, useToast } from '@/components';
+import { useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
@@ -10,7 +11,6 @@ import { clearOnboardingPhoto, getOnboardingPhoto } from '@/provider/onboardingP
 import { clearOnboardingAreas } from '@/provider/onboardingAreas';
 import { clearOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
 import { useStore } from '@/state/store';
-import { colors } from '@/theme';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { HostPlanOffer, type StartMode } from '@/provider/form/HostPlanOffer';
 
@@ -21,6 +21,7 @@ import { HostPlanOffer, type StartMode } from '@/provider/form/HostPlanOffer';
 export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const toast = useToast();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
   const { description, price, vehicle, plate, lat, lng } = useLocalSearchParams<{
@@ -143,11 +144,11 @@ export default function ProviderPlan() {
           busy={busy}
         />
         {error ? (
-          <Txt size={12.5} lineHeight={18} color={colors.flag} center style={{ marginTop: 12 }}>
+          <Txt size={12.5} lineHeight={18} color={c.fail} center style={{ marginTop: 12 }}>
             {error}
           </Txt>
         ) : null}
-        <Txt size={12} lineHeight={17} color={colors.inkSoft} center style={{ marginTop: 14 }}>
+        <Txt size={12} lineHeight={17} color={c.ink7} center style={{ marginTop: 14 }}>
           {t('planFooter')}
         </Txt>
         <HelpWhatsApp type={state.provider?.role} name={state.user.name} phone={state.user.phone} />

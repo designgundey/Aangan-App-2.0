@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, CaretRight, Check } from 'phosphor-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { myProvider, saveBusinessProfile } from '@/api/endpoints';
 import type { ProviderDTO } from '@/api/types';
 import { PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
@@ -21,9 +22,9 @@ import {
   type SiteForm,
   type SiteSection,
 } from '@/lib/hostSite';
-import { Card, Chips, Field, formStyles, ToggleRow } from '@/provider/profileFields';
+import { Card, Chips, Field, makeFormStyles, ToggleRow } from '@/provider/profileFields';
 import { useStore } from '@/state/store';
-import { colors, formMax, radius, touch } from '@/theme';
+import { formMax, radius, touch } from '@/theme';
 
 /**
  * Customise your page: how the host's public page (app/host/[type]/[slug].tsx, HostMiniSite) reads
@@ -50,6 +51,9 @@ export default function CustomisePage() {
   const { t } = useI18n();
   const toast = useToast();
   const navClear = useNavClearance();
+  const styles = useAgStyles(makeStyles);
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const { syncProvider } = useStore();
   const { listings: myListings, error: listingsError } = useMyListings();
 
@@ -148,13 +152,13 @@ export default function CustomisePage() {
         <View style={styles.centre}>
           {loadFailed ? (
             <View style={{ gap: 12, alignItems: 'center' }} testID="site-load-failed">
-              <Txt size={14} lineHeight={20} color={colors.danger} center>{t('siteLoadFailed')}</Txt>
+              <Txt size={14} lineHeight={20} color={c.fail} center>{t('siteLoadFailed')}</Txt>
               <Touch accessibilityRole="button" onPress={load} style={formStyles.smallBtn} testID="site-retry">
-                <Txt font="bodyBold" size={13} color={colors.ink}>{t('retry')}</Txt>
+                <Txt font="bodyBold" size={13} color={c.inkStrong}>{t('retry')}</Txt>
               </Touch>
             </View>
           ) : (
-            <ActivityIndicator color={colors.pine} />
+            <ActivityIndicator color={c.r} />
           )}
         </View>
       </Screen>
@@ -172,7 +176,7 @@ export default function CustomisePage() {
           keyboardShouldPersistTaps="handled"
           testID="provider-website"
         >
-          <Txt size={15} lineHeight={22} color={colors.inkSoft}>
+          <Txt size={15} lineHeight={22} color={c.ink7}>
             {t('siteSubtitle')}
           </Txt>
 
@@ -227,7 +231,7 @@ export default function CustomisePage() {
           </Card>
 
           {listingsError ? (
-            <Txt size={13} lineHeight={19} color={colors.inkSoft} testID="site-listings-failed">
+            <Txt size={13} lineHeight={19} color={c.ink7} testID="site-listings-failed">
               {t('siteListingsFailed')}
             </Txt>
           ) : null}
@@ -247,7 +251,7 @@ export default function CustomisePage() {
           {/* The business colour, as the website's theme page "For my business". */}
           <Card title={t('siteColour')} note={t('siteColourNote')} testID="site-colour">
             <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={t('siteColour')}>
-              {[{ key: '', name: t('siteColourNone'), en: t('siteColourNone'), accent: colors.button }, ...PALETTES].map((pal) => {
+              {[{ key: '', name: t('siteColourNone'), en: t('siteColourNone'), accent: c.r }, ...PALETTES].map((pal) => {
                 const on = !ownColour.trim() && theme === pal.key;
                 return (
                   <Touch
@@ -261,13 +265,14 @@ export default function CustomisePage() {
                       setOwnColour('');
                       setTheme(pal.key);
                     }}
-                    style={[styles.swatch, on && { borderColor: colors.ink }]}
+                    style={[styles.swatch, on && { borderColor: c.inkStrong }]}
                     testID={`site-colour-${pal.key || 'none'}`}
                   >
                     <View style={[styles.swatchDot, { backgroundColor: pal.key ? businessAccent(pal.key)! : pal.accent }]}>
+                      {/* White on the swatch: a business colour, darkened to carry white. */}
                       {on ? <Check size={16} color="#FFFFFF" weight="bold" /> : null}
                     </View>
-                    <Txt size={11} color={colors.inkSoft} numberOfLines={1} center>{pal.key === 'studio1947' ? 'Studio 1947' : pal.name}</Txt>
+                    <Txt size={11} color={c.ink7} numberOfLines={1} center>{pal.key === 'studio1947' ? 'Studio 1947' : pal.name}</Txt>
                   </Touch>
                 );
               })}
@@ -277,7 +282,7 @@ export default function CustomisePage() {
               hint={t('siteColourOwnHint')}
               value={ownColour}
               maxLength={7}
-              placeholder="#947C47"
+              placeholder="#947C47" // an example colour code to type, not a colour on screen
               onChange={(v) => {
                 setSaved(false);
                 setColourTouched(true);
@@ -286,27 +291,27 @@ export default function CustomisePage() {
               testID="site-colour-own"
             />
             {(colourTried || ownColour.trim().length >= 7) && ownColour.trim() && !isThemeKey(ownColour.trim()) ? (
-              <Txt size={13} lineHeight={19} color={colors.danger} testID="site-colour-bad">{t('siteColourBad')}</Txt>
+              <Txt size={13} lineHeight={19} color={c.fail} testID="site-colour-bad">{t('siteColourBad')}</Txt>
             ) : null}
           </Card>
 
           {/* The look: cover, photo and story are set on the business profile. */}
           <Card title={t('siteLook')} note={t('siteLookNote')} testID="site-look">
             <Touch accessibilityRole="link" onPress={() => router.push('/provider/profile')} style={styles.link} testID="site-to-profile">
-              <Txt font="bodyBold" size={14} color={colors.ink} style={{ flex: 1 }}>{t('hpOpen')}</Txt>
-              <CaretRight size={18} color={colors.inkSoft} />
+              <Txt font="bodyBold" size={14} color={c.inkStrong} style={{ flex: 1 }}>{t('hpOpen')}</Txt>
+              <CaretRight size={18} color={c.ink7} />
             </Touch>
           </Card>
 
           {error ? (
-            <Txt size={13} lineHeight={19} color={colors.danger} testID="site-error">
+            <Txt size={13} lineHeight={19} color={c.fail} testID="site-error">
               {error}
             </Txt>
           ) : null}
           <PrimaryButton label={saving ? '…' : t('siteSave')} arrow onPress={() => void save()} disabled={saving} />
           {saved && p?.page_path ? (
             <Touch accessibilityRole="link" onPress={() => router.push(`/host${p.page_path}` as never)} style={{ alignSelf: 'center', padding: 8 }} testID="site-open-page">
-              <Txt font="bodyBold" size={13} color={colors.pine} style={{ textDecorationLine: 'underline' }}>
+              <Txt font="bodyBold" size={13} color={c.r} style={{ textDecorationLine: 'underline' }}>
                 {t('siteOpenPage')}
               </Txt>
             </Touch>
@@ -320,6 +325,8 @@ export default function CustomisePage() {
 /** One arrow of a section's Move up / Move down pair. */
 function MoveButton({ dir, label, disabled, onPress, testID }: { dir: 'up' | 'down'; label: string; disabled: boolean; onPress: () => void; testID: string }) {
   const Icon = dir === 'up' ? ArrowUp : ArrowDown;
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="button"
@@ -330,17 +337,17 @@ function MoveButton({ dir, label, disabled, onPress, testID }: { dir: 'up' | 'do
       style={[styles.move, disabled && { opacity: 0.35 }]}
       testID={testID}
     >
-      <Icon size={16} color={colors.ink} />
+      <Icon size={16} color={c.inkStrong} />
     </Touch>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 16, paddingTop: 8, gap: 16, width: '100%', maxWidth: formMax, alignSelf: 'center' },
-  move: { width: touch, height: touch, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  move: { width: touch, height: touch, borderRadius: radius.pill, borderWidth: 1, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatch: { width: 72, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: radius.card, borderWidth: 2, borderColor: 'transparent' },
   swatchDot: { width: touch, height: touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline },
 });

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, PrimaryButton, ProgressBar, Screen, ScreenHeader, Slab, Txt, useToast } from '@/components';
+import { useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import type { StringKey } from '@/i18n/strings';
@@ -21,13 +22,13 @@ import { PhotoField } from '@/provider/form/PhotoField';
 import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
 import { roleCopy } from '@/provider/form/roleCopy';
 import { DescriptionChips, HelpWhatsApp, HereNowButton, PriceChips } from '@/provider/form/QuickFill';
-import { colors } from '@/theme';
 
 /** P2 · LISTING SETUP & VERIFICATION (KYC) */
 export default function ProviderSetup() {
   const keyboardOpen = useKeyboardOpen();
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const { state, setProvider } = useStore();
 
   const provider = state.provider;
@@ -198,7 +199,7 @@ export default function ProviderSetup() {
               <Txt
                 size={11.5}
                 lineHeight={16}
-                color={linkState === 'bad' ? colors.danger : linkState === 'ok' ? colors.green : colors.textFaint}
+                color={linkState === 'bad' ? c.fail : linkState === 'ok' ? c.r : c.inkFaint}
                 style={{ marginTop: 6, marginLeft: 4 }}
               >
                 {linkState === 'bad'
@@ -241,7 +242,7 @@ export default function ProviderSetup() {
             keyboard="email-address"
             invalid={err('setupMissingUpi')}
           />
-          <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 6, marginLeft: 4 }}>
+          <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 6, marginLeft: 4 }}>
             {t('quickUpiLater')}
           </Txt>
 
@@ -262,7 +263,7 @@ export default function ProviderSetup() {
                 invalid={err('setupMissingVehicleNumber')}
               />
               <Slab style={{ marginTop: 16 }}>{t('areasTitle')}</Slab>
-              <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 6, marginBottom: 10 }}>
+              <Txt size={12} lineHeight={18} color={c.inkMuted} style={{ marginTop: 6, marginBottom: 10 }}>
                 {t('areasSub', { place: location.trim() })} {t('areasOptional')}
               </Txt>
               <AreasPicker
@@ -285,12 +286,12 @@ export default function ProviderSetup() {
 
           <Slab style={{ marginTop: 13 }}>{t('fieldVerification')}</Slab>
           <Card style={styles.nextStepCard}>
-            <Txt size={12} lineHeight={18} color={colors.textMuted}>
+            <Txt size={12} lineHeight={18} color={c.inkMuted}>
               {t('setupVerificationLater')}
             </Txt>
           </Card>
 
-          <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
+          <Txt size={11.5} lineHeight={17} color={c.inkFaint} style={{ marginTop: 10 }}>
             {t('verifyNote48')}
           </Txt>
           <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />

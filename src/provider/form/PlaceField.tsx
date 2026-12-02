@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { geocodeSearch } from '@/api/endpoints';
 import { LocationCard, Touch, Txt } from '@/components';
@@ -9,7 +10,7 @@ import { captureLivePosition } from '@/location/live';
 import { toPlaces, type Place } from '@/lib/places';
 import { nearestAreaLabel } from '@/lib/hostQuickFill';
 import { inServiceRegion } from '@/lib/region';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { FormField } from './FormField';
 
@@ -152,6 +153,8 @@ export function PlaceField({
   invalid?: boolean;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { location, pin, places, searching, searched, locating, error } = picker;
 
   return (
@@ -175,7 +178,7 @@ export function PlaceField({
           onPress={() => picker.pick(place)}
           style={styles.placeRow}
         >
-          <Txt size={13} color={colors.text} numberOfLines={1}>
+          <Txt size={13} color={c.inkStrong} numberOfLines={1}>
             📍 {place.label}
           </Txt>
         </Touch>
@@ -183,7 +186,7 @@ export function PlaceField({
       <Txt
         size={11.5}
         lineHeight={16}
-        color={error ? colors.danger : pin ? colors.green : colors.textFaint}
+        color={error ? c.fail : pin ? c.r : c.inkFaint}
         style={{ marginTop: 6, marginLeft: 4 }}
       >
         {error
@@ -211,15 +214,15 @@ export function PlaceField({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   placeRow: {
     marginTop: 6,
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: radius.chip,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     minHeight: touch,
     justifyContent: 'center',
   },

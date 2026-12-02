@@ -2,11 +2,12 @@ import { Clock, Crown, Trash, UserPlus } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { addOwner, listOwners, removeOwner, type OwnerDTO } from '@/api/endpoints';
 import { Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { prettyPhone } from '@/lib/prettyPhone';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 /**
  * The board's "Multiple Owners" — the website's OwnersSection (components/provider/OwnersSection.tsx)
@@ -16,6 +17,8 @@ import { colors, radius, touch } from '@/theme';
  */
 export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const [owners, setOwners] = useState<OwnerDTO[]>([]);
   const [access, setAccess] = useState<'owner' | 'co_owner'>('owner');
   const [max, setMax] = useState(5);
@@ -83,10 +86,10 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
 
   return (
     <View style={styles.card} testID="profile-owners">
-      <Txt font="displayBlack" size={20} color={colors.ink}>
+      <Txt font="displayBlack" size={20} color={c.inkStrong}>
         {t('ownersTitle')}
       </Txt>
-      <Txt size={13} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 4 }}>
+      <Txt size={13} lineHeight={19} color={c.ink7} style={{ marginTop: 4 }}>
         {isMain ? t('ownersNoteOwner') : t('ownersNoteCoOwner')}
       </Txt>
 
@@ -94,25 +97,25 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
         {owners.map((o) => (
           <View key={o.id} style={styles.row} testID="owner-row">
             <View style={styles.initial}>
-              <Txt font="bodyBold" size={15} color={colors.pine}>
+              <Txt font="bodyBold" size={15} color={c.r}>
                 {(o.name || '?').trim().charAt(0).toUpperCase()}
               </Txt>
             </View>
             <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={15} color={colors.ink} numberOfLines={1}>
+              <Txt font="bodyBold" size={15} color={c.inkStrong} numberOfLines={1}>
                 {o.name || o.phone}
                 {o.you ? ` · ${t('ownersYou')}` : ''}
               </Txt>
               <View style={[styles.inline, { marginTop: 2 }]}>
-                {o.role === 'owner' ? <Crown size={13} color={colors.pine} /> : !o.joined ? <Clock size={13} color={colors.inkSoft} /> : null}
-                <Txt size={12} color={colors.inkSoft} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {o.role === 'owner' ? <Crown size={13} color={c.r} /> : !o.joined ? <Clock size={13} color={c.ink7} /> : null}
+                <Txt size={12} color={c.ink7} numberOfLines={1} style={{ flexShrink: 1 }}>
                   {o.role === 'owner' ? t('ownersMain') : o.joined ? t('ownersCoOwner') : t('ownersInvited', { phone: prettyPhone(o.phone) })}
                 </Txt>
               </View>
             </View>
             {o.role === 'co_owner' && isMain ? (
               <Touch accessibilityRole="button" accessibilityLabel={t('ownersRemove')} onPress={() => remove(o)} disabled={busy} style={styles.iconBtn}>
-                <Trash size={18} color={colors.inkSoft} />
+                <Trash size={18} color={c.ink7} />
               </Touch>
             ) : null}
           </View>
@@ -122,12 +125,12 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
       {isMain ? (
         coOwners.length < max ? (
           <View style={{ gap: 8, marginTop: 14 }} testID="owner-add">
-            <TextInput value={name} onChangeText={setName} placeholder={t('ownersNamePh')} placeholderTextColor={colors.textFaint} style={styles.input} />
+            <TextInput value={name} onChangeText={setName} placeholder={t('ownersNamePh')} placeholderTextColor={c.inkFaint} style={styles.input} />
             <TextInput
               value={phone}
               onChangeText={setPhone}
               placeholder={t('ownersPhonePh')}
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={c.inkFaint}
               keyboardType="phone-pad"
               style={styles.input}
               testID="owner-phone"
@@ -139,17 +142,17 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
               style={[styles.addBtn, (busy || !phone.trim()) && { opacity: 0.6 }]}
               testID="owner-add-btn"
             >
-              <Txt font="bodyBold" size={13} color="#FFFFFF">
+              <Txt font="bodyBold" size={13} color={c.onR}>
                 {t('ownersAdd')}
               </Txt>
-              <UserPlus size={16} color="#FFFFFF" />
+              <UserPlus size={16} color={c.onR} />
             </Touch>
-            <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+            <Txt size={12} lineHeight={17} color={c.ink7}>
               {t('ownersHow')}
             </Txt>
           </View>
         ) : (
-          <Txt size={12} color={colors.inkSoft} style={{ marginTop: 12 }}>
+          <Txt size={12} color={c.ink7} style={{ marginTop: 12 }}>
             {t('ownersFull', { count: max })}
           </Txt>
         )
@@ -164,13 +167,13 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
           style={[styles.leaveBtn]}
           testID="owner-leave"
         >
-          <Txt font="bodyBold" size={13} color={colors.danger}>
+          <Txt font="bodyBold" size={13} color={c.fail}>
             {t('ownersLeave')}
           </Txt>
         </Touch>
       )}
       {error ? (
-        <Txt size={13} color={colors.danger} style={{ marginTop: 8 }} testID="owner-error">
+        <Txt size={13} color={c.fail} style={{ marginTop: 8 }} testID="owner-error">
           {error}
         </Txt>
       ) : null}
@@ -178,13 +181,13 @@ export function OwnersCard({ onLeft }: { onLeft?: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { padding: 18, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.mist },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
-  initial: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(133,111,64,0.12)', alignItems: 'center', justifyContent: 'center' },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  card: { padding: 18, borderRadius: radius.panel, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.soft },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  initial: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.rTint, alignItems: 'center', justifyContent: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   iconBtn: { width: touch, height: touch, borderRadius: touch / 2, alignItems: 'center', justifyContent: 'center' },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.input, backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: colors.ink },
-  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: touch, borderRadius: touch / 2, backgroundColor: colors.button },
-  leaveBtn: { marginTop: 14, alignSelf: 'flex-start', paddingHorizontal: 16, height: touch, justifyContent: 'center', borderRadius: touch / 2, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  input: { borderWidth: 1, borderColor: c.hairline, borderRadius: radius.input, backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: c.inkStrong },
+  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: touch, borderRadius: touch / 2, backgroundColor: c.r },
+  leaveBtn: { marginTop: 14, alignSelf: 'flex-start', paddingHorizontal: 16, height: touch, justifyContent: 'center', borderRadius: touch / 2, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
 });

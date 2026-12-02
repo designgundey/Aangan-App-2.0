@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
+import { useAg } from '@/ag';
 import { SecondaryButton, Slab, Txt } from '@/components';
 import { useI18n } from '@/i18n';
-import { colors } from '@/theme';
 
 import { FormField } from './FormField';
 
@@ -15,6 +15,7 @@ import { FormField } from './FormField';
  */
 export function MapsLinkVerify({ onVerify }: { onVerify: (mapsUrl: string) => Promise<void> }) {
   const { t } = useI18n();
+  const { c } = useAg();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function MapsLinkVerify({ onVerify }: { onVerify: (mapsUrl: string) => Pr
   return (
     <>
       <Slab style={{ marginTop: 18 }}>{t('verifiedPinTitle')}</Slab>
-      <Txt size={12} lineHeight={18} color={colors.textMuted} style={{ marginTop: 6 }}>
+      <Txt size={12} lineHeight={18} color={c.inkMuted} style={{ marginTop: 6 }}>
         {t('verifyLocationHint')}
       </Txt>
       <FormField
@@ -53,7 +54,7 @@ export function MapsLinkVerify({ onVerify }: { onVerify: (mapsUrl: string) => Pr
         invalid={error !== null}
       />
       {error ? (
-        <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 8 }}>
+        <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 8 }}>
           {error}
         </Txt>
       ) : null}

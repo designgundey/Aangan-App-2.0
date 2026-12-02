@@ -3,12 +3,13 @@ import { Check, Copy, CrownSimple, Globe, Info, Lock, Megaphone, NavigationArrow
 import React, { useState } from 'react';
 import { Image, Linking, Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { businessAccent } from '@/lib/businessTheme';
 import { shownSections, type SiteLayout, type SiteSection } from '@/lib/hostSite';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { Sheet } from './Sheet';
@@ -84,12 +85,13 @@ export type MiniSiteActions = { call?: string | null; whatsapp?: string | null; 
 
 /** One badge in the (i) sheet: its mark, what it says, and a line under it. */
 function BadgeLine({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+  const { c } = useAg();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
       <View style={{ marginTop: 2 }}>{icon}</View>
       <View style={{ flex: 1 }}>
-        <Txt font="bodyBold" size={14} color={colors.ink}>{title}</Txt>
-        <Txt size={13} color={colors.inkSoft}>{body}</Txt>
+        <Txt font="bodyBold" size={14} color={c.inkStrong}>{title}</Txt>
+        <Txt size={13} color={c.ink7}>{body}</Txt>
       </View>
     </View>
   );
@@ -108,6 +110,11 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
   underAddress?: React.ReactNode; extraActions?: React.ReactNode; copyUrl?: string;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c, dark } = useAg();
+  // The badges keep their own fixed colours whatever the theme: the verified blue and the member gold.
+  const VERIFIED = '#1D9BF0'; // fixed "verified" blue, the same on every theme
+  const MEMBER = dark ? '#F0B90B' : '#7a5d00'; // fixed "member" gold; the brighter one reads on dark
   // The (i) beside the badges opens a sheet, so the page below never moves.
   const [badgeInfo, setBadgeInfo] = useState(false);
   // A photo opened full screen (cover, the host's photo or one of the gallery), as on the website.
@@ -139,7 +146,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
   const sections: Record<SiteSection, React.ReactNode> = {
     offers: data.items.length ? (
         <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+          <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4} style={{ marginBottom: 8 }}>
             {t(ITEMS_TITLE[data.type] ?? 'miniItems').toUpperCase()}
           </Txt>
           <View style={styles.grid}>
@@ -151,9 +158,9 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
                     {photo ? <Image source={{ uri: media(photo) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                   </View>
                   <View style={{ padding: 10 }}>
-                    <Txt font="bodyBold" size={13} color={colors.ink} numberOfLines={1}>{it.name}</Txt>
+                    <Txt font="bodyBold" size={13} color={c.inkStrong} numberOfLines={1}>{it.name}</Txt>
                     {it.price > 0 ? (
-                      <Txt size={12} color={colors.inkSoft}>
+                      <Txt size={12} color={c.ink7}>
                         ₹{it.price.toLocaleString('en-IN')} {it.unit ? t(unitKey(it.unit)) : ''}
                       </Txt>
                     ) : null}
@@ -170,18 +177,18 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
       <>
         {data.about || data.hostName || data.languages?.length ? (
         <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4}>{t('miniAbout').toUpperCase()}</Txt>
-          {data.hostName ? <Txt font="bodyBold" size={15} color={colors.ink} style={{ marginTop: 4 }}>{data.hostName}</Txt> : null}
-          {data.about ? <Txt size={14} lineHeight={21} color={colors.ink} style={{ marginTop: 4 }}>{data.about}</Txt> : null}
+          <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4}>{t('miniAbout').toUpperCase()}</Txt>
+          {data.hostName ? <Txt font="bodyBold" size={15} color={c.inkStrong} style={{ marginTop: 4 }}>{data.hostName}</Txt> : null}
+          {data.about ? <Txt size={14} lineHeight={21} color={c.inkStrong} style={{ marginTop: 4 }}>{data.about}</Txt> : null}
           {data.languages?.length ? (
-            <Txt size={12} color={colors.inkSoft} style={{ marginTop: 6 }}>{t('detailSpeaks')}: {data.languages.join(', ')}</Txt>
+            <Txt size={12} color={c.ink7} style={{ marginTop: 6 }}>{t('detailSpeaks')}: {data.languages.join(', ')}</Txt>
           ) : null}
-          {data.homeDelivery ? <Txt font="bodySemi" size={12} color={colors.pine} style={{ marginTop: 4 }}>{t('miniHomeDelivery')}</Txt> : null}
+          {data.homeDelivery ? <Txt font="bodySemi" size={12} color={c.r} style={{ marginTop: 4 }}>{t('miniHomeDelivery')}</Txt> : null}
         </View>
       ) : null}
         {data.video && isVideoFile(data.video) ? (
         <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+          <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4} style={{ marginBottom: 8 }}>
             {t('miniVideo').toUpperCase()}
           </Txt>
           <IntroVideo uri={fixMediaUrl(data.video)} />
@@ -191,7 +198,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
     ),
     photos: data.gallery.length ? (
         <View style={[styles.pad, styles.section]}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.4} style={{ marginBottom: 8 }}>
+          <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4} style={{ marginBottom: 8 }}>
             {t('miniPhotos').toUpperCase()}
           </Txt>
           <View style={styles.gallery}>
@@ -210,15 +217,15 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
   return (
     <View style={styles.page} testID="host-mini-site">
       <View style={styles.address}>
-        <Globe size={13} color={colors.inkSoft} />
-        <Txt size={11} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>
+        <Globe size={13} color={c.ink7} />
+        <Txt size={11} color={c.ink7} numberOfLines={1} style={{ flex: 1 }}>
           aanganerp.in/{data.type}/{data.slug || miniSiteSlug(data.name)}
         </Txt>
         {copyUrl ? (
           <Touch accessibilityRole="button" accessibilityLabel={t('miniCopyLink')} onPress={() => void copy()} hitSlop={10}
             style={styles.copy} testID="mini-site-copy">
-            {copied ? <Check size={13} color={colors.pine} weight="bold" /> : <Copy size={13} color={colors.ink} />}
-            <Txt font="bodyBold" size={11} color={copied ? colors.pine : colors.ink}>{t(copied ? 'miniCopied' : 'miniCopy')}</Txt>
+            {copied ? <Check size={13} color={c.r} weight="bold" /> : <Copy size={13} color={c.inkStrong} />}
+            <Txt font="bodyBold" size={11} color={copied ? c.r : c.inkStrong}>{t(copied ? 'miniCopied' : 'miniCopy')}</Txt>
           </Touch>
         ) : null}
       </View>
@@ -228,8 +235,8 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
       {/* The host's notice ("Closed 1-5 Jan"): the first thing a traveller reads. */}
       {data.site?.notice ? (
         <View style={styles.notice} accessibilityRole="text" testID="mini-site-notice">
-          <Megaphone size={18} color={accent ?? colors.flag} />
-          <Txt size={13} lineHeight={19} color={colors.orangeInk} style={{ flex: 1 }}>{data.site.notice}</Txt>
+          <Megaphone size={18} color={accent ?? c.fail} />
+          <Txt size={13} lineHeight={19} color={c.fail} style={{ flex: 1 }}>{data.site.notice}</Txt>
         </View>
       ) : null}
 
@@ -241,7 +248,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
         ) : null}
         {!data.available ? (
           <View style={styles.away}>
-            <Txt font="bodyBold" size={11} color={colors.ink}>{t('miniNotTaking')}</Txt>
+            <Txt font="bodyBold" size={11} color={c.inkStrong}>{t('miniNotTaking')}</Txt>
           </View>
         ) : null}
       </View>
@@ -254,64 +261,65 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
               <Image source={{ uri: media(data.avatar) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
             </Touch>
           ) : (
-            <Txt font="displayBlack" size={30} color="#FFFFFF">{initial}</Txt>
+            <Txt font="displayBlack" size={30} color={c.onR}>{initial}</Txt>
           )}
         </View>
         <View style={[styles.row, { marginTop: 12, flexWrap: 'wrap' }]}>
-          <Txt font="displayBlack" size={22} color={colors.ink}>{data.name || t('miniYourBusiness')}</Txt>
+          <Txt font="displayBlack" size={22} color={c.inkStrong}>{data.name || t('miniYourBusiness')}</Txt>
           {data.verified ? (
             <View accessibilityLabel={t('miniVerified')} testID="badge-verified">
-              <SealCheck size={20} color="#1D9BF0" weight="fill" />
+              <SealCheck size={20} color={VERIFIED} weight="fill" />
             </View>
           ) : null}
           {data.member ? (
             <View style={styles.member} testID="badge-member">
-              <CrownSimple size={12} color="#7a5d00" weight="fill" />
-              <Txt font="bodyBold" size={11} color="#7a5d00">{t('miniMember')}</Txt>
+              <CrownSimple size={12} color={MEMBER} weight="fill" />
+              <Txt font="bodyBold" size={11} color={MEMBER}>{t('miniMember')}</Txt>
             </View>
           ) : null}
           {data.verified || data.member ? (
             <Touch accessibilityRole="button" accessibilityLabel={t('miniBadgesInfo')} onPress={() => setBadgeInfo(true)}
               hitSlop={10} style={styles.info} testID="badge-info">
-              <Info size={18} color={colors.inkSoft} />
+              <Info size={18} color={c.ink7} />
             </Touch>
           ) : null}
         </View>
         <Sheet visible={badgeInfo} onClose={() => setBadgeInfo(false)} title={t('miniBadgesInfo')}>
           <View style={{ gap: 14 }} testID="badge-info-panel">
             {data.verified ? (
-              <BadgeLine icon={<SealCheck size={20} color="#1D9BF0" weight="fill" />}
+              <BadgeLine icon={<SealCheck size={20} color={VERIFIED} weight="fill" />}
                 title={t(ownerView ? 'badgeOwnVerified' : 'badgeGuestVerified')}
                 body={t(ownerView ? 'badgeOwnVerifiedBody' : 'badgeGuestVerifiedBody')} />
             ) : null}
             {data.member ? (
-              <BadgeLine icon={<CrownSimple size={20} color="#7a5d00" weight="fill" />}
+              <BadgeLine icon={<CrownSimple size={20} color={MEMBER} weight="fill" />}
                 title={t(ownerView ? 'badgeOwnMember' : 'badgeGuestMember')}
                 body={t(ownerView ? 'badgeOwnMemberBody' : 'badgeGuestMemberBody')} />
             ) : ownerView ? (
-              <BadgeLine icon={<CrownSimple size={20} color={colors.inkSoft} />} title={t('badgeOwnNone')} body={t('badgeOwnNoneBody')} />
+              <BadgeLine icon={<CrownSimple size={20} color={c.ink7} />} title={t('badgeOwnNone')} body={t('badgeOwnNoneBody')} />
             ) : null}
           </View>
         </Sheet>
         {data.site?.tagline ? (
-          <Txt size={15} lineHeight={22} color={colors.ink} style={{ marginTop: 2 }} testID="mini-site-tagline">{data.site.tagline}</Txt>
+          <Txt size={15} lineHeight={22} color={c.inkStrong} style={{ marginTop: 2 }} testID="mini-site-tagline">{data.site.tagline}</Txt>
         ) : null}
-        {facts ? <Txt size={13} color={colors.inkSoft} style={{ marginTop: 2 }}>{facts}</Txt> : null}
-        {joined ? <Txt size={12} color={colors.inkSoft}>{t('miniJoined', { date: joined })}</Txt> : null}
+        {facts ? <Txt size={13} color={c.ink7} style={{ marginTop: 2 }}>{facts}</Txt> : null}
+        {joined ? <Txt size={12} color={c.ink7}>{t('miniJoined', { date: joined })}</Txt> : null}
         <View style={[styles.row, { marginTop: 6, gap: 2 }]}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <Star key={i} size={15} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? colors.gold : colors.line} />
+            <Star key={i} size={15} weight={i <= stars ? 'fill' : 'regular'} color={i <= stars ? c.star : c.hairline} />
           ))}
-          <Txt size={12} color={colors.inkSoft} style={{ marginLeft: 6 }}>
+          <Txt size={12} color={c.ink7} style={{ marginLeft: 6 }}>
             {data.reviewCount ? t('miniReviews', { count: data.reviewCount }) : t('miniNew')}
           </Txt>
         </View>
 
         <View style={[styles.row, { marginTop: 16, gap: 8 }]}>
-          <Action href={actions?.call} style={[styles.action, { backgroundColor: accent ?? colors.button }]} testID="mini-call">
-            <Phone size={15} color="#FFFFFF" />
-            <Txt font="bodyBold" size={12} color="#FFFFFF">{t('miniCall')}</Txt>
+          <Action href={actions?.call} style={[styles.action, { backgroundColor: accent ?? c.r }]} testID="mini-call">
+            <Phone size={15} color={c.onR} />
+            <Txt font="bodyBold" size={12} color={c.onR}>{t('miniCall')}</Txt>
           </Action>
+          {/* WhatsApp's own brand green, with white on it. */}
           <Action href={actions?.whatsapp} style={[styles.action, { backgroundColor: '#25D366' }]} testID="mini-whatsapp">
             <WhatsappLogo size={15} color="#FFFFFF" />
             <Txt font="bodyBold" size={12} color="#FFFFFF">WhatsApp</Txt>
@@ -319,15 +327,15 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
           {/* Direction only where the page has one (a homestay, for travellers); the preview shows it. */}
           {!actions || actions.direction ? (
             <Action href={actions?.direction} style={[styles.action, styles.actionOutline]} testID="mini-direction">
-              <NavigationArrow size={15} color={colors.ink} />
-              <Txt font="bodyBold" size={12} color={colors.ink}>{t('miniDirection')}</Txt>
+              <NavigationArrow size={15} color={c.inkStrong} />
+              <Txt font="bodyBold" size={12} color={c.inkStrong}>{t('miniDirection')}</Txt>
             </Action>
           ) : null}
         </View>
         {actions?.locked ? (
           <View style={[styles.row, { marginTop: 8, gap: 6 }]} testID="mini-locked">
-            <Lock size={13} color={colors.inkSoft} />
-            <Txt size={11.5} color={colors.inkSoft} style={{ flex: 1 }}>{t('miniLocked')}</Txt>
+            <Lock size={13} color={c.ink7} />
+            <Txt size={11.5} color={c.ink7} style={{ flex: 1 }}>{t('miniLocked')}</Txt>
           </View>
         ) : null}
         {extraActions ? <View style={{ marginTop: 10 }}>{extraActions}</View> : null}
@@ -340,6 +348,7 @@ export function HostMiniSite({ data, actions, ownerView = false, services, revie
         <View style={styles.zoom} testID="mini-site-zoom">
           {zoom ? <Image source={{ uri: zoom }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={data.hostName || data.name} /> : null}
           <Touch accessibilityRole="button" accessibilityLabel={t('miniClose')} onPress={() => setZoom(null)} style={styles.zoomClose} testID="mini-site-zoom-close">
+            {/* White on the black photo scrim. */}
             <X size={22} color="#FFFFFF" weight="bold" />
           </Touch>
         </View>
@@ -359,30 +368,30 @@ function Action({ href, style, testID, children }: { href?: string | null; style
   );
 }
 
-const styles = StyleSheet.create({
-  page: { backgroundColor: '#FFFFFF' },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, minHeight: 28, borderRadius: radius.pill, backgroundColor: '#FFFFFF' },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  page: { backgroundColor: c.page },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, minHeight: 28, borderRadius: radius.pill, backgroundColor: c.surface },
+  // Photo scrims: black and white alpha over the full-screen photo.
   zoom: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   zoomClose: { position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
-  address: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.mist },
-  cover: { height: 150, backgroundColor: colors.pine, overflow: 'hidden' },
-  away: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' },
+  address: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.soft },
+  cover: { height: 150, backgroundColor: c.r, overflow: 'hidden' },
+  away: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.surface },
   pad: { paddingHorizontal: 16 },
   dp: {
-    marginTop: -40, width: 84, height: 84, borderRadius: 20, overflow: 'hidden', borderWidth: 4, borderColor: '#FFFFFF',
-    backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center',
+    marginTop: -40, width: 84, height: 84, borderRadius: 20, overflow: 'hidden', borderWidth: 4, borderColor: c.page,
+    backgroundColor: c.r, alignItems: 'center', justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  info: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
-  member: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(240,185,11,0.22)' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,124,133,0.1)' },
+  info: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.hairline },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(240,185,11,0.22)' }, // the fixed member gold, as a tint
   action: { flex: 1, height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  actionOutline: { borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  actionOutline: { borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
   section: { marginTop: 22 },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginHorizontal: 16, marginVertical: 10, padding: 12, borderRadius: radius.cardXs, backgroundColor: colors.orangeSoft },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginHorizontal: 16, marginVertical: 10, padding: 12, borderRadius: radius.cardXs, backgroundColor: c.failBg },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: '#FFFFFF' },
-  tilePhoto: { aspectRatio: 4 / 3, backgroundColor: colors.mist },
+  tile: { width: '48%', borderRadius: 16, borderWidth: 1, borderColor: c.hairline, overflow: 'hidden', backgroundColor: c.surface },
+  tilePhoto: { aspectRatio: 4 / 3, backgroundColor: c.soft },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  galleryImg: { borderRadius: 8, overflow: 'hidden', backgroundColor: colors.mist },
+  galleryImg: { borderRadius: 8, overflow: 'hidden', backgroundColor: c.soft },
 });

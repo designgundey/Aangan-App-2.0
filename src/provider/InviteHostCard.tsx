@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { Touch, Txt } from '@/components';
 import { HOST_TYPES, hostJoinLink, type HostType } from '@/lib/hostQuickFill';
 import { WEB_BASE } from '@/lib/legal';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 const TYPE_LABEL: Record<HostType, string> = {
   homestay: 'Homestay',
@@ -19,6 +20,8 @@ const TYPE_LABEL: Record<HostType, string> = {
  * business type picked and the inviter's code filled in. Sent on WhatsApp, or printed as a QR code.
  */
 export function InviteHostCard({ code }: { code: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const [type, setType] = useState<HostType>('homestay');
   const link = hostJoinLink(WEB_BASE, { type, ref: code });
 
@@ -32,10 +35,10 @@ export function InviteHostCard({ code }: { code: string }) {
 
   return (
     <View style={styles.card} testID="invite-host">
-      <Txt font="bodyBold" size={11} color={colors.textMuted} letterSpacing={1.2}>
+      <Txt font="bodyBold" size={11} color={c.inkMuted} letterSpacing={1.2}>
         INVITE A HOST
       </Txt>
-      <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 6 }}>
+      <Txt size={13} lineHeight={19} color={c.inkMuted} style={{ marginTop: 6 }}>
         Know a homestay, driver or cafe? Send them this link. It opens a short sign-up with their business
         type already picked.
       </Txt>
@@ -51,18 +54,18 @@ export function InviteHostCard({ code }: { code: string }) {
               onPress={() => setType(tp)}
               style={[styles.pill, on && styles.pillOn]}
             >
-              <Txt font="bodyBold" size={12.5} color={on ? colors.cream : colors.text}>
+              <Txt font="bodyBold" size={12.5} color={on ? c.onR : c.inkStrong}>
                 {TYPE_LABEL[tp]}
               </Txt>
             </Touch>
           );
         })}
       </View>
-      <Txt size={11.5} color={colors.text} numberOfLines={2} style={styles.link} selectable testID="invite-host-link">
+      <Txt size={11.5} color={c.inkStrong} numberOfLines={2} style={styles.link} selectable testID="invite-host-link">
         {link}
       </Txt>
       <Touch accessibilityRole="button" accessibilityLabel="Share host link" onPress={() => void share()} style={styles.share} testID="invite-host-share">
-        <Txt font="bodyBold" size={13.5} color={colors.cream}>
+        <Txt font="bodyBold" size={13.5} color={c.onR}>
           Share link
         </Txt>
       </Touch>
@@ -70,14 +73,14 @@ export function InviteHostCard({ code }: { code: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
     marginTop: 16,
     padding: 16,
     borderRadius: radius.cardSm,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   pill: {
@@ -85,17 +88,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     justifyContent: 'center',
   },
-  pillOn: { backgroundColor: colors.button, borderColor: colors.button },
-  link: { marginTop: 10, padding: 10, borderRadius: radius.chip, backgroundColor: colors.bg },
+  pillOn: { backgroundColor: c.r, borderColor: c.r },
+  link: { marginTop: 10, padding: 10, borderRadius: radius.chip, backgroundColor: c.page },
   share: {
     marginTop: 10,
     minHeight: touch,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },

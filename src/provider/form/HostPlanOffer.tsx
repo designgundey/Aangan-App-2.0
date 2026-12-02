@@ -2,10 +2,11 @@ import { Browser, House, MapTrifold, Storefront } from 'phosphor-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { PriceBreakup, PrimaryButton, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { isFreeHostType, isSmallHostType, rupees, useHostPlanPrice } from '@/lib/prices';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 export type StartMode = 'later' | 'now';
 
@@ -30,6 +31,8 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
   busy: boolean;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const plan = useHostPlanPrice(type);
   const kind = planCardKind(type);
   const price = rupees(plan.base);
@@ -48,10 +51,10 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
       >
         <View style={[styles.dot, on && styles.dotOn]}>{on ? <View style={styles.dotInner} /> : null}</View>
         <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={15.5} color={colors.ink}>
+          <Txt font="bodyBold" size={15.5} color={c.inkStrong}>
             {title}
           </Txt>
-          <Txt size={13.5} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 2 }}>
+          <Txt size={13.5} lineHeight={19} color={c.ink7} style={{ marginTop: 2 }}>
             {body}
           </Txt>
         </View>
@@ -63,30 +66,30 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
     <View style={styles.card} testID="host-plan-offer">
       <View style={styles.head}>
         <View style={styles.icon}>
-          <Icon size={20} color="#FFFFFF" weight="bold" />
+          <Icon size={20} color={c.onR} weight="bold" />
         </View>
-        <Txt font="displayBold" size={16} color={colors.ink} style={{ flex: 1 }}>
+        <Txt font="displayBold" size={16} color={c.inkStrong} style={{ flex: 1 }}>
           {t(`planCardEyebrow${kind}`)}
         </Txt>
       </View>
-      <Txt font="displayBlack" size={25} lineHeight={30} color={colors.ink} style={{ marginTop: 14, letterSpacing: -0.4 }}>
+      <Txt font="displayBlack" size={25} lineHeight={30} color={c.inkStrong} style={{ marginTop: 14, letterSpacing: -0.4 }}>
         {t(`planCardTitle${kind}`)}
       </Txt>
       <View style={styles.priceRow}>
-        <Txt font="displayBlack" size={40} lineHeight={46} color={colors.button} testID="host-plan-price">
+        <Txt font="displayBlack" size={40} lineHeight={46} color={c.r} testID="host-plan-price">
           {price}
         </Txt>
-        <Txt size={13} color={colors.inkSoft} style={{ flexShrink: 1 }}>
+        <Txt size={13} color={c.ink7} style={{ flexShrink: 1 }}>
           {t('planCardPerYear')}
         </Txt>
       </View>
       {kind !== 'Full' ? (
-        <Txt size={14} lineHeight={20} color={colors.ink} style={{ marginTop: 10 }}>
+        <Txt size={14} lineHeight={20} color={c.inkStrong} style={{ marginTop: 10 }}>
           {t(`planCardBody${kind}` as 'planCardBodySmall')}
         </Txt>
       ) : null}
 
-      <Txt font="bodyBold" size={11.5} color={colors.inkSoft} letterSpacing={1.4} style={{ marginTop: 18 }}>
+      <Txt font="bodyBold" size={11.5} color={c.ink7} letterSpacing={1.4} style={{ marginTop: 18 }}>
         {t('planCardChoose').toUpperCase()}
       </Txt>
       <View style={{ gap: 10, marginTop: 8 }} accessibilityRole="radiogroup">
@@ -98,9 +101,9 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
       ) : null}
 
       <View style={styles.site}>
-        <Browser size={22} color="#8B5A16" />
-        <Txt size={13.5} lineHeight={20} color={colors.ink} style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13.5} color={colors.ink}>
+        <Browser size={22} color={c.rPress} />
+        <Txt size={13.5} lineHeight={20} color={c.inkStrong} style={{ flex: 1 }}>
+          <Txt font="bodyBold" size={13.5} color={c.inkStrong}>
             {t('planCardSiteLead')}
           </Txt>{' '}
           {t(`planCardSite${kind}`)}
@@ -118,16 +121,16 @@ export function HostPlanOffer({ type, mode, onMode, graceBookings, onStart, busy
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.hero,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     padding: 20,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8, marginTop: 6 },
   option: {
     flexDirection: 'row',
@@ -136,12 +139,12 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
   },
-  optionOn: { borderWidth: 2, borderColor: colors.button, backgroundColor: '#F3F1EC' },
-  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#9A9AA2', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  dotOn: { borderColor: colors.button },
-  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.button },
-  site: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 16, padding: 16, borderRadius: 18, backgroundColor: '#FAF1E1' },
+  optionOn: { borderWidth: 2, borderColor: c.r, backgroundColor: c.soft },
+  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.inkFaint, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  dotOn: { borderColor: c.r },
+  dotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.r },
+  site: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 16, padding: 16, borderRadius: 18, backgroundColor: c.creme2 },
 });

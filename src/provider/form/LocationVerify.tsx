@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
+import { useAg } from '@/ag';
 import { PrimaryButton, SecondaryButton, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { captureLivePosition } from '@/location/live';
 import { verifyListingPlace, type ListingLocation, type LocationStamp, type PhoneFix } from '@/provider/listingLocation';
-import { colors } from '@/theme';
 
 import { FormField } from './FormField';
 
@@ -29,6 +29,7 @@ export function LocationVerify({
   onVerified: (loc: ListingLocation) => void;
 }) {
   const { t } = useI18n();
+  const { c } = useAg();
   const [url, setUrl] = useState('');
   const [fix, setFix] = useState<PhoneFix | null>(null);
   const [busy, setBusy] = useState<'gps' | 'verify' | null>(null);
@@ -81,11 +82,11 @@ export function LocationVerify({
   return (
     <View testID="listing-location">
       {stamp?.verified_at ? (
-        <Txt size={13} lineHeight={19} color={colors.green} testID="listing-location-verified">
+        <Txt size={13} lineHeight={19} color={c.r} testID="listing-location-verified">
           ✓ {t('lvVerified', { how, when })}
         </Txt>
       ) : (
-        <Txt size={13} lineHeight={19} color={colors.inkSoft}>
+        <Txt size={13} lineHeight={19} color={c.ink7}>
           {t('lvIntro')}
         </Txt>
       )}
@@ -108,7 +109,7 @@ export function LocationVerify({
         />
       </View>
       {fix ? (
-        <Txt size={12} lineHeight={17} color={colors.green} style={{ marginTop: 6, marginLeft: 4 }} testID="listing-location-fix">
+        <Txt size={12} lineHeight={17} color={c.r} style={{ marginTop: 6, marginLeft: 4 }} testID="listing-location-fix">
           {t('lvGot', { m: Math.round(fix.accuracy) })}
         </Txt>
       ) : null}
@@ -120,12 +121,12 @@ export function LocationVerify({
         />
       </View>
       {note ? (
-        <Txt size={12.5} lineHeight={18} color={colors.inkSoft} style={{ marginTop: 8 }} testID="listing-location-note">
+        <Txt size={12.5} lineHeight={18} color={c.ink7} style={{ marginTop: 8 }} testID="listing-location-note">
           {note}
         </Txt>
       ) : null}
       {error ? (
-        <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 8 }}>
+        <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 8 }}>
           {error}
         </Txt>
       ) : null}
