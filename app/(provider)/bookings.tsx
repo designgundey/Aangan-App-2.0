@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { WhatsappLogo } from 'phosphor-react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import {
   Badge,
   Body,
@@ -22,10 +23,12 @@ import { useStore, type Booking } from '@/state/store';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
 import { useMyListings } from '@/data/useMyListings';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, gutter, radius, touch } from '@/theme';
+import { gutter, radius, touch } from '@/theme';
 
 /** 10 · PROVIDER SIDE — PUSH & CONFIRM (plus the confirmed list below). */
 export default function ProviderBookings() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state, pendingRequests, confirmBooking, declineBooking, syncProviderInbox, usingApi } =
     useStore();
@@ -58,7 +61,7 @@ export default function ProviderBookings() {
     return (
       <Screen>
         <View style={styles.header}>
-          <Slab color={colors.textMono} letterSpacing={1}>
+          <Slab color={c.inkMuted} letterSpacing={1}>
             {t('hostAppLabel')}
           </Slab>
           <Txt font="displayBlack" size={24} style={{ marginTop: 6, letterSpacing: -0.5 }}>
@@ -68,7 +71,7 @@ export default function ProviderBookings() {
         <Body bottomPad={24} contentContainerStyle={{ gap: 11, paddingTop: 14 }}>
           {chips}
           <Card style={styles.emptyCard}>
-            <Txt size={13} color={colors.textMuted} center>
+            <Txt size={13} color={c.inkMuted} center>
               {t('noRequests')}
             </Txt>
           </Card>
@@ -99,17 +102,18 @@ export default function ProviderBookings() {
     }
   };
 
+  // The request band is the accent; Screen's green tone is kept only for the light status bar.
   return (
-    <Screen tone="green">
+    <Screen tone="green" style={{ backgroundColor: c.r }}>
       <View style={styles.greenHeader}>
-        <Slab color={colors.sage} letterSpacing={1}>
+        <Slab color={'rgba(255,255,255,0.78)' /* soft white on the accent band */} letterSpacing={1}>
           {t('hostAppLabel')} · {state.provider?.businessName}
         </Slab>
         <Txt
           font="displayBlack"
           size={24}
           lineHeight={27}
-          color={colors.cream}
+          color={c.onR}
           style={{ marginTop: 6 }}
         >
           {t('newBookingRequest')}
@@ -120,10 +124,10 @@ export default function ProviderBookings() {
       <View style={styles.push}>
         <Logo size={34} />
         <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={12.5} color={colors.cream}>
+          <Txt font="bodyBold" size={12.5} color={c.onR}>
             {t('pushNow')}
           </Txt>
-          <Txt size={12} color={colors.textOnDarkSoft} numberOfLines={2}>
+          <Txt size={12} color={'rgba(255,255,255,0.78)' /* soft white on the accent band */} numberOfLines={2}>
             {guestName.split(' ')[0]} {t('wantsToBook')} {top.room ?? top.title}, {top.dates}
           </Txt>
         </View>
@@ -139,14 +143,14 @@ export default function ProviderBookings() {
               size={46}
               corner={16}
               fontSize={16}
-              background={colors.ink}
-              color={colors.cream}
+              background={c.inkStrong}
+              color={c.page}
             />
             <View style={{ flex: 1 }}>
               <Txt font="bodyBold" size={15}>
                 {guestName}
               </Txt>
-              <Txt size={12} color={colors.textMuted}>
+              <Txt size={12} color={c.inkMuted}>
                 {top.guestPhone ?? t('passMember')}
               </Txt>
             </View>
@@ -176,10 +180,10 @@ export default function ProviderBookings() {
             {top.routeName ? <DetailRow label="Route" value={top.routeName} /> : null}
             <View style={styles.detailDivider} />
             <View style={styles.detailRow}>
-              <Txt size={12.5} color={colors.textMuted}>
+              <Txt size={12.5} color={c.inkMuted}>
                 {t('youEarn')}
               </Txt>
-              <Txt font="displayBlack" size={15} color={colors.green}>
+              <Txt font="displayBlack" size={15} color={c.r}>
                 ₹{top.amount.toLocaleString('en-IN')} · {t('payAtStayShort')}
               </Txt>
             </View>
@@ -188,13 +192,13 @@ export default function ProviderBookings() {
           {top.message ? (
             <Card style={styles.messageCard}>
               <Slab size={10}>MESSAGE</Slab>
-              <Txt size={13} color={colors.textBody} style={{ marginTop: 4 }}>
+              <Txt size={13} color={c.ink7} style={{ marginTop: 4 }}>
                 &ldquo;{top.message}&rdquo;
               </Txt>
             </Card>
           ) : null}
 
-          <Txt size={11.5} lineHeight={17} color={colors.textFaint} style={{ marginTop: 10 }}>
+          <Txt size={11.5} lineHeight={17} color={c.inkFaint} style={{ marginTop: 10 }}>
             {t('confirmNote')}
           </Txt>
         </Body>
@@ -212,18 +216,18 @@ export default function ProviderBookings() {
             onPress={accept}
           />
           {acceptError ? (
-            <Txt size={11.5} lineHeight={17} color={colors.danger} center style={{ marginTop: 8 }}>
+            <Txt size={11.5} lineHeight={17} color={c.fail} center style={{ marginTop: 8 }}>
               {acceptError}
             </Txt>
           ) : (
-            <Txt size={11.5} lineHeight={17} color={colors.textFaint} center style={{ marginTop: 8 }}>
+            <Txt size={11.5} lineHeight={17} color={c.inkFaint} center style={{ marginTop: 8 }}>
               {t('acceptedAwaitingPayment')}
             </Txt>
           )}
           <View style={styles.footerRow}>
             <SecondaryButton
               label={declining ? '…' : t('decline')}
-              color={colors.danger}
+              color={c.fail}
               disabled={accepting || declining}
               style={{ flex: 1 }}
               onPress={() => {
@@ -249,9 +253,11 @@ export default function ProviderBookings() {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <View style={styles.detailRow}>
-      <Txt size={12.5} color={colors.textMuted}>
+      <Txt size={12.5} color={c.inkMuted}>
         {label}
       </Txt>
       <Txt font="bodyBold" size={12.5} style={{ flex: 1 }} numberOfLines={1}>
@@ -275,6 +281,8 @@ function ConfirmedRow({
   code?: string;
   booking?: Booking;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state } = useStore();
   const provider = state.provider;
@@ -299,7 +307,7 @@ function ConfirmedRow({
       <View style={styles.confirmedTop}>
         <Badge label={t('statusConfirmed')} />
         {code ? (
-          <Txt mono size={10.5} color={colors.textFaint}>
+          <Txt mono size={10.5} color={c.inkFaint}>
             {code}
           </Txt>
         ) : null}
@@ -307,11 +315,12 @@ function ConfirmedRow({
       <Txt font="displayBold" size={15} style={{ marginTop: 8 }}>
         {title}
       </Txt>
-      <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+      <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
         {subtitle} · ₹{amount.toLocaleString('en-IN')}
       </Txt>
       {guideMessage ? (
         <Touch accessibilityRole="link" onPress={() => void Linking.openURL(guideMessage)} style={styles.waBtn} testID={`guide-message-${booking!.id}`}>
+          {/* White on WhatsApp's own green. */}
           <WhatsappLogo size={14} color="#FFFFFF" weight="fill" />
           <Txt font="bodyBold" size={12} color="#FFFFFF">Send trip details</Txt>
         </Touch>
@@ -320,15 +329,16 @@ function ConfirmedRow({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: 12 },
   greenHeader: { paddingHorizontal: gutter, paddingTop: 14 },
   push: {
     marginHorizontal: 16,
     marginTop: 16,
-    backgroundColor: colors.onDarkGlass,
+    // White glass on the accent band.
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(244,241,231,0.2)',
+    borderColor: 'rgba(255,255,255,0.2)',
     borderRadius: radius.cardSm,
     paddingHorizontal: 15,
     paddingVertical: 13,
@@ -340,7 +350,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: 16,
     marginTop: 16,
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingTop: 20,
@@ -352,13 +362,14 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderTopWidth: 1,
     borderStyle: 'dashed',
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   messageCard: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 12 },
   sheetFooter: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 8, gap: 10 },
   footerRow: { flexDirection: 'row', gap: 10 },
   emptyCard: { paddingHorizontal: 16, paddingVertical: 24 },
   confirmedCard: { paddingHorizontal: 16, paddingVertical: 14 },
+  // WhatsApp's own brand green.
   waBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: '#25D366', minHeight: touch },
   confirmedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

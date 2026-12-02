@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import {
   Badge,
   Body,
@@ -16,10 +17,12 @@ import { useI18n } from '@/i18n';
 import { kycStateLabel } from '@/lib/kycLabels';
 import { rupees, useHostPlanPrice } from '@/lib/prices';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 /** Provider account — plan, business details and the switch back to tourist mode. */
 export default function ProviderAccount() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const { state, setMode } = useStore();
@@ -27,7 +30,7 @@ export default function ProviderAccount() {
   const planPrice = rupees(useHostPlanPrice(provider?.role).base);
 
   const rows: { key: string; label: string; value: string; tone?: string; go?: string }[] = [
-    { key: 'refer', label: t('rowReferProvider'), value: `${t('monthFree')} ›`, tone: colors.orange, go: '/refer' },
+    { key: 'refer', label: t('rowReferProvider'), value: `${t('monthFree')} ›`, tone: c.fail, go: '/refer' },
     { key: 'edit', label: t('editBusiness'), value: '›', go: '/provider/edit' },
     { key: 'kyc', label: t('fieldVerification'), value: `${kycStateLabel(t, provider?.kycStatus)} ›`, go: '/provider/kyc' },
     { key: 'listings', label: t('myListings'), value: '›', go: '/provider/listings' },
@@ -43,7 +46,7 @@ export default function ProviderAccount() {
             <Txt font="displayBlack" size={20} style={{ letterSpacing: -0.3 }}>
               {state.user.name}
             </Txt>
-            <Txt size={12} color={colors.textMuted}>
+            <Txt size={12} color={c.inkMuted}>
               {state.user.phone}
             </Txt>
           </View>
@@ -56,15 +59,15 @@ export default function ProviderAccount() {
 
         <View style={styles.planCard}>
           <View style={{ flex: 1 }}>
-            <Slab size={10} color={colors.sage} letterSpacing={1}>
+            <Slab size={10} color={'rgba(255,255,255,0.78)' /* soft white on the accent card */} letterSpacing={1}>
               {t('providerPlanLabel')}
             </Slab>
-            <Txt font="displayBold" size={15} color={colors.lime} style={{ marginTop: 4 }}>
+            <Txt font="displayBold" size={15} color={c.onR} style={{ marginTop: 4 }}>
               {provider?.grace
                 ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
                 : `${t('hostPlanShort', { price: planPrice })} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
             </Txt>
-            <Txt size={11} color={colors.textOnDarkMuted} style={{ marginTop: 2 }}>
+            <Txt size={11} color={'rgba(255,255,255,0.78)' /* soft white on the accent card */} style={{ marginTop: 2 }}>
               {provider?.businessName}
             </Txt>
           </View>
@@ -85,7 +88,7 @@ export default function ProviderAccount() {
               <Txt
                 font={row.tone ? 'bodyBold' : 'body'}
                 size={12}
-                color={row.tone ?? colors.textFaint}
+                color={row.tone ?? c.inkFaint}
               >
                 {row.value}
               </Txt>
@@ -97,11 +100,11 @@ export default function ProviderAccount() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   planCard: {
     marginTop: 14,
-    backgroundColor: colors.ink,
+    backgroundColor: c.r,
     borderRadius: radius.card,
     paddingHorizontal: 17,
     paddingVertical: 14,
@@ -111,5 +114,5 @@ const styles = StyleSheet.create({
   },
   rows: { marginTop: 11, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
 });

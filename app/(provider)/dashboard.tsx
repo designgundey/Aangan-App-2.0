@@ -7,9 +7,9 @@ import { myProvider, providerProfile, providerStats, type ProviderStatsDTO } fro
 import type { ProviderDTO, ProviderProfileDTO } from '@/api/types';
 import { ApprovalNotice, Body, BusinessProfileCard, DeliveryRequestsPanel, HostFeedbackCard, HostPageCard, HostReviewsCard, Card, hasListingPlans, ListingMembershipCard, MembershipCard, ProgressBar, RequestCard, Screen, Touch, Txt } from '@/components';
 import { useStore } from '@/state/store';
-import { Button, PageHead, Status, useAg } from '@/ag';
+import { Button, PageHead, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 import { PointsRules } from '@/components/PointsRules';
 import { ListingFilterChips } from '@/components/ListingFilterChips';
 import { useMyListings } from '@/data/useMyListings';
@@ -20,6 +20,7 @@ type DashboardKind = 'guide' | 'driver' | 'business';
 
 
 export default function ProviderDashboard() {
+  const { c } = useAg();
   const { state, syncProviderInbox, usingApi } = useStore();
   const provider = state.provider;
 
@@ -35,7 +36,7 @@ export default function ProviderDashboard() {
       return (
         <Screen>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} testID="dashboard-loading">
-            <ActivityIndicator color={colors.pine} />
+            <ActivityIndicator color={c.r} />
           </View>
         </Screen>
       );
@@ -49,6 +50,7 @@ export default function ProviderDashboard() {
 }
 
 function RoleDashboard({ kind }: { kind: DashboardKind }) {
+  const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
@@ -160,33 +162,33 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             <Txt font="bodyBold" size={10.5} color={palette.icon} letterSpacing={1.6}>
               {kind === 'driver' ? 'DRIVER OPERATIONS' : kind === 'guide' ? 'GUIDE ACTIVITY' : 'BUSINESS OVERVIEW'}
             </Txt>
-            <Txt font="displayBold" size={16} color={colors.ink} style={{ marginTop: 3 }}>{active ? active.title : kind === 'guide' ? 'Your next guest experience.' : kind === 'driver' ? 'Every ride, in one place.' : 'Your business, at a glance.'}</Txt>
+            <Txt font="displayBold" size={16} color={c.inkStrong} style={{ marginTop: 3 }}>{active ? active.title : kind === 'guide' ? 'Your next guest experience.' : kind === 'driver' ? 'Every ride, in one place.' : 'Your business, at a glance.'}</Txt>
           </View>
           <View style={[styles.points, { backgroundColor: palette.accent }]} testID="dashboard-points">
-            <Txt font="bodyBold" size={11} color="#FFFFFF">AANGAN POINTS</Txt>
+            <Txt font="bodyBold" size={11} color={c.onR}>AANGAN POINTS</Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Star size={15} color={"#FFFFFF"} weight="fill" />
-              <Txt font="displayBlack" size={18} color={"#FFFFFF"}>{points}</Txt>
+              <Star size={15} color={c.onR} weight="fill" />
+              <Txt font="displayBlack" size={18} color={c.onR}>{points}</Txt>
             </View>
           </View>
         </View>
 
-        <PointsRules rows={hostPointsRows(remoteStats?.points_rules, remoteStats?.points_breakdown)} color={colors.ink} testID="host-points-rules" />
+        <PointsRules rows={hostPointsRows(remoteStats?.points_rules, remoteStats?.points_breakdown)} color={c.inkStrong} testID="host-points-rules" />
 
         <View style={styles.grid} testID="host-figures">
           {stats.map(([label, value, Icon]) => (
             <Card key={label} style={styles.metric}>
               <View style={[styles.metricIcon, { backgroundColor: palette.tint }]}><Icon size={17} color={palette.icon} weight="bold" /></View>
-              <Txt font="displayBlack" size={18} color={colors.ink} numberOfLines={1}>{value}</Txt>
-              <Txt size={10.5} color={colors.textMuted} style={styles.metricLabel}>{label}</Txt>
+              <Txt font="displayBlack" size={18} color={c.inkStrong} numberOfLines={1}>{value}</Txt>
+              <Txt size={10.5} color={c.inkMuted} style={styles.metricLabel}>{label}</Txt>
             </Card>
           ))}
         </View>
         {kind === 'driver' && !active && places.length ? (
-          <Txt size={11.5} color={colors.textMuted} testID="host-places">Places: {places.join(', ')}</Txt>
+          <Txt size={11.5} color={c.inkMuted} testID="host-places">Places: {places.join(', ')}</Txt>
         ) : null}
         {kind === 'driver' && remoteStats?.unknown_route_trips ? (
-          <Txt size={11} color={colors.textFaint}>{remoteStats.unknown_route_trips} trip{remoteStats.unknown_route_trips === 1 ? '' : 's'} had no route, so their km are not counted.</Txt>
+          <Txt size={11} color={c.inkFaint}>{remoteStats.unknown_route_trips} trip{remoteStats.unknown_route_trips === 1 ? '' : 's'} had no route, so their km are not counted.</Txt>
         ) : null}
         {/* Under the figures, as on the website. */}
         <ListingFilterChips listings={listings} value={activeId} onChange={setActiveId} allLabel="All listings" testID="host-listing-filter" />
@@ -205,7 +207,7 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
             {(active ? [active] : listings).filter((l) => l.plan).map((l) => (
               <View key={l.id} style={{ gap: 4 }}>
                 {listings.length > 1 && !active ? (
-                  <Txt font="bodyBold" size={12} color={colors.inkSoft} numberOfLines={1}>{l.title}</Txt>
+                  <Txt font="bodyBold" size={12} color={c.ink7} numberOfLines={1}>{l.title}</Txt>
                 ) : null}
                 <ListingMembershipCard listing={l} onPaid={reloadListings} />
               </View>
@@ -223,32 +225,32 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
 
         {/* Hosts who went live before approval was required: what is left of documents and profile. */}
         {!provider.approvalPending && kyc && kyc.completion_percent < 100 ? (() => {
-          const left = kyc.checklist.filter((c) => c.state === 'missing' || c.state === 'rejected').length;
+          const left = kyc.checklist.filter((item) => item.state === 'missing' || item.state === 'rejected').length;
           return (
             <View style={styles.kyc} testID="kyc-progress-card">
-              <Txt font="displayBold" size={16} color={colors.ink}>{left ? 'Complete your profile' : 'Verification in progress'}</Txt>
-              <Txt size={12} lineHeight={17} color={colors.textMuted} style={{ marginTop: 3 }}>
+              <Txt font="displayBold" size={16} color={c.inkStrong}>{left ? 'Complete your profile' : 'Verification in progress'}</Txt>
+              <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 3 }}>
                 {left ? `${left} item${left === 1 ? '' : 's'} remaining` : 'Your documents are under review - no action is needed right now.'}
               </Txt>
               <View style={styles.kycBar}>
-                <Txt size={11.5} color={colors.inkSoft}>Profile completion</Txt>
-                <Txt font="bodyBold" size={11.5} color={colors.ink}>{kyc.completion_percent}%</Txt>
+                <Txt size={11.5} color={c.ink7}>Profile completion</Txt>
+                <Txt font="bodyBold" size={11.5} color={c.inkStrong}>{kyc.completion_percent}%</Txt>
               </View>
-              <ProgressBar value={kyc.completion_percent / 100} height={6} color={colors.pine} />
+              <ProgressBar value={kyc.completion_percent / 100} height={6} color={c.r} />
               <Touch accessibilityRole="button" onPress={() => router.push('/provider/kyc' as never)} style={styles.kycCta} testID="kyc-complete-profile-cta">
-                <Txt font="bodyBold" size={12} color="#FFFFFF">{left ? 'Complete profile' : 'View status'}</Txt>
-                <ArrowRight size={13} color="#FFFFFF" weight="bold" />
+                <Txt font="bodyBold" size={12} color={c.onR}>{left ? 'Complete profile' : 'View status'}</Txt>
+                <ArrowRight size={13} color={c.onR} weight="bold" />
               </Touch>
             </View>
           );
         })() : null}
 
         <Touch accessibilityRole="button" accessibilityLabel="View bookings" onPress={() => router.push('/provider/bookings' as never)} style={[styles.action, { borderColor: palette.soft }]}>
-          <View><Txt font="bodyBold" size={14}>View bookings</Txt><Txt size={11.5} color={colors.textMuted}>Manage requests and confirmed guests</Txt></View>
+          <View><Txt font="bodyBold" size={14}>View bookings</Txt><Txt size={11.5} color={c.inkMuted}>Manage requests and confirmed guests</Txt></View>
           <CaretRight size={20} color={palette.icon} weight="bold" />
         </Touch>
         <Touch accessibilityRole="button" accessibilityLabel="Manage listings" onPress={() => router.push('/provider/listings' as never)} style={[styles.action, { borderColor: palette.soft }]}>
-          <View><Txt font="bodyBold" size={14}>Manage listings</Txt><Txt size={11.5} color={colors.textMuted}>Keep your details and availability up to date</Txt></View>
+          <View><Txt font="bodyBold" size={14}>Manage listings</Txt><Txt size={11.5} color={c.inkMuted}>Keep your details and availability up to date</Txt></View>
           <CaretRight size={20} color={palette.icon} weight="bold" />
         </Touch>
 
@@ -258,12 +260,12 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   body: { gap: 12, paddingTop: 14 },
   headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -2 },
-  kyc: { padding: 16, borderRadius: radius.cardXs, backgroundColor: colors.mist },
+  kyc: { padding: 16, borderRadius: radius.cardXs, backgroundColor: c.soft },
   kycBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 6 },
-  kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: colors.button, minHeight: touch },
+  kycCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.chip, backgroundColor: c.r, minHeight: touch },
   summary: { borderRadius: radius.cardXs, padding: 15, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },
   points: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
@@ -271,5 +273,5 @@ const styles = StyleSheet.create({
   metricIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   metricLabel: { marginTop: 3, lineHeight: 14 },
   section: { marginTop: 8 },
-  action: { backgroundColor: colors.surface, borderWidth: 1, borderRadius: radius.cardXs, padding: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  action: { backgroundColor: c.surface, borderWidth: 1, borderRadius: radius.cardXs, padding: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
