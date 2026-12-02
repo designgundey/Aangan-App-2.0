@@ -3,12 +3,13 @@ import { SealCheck } from 'phosphor-react-native';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { fetchFeed, type HostPostDTO } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius } from '@/theme';
+import { gutter, radius } from '@/theme';
 
 import { useAgo } from '../feed/PostCard';
 import { Photo } from '../Photo';
@@ -21,6 +22,7 @@ import { SectionHead } from './Section';
  * feed. Renders nothing while there are no posts, so a quiet week leaves no empty section.
  */
 export function HostFeedStrip() {
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const when = useAgo();
@@ -49,7 +51,7 @@ export function HostFeedStrip() {
       <View style={{ paddingHorizontal: gutter }}>
         <SectionHead title={t('feedStripTitle')} seeAll="/feed" />
         <Card style={styles.empty}>
-          <Txt size={13} lineHeight={19} color={colors.textMuted}>
+          <Txt size={13} lineHeight={19} color={c.inkMuted}>
             {t('feedStripEmpty')}
           </Txt>
           <View style={styles.emptyActions}>
@@ -80,12 +82,12 @@ export function HostFeedStrip() {
                     <Txt font="bodyBold" size={13} numberOfLines={1} style={{ flexShrink: 1 }}>
                       {p.host.name}
                     </Txt>
-                    {p.host.verified ? <SealCheck size={13} weight="fill" color={colors.green} /> : null}
+                    {p.host.verified ? <SealCheck size={13} weight="fill" color={c.r} /> : null}
                   </View>
-                  <Txt size={10.5} color={colors.textFaint}>
+                  <Txt size={10.5} color={c.inkFaint}>
                     {when(p.created_at)}
                   </Txt>
-                  <Txt size={12.5} lineHeight={18} color={colors.textBody} numberOfLines={photo ? 3 : 8} style={{ marginTop: 6 }}>
+                  <Txt size={12.5} lineHeight={18} color={c.ink7} numberOfLines={photo ? 3 : 8} style={{ marginTop: 6 }}>
                     {p.body}
                   </Txt>
                 </View>

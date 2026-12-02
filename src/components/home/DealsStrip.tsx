@@ -4,11 +4,12 @@ import { ArrowRight, TrendUp } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 
+import { useAg } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { listPromotions } from '@/api/endpoints';
 import { useI18n, type StringKey } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -57,6 +58,7 @@ const DEALS: {
 type Deal = { key: string; to: string; image: string; tag: string; title: string; sub: string };
 
 export function DealsStrip() {
+  const { c } = useAg();
   const { t } = useI18n();
 
   // The cards an admin switched on (GET /api/promotions). With none on, or the server unreachable,
@@ -99,8 +101,8 @@ export function DealsStrip() {
   return (
     <View>
       <View style={styles.head}>
-        <TrendUp size={18} color={colors.flag} weight="bold" />
-        <Txt font="displayBlack" size={18} color={colors.ink}>
+        <TrendUp size={18} color={c.fail} weight="bold" />
+        <Txt font="displayBlack" size={18} color={c.inkStrong}>
           {t('homeTrending')}
         </Txt>
       </View>
@@ -121,12 +123,12 @@ export function DealsStrip() {
               />
               <View style={styles.inner}>
                 <View style={styles.tag}>
-                  <Txt font="displayBlack" size={10} color="#FFFFFF" style={styles.tagText}>
+                  <Txt font="displayBlack" size={10} color="#FFFFFF" /* on the photo */ style={styles.tagText}>
                     {d.tag}
                   </Txt>
                 </View>
                 <View>
-                  <Txt font="displayBlack" size={21} lineHeight={24} color="#FFFFFF">
+                  <Txt font="displayBlack" size={21} lineHeight={24} color="#FFFFFF" /* on the photo */>
                     {d.title}
                   </Txt>
                   <Txt size={13} color="rgba(255,255,255,0.9)" style={{ marginTop: 2 }}>

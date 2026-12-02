@@ -3,7 +3,8 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useStore } from '@/state/store';
-import { colors, touch } from '@/theme';
+import { useAg, useAgStyles, type Ag } from '@/ag';
+import { touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Monogram, Touch } from './ui';
@@ -16,6 +17,8 @@ import { Monogram, Touch } from './ui';
 export function HomeHeaderActions() {
   const router = useRouter();
   const { state, unreadCount } = useStore();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
 
   return (
     <View style={styles.row}>
@@ -28,7 +31,7 @@ export function HomeHeaderActions() {
         <Txt size={17}>🔔</Txt>
         {unreadCount > 0 ? (
           <View style={styles.dot}>
-            <Txt font="bodyBold" size={9} color={colors.limeInk}>
+            <Txt font="bodyBold" size={9} color={c.rPress}>
               {unreadCount > 9 ? '9+' : unreadCount}
             </Txt>
           </View>
@@ -55,7 +58,7 @@ export function HomeHeaderActions() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   iconBtn: {
     width: touch,
@@ -72,7 +75,7 @@ const styles = StyleSheet.create({
     height: 15,
     paddingHorizontal: 3,
     borderRadius: 8,
-    backgroundColor: colors.lime,
+    backgroundColor: c.rTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

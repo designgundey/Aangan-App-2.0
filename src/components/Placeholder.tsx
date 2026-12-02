@@ -1,7 +1,7 @@
 import React from 'react';
+import { type Ag, useAg, useAgStyles } from '@/ag/ThemeProvider';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -25,6 +25,8 @@ export function Placeholder({
   radius?: number;
   style?: ViewStyle;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const diagonal = Math.ceil(
     Math.sqrt(height * height + (typeof width === 'number' ? width * width : 420 * 420))
   );
@@ -52,12 +54,12 @@ export function Placeholder({
       {label && small ? (
         // A caption does not fit in an avatar-sized box: the full title wrapped to one letter per
         // line and was clipped. The initial says as much as the box can.
-        <Txt font="bodyBold" size={Math.max(11, Math.round(shortSide * 0.45))} color={colors.textMono}>
+        <Txt font="bodyBold" size={Math.max(11, Math.round(shortSide * 0.45))} color={c.inkMuted}>
           {label.trim().charAt(0).toUpperCase()}
         </Txt>
       ) : label ? (
         <View style={styles.chip}>
-          <Txt mono size={10} color={colors.textMono}>
+          <Txt mono size={10} color={c.inkMuted}>
             {label}
           </Txt>
         </View>
@@ -66,9 +68,9 @@ export function Placeholder({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   base: {
-    backgroundColor: colors.phB,
+    backgroundColor: c.soft,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -80,11 +82,11 @@ const styles = StyleSheet.create({
   },
   stripe: {
     height: '100%',
-    backgroundColor: colors.phA,
+    backgroundColor: c.creme2,
     marginRight: STRIPE,
   },
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.78)',
+    backgroundColor: c.surface,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,

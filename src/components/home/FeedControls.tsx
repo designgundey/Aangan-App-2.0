@@ -14,7 +14,8 @@ import {
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { colors, gutter, radius, touch } from '@/theme';
+import { type Ag, useAg, useAgStyles } from '@/ag';
+import { gutter, radius, touch } from '@/theme';
 
 import { Txt } from '../Txt';
 
@@ -46,6 +47,8 @@ export function FeedTabs({
   active: string;
   onSelect: (key: string) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   if (tabs.length <= 1) return null;
 
   return (
@@ -70,12 +73,12 @@ export function FeedTabs({
               pressed && styles.pressed,
             ]}
           >
-            <TabIcon size={17} weight={on ? 'fill' : 'regular'} color={on ? '#FFFFFF' : colors.ink} />
-            <Txt font="bodyBold" size={14} color={on ? '#FFFFFF' : colors.ink}>
+            <TabIcon size={17} weight={on ? 'fill' : 'regular'} color={on ? c.onR : c.inkStrong} />
+            <Txt font="bodyBold" size={14} color={on ? c.onR : c.inkStrong}>
               {label}
             </Txt>
             <View style={[styles.count, on ? styles.countOn : styles.countOff]}>
-              <Txt font="displayBlack" size={11} color={on ? colors.ink : colors.inkSoft}>
+              <Txt font="displayBlack" size={11} color={on ? c.rPress : c.ink7}>
                 {count}
               </Txt>
             </View>
@@ -110,6 +113,8 @@ export function FeedPagination({
   pageCount: number;
   onGo: (next: number) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { width } = useWindowDimensions();
   const compact = width < 640;
   if (pageCount <= 1) return null;
@@ -120,7 +125,7 @@ export function FeedPagination({
 
       {pageWindow(page, pageCount, compact).map((p, i) =>
         p === null ? (
-          <Txt key={`gap-${i}`} color={colors.inkSoft} style={[styles.gap, compact && styles.gapCompact]}>
+          <Txt key={`gap-${i}`} color={c.ink7} style={[styles.gap, compact && styles.gapCompact]}>
             …
           </Txt>
         ) : (
@@ -131,7 +136,7 @@ export function FeedPagination({
             onPress={() => onGo(p)}
             style={[styles.page, p === page ? styles.pageOn : styles.pageOff]}
           >
-            <Txt font="bodyBold" size={14} color={p === page ? '#FFFFFF' : colors.ink}>
+            <Txt font="bodyBold" size={14} color={p === page ? c.onR : c.inkStrong}>
               {p + 1}
             </Txt>
           </Pressable>
@@ -152,6 +157,8 @@ function Arrow({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const Icon = dir === 'prev' ? CaretLeft : CaretRight;
   return (
     <Pressable
@@ -161,12 +168,12 @@ function Arrow({
       onPress={onPress}
       style={[styles.page, styles.pageOff, disabled && { opacity: 0.4 }]}
     >
-      <Icon size={18} color={colors.ink} />
+      <Icon size={18} color={c.inkStrong} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   // Vertical room so the pills' shadows are not clipped by the scroller.
   tabs: { gap: 10, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
   tab: {
@@ -180,16 +187,16 @@ const styles = StyleSheet.create({
   },
   // Selected is a solid pine pill with a lifted shadow; the rest are white chips with a soft one.
   tabOn: {
-    backgroundColor: colors.pine,
-    shadowColor: colors.pine,
+    backgroundColor: c.r,
+    shadowColor: c.r,
     shadowOpacity: 0.35,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
   tabOff: {
-    backgroundColor: colors.surface,
-    shadowColor: '#17211B',
+    backgroundColor: c.surface,
+    shadowColor: 'black', // a shadow, black in both modes
     shadowOpacity: 0.08,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -203,8 +210,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countOn: { backgroundColor: colors.gold },
-  countOff: { backgroundColor: colors.mist },
+  countOn: { backgroundColor: c.rTint },
+  countOff: { backgroundColor: c.soft },
 
   pager: {
     marginTop: 28,
@@ -222,8 +229,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  pageOn: { backgroundColor: colors.pine, borderColor: colors.pine },
-  pageOff: { backgroundColor: colors.surface, borderColor: colors.line },
+  pageOn: { backgroundColor: c.r, borderColor: c.r },
+  pageOff: { backgroundColor: c.surface, borderColor: c.hairline },
   gap: { width: 24, textAlign: 'center' },
   gapCompact: { width: 16 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },

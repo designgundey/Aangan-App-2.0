@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, MapPin, Mountains } from 'phosphor-react-nati
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AgText, Box, Button, Chip, Chips, Grid, ListRow, PageHead, SpotCard, StayCard, TextField, useAg } from '@/ag';
+import { type Ag, AgText, Box, Button, Chip, Chips, Grid, ListRow, PageHead, SpotCard, StayCard, TextField, useAg, useAgStyles } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { Body, Photo, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Txt } from '@/components';
 import { openLegal } from '@/lib/legal';
@@ -21,7 +21,7 @@ import { useI18n, type StringKey } from '@/i18n';
 import { findMeRoughly } from '@/location/live';
 import { distanceTo, kmLabel, placeFor, roadKm } from '@/lib/nearPlaces';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
-import { colors, gutter, radius, useLayout, touch } from '@/theme';
+import { gutter, radius, useLayout, touch } from '@/theme';
 import { isApiEnabled } from '@/api/client';
 import { searchListings, type RideQuery, type SearchInterpretation } from '@/api/endpoints';
 import { describeSearch } from '@/lib/searchText';
@@ -133,6 +133,7 @@ const OFFBEAT_PLACES: { name: string; line: string; tag: string; image: string }
 const HOST_TYPES = new Set<string>(['homestay', 'driver', 'guide', 'cafe', 'shop']);
 
 export default function CategoryScreen() {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { width } = useLayout();
   const params = useLocalSearchParams<{
@@ -423,10 +424,10 @@ export default function CategoryScreen() {
     type === 'spot' ? (
       <View style={styles.offbeat}>
         <View style={styles.offbeatHead}>
-          <Txt font="displayBlack" size={18} color={colors.ink}>
+          <Txt font="displayBlack" size={18} color={c.inkStrong}>
             Offbeat
           </Txt>
-          <Txt size={12.5} color={colors.inkSoft} style={{ marginTop: 2 }}>
+          <Txt size={12.5} color={c.ink7} style={{ marginTop: 2 }}>
             Quieter villages a day trip or a night away from town
           </Txt>
         </View>
@@ -455,17 +456,17 @@ export default function CategoryScreen() {
               />
               <View style={styles.offbeatTop}>
                 <View style={styles.offbeatPill}>
-                  <MapPin size={10} color="#FFFFFF" weight="fill" />
-                  <Txt font="bodyBold" size={9.5} color="#FFFFFF" style={{ letterSpacing: 0.8 }}>
+                  <MapPin size={10} color="#FFFFFF" /* on the photo */ weight="fill" />
+                  <Txt font="bodyBold" size={9.5} color="#FFFFFF" /* on the photo */ style={{ letterSpacing: 0.8 }}>
                     {place.tag.toUpperCase()}
                   </Txt>
                 </View>
                 <View style={styles.offbeatArrowCircle}>
-                  <ArrowUpRight size={13} color="#FFFFFF" weight="bold" />
+                  <ArrowUpRight size={13} color="#FFFFFF" /* on the photo */ weight="bold" />
                 </View>
               </View>
               <View style={styles.offbeatCaption}>
-                <Txt font="displayBlack" size={17} lineHeight={21} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="displayBlack" size={17} lineHeight={21} color="#FFFFFF" /* on the photo */ numberOfLines={1}>
                   {place.name}
                 </Txt>
                 <Txt size={11} lineHeight={15} color="rgba(255,255,255,0.88)" numberOfLines={2} style={{ marginTop: 2 }}>
@@ -666,6 +667,8 @@ function RideSearch({ from, to, onSearch, onClear }: { from: string; to: string;
 
 /** A driver as a person: face, name, where they are based, what trips they do, and their rate. */
 function DriverCard({ item }: { item: ListingDTO }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const open = () => router.push(`/listing/${item.id}` as never);
   // Titles read "Name - What they do"; split them so the name leads.
@@ -683,17 +686,17 @@ function DriverCard({ item }: { item: ListingDTO }) {
     >
       <Photo uri={item.image} label={name} width={72} height={72} radius={36} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt font="displayBold" size={16} color={colors.ink} numberOfLines={1}>
+        <Txt font="displayBold" size={16} color={c.inkStrong} numberOfLines={1}>
           {name}
         </Txt>
         {role ? (
-          <Txt size={12.5} color={colors.inkSoft} numberOfLines={1} style={{ marginTop: 1 }}>
+          <Txt size={12.5} color={c.ink7} numberOfLines={1} style={{ marginTop: 1 }}>
             {role}
           </Txt>
         ) : null}
         <View style={styles.driverPlace}>
-          <MapPin size={11} color={colors.textMuted} />
-          <Txt size={11.5} color={colors.textMuted} numberOfLines={1} style={{ flex: 1 }}>
+          <MapPin size={11} color={c.inkMuted} />
+          <Txt size={11.5} color={c.inkMuted} numberOfLines={1} style={{ flex: 1 }}>
             {item.location}
           </Txt>
         </View>
@@ -701,7 +704,7 @@ function DriverCard({ item }: { item: ListingDTO }) {
           <View style={styles.driverTags}>
             {tags.map((tag) => (
               <View key={tag} style={styles.driverTag}>
-                <Txt size={10.5} color={colors.pine}>
+                <Txt size={10.5} color={c.r}>
                   {tag.replace(/-/g, ' ')}
                 </Txt>
               </View>
@@ -711,21 +714,21 @@ function DriverCard({ item }: { item: ListingDTO }) {
       </View>
       <View style={styles.driverSide}>
         {item.price > 0 ? (
-          <Txt font="displayBlack" size={15} color={colors.ink}>
+          <Txt font="displayBlack" size={15} color={c.inkStrong}>
             ₹{item.price.toLocaleString('en-IN')}
-            <Txt size={10.5} color={colors.textFaint}>
+            <Txt size={10.5} color={c.inkFaint}>
               {t('perDay')}
             </Txt>
           </Txt>
         ) : (
-          <Txt font="bodyBold" size={12} color={colors.textMuted}>
+          <Txt font="bodyBold" size={12} color={c.inkMuted}>
             {t('priceOnRequest')}
           </Txt>
         )}
         <View style={styles.driverGo}>
-          <ArrowRight size={14} color={colors.cream} weight="bold" />
+          <ArrowRight size={14} color={c.onR} weight="bold" />
         </View>
-        <Txt size={10.5} color={colors.textMuted}>
+        <Txt size={10.5} color={c.inkMuted}>
           {t('viewDetails')}
         </Txt>
       </View>
@@ -733,9 +736,9 @@ function DriverCard({ item }: { item: ListingDTO }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   intro: {
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderRadius: radius.card,
     padding: 14,
     marginBottom: 14,
@@ -753,7 +756,7 @@ const styles = StyleSheet.create({
     minHeight: touch,
   },
   serviceOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
-  serviceOff: { backgroundColor: colors.surface, borderColor: colors.line },
+  serviceOff: { backgroundColor: c.surface, borderColor: c.hairline },
 
   driverList: { gap: 12, paddingTop: 18 },
   driver: {
@@ -761,9 +764,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.card,
   },
   driverPlace: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 },
@@ -772,14 +775,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
   },
   driverSide: { alignItems: 'flex-end', gap: 6 },
   driverGo: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -790,9 +793,9 @@ const styles = StyleSheet.create({
   offbeatCard: {
     borderRadius: radius.card,
     overflow: 'hidden',
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
   },
   offbeatPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   offbeatTop: {
@@ -843,7 +846,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 18 },
@@ -851,9 +854,9 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 32,
     borderRadius: 16,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
   },
   elsewhere: { paddingTop: 28 },
 });

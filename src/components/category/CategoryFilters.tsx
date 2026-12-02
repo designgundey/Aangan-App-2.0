@@ -78,6 +78,7 @@ export function CategoryFilters({
   onChange: (next: CategoryFilterState) => void;
 }) {
   const { t } = useI18n();
+  const { c } = useAg();
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<CategoryFilterState>) => onChange({ ...value, ...patch });
   const active = hasActiveFilters(value);
@@ -134,7 +135,7 @@ export function CategoryFilters({
         <View style={styles.applied}>
           <Chips scroll style={{ flex: 1 }}>
             {applied.map((a) => (
-              <Chip key={a.k} label={a.label} on icon={<Icon name="close" size={12} color="#FFFFFF" />} onPress={a.off} testID={`applied-${a.k}`} />
+              <Chip key={a.k} label={a.label} on icon={<Icon name="close" size={12} color={c.onR} />} onPress={a.off} testID={`applied-${a.k}`} />
             ))}
           </Chips>
           <Button variant="text" label={t('filterClearAll')} onPress={() => onChange({ ...emptyFilters, search: value.search })} testID="category-clear-filters" />

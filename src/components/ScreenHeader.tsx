@@ -24,7 +24,7 @@ export function ScreenHeader({
   const { c } = useAg();
   // A tab's own screen has no way back, as on the website (PageBack hides on TAB_ROOTS).
   const isTab = TAB_ROOTS.includes(usePathname());
-  const fg = tone === 'dark' ? '#FFFFFF' : c.inkStrong;
+  const fg = tone === 'dark' ? '#FFFFFF' : c.inkStrong; // dark tone sits over a photo hero
   return (
     <View style={styles.row}>
       {isTab && !onBack ? null : <PageBack onBack={onBack} />}

@@ -13,7 +13,7 @@ import {
 
 import { ArrowRight, ArrowUpRight } from 'phosphor-react-native';
 
-import { button as buttonSize, colors, radius, shadow, touch } from '@/theme';
+import { button as buttonSize, radius, shadow, touch } from '@/theme';
 
 import { useAg } from '@/ag/ThemeProvider';
 
@@ -112,7 +112,7 @@ export function PrimaryButton({
           <Txt font="bodyMedium" size={size} color={fg} center style={{ fontFamily: 'NotoSans_500Medium', flexShrink: 1 }}>
             {label}
           </Txt>
-          <View style={styles.go}>
+          <View style={[styles.go, { backgroundColor: c.onR }]}>
             <ArrowUpRight size={15} color={bg} weight="bold" />
           </View>
         </View>
@@ -185,8 +185,8 @@ export function Chip({
 /** The rotated lime "sticker" from the design (`.tag`). */
 export function Tag({
   label,
-  background = colors.lime,
-  color = colors.limeInk,
+  background,
+  color,
   size = 11,
   style,
 }: {
@@ -196,9 +196,10 @@ export function Tag({
   size?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { c } = useAg();
   return (
-    <View style={[styles.tag, { backgroundColor: background }, style]}>
-      <Txt font="bodyBold" size={size} color={color} letterSpacing={0.66}>
+    <View style={[styles.tag, { backgroundColor: background ?? c.rTint }, style]}>
+      <Txt font="bodyBold" size={size} color={color ?? c.rPress} letterSpacing={0.66}>
         {label}
       </Txt>
     </View>
@@ -233,8 +234,8 @@ export function FilterPill({
   label,
   active,
   onPress,
-  activeBackground = colors.ink,
-  activeColor = colors.cream,
+  activeBackground,
+  activeColor,
   onDark,
   size = 12.5,
 }: {
@@ -246,8 +247,12 @@ export function FilterPill({
   onDark?: boolean;
   size?: number;
 }) {
-  const bg = active ? activeBackground : onDark ? 'transparent' : colors.surface;
-  const fg = active ? activeColor : onDark ? colors.textOnDarkSoft : '#3C443E';
+  const { c } = useAg();
+  // Active is the inverted pill (ink fill, page-coloured label) and flips with dark mode; a caller's
+  // own fill (the accent, everywhere today) gets the white label that sits on it.
+  const bg = active ? activeBackground ?? c.inkStrong : onDark ? 'transparent' : c.surface;
+  // onDark sits on the accent or a photo, so its label stays a white alpha.
+  const fg = active ? activeColor ?? (activeBackground ? c.onR : c.page) : onDark ? 'rgba(255,255,255,0.78)' : c.ink7;
   return (
     <Touch
       onPress={onPress}
@@ -256,7 +261,7 @@ export function FilterPill({
       style={[
         styles.pill,
         { backgroundColor: bg },
-        !active && { borderWidth: 1, borderColor: onDark ? colors.onDarkLine : colors.border },
+        !active && { borderWidth: 1, borderColor: onDark ? 'rgba(255,255,255,0.30)' : c.hairline },
       ]}
     >
       <Txt font={active ? 'bodyBold' : 'bodySemi'} size={size} color={fg}>
@@ -271,8 +276,8 @@ export function FilterPill({
 export function Monogram({
   letter,
   size = 44,
-  background = colors.green,
-  color = colors.cream,
+  background,
+  color,
   corner,
   fontSize,
   style,
@@ -285,6 +290,7 @@ export function Monogram({
   fontSize?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { c } = useAg();
   return (
     <View
       style={[
@@ -292,14 +298,14 @@ export function Monogram({
           width: size,
           height: size,
           borderRadius: corner ?? Math.round(size * 0.34),
-          backgroundColor: background,
+          backgroundColor: background ?? c.r,
           alignItems: 'center',
           justifyContent: 'center',
         },
         style,
       ]}
     >
-      <Txt font="displayBold" size={fontSize ?? Math.round(size * 0.36)} color={color}>
+      <Txt font="displayBold" size={fontSize ?? Math.round(size * 0.36)} color={color ?? c.onR}>
         {letter}
       </Txt>
     </View>
@@ -325,11 +331,12 @@ export function Row({ style, children, ...rest }: ViewProps) {
 export function Rating({
   value,
   size = 13,
-  color = colors.green,
+  color,
   newLabel = 'New',
 }: { value: number; size?: number; color?: string; newLabel?: string }) {
+  const { c } = useAg();
   return (
-    <Txt font="bodyBold" size={size} color={color}>
+    <Txt font="bodyBold" size={size} color={color ?? c.r}>
       {value > 0 ? `★ ${value.toFixed(1)}` : newLabel}
     </Txt>
   );
@@ -339,7 +346,7 @@ export function Price({
   amount,
   suffix,
   size = 14,
-  color = colors.text,
+  color,
   font = 'displayBlack' as FontToken,
 }: {
   amount: string;
@@ -348,11 +355,12 @@ export function Price({
   color?: string;
   font?: FontToken;
 }) {
+  const { c } = useAg();
   return (
-    <Txt font={font} size={size} color={color}>
+    <Txt font={font} size={size} color={color ?? c.inkStrong}>
       {amount}
       {suffix ? (
-        <Txt font="bodyMedium" size={size * 0.75} color={colors.textFaint}>
+        <Txt font="bodyMedium" size={size * 0.75} color={c.inkFaint}>
           {' '}
           {suffix}
         </Txt>
@@ -365,18 +373,19 @@ export function Price({
 export function ProgressBar({
   value,
   height = 5,
-  color = colors.green,
-  track = colors.border,
+  color,
+  track,
 }: {
   value: number;
   height?: number;
   color?: string;
   track?: string;
 }) {
+  const { c } = useAg();
   const pct = Math.max(0, Math.min(1, value));
   return (
-    <View style={{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }}>
-      <View style={{ width: `${pct * 100}%`, height, borderRadius: height, backgroundColor: color }} />
+    <View style={{ height, borderRadius: height, backgroundColor: track ?? c.hairline, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height, borderRadius: height, backgroundColor: color ?? c.r }} />
     </View>
   );
 }
@@ -396,7 +405,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnGo: { paddingRight: 8 },
-  go: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  go: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   btn2: {
     borderRadius: radius.chip,
     borderWidth: 1,

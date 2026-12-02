@@ -22,13 +22,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
-import { AgHeader, AgTabBar, SwitchPromptHost, ThemeProvider } from '@/ag';
+import { AgHeader, AgTabBar, SwitchPromptHost, ThemeProvider, useAg, useAgStyles, type Ag } from '@/ag';
 import { I18nProvider } from '@/i18n';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
 import { NotificationTapRouter } from '@/notifications/TapRouter';
-import { button as buttonSize, colors, useLayout } from '@/theme';
+import { button as buttonSize, useLayout } from '@/theme';
 import { isTravellerOnlyPath, useAudience } from '@/lib/audience';
 
 initCrashReporting();
@@ -44,6 +44,8 @@ void SplashScreen.preventAutoHideAsync();
  * instead of a dead screen.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  // Outside the ThemeProvider this reads the default (Mitti light) theme, which is what it showed before.
+  const boundary = useAgStyles(makeBoundary);
   useEffect(() => {
     reportError(error);
   }, [error]);
@@ -60,26 +62,26 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-const boundary = StyleSheet.create({
+const makeBoundary = ({ c }: Ag) => StyleSheet.create({
   wrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     padding: 32,
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
   },
-  title: { fontSize: 19, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  body: { fontSize: 13, lineHeight: 19, color: colors.textMuted, textAlign: 'center' },
+  title: { fontSize: 19, fontWeight: '700', color: c.inkStrong, textAlign: 'center' },
+  body: { fontSize: 13, lineHeight: 19, color: c.inkMuted, textAlign: 'center' },
   button: {
     marginTop: 10,
     minHeight: buttonSize.main.height,
     justifyContent: 'center',
     paddingHorizontal: 26,
     borderRadius: 999,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
   },
-  buttonLabel: { color: colors.cream, fontSize: buttonSize.main.font, fontWeight: '700' },
+  buttonLabel: { color: c.onR, fontSize: buttonSize.main.font, fontWeight: '700' },
 });
 
 /**
@@ -148,6 +150,39 @@ const styles = StyleSheet.create({
   },
 });
 
+/** The app's page colour behind everything, following the theme and dark mode. */
+function PageFrame({ children }: { children: React.ReactNode }) {
+  const { c } = useAg();
+  return <View style={{ flex: 1, backgroundColor: c.page }}>{children}</View>;
+}
+
+/** The window's own background (seen behind keyboard and screen transitions), kept on the page colour. */
+function SystemBackground() {
+  const { c } = useAg();
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(c.page);
+  }, [c.page]);
+  return null;
+}
+
+function RootStack() {
+  const { c } = useAg();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: c.page },
+        animation: 'slide_from_right',
+      }}
+    >
+      <Stack.Screen name="index" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
+    </Stack>
+  );
+}
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     DMSans_400Regular,
@@ -165,10 +200,6 @@ export default function RootLayout() {
     Bengali_500Medium: NotoSansBengali_500Medium,
     Bengali_700Bold: NotoSansBengali_700Bold,
   });
-
-  useEffect(() => {
-    void SystemUI.setBackgroundColorAsync(colors.bg);
-  }, []);
 
   useEffect(() => {
     if (loaded || error) {
@@ -189,29 +220,19 @@ export default function RootLayout() {
               <LoginProvider>
               {/* The site header sits above the navigator so it persists across
                   pushed routes on web, and renders nothing on phone widths. */}
-              <View style={{ flex: 1, backgroundColor: colors.bg }}>
+              <PageFrame>
+                <SystemBackground />
                 <SiteHeader />
                 <AgHeader />
                 <View style={{ flex: 1 }}>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.bg },
-                    animation: 'slide_from_right',
-                  }}
-                >
-                  <Stack.Screen name="index" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
-                </Stack>
+                <RootStack />
                 <BusinessGate />
                 </View>
                 <SwitchPromptHost />
                 <PhoneNav />
                 <UpdateGate />
                 <NotificationTapRouter />
-              </View>
+              </PageFrame>
               </LoginProvider>
               </ToastProvider>
             </ScrollBusProvider>

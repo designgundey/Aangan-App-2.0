@@ -1,7 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
-import { colors, touch } from '@/theme';
+import { type Ag, useAg, useAgStyles } from '@/ag';
+import { touch } from '@/theme';
 import { Touch } from './ui';
 import { Txt } from './Txt';
 
@@ -19,6 +20,8 @@ export function ListingFilterChips({ listings, value, onChange, allLabel, testID
   allLabel: string;
   testID?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const real = listings.filter((l): l is Required<Pick<Item, 'id'>> & Item => !!l.id);
   if (real.length <= 1) return null;
   const chip = (id: string | null, label: string) => {
@@ -32,7 +35,7 @@ export function ListingFilterChips({ listings, value, onChange, allLabel, testID
         style={[styles.chip, on && styles.chipOn]}
         testID={`${testID}-${id ?? 'all'}`}
       >
-        <Txt font="bodyBold" size={12} color={on ? '#FFFFFF' : colors.ink} numberOfLines={1}>
+        <Txt font="bodyBold" size={12} color={on ? c.page : c.inkStrong} numberOfLines={1}>
           {label}
         </Txt>
       </Touch>
@@ -52,7 +55,7 @@ export function ListingFilterChips({ listings, value, onChange, allLabel, testID
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { gap: 8, paddingVertical: 2 },
   chip: {
     maxWidth: 260,
@@ -60,10 +63,10 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     minHeight: touch,
     justifyContent: 'center',
   },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: c.inkStrong, borderColor: c.inkStrong },
 });

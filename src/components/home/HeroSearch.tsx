@@ -25,13 +25,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { geocodeSearch, listListings } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
 import { addDays, formatRange, startOfDay, toISODate } from '@/data/search';
 
 import { useI18n } from '@/i18n';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 import { DateRangePicker } from '../DateRangePicker';
 import { Txt } from '../Txt';
@@ -86,11 +87,11 @@ function RotatingSearchHint() {
   }, [words.length, y]);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, overflow: 'hidden' }} testID="search-hint">
-      <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
+      <Txt font="bodyBold" size={15} color="#FFFFFF" /* dark glass */ numberOfLines={1}>
         {t('heroSearchPrefix')}
       </Txt>
       <Animated.View style={{ transform: [{ translateY: y }], flexShrink: 1 }}>
-        <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
+        <Txt font="bodyBold" size={15} color="#FFFFFF" /* dark glass */ numberOfLines={1}>
           {words[i]}
         </Txt>
       </Animated.View>
@@ -99,6 +100,8 @@ function RotatingSearchHint() {
 }
 
 export function HeroSearch() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
@@ -245,7 +248,7 @@ export function HeroSearch() {
             {/* One line only, as the website: the rotating hint already says "Search …". */}
             <View style={{ flex: 1, minWidth: 0, paddingLeft: 4 }}>
               {summary ? (
-                <Txt font="bodyBold" size={15} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodyBold" size={15} color="#FFFFFF" /* dark glass */ numberOfLines={1}>
                   {summary}
                 </Txt>
               ) : (
@@ -262,7 +265,7 @@ export function HeroSearch() {
             }}
             style={({ pressed }) => [styles.searchBtn, pressed && { opacity: 0.85 }]}
           >
-            <MagnifyingGlass size={20} color="#FFFFFF" weight="bold" />
+            <MagnifyingGlass size={20} color="#FFFFFF" /* dark glass */ weight="bold" />
           </Pressable>
         </View>
       </GradientBorder>
@@ -305,7 +308,7 @@ export function HeroSearch() {
                 onPress={() => closeSheet()}
                 style={styles.close}
               >
-                <X size={18} color="#FFFFFF" />
+                <X size={18} color="#FFFFFF" /* dark glass */ />
               </Pressable>
             </View>
 
@@ -358,7 +361,7 @@ export function HeroSearch() {
                       onPress={() => setTerm(p)}
                       style={({ pressed }) => [styles.chip, pressed && { opacity: 0.7 }]}
                     >
-                      <Txt font="bodyBold" size={12} color="#FFFFFF">
+                      <Txt font="bodyBold" size={12} color="#FFFFFF" /* dark glass */>
                         {p}
                       </Txt>
                     </Pressable>
@@ -384,7 +387,7 @@ export function HeroSearch() {
                       >
                         <MagnifyingGlass size={14} color="rgba(255,255,255,0.6)" />
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Txt font="bodyBold" size={14} color="#FFFFFF" numberOfLines={1}>
+                          <Txt font="bodyBold" size={14} color="#FFFFFF" /* dark glass */ numberOfLines={1}>
                             {m.title}
                           </Txt>
                           <Txt size={12} color="rgba(255,255,255,0.6)" numberOfLines={1}>
@@ -407,7 +410,7 @@ export function HeroSearch() {
                 onPress={() => setDatesOpen((v) => !v)}
                 style={({ pressed }) => [styles.field, pressed && { opacity: 0.7 }]}
               >
-                <Txt font="bodySemi" size={14} color="#FFFFFF" numberOfLines={1}>
+                <Txt font="bodySemi" size={14} color="#FFFFFF" /* dark glass */ numberOfLines={1}>
                   {dateLabel}
                 </Txt>
               </Pressable>
@@ -445,7 +448,7 @@ export function HeroSearch() {
 
                   onPress={() => setGuests((g) => Math.max(1, g - 1))}
                 />
-                <Txt font="displayBlack" size={18} color="#FFFFFF">
+                <Txt font="displayBlack" size={18} color="#FFFFFF" /* dark glass */>
                   {guests}
                 </Txt>
                 <Step
@@ -463,13 +466,13 @@ export function HeroSearch() {
               style={({ pressed }) => [styles.submitWrap, pressed && { opacity: 0.9 }]}
             >
               <LinearGradient
-                colors={[colors.ctaFrom, colors.ctaTo]}
+                colors={[c.r, c.r]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.submitGradient}
               >
-                <MagnifyingGlass size={18} color={colors.ctaInk} weight="bold" />
-                <Txt font="displayBlack" size={15} color={colors.ctaInk}>
+                <MagnifyingGlass size={18} color={c.onR} weight="bold" />
+                <Txt font="displayBlack" size={15} color={c.onR}>
                   {t('widgetSearch')}
                 </Txt>
               </LinearGradient>
@@ -492,6 +495,8 @@ function TabButton({
   on: boolean;
   onPress: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Pressable
       accessibilityRole="tab"
@@ -499,8 +504,8 @@ function TabButton({
       onPress={onPress}
       style={[styles.tab, on && styles.tabOn]}
     >
-      <Icon size={14} color={on ? colors.ctaInk : 'rgba(255,255,255,0.7)'} />
-      <Txt font="bodyBold" size={12} color={on ? colors.ctaInk : 'rgba(255,255,255,0.7)'}>
+      <Icon size={14} color={on ? c.onR : 'rgba(255,255,255,0.7)'} />
+      <Txt font="bodyBold" size={12} color={on ? c.onR : 'rgba(255,255,255,0.7)'}>
         {label}
       </Txt>
     </Pressable>
@@ -524,6 +529,7 @@ function Field({
   onChange: (v: string) => void;
   onClear?: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
   return (
     <View style={{ marginBottom: 12 }}>
       <Txt font="bodySemi" size={11} color="rgba(255,255,255,0.6)" style={styles.kicker}>
@@ -560,6 +566,7 @@ function Step({
   onPress: () => void;
   label: string;
 }) {
+  const styles = useAgStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -569,14 +576,16 @@ function Step({
       onPress={onPress}
       style={[styles.step, disabled && { opacity: 0.35 }]}
     >
-      <Icon size={16} color="#FFFFFF" />
+      <Icon size={16} color="#FFFFFF" /* dark glass */ />
     </Pressable>
   );
 }
 
+// Kept literal (Phase 6): the hero search is dark glass over the photo, and its sheet stays dark in
+// both modes, so its white labels and white/black alphas are fixed too.
 const SHEET_BG = '#111111';
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -598,7 +607,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -641,7 +650,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     minHeight: touch,
   },
-  tabOn: { backgroundColor: colors.ctaTo },
+  tabOn: { backgroundColor: c.r },
   close: {
     width: touch,
     height: touch,
@@ -665,7 +674,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     minHeight: touch,
   },
-  input: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 14, padding: 0 },
+  input: { flex: 1, minWidth: 0, color: '#FFFFFF', fontSize: 14, padding: 0 }, // on the dark glass
 
   suggest: {
     padding: 12,
@@ -712,7 +721,7 @@ const styles = StyleSheet.create({
 
   calendar: {
     marginTop: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.card,
     padding: 10,
   },

@@ -189,12 +189,12 @@ function DealCard({ d }: { d: PromotionDTO }) {
       {d.image ? <Image source={{ uri: fixMediaUrl(d.image) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.9)']} locations={[0.2, 0.55, 1]} style={StyleSheet.absoluteFill} />
       <View style={{ padding: 12, gap: 2 }}>
-        {d.tag ? <AgText variant="tag" color="#FFFFFF" style={{ fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase' }}>{d.tag}</AgText> : null}
-        <AgText variant="lead" color="#FFFFFF" numberOfLines={2} style={{ fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20 }}>{d.title}</AgText>
+        {d.tag ? <AgText variant="tag" color="#FFFFFF" /* on the photo */ style={{ fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase' }}>{d.tag}</AgText> : null}
+        <AgText variant="lead" color="#FFFFFF" /* on the photo */ numberOfLines={2} style={{ fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20 }}>{d.title}</AgText>
         {d.subtitle ? (
           <View style={styles.dealSub}>
-            <Icon name="star" size={12} color="#FFFFFF" />
-            <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={{ fontSize: 11, letterSpacing: 0, flexShrink: 1 }}>{d.subtitle}</AgText>
+            <Icon name="star" size={12} color="#FFFFFF" /* on the photo */ />
+            <AgText variant="tag" color="#FFFFFF" /* on the photo */ numberOfLines={1} style={{ fontSize: 11, letterSpacing: 0, flexShrink: 1 }}>{d.subtitle}</AgText>
           </View>
         ) : null}
       </View>

@@ -17,12 +17,13 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { type Ag, type AgColours, useAg, useAgStyles } from '@/ag';
 import { ApiError } from '@/api/client';
 import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { useStore } from '@/state/store';
-import { colors, gutter, radius, touch, useLayout } from '@/theme';
+import { gutter, radius, touch, useLayout } from '@/theme';
 
 import { Photo } from '../Photo';
 import { Txt } from '../Txt';
@@ -39,19 +40,27 @@ import { Txt } from '../Txt';
  * biodiversity, whose wording already described a navigation, keep their own.
  * Everything else says "View details", as `cardCtaKey` does on the site.
  */
-const CTA: Record<string, { Icon: React.ComponentType<IconProps>; bg: string; label: StringKey }> =
-  {
-    homestay: { Icon: ArrowRight, bg: colors.pine, label: 'viewDetails' },
-    driver: { Icon: Phone, bg: colors.pine, label: 'viewDetails' },
-    shop: { Icon: Storefront, bg: colors.ink, label: 'viewDetails' },
-    cafe: { Icon: Coffee, bg: colors.ink, label: 'viewDetails' },
-    event: { Icon: Ticket, bg: colors.pine, label: 'viewDetails' },
-    biodiversity: { Icon: Leaf, bg: colors.pine, label: 'ctaLearnMore' },
-    spot: { Icon: Mountains, bg: colors.pine, label: 'ctaExplore' },
+const ctaFor = (
+  c: AgColours,
+): Record<string, { Icon: React.ComponentType<IconProps>; bg: string; fg: string; label: StringKey }> => {
+  const accent = { bg: c.r, fg: c.onR };
+  // Shops and cafes keep the inverted (ink) button, which flips with dark mode.
+  const inverted = { bg: c.inkStrong, fg: c.page };
+  return {
+    homestay: { Icon: ArrowRight, ...accent, label: 'viewDetails' },
+    driver: { Icon: Phone, ...accent, label: 'viewDetails' },
+    shop: { Icon: Storefront, ...inverted, label: 'viewDetails' },
+    cafe: { Icon: Coffee, ...inverted, label: 'viewDetails' },
+    event: { Icon: Ticket, ...accent, label: 'viewDetails' },
+    biodiversity: { Icon: Leaf, ...accent, label: 'ctaLearnMore' },
+    spot: { Icon: Mountains, ...accent, label: 'ctaExplore' },
   };
+};
 
 
 export function FeedCard({ item }: { item: ListingDTO }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { state, toggleSaved, usingApi } = useStore();
   const { width } = useLayout();
@@ -90,7 +99,8 @@ export function FeedCard({ item }: { item: ListingDTO }) {
   // The card spans the body's content width; its hero is square.
   const side = Math.max(160, width - gutter * 2);
 
-  const cta = CTA[item.type] ?? CTA.spot;
+  const ctas = ctaFor(c);
+  const cta = ctas[item.type] ?? ctas.spot;
   const CtaIcon = cta.Icon;
   const href = `/listing/${item.id}`;
   const unit =
@@ -110,7 +120,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
       {/* Header: gradient-ringed thumbnail, place, category */}
       <View style={styles.head}>
         <LinearGradient
-          colors={[colors.pine, colors.gold, colors.flag]}
+          colors={[c.r, c.blush2, c.fail]}
           start={{ x: 0, y: 1 }}
           end={{ x: 1, y: 0 }}
           style={styles.ring}
@@ -120,10 +130,10 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           </View>
         </LinearGradient>
         <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={14} color={colors.ink} numberOfLines={1}>
+          <Txt font="bodyBold" size={14} color={c.inkStrong} numberOfLines={1}>
             {item.location}
           </Txt>
-          <Txt font="bodySemi" size={11} color={colors.inkSoft} style={styles.kicker}>
+          <Txt font="bodySemi" size={11} color={c.ink7} style={styles.kicker}>
             {String(item.type).toUpperCase()}
           </Txt>
         </View>
@@ -137,7 +147,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           <Photo uri={item.image} label={item.title} height={side} width="100%" />
           {item.price > 0 ? (
             <View style={styles.priceBadge}>
-              <Txt font="displayBlack" size={14} color="#FFFFFF">
+              <Txt font="displayBlack" size={14} color="#FFFFFF" /* on the dark price scrim over the photo */>
                 ₹{item.price.toLocaleString('en-IN')}
                 {unit ? (
                   <Txt font="bodySemi" size={12} color="rgba(255,255,255,0.8)">
@@ -155,7 +165,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
         {/* Share, rating and save are 44px buttons; as bare 20px icons they were hard to hit
             on a phone (audit 2026-11-08). */}
         <Pressable accessibilityRole="button" accessibilityLabel={t('share')} onPress={share} style={[styles.tap, { alignItems: 'flex-start' }]}>
-          <ShareNetwork size={20} color={colors.ink} />
+          <ShareNetwork size={20} color={c.inkStrong} />
         </Pressable>
 
         <Pressable
@@ -166,18 +176,18 @@ export function FeedCard({ item }: { item: ListingDTO }) {
         >
           <Star
             size={18}
-            color={item.review_count > 0 ? colors.gold : colors.inkSoft}
+            color={item.review_count > 0 ? c.star : c.ink7}
             weight={item.review_count > 0 ? 'fill' : 'regular'}
           />
           {item.review_count > 0 ? (
-            <Txt font="bodyBold" size={13} color={colors.ink}>
+            <Txt font="bodyBold" size={13} color={c.inkStrong}>
               {Number(item.rating).toFixed(1)}{' '}
-              <Txt size={13} color={colors.inkSoft}>
+              <Txt size={13} color={c.ink7}>
                 ({item.review_count})
               </Txt>
             </Txt>
           ) : (
-            <Txt font="bodySemi" size={12} color={colors.inkSoft}>
+            <Txt font="bodySemi" size={12} color={c.ink7}>
               {t('feedNoReviews')}
             </Txt>
           )}
@@ -193,7 +203,7 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           <Animated.View style={{ transform: [{ scale: heartScale }] }}>
             <Heart
               size={22}
-              color={liked ? '#ED4956' : colors.ink}
+              color={liked ? c.r : c.inkStrong}
               weight={liked ? 'fill' : 'regular'}
             />
           </Animated.View>
@@ -203,24 +213,24 @@ export function FeedCard({ item }: { item: ListingDTO }) {
       {/* Caption */}
       <View style={styles.caption}>
         <Pressable accessibilityRole="button" onPress={open} hitSlop={{ top: 11, bottom: 11 }}>
-          <Txt font="displayBlack" size={18} lineHeight={22} color={colors.ink} numberOfLines={1}>
+          <Txt font="displayBlack" size={18} lineHeight={22} color={c.inkStrong} numberOfLines={1}>
             {item.title}
           </Txt>
         </Pressable>
 
         <View style={styles.placeRow}>
-          <MapPin size={11} color={colors.inkSoft} />
-          <Txt size={12} color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>
+          <MapPin size={11} color={c.ink7} />
+          <Txt size={12} color={c.ink7} numberOfLines={1} style={{ flex: 1 }}>
             {item.location}
           </Txt>
         </View>
 
-        <Txt size={14} lineHeight={20} color={colors.ink} numberOfLines={2} style={styles.blurb}>
+        <Txt size={14} lineHeight={20} color={c.inkStrong} numberOfLines={2} style={styles.blurb}>
           {item.description}
         </Txt>
 
         {item.tags?.length ? (
-          <Txt font="bodySemi" size={12} color={colors.pine} numberOfLines={1} style={styles.tags}>
+          <Txt font="bodySemi" size={12} color={c.r} numberOfLines={1} style={styles.tags}>
             {item.tags
               .slice(0, 3)
               .map((tag) => `#${tag.replace(/-/g, '')}`)
@@ -233,22 +243,22 @@ export function FeedCard({ item }: { item: ListingDTO }) {
           onPress={open}
           style={({ pressed }) => [styles.cta, { backgroundColor: cta.bg }, pressed && styles.pressed]}
         >
-          <Txt font="bodyBold" size={14} color="#FFFFFF">
+          <Txt font="bodyBold" size={14} color={cta.fg}>
             {t(cta.label)}
           </Txt>
-          <CtaIcon size={16} color="#FFFFFF" />
+          <CtaIcon size={16} color={cta.fg} />
         </Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.panel,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     overflow: 'hidden',
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
@@ -256,13 +266,13 @@ const styles = StyleSheet.create({
   ringInner: {
     flex: 1,
     borderRadius: 18,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     padding: 2,
     overflow: 'hidden',
   },
   kicker: { letterSpacing: 1, marginTop: 1 },
 
-  hero: { backgroundColor: colors.mist },
+  hero: { backgroundColor: c.soft },
   priceBadge: {
     position: 'absolute',
     left: 12,

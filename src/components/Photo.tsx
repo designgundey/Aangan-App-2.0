@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors } from '@/theme';
+import { useAg } from '@/ag/ThemeProvider';
 
 import { Placeholder } from './Placeholder';
 
@@ -52,6 +52,7 @@ export function Photo({
   style?: ViewStyle;
 }) {
   const [failed, setFailed] = useState(false);
+  const { c } = useAg();
 
   if (!uri || failed) {
     return (
@@ -63,7 +64,7 @@ export function Photo({
     <View
       style={[
         styles.frame,
-        { height, borderRadius: radius },
+        { backgroundColor: c.soft, height, borderRadius: radius },
         width != null ? { width } : { alignSelf: 'stretch' },
         style,
       ]}
@@ -80,5 +81,5 @@ export function Photo({
 }
 
 const styles = StyleSheet.create({
-  frame: { overflow: 'hidden', backgroundColor: colors.phB },
+  frame: { overflow: 'hidden' },
 });

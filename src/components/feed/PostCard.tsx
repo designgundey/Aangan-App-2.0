@@ -3,6 +3,7 @@ import { PencilSimple, SealCheck, Trash } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { type Ag, useAg, useAgStyles } from '@/ag';
 import type { HostPostDTO, PostEngagement } from '@/api/endpoints';
 import { PostActionBar, PostViewer } from '@/components/feed/PostActions';
 import { Avatar } from '@/components/Avatar';
@@ -14,7 +15,7 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { ago } from '@/lib/timeAgo';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 const TYPE_LABEL: Record<string, StringKey> = {
   homestay: 'feedTypeHomestay',
@@ -58,6 +59,8 @@ export function PostCard({
   onEdit?: (post: HostPostDTO) => void;
   onDelete?: (post: HostPostDTO) => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const router = useRouter();
   const { t } = useI18n();
   const when = useAgo();
@@ -84,7 +87,7 @@ export function PostCard({
     <Card style={styles.card}>
       {post.hidden ? (
         <View style={styles.hidden}>
-          <Txt font="bodyBold" size={11.5} color={colors.danger}>
+          <Txt font="bodyBold" size={11.5} color={c.fail}>
             {t('feedHiddenNotice')}
             {post.hidden_reason ? `: ${post.hidden_reason}` : ''}
           </Txt>
@@ -100,32 +103,32 @@ export function PostCard({
             </Txt>
             {post.host.verified ? (
               <View accessible accessibilityLabel={t('feedVerifiedHost')}>
-                <SealCheck size={14} weight="fill" color={colors.green} />
+                <SealCheck size={14} weight="fill" color={c.r} />
               </View>
             ) : null}
           </View>
-          <Txt size={11} color={colors.textMuted} numberOfLines={1}>
+          <Txt size={11} color={c.inkMuted} numberOfLines={1}>
             {typeKey ? t(typeKey) : post.host.type} · {post.host.location} · {when(post.created_at)}
           </Txt>
         </View>
         {isMine ? (
           <View style={styles.actions}>
             <Touch accessibilityRole="button" accessibilityLabel={t('feedEdit')} hitSlop={8} onPress={() => onEdit?.(post)} style={styles.iconBtn}>
-              <PencilSimple size={16} color={colors.text} />
+              <PencilSimple size={16} color={c.inkStrong} />
             </Touch>
             <Touch accessibilityRole="button" accessibilityLabel={t('feedDelete')} hitSlop={8} onPress={() => onDelete?.(post)} style={styles.iconBtn}>
-              <Trash size={16} color={colors.danger} />
+              <Trash size={16} color={c.fail} />
             </Touch>
           </View>
         ) : ownBusiness ? (
           <View style={styles.ownTag} testID={`post-own-${post.id}`}>
-            <Txt font="bodyBold" size={11} color={colors.pine}>
+            <Txt font="bodyBold" size={11} color={c.r}>
               {t('feedYourBusiness')}
             </Txt>
           </View>
         ) : canReport ? (
           <Touch accessibilityRole="button" accessibilityLabel={t('reportPostTitle')} hitSlop={10} onPress={() => onReport?.(post)}>
-            <Txt size={11.5} color={colors.textFaint}>
+            <Txt size={11.5} color={c.inkFaint}>
               {t('reportReviewLink')}
             </Txt>
           </Touch>
@@ -133,11 +136,11 @@ export function PostCard({
       </View>
 
       <Touch accessibilityRole="button" accessibilityLabel={t('feedReadMore')} onPress={() => setOpen('post')} testID={`post-open-${post.id}`}>
-        <Txt size={14} lineHeight={21} color={colors.textBody} style={{ marginTop: 10 }}>
+        <Txt size={14} lineHeight={21} color={c.ink7} style={{ marginTop: 10 }}>
           {text}
         </Txt>
         {long ? (
-          <Txt font="bodyBold" size={13} color={colors.green} style={{ marginTop: 4 }}>
+          <Txt font="bodyBold" size={13} color={c.r} style={{ marginTop: 4 }}>
             {t('feedReadMore')}
           </Txt>
         ) : null}
@@ -157,7 +160,7 @@ export function PostCard({
         <Touch accessibilityRole="link" accessibilityLabel={post.listing.title} onPress={openListing} style={styles.listing}>
           <Photo uri={fixMediaUrl(post.listing.image) ?? ''} width={44} height={44} radius={10} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt size={10} color={colors.textFaint} style={{ letterSpacing: 0.8 }}>
+            <Txt size={10} color={c.inkFaint} style={{ letterSpacing: 0.8 }}>
               {t('feedAboutListing').toUpperCase()}
             </Txt>
             <Txt font="bodyBold" size={13} numberOfLines={1}>
@@ -183,10 +186,10 @@ export function PostCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: { padding: 14 },
   hidden: {
-    backgroundColor: 'rgba(192,57,43,0.08)',
+    backgroundColor: c.failBg,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -194,7 +197,7 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ownTag: { borderRadius: 999, backgroundColor: colors.mist, paddingHorizontal: 10, paddingVertical: 4 },
+  ownTag: { borderRadius: 999, backgroundColor: c.soft, paddingHorizontal: 10, paddingVertical: 4 },
   actions: { flexDirection: 'row', gap: 4 },
   iconBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6, marginTop: 10 },
@@ -206,6 +209,6 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: radius.tile,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
   },
 });
