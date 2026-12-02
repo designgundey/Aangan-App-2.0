@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, MapPin, Mountains } from 'phosphor-react-nati
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AgText, Box, Button, Chip, Chips, Grid, ListRow, PageHead, SpotCard, StayCard, TextField, useAg } from '@/ag';
 import type { ListingDTO } from '@/api/types';
 import { Body, Photo, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Txt } from '@/components';
 import { openLegal } from '@/lib/legal';
@@ -386,6 +387,7 @@ export default function CategoryScreen() {
   }, [fallbackTerm, isAll, loading, results.length, type]);
 
   const tileW = Math.floor((width - gutter * 2 - 12) / 2);
+  const { c } = useAg();
   const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
   const offbeatFirst = params.section === 'offbeat';
 
@@ -445,8 +447,8 @@ export default function CategoryScreen() {
                   {place.line}
                 </Txt>
                 <View style={styles.offbeatExplorePill}>
-                  <Mountains size={12} color={colors.pine} weight="fill" />
-                  <Txt font="bodyBold" size={11.5} color={colors.pine}>
+                  <Mountains size={12} color={c.r} weight="fill" />
+                  <Txt font="bodyBold" size={11.5} color={c.r}>
                     {t('ctaExplore')}
                   </Txt>
                 </View>
@@ -459,10 +461,11 @@ export default function CategoryScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={title} onBack={goBack} />
-      <Body contentContainerStyle={{ paddingTop: 4 }}>
+      <ScreenHeader onBack={goBack} />
+      <Body padded={false} contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, gap: 12 }}>
+        <PageHead eyebrow={isAll || routeTrip ? t('agSearch') : t('agDiscover')} title={title} />
         {/* The website's order (Category.tsx): count, search and filters, Near me, then the list. */}
-        <Txt size={13} color={colors.inkSoft} style={{ marginBottom: smart?.search ? 6 : 14 }}>
+        <AgText variant="small" accessibilityRole="text" testID="category-count">
           {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
           {loading
             ? t('categoryLoading')
@@ -471,168 +474,163 @@ export default function CategoryScreen() {
                 ? t('categorySpotListed')
                 : t('categorySpotsListed', { count: results.length })
               : t('categoryResults', { count: results.length })}
-        </Txt>
+        </AgText>
         {smart?.search && smart.q === filters.search.trim() ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 }} testID="search-understood">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }} testID="search-understood">
             {describeSearch(smart.search, isAll ? undefined : type).length ? (
-              <Txt size={12} font="bodyBold" color={colors.pine}>
+              <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>
                 {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
-              </Txt>
+              </AgText>
             ) : null}
             {smart.search.corrected ? (
               <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
-                <Txt size={12} color={colors.inkSoft}>
-                  Did you mean <Txt size={12} font="bodyBold" color={colors.danger}>{smart.search.corrected}</Txt>
-                </Txt>
+                <AgText variant="small">
+                  {t('agDidYouMean')} <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{smart.search.corrected}</AgText>
+                </AgText>
               </Pressable>
             ) : null}
           </View>
         ) : null}
 
+        {type === 'driver' ? (
+          <RideSearch
+            from={tripFrom ? String(tripFrom) : ''}
+            to={params.to ? String(params.to) : ''}
+            onSearch={(f, to) => router.setParams({ from: f, to })}
+            onClear={() => router.setParams({ from: undefined, to: undefined })}
+          />
+        ) : null}
+
         <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -gutter, marginBottom: 12 }}
-          contentContainerStyle={styles.services}
-          testID="near-me"
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!near, busy: locating }}
+        <Chips scroll>
+          <Chip
+            label={locating ? t('agFindingYou') : t('agMyLocation')}
+            icon="locate"
+            on={!!near}
             onPress={locating ? undefined : toggleNear}
-            style={[styles.service, near ? styles.serviceOn : styles.serviceOff]}
             testID="near-me-toggle"
-          >
-            <MapPin size={13} color={near ? colors.pine : colors.inkSoft} weight="bold" />
-            <Txt font="bodyBold" size={13} color={near ? colors.pine : colors.inkSoft}>
-              {locating ? 'Finding you…' : near ? 'Near me · on' : 'Near me'}
-            </Txt>
-          </Pressable>
+          />
           {near
-            ? [null, 5, 10, 25].map((km) => {
-                const on = radiusKm === km;
-                return (
-                  <Pressable
-                    key={String(km)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setRadiusKm(km)}
-                    style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
-                    testID={`near-${km ?? 'any'}`}
-                  >
-                    <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
-                      {km ? `Within ${km} km` : 'Any distance'}
-                    </Txt>
-                  </Pressable>
-                );
-              })
+            ? [null, 5, 10, 25].map((km) => (
+                <Chip key={String(km)} label={km ? t('agWithinKm', { km }) : t('agAnyDistance')} on={radiusKm === km}
+                  onPress={() => setRadiusKm(km)} testID={`near-${km ?? 'any'}`} />
+              ))
             : null}
-        </ScrollView>
+        </Chips>
         {nearError ? (
-          <Txt size={12} color={colors.danger} style={{ marginBottom: 10 }}>{nearError}</Txt>
+          <AgText variant="error">{nearError}</AgText>
         ) : null}
 
         {offbeatFirst ? offbeat : null}
 
         {/* App-only: the driver service tabs (no website equivalent). */}
         {services.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -gutter, marginBottom: 14 }}
-            contentContainerStyle={styles.services}
-          >
-            {[{ key: 'all', label: 'All drivers', count: items.length }, ...services].map((g) => {
-              const on = service === g.key;
-              return (
-                <Pressable
-                  key={g.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setService(g.key)}
-                  style={[styles.service, on ? styles.serviceOn : styles.serviceOff]}
-                >
-                  <Txt font="bodyBold" size={13} color={on ? colors.pine : colors.inkSoft}>
-                    {g.label}
-                  </Txt>
-                  <Txt font="displayBlack" size={11} color={on ? 'rgba(44,94,59,0.65)' : colors.textFaint}>
-                    {g.count}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <Chips scroll>
+            {[{ key: 'all', label: t('agAllDrivers'), count: items.length }, ...services].map((g) => (
+              <Chip key={g.key} label={g.label} count={g.count} on={service === g.key} onPress={() => setService(g.key)} />
+            ))}
+          </Chips>
         ) : null}
 
 
         {!loading && results.length === 0 ? (
           <>
-            <View style={styles.empty}>
-              <Txt color={colors.inkSoft} center>
-                {fallbackTerm
-                  ? t('categoryNoneInCategory', { category: title, query: fallbackTerm })
-                  : t('categoryEmpty')}
-              </Txt>
+            <Box style={{ alignItems: 'center' }} testID="category-empty">
+              <AgText variant="body" color={c.inkStrong} style={{ textAlign: 'center' }}>
+                {fallbackTerm ? t('categoryNoneInCategory', { category: title, query: fallbackTerm }) : t('categoryEmpty')}
+              </AgText>
               {/* An empty category (no guides live yet, say) is not a dead end (website: Category.tsx). */}
               {!fallbackTerm ? (
-                <View style={{ marginTop: 16, gap: 10, alignSelf: 'stretch' }}>
-                  <PrimaryButton label={t('categoryEmptyAsk')} onPress={() => void openLegal('contact', t('legalOpenFailed'))} />
+                <View style={{ gap: 8, alignSelf: 'stretch' }}>
                   {HOST_TYPES.has(type) ? (
-                    <SecondaryButton label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} />
+                    <Button variant="primary" go block label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} testID="category-empty-list" />
                   ) : null}
+                  <Button go block label={t('categoryEmptyAsk')} onPress={() => void openLegal('contact', t('legalOpenFailed'))} />
                 </View>
               ) : null}
-            </View>
+            </Box>
 
             {elsewhere.length > 0 ? (
-              <View style={styles.elsewhere}>
-                <Txt font="displayBlack" size={18} color={colors.ink}>
-                  {t('categoryFoundElsewhere', { count: elsewhere.length, query: fallbackTerm })}
-                </Txt>
-                <Txt size={13} color={colors.inkSoft} style={{ marginTop: 3 }}>
-                  {t('categoryFoundElsewhereNote')}
-                </Txt>
-                <View style={styles.grid}>
-                  {elsewhere.map((item) => (
-                    <GridTile key={item.id} item={item} width={tileW} searchParams={staySearch} />
-                  ))}
-                </View>
+              <View style={{ gap: 10, marginTop: 8 }} testID="results-elsewhere">
+                <AgText variant="section" accessibilityRole="header">{t('categoryFoundElsewhere', { count: elsewhere.length, query: fallbackTerm })}</AgText>
+                <AgText variant="small">{t('categoryFoundElsewhereNote')}</AgText>
+                {elsewhere.map((item, i) => <ListRow key={item.id} it={item} alt={i % 2 === 1} query={staySearch} testID={`grid-tile-${item.id}`} />)}
               </View>
             ) : null}
           </>
         ) : type === 'driver' ? (
-          <View style={styles.driverList}>
+          <View style={{ gap: 12 }} testID="category-results">
             {results.map((item: ListingDTO, i: number) => (
               <React.Fragment key={item.id}>
                 {/* Same as the website: after the drivers who cover the trip, the ones who have
                     not listed routes yet, under their own heading. */}
                 {routeTrip && tripOf(item) !== 'covers' && (i === 0 || tripOf(results[i - 1]) === 'covers') ? (
-                  <View testID="trip-unlisted-heading" style={{ marginTop: i === 0 ? 0 : 12 }}>
-                    <Txt font="displayBold" size={18} color={colors.ink}>
-                      {t('tripUnlistedTitle')}
-                    </Txt>
-                    <Txt size={13.5} lineHeight={19} color={colors.inkSoft} style={{ marginTop: 2 }}>
-                      {t('tripUnlistedBody')}
-                    </Txt>
+                  <View testID="trip-unlisted-heading" style={{ marginTop: i === 0 ? 0 : 12, gap: 2 }}>
+                    <AgText variant="section">{t('tripUnlistedTitle')}</AgText>
+                    <AgText variant="small">{t('tripUnlistedBody')}</AgText>
                   </View>
                 ) : null}
-                <DriverCard item={item} />
+                <StayCard it={item} wide selfie alt={i % 2 === 1} ctaLabel={t('agReserve')} testID={`grid-tile-${item.id}`} />
               </React.Fragment>
             ))}
           </View>
-        ) : (
-          <View style={styles.grid}>
-            {results.map((item: ListingDTO) => (
-              <GridTile key={item.id} item={item} width={tileW} searchParams={staySearch} />
+        ) : isAll || type === 'cafe' || type === 'shop' ? (
+          <View style={{ gap: 10 }} testID="category-results">
+            {results.map((item: ListingDTO, i: number) => (
+              <ListRow key={item.id} it={item} alt={i % 2 === 1} query={staySearch} testID={`grid-tile-${item.id}`} />
             ))}
+          </View>
+        ) : type === 'spot' || type === 'biodiversity' || type === 'event' ? (
+          <View testID="category-results">
+            <Grid items={results} n={2} gap={12} render={(item: ListingDTO) => <SpotCard it={item} testID={`grid-tile-${item.id}`} />} />
+          </View>
+        ) : (
+          <View testID="category-results">
+            <Grid items={results} n={2} gap={12} render={(item: ListingDTO, i) => (
+              <StayCard it={item} alt={i % 2 === 1} query={staySearch} ctaLabel={type === 'homestay' || type === 'guide' ? t('agReserve') : t('agView')} testID={`grid-tile-${item.id}`} />
+            )} />
           </View>
         )}
 
         {offbeatFirst ? null : offbeat}
       </Body>
     </Screen>
+  );
+}
+
+/**
+ * Find a ride (the website's RideSearch, prototype ridesearch.js): where from and where to; the list
+ * then puts the drivers who cover that route first. The website's journey date is not in the app yet.
+ */
+function RideSearch({ from, to, onSearch, onClear }: { from: string; to: string; onSearch: (from: string, to: string) => void; onClear: () => void }) {
+  const { t } = useI18n();
+  const [f, setF] = useState(from);
+  const [tt, setTt] = useState(to);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    setF(from);
+    setTt(to);
+  }, [from, to]);
+  const submit = () => {
+    if (!f.trim() || !tt.trim()) {
+      setErr(t('agRsNeed'));
+      return;
+    }
+    setErr('');
+    onSearch(f.trim(), tt.trim());
+  };
+  return (
+    <Box tone="blush" testID="ride-search">
+      <AgText variant="boxTitle" accessibilityRole="header">{t('agFindRide')}</AgText>
+      <AgText variant="small">{t('agRsSub')}</AgText>
+      <TextField label={t('agRsFrom')} value={f} onChangeText={setF} placeholder={t('agRsPlace')} returnKeyType="next" testID="ride-from" />
+      <TextField label={t('agRsTo')} value={tt} onChangeText={setTt} placeholder={t('agRsPlace')} returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <Button variant="primary" icon="search" label={t('agRsGo')} onPress={submit} testID="ride-go" />
+        {from || to ? <Button variant="text" label={t('agClear')} onPress={onClear} testID="ride-clear" /> : null}
+      </View>
+    </Box>
   );
 }
 

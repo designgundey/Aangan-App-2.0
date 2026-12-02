@@ -6,7 +6,7 @@ export * from './primitives';
 export { AG_TABBAR_H, AgHeader, BusinessBrowseNote, AgTabBar, DARK_MODE_SWITCH, PageBack, SwitchPromptHost, TAB_ROOTS, useAgHeaderShown } from './chrome';
 export { askToSwitch } from './switchPrompt';
 export { Press } from './Press';
-export { GuideCard, HomeTiles, listingHref, priceParts, SaveHeart, ShopCard, SpotCard, StayCard } from './cards';
+export { GuideCard, HomeTiles, ListRow, listingHref, priceParts, SaveHeart, ShopCard, SpotCard, StayCard } from './cards';
 export { CategoryTiles, RoundAction, SearchPill, type CategoryTile } from './search';
 export { Banners, Grid, HomeSection, JoinCard, SearchRow, SeeAllLink } from './home';
 export { AgScope, ThemeProvider, useAg, useAgStyles, useAgTheme, type Ag } from './ThemeProvider';

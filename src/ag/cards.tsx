@@ -28,8 +28,12 @@ import { useAg } from './ThemeProvider';
 
 type Item = Partial<ListingDTO> & { id: string; title?: string; type?: string; extras?: Record<string, any> };
 
-/** Where a card opens: a homestay's own screen, every other listing's page. */
-export const listingHref = (it: Item) => (it.type === 'homestay' ? `/stay/${it.id}` : `/listing/${it.id}`);
+/**
+ * Where a card opens: a homestay's own screen (carrying the traveller's dates and guests, `query`),
+ * every other listing's page.
+ */
+export const listingHref = (it: Item, query?: string) =>
+  it.type === 'homestay' ? `/stay/${it.id}${query ? `?${query}` : ''}` : `/listing/${it.id}`;
 
 const photoOf = (it: Item): string | undefined => {
   const ex = it.extras ?? {};
@@ -123,8 +127,12 @@ function cardSurface(alt: boolean, c: ReturnType<typeof useAg>['c']) {
   return alt ? { colors: [c.blushHi, c.blush] as const, border: c.blush2 } : { colors: [c.cremeHi, c.creme] as const, border: c.warmline };
 }
 
-export function StayCard({ it, wide, selfie, alt, ctaLabel, testID }: {
+export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }: {
   it: Item; wide?: boolean; selfie?: boolean; alt?: boolean; ctaLabel?: string; testID?: string;
+  /** The traveller's dates and guests, carried to a homestay. */
+  query?: string;
+  /** "≈ 3 km" on the photo, when Near me is on. */
+  km?: string;
 }) {
   const { t } = useI18n();
   const ag = useAg();
@@ -136,7 +144,7 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID }: {
   const rating = Number(it.rating) > 0 ? Number(it.rating).toFixed(1) : '';
   const avatar = typeof ex.host_avatar === 'string' && ex.host_avatar ? fixMediaUrl(ex.host_avatar) : '';
   const surface = cardSurface(!!alt, c);
-  const open = () => router.push(listingHref(it) as never);
+  const open = () => router.push(listingHref(it, query) as never);
 
   return (
     <View style={[s.stay, wide && s.stayWide, { borderColor: surface.border, boxShadow: ag.shadow.warm }]} testID={testID}>
@@ -144,6 +152,12 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID }: {
       <Press accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open}
         style={wide ? [s.stayImgWide, { borderRightColor: c.warmline }] : s.stayImg}>
         <Photo uri={photoOf(it)} style={StyleSheet.absoluteFill} />
+        {km ? (
+          <View style={s.distb}>
+            <Icon name="pin" size={13} color={c.r} />
+            <AgText variant="tag" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{km}</AgText>
+          </View>
+        ) : null}
         {selfie ? (
           <View style={[s.selfie, wide && { bottom: 12 }, { backgroundColor: c.blush }]}>
             {avatar ? <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} /> : (
@@ -338,6 +352,38 @@ export function ShopCard({ it, fresh, testID }: { it: Item; fresh?: boolean; tes
   );
 }
 
+/* ---------- ListRow ---------- */
+
+/** One line per result (cafes, shops, a search across every kind): 104 square photo, name, place, price. */
+export function ListRow({ it, alt, query, km, testID }: { it: Item; alt?: boolean; query?: string; km?: string; testID?: string }) {
+  const { t } = useI18n();
+  const ag = useAg();
+  const { c } = ag;
+  const surface = cardSurface(!!alt, c);
+  return (
+    <Press accessibilityRole="link" accessibilityLabel={it.title} onPress={() => router.push(listingHref(it, query) as never)}
+      style={[s.row, { borderColor: surface.border, boxShadow: ag.shadow.warm }]} testID={testID}>
+      <LinearGradient colors={surface.colors} style={StyleSheet.absoluteFill} />
+      <Photo uri={photoOf(it)} style={[s.rowImg, { backgroundColor: c.creme2 }]} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <View style={s.nameRow}>
+          <AgText variant="lead" numberOfLines={2} style={{ flexShrink: 1 }}>{it.title}</AgText>
+          {it.provider_verified ? (
+            <View style={[s.vb, { backgroundColor: c.r }]} accessibilityRole="image" accessibilityLabel={t('agVerified')}>
+              <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
+            </View>
+          ) : null}
+        </View>
+        <View style={[s.meta, { alignItems: 'flex-start' }]}>
+          <View style={{ marginTop: 2 }}><Icon name="pin" size={14} color={c.r} /></View>
+          <AgText variant="meta" numberOfLines={2} style={{ flexShrink: 1 }}>{km ? `${km} · ` : ''}{it.location}</AgText>
+        </View>
+        <Price it={it} />
+      </View>
+    </Press>
+  );
+}
+
 /* ---------- the six categories ---------- */
 
 type Tile = { key: string; go: string; icon: IconName; title: StringKey };
@@ -385,6 +431,9 @@ export function HomeTiles({ testIDPrefix }: { testIDPrefix?: string }) {
 }
 
 const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
+  rowImg: { width: 104, height: 104, borderRadius: 14 },
+  distb: { position: 'absolute', top: 10, left: 10, zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.92)' },
   heart: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stay: { flex: 1, minWidth: 0, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   stayWide: { flexDirection: 'row' },

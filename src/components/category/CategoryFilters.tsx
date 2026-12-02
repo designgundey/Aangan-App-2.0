@@ -1,19 +1,15 @@
-import { Car, House, MagnifyingGlass, SlidersHorizontal, Ticket, X } from 'phosphor-react-native';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AgSheet, AgText, Button, Chip, Chips, Icon, RoundAction, SearchPill, useAg } from '@/ag';
 import { useI18n, type StringKey } from '@/i18n';
-import { colors, gutter, radius, touch } from '@/theme';
-
-import { Sheet } from '../Sheet';
-import { Txt } from '../Txt';
 
 /**
  * The site's category search-and-filter bar
- * (frontend/src/components/CategoryFilterBar.tsx) at phone width: a search
- * field and a Filters button, the category's own quick chips below it, and the
- * active-filter badges under those. Location and sort live in the sheet the
- * button opens — the site keeps them off the bar below `sm` too.
+ * (frontend/src/components/CategoryFilterBar.tsx) at phone width, in the Aangan 2.0 look: the white
+ * search pill and the round Filters button, the category's own quick chips in labelled groups, and
+ * the filters that are on as chips to take off. Location and sort live in the sheet the button opens,
+ * as the website keeps them off the bar on a phone.
  */
 
 export type SortOrder = 'recommended' | 'price_asc' | 'price_desc' | 'name_asc';
@@ -86,346 +82,101 @@ export function CategoryFilters({
   const set = (patch: Partial<CategoryFilterState>) => onChange({ ...value, ...patch });
   const active = hasActiveFilters(value);
 
+  // The filters that are on, each a chip that takes it off (the website's "Filters on" row).
+  const applied = [
+    value.location !== ALL_LOCATIONS && { k: 'loc', label: value.location, off: () => set({ location: ALL_LOCATIONS }) },
+    !!value.maxPrice && { k: 'max', label: t('filterUnder', { amount: value.maxPrice.toLocaleString('en-IN') }), off: () => set({ maxPrice: undefined }) },
+    value.cab !== 'all' && { k: 'cab', label: value.cab === 'suv' ? t('filterSuv') : t('filterHatchback'), off: () => set({ cab: 'all' }) },
+    value.entry !== 'all' && { k: 'entry', label: value.entry === 'free' ? t('filterFreeEntry') : t('filterPaidEntry'), off: () => set({ entry: 'all' }) },
+    value.sort !== 'recommended' && { k: 'sort', label: t(SORTS.find((x) => x.id === value.sort)!.label), off: () => set({ sort: 'recommended' }) },
+  ].filter(Boolean) as { k: string; label: string; off: () => void }[];
+
   return (
-    <View>
-      <View style={styles.bar}>
-        <View style={styles.search}>
-          <MagnifyingGlass size={16} color={colors.inkSoft} />
-          <TextInput
-            value={value.search}
-            onChangeText={(search) => set({ search })}
-            placeholder={t('filterSearchPlaceholder')}
-            placeholderTextColor={colors.inkSoft}
-            numberOfLines={1}
-            style={styles.input}
-            testID="category-search-input"
-          />
-          {value.search ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('filterClearAll')}
-              onPress={() => set({ search: '' })}
-            >
-              <X size={14} color={colors.inkSoft} />
-            </Pressable>
-          ) : null}
-        </View>
+    <View style={{ gap: 12 }}>
+      <SearchPill
+        value={value.search}
+        onChange={(search) => set({ search })}
+        onSubmit={() => {}}
+        placeholder={t('filterSearchPlaceholder')}
+        testID="category-search-input"
+        actions={<RoundAction icon="filter" label={t('filterFilters')} on={active} onPress={() => setOpen(true)} testID="category-filter-btn" />}
+      />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('filterFilters')}
-          onPress={() => setOpen(true)}
-          testID="category-filter-btn"
-          style={({ pressed }) => [styles.filterBtn, pressed && { opacity: 0.7 }]}
-        >
-          <SlidersHorizontal size={15} color={colors.pine} />
-          <Txt font="bodyBold" size={12} color={colors.ink}>
-            {t('filterFilters')}
-          </Txt>
-          {active ? <View style={styles.dot} /> : null}
-        </Pressable>
-      </View>
-
-      {/* Whichever quick chips this category has. */}
       {/* Board: stays and drivers filter by price. A driver's rate is per trip or day. */}
       {type === 'homestay' || type === 'driver' ? (
-        <ChipRow
-          icon={<House size={12} color={colors.inkSoft} />}
-          label={t('filterMaxRate')}
-          testPrefix="filter-price"
-          options={[
-            { key: 'any', label: t('filterAnyRate'), on: value.maxPrice === undefined },
+        <FGroup legend={t('filterMaxRate')}>
+          {[{ key: 'any', label: t('filterAnyRate'), on: value.maxPrice === undefined },
             ...(type === 'driver' ? [1000, 2500, 5000] : [1500, 3000, 5000]).map((n) => ({
               key: String(n), label: t('filterUnder', { amount: n.toLocaleString('en-IN') }), on: value.maxPrice === n,
-            })),
-          ]}
-          onPick={(key) => set({ maxPrice: key === 'any' ? undefined : Number(key) })}
-        />
+            }))].map((o) => (
+            <Chip key={o.key} label={o.label} on={o.on} onPress={() => set({ maxPrice: o.key === 'any' ? undefined : Number(o.key) })} testID={`filter-price-${o.key}`} />
+          ))}
+        </FGroup>
       ) : null}
 
       {type === 'driver' ? (
-        <ChipRow
-          icon={<Car size={12} color={colors.inkSoft} />}
-          label={t('filterCabType')}
-          testPrefix="filter-cab"
-          options={[
-            { key: 'all', label: t('filterAllCabs'), on: value.cab === 'all' },
-            { key: 'hatchback', label: t('filterHatchback'), on: value.cab === 'hatchback' },
-            { key: 'suv', label: t('filterSuv'), on: value.cab === 'suv' },
-          ]}
-          onPick={(cab) => set({ cab })}
-        />
+        <FGroup legend={t('filterCabType')}>
+          {[['all', t('filterAllCabs')], ['hatchback', t('filterHatchback')], ['suv', t('filterSuv')]].map(([key, label]) => (
+            <Chip key={key} label={label} on={value.cab === key} onPress={() => set({ cab: key })} testID={`filter-cab-${key}`} />
+          ))}
+        </FGroup>
       ) : null}
 
       {type === 'spot' ? (
-        <ChipRow
-          icon={<Ticket size={12} color={colors.inkSoft} />}
-          label={t('filterEntry')}
-          options={[
-            { key: 'all', label: t('filterAllSpots'), on: value.entry === 'all' },
-            { key: 'free', label: t('filterFreeEntry'), on: value.entry === 'free' },
-            { key: 'paid', label: t('filterPaidEntry'), on: value.entry === 'paid' },
-          ]}
-          onPick={(entry) => set({ entry })}
-        />
+        <FGroup legend={t('filterEntry')}>
+          {[['all', t('filterAllSpots')], ['free', t('filterFreeEntry')], ['paid', t('filterPaidEntry')]].map(([key, label]) => (
+            <Chip key={key} label={label} on={value.entry === key} onPress={() => set({ entry: key })} />
+          ))}
+        </FGroup>
       ) : null}
 
-      {active ? (
-        <View style={styles.badges}>
-          <Txt font="bodyBold" size={11} color={colors.inkSoft} style={styles.kicker}>
-            {t('filterActive').toUpperCase()}
-          </Txt>
-          {value.search ? (
-            <Badge label={`“${value.search}”`} onClear={() => set({ search: '' })} />
-          ) : null}
-          {value.location !== ALL_LOCATIONS ? (
-            <Badge label={value.location} onClear={() => set({ location: ALL_LOCATIONS })} />
-          ) : null}
-          {value.maxPrice ? (
-            <Badge
-              label={t('filterUnder', { amount: value.maxPrice.toLocaleString('en-IN') })}
-              onClear={() => set({ maxPrice: undefined })}
-            />
-          ) : null}
-          {value.cab !== 'all' ? (
-            <Badge label={value.cab} onClear={() => set({ cab: 'all' })} />
-          ) : null}
-          {value.entry !== 'all' ? (
-            <Badge label={value.entry} onClear={() => set({ entry: 'all' })} />
-          ) : null}
-          {/* The site counts a non-default sort as an active filter but shows no
-              badge for it, so sorting alone leaves the row empty under its own
-              heading. One badge, and the row always says what it means. */}
-          {value.sort !== 'recommended' ? (
-            <Badge
-              label={t(SORTS.find((s) => s.id === value.sort)!.label)}
-              onClear={() => set({ sort: 'recommended' })}
-            />
-          ) : null}
-          <Pressable accessibilityRole="button" onPress={() => onChange(emptyFilters)}>
-            <Txt font="bodyBold" size={12} color={colors.flag}>
-              {t('filterClearAll')}
-            </Txt>
-          </Pressable>
+      {applied.length ? (
+        <View style={styles.applied}>
+          <Chips scroll style={{ flex: 1 }}>
+            {applied.map((a) => (
+              <Chip key={a.k} label={a.label} on icon={<Icon name="close" size={12} color="#FFFFFF" />} onPress={a.off} testID={`applied-${a.k}`} />
+            ))}
+          </Chips>
+          <Button variant="text" label={t('filterClearAll')} onPress={() => onChange({ ...emptyFilters, search: value.search })} testID="category-clear-filters" />
         </View>
       ) : null}
 
-      <Sheet visible={open} onClose={() => setOpen(false)} title={t('filterTitle')}>
-        <Txt font="bodyBold" size={11} color={colors.inkSoft} style={styles.kicker}>
-          {t('filterLocationHub').toUpperCase()}
-        </Txt>
-        <View style={styles.options}>
-          {HUBS.map((hub) => (
-            <Option
-              key={hub}
-              label={hub}
-              on={value.location === hub}
-              onPress={() => set({ location: hub })}
-            />
-          ))}
+      <AgSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={t('filterTitle')}
+        footer={(
+          <View style={styles.sheetActions}>
+            <Button label={t('filterReset')} center style={{ flex: 1 }} onPress={() => { onChange(emptyFilters); setOpen(false); }} />
+            <Button variant="primary" label={t('filterApply')} center style={{ flex: 1 }} onPress={() => setOpen(false)} />
+          </View>
+        )}
+      >
+        <View style={{ gap: 18 }}>
+          <FGroup legend={t('filterLocationHub')} wrap>
+            {HUBS.map((hub) => <Chip key={hub} label={hub} on={value.location === hub} onPress={() => set({ location: hub })} />)}
+          </FGroup>
+          <FGroup legend={t('filterSortOrder')} wrap>
+            {SORTS.map((x) => <Chip key={x.id} label={t(x.label)} on={value.sort === x.id} onPress={() => set({ sort: x.id })} testID={`sort-${x.id}`} />)}
+          </FGroup>
         </View>
-
-        <Txt
-          font="bodyBold"
-          size={11}
-          color={colors.inkSoft}
-          style={[styles.kicker, { marginTop: 18 }]}
-        >
-          {t('filterSortOrder').toUpperCase()}
-        </Txt>
-        <View style={styles.options}>
-          {SORTS.map((s) => (
-            <Option
-              key={s.id}
-              label={t(s.label)}
-              on={value.sort === s.id}
-              onPress={() => set({ sort: s.id })}
-              testID={`sort-${s.id}`}
-            />
-          ))}
-        </View>
-
-        <View style={styles.sheetActions}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              onChange(emptyFilters);
-              setOpen(false);
-            }}
-            style={({ pressed }) => [styles.reset, pressed && { opacity: 0.7 }]}
-          >
-            <Txt font="displayBlack" size={14} color={colors.ink}>
-              {t('filterReset')}
-            </Txt>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setOpen(false)}
-            style={({ pressed }) => [styles.apply, pressed && { opacity: 0.85 }]}
-          >
-            <Txt font="displayBlack" size={14} color="#FFFFFF">
-              {t('filterApply')}
-            </Txt>
-          </Pressable>
-        </View>
-      </Sheet>
+      </AgSheet>
     </View>
   );
 }
 
-function ChipRow({
-  icon,
-  label,
-  options,
-  onPick,
-  testPrefix,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  options: { key: string; label: string; on: boolean }[];
-  onPick: (key: string) => void;
-  testPrefix?: string;
-}) {
+/** One labelled question and its answers as chips (the website's .ag-home-fgroup). */
+function FGroup({ legend, wrap, children }: { legend: string; wrap?: boolean; children: React.ReactNode }) {
+  const { c } = useAg();
   return (
-    <ScrollView
-      horizontal
-      accessibilityLabel={label}
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -gutter }}
-      contentContainerStyle={styles.chipRow}
-    >
-      {options.map((o) => (
-        <Pressable
-          key={o.key}
-          testID={testPrefix ? `${testPrefix}-${o.key}` : undefined}
-          accessibilityRole="button"
-          accessibilityState={{ selected: o.on }}
-          onPress={() => onPick(o.key)}
-          style={({ pressed }) => [
-            styles.chip,
-            o.on ? styles.chipOn : styles.chipOff,
-            pressed && { opacity: 0.8 },
-          ]}
-        >
-          <Txt font="bodySemi" size={12} color={o.on ? '#FFFFFF' : colors.ink}>
-            {o.label}
-          </Txt>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-}
-
-function Badge({ label, onClear }: { label: string; onClear: () => void }) {
-  return (
-    <View style={styles.badge}>
-      <Txt font="bodySemi" size={12} color={colors.ink} numberOfLines={1}>
-        {label}
-      </Txt>
-      <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={onClear}>
-        <X size={12} color={colors.inkSoft} />
-      </Pressable>
+    <View style={{ gap: 8 }} accessibilityLabel={legend}>
+      <AgText variant="eyebrow" color={c.inkMuted}>{legend}</AgText>
+      <Chips scroll={!wrap}>{children}</Chips>
     </View>
-  );
-}
-
-function Option({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.option,
-        on ? styles.optionOn : styles.optionOff,
-        pressed && { opacity: 0.8 },
-      ]}
-    >
-      <Txt font={on ? 'bodyBold' : 'body'} size={13} color={on ? '#FFFFFF' : colors.ink}>
-        {label}
-      </Txt>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  search: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: radius.input,
-    backgroundColor: colors.mist,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  input: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 13, padding: 0 },
-  filterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: radius.input,
-    backgroundColor: colors.mist,
-    borderWidth: 1,
-    borderColor: colors.line,
-    minHeight: touch,
-  },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.flag },
-
-  kicker: { letterSpacing: 1.2 },
-  chipRow: { alignItems: 'center', gap: 6, paddingHorizontal: gutter, paddingTop: 12 },
-  chipLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 2 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.button, borderColor: colors.button },
-  chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
-
-  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingTop: 12 },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    backgroundColor: colors.mist,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  option: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1, minHeight: touch, justifyContent: 'center' },
-  optionOn: { backgroundColor: colors.pine, borderColor: colors.pine },
-  optionOff: { backgroundColor: colors.surface, borderColor: colors.line },
-
-  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 22 },
-  reset: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  apply: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.button,
-  },
+  applied: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sheetActions: { flexDirection: 'row', gap: 10 },
 });
