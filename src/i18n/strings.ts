@@ -824,6 +824,7 @@ const en = {
   hpSaved: 'Saved. Your listing is updated.',
   hpOpen: 'Business profile',
   hpOpenSub: 'Your details, photos, prices and availability',
+  // ── Redesign 7 (wizard): new keys for this screen go directly below this line. ──
   // Customise your page (app/provider/website.tsx), as the website's /provider/website.
   siteTitle: 'Customise your page',
   siteCustomise: 'Customise page',
@@ -1178,6 +1179,7 @@ const en = {
     'Tiger Hill sunrise + Batasia Loop + Ghoom Monastery from ₹1,500/jeep.',
   seePackages: 'See packages →',
 
+  // ── Redesign 7 (kyc): new keys for this screen go directly below this line. ──
   // ── eat & shop ───────────────────────────────────────────────────────────
   eatShopTitle: 'Eat & shop local ☕',
   tabCafes: 'Cafés',
@@ -1484,6 +1486,7 @@ const en = {
   planPriceFirstUnit: 'first year',
   planPriceThen: 'then the same each year + 18% GST',
 
+  // ── Redesign 7 (bookings): new keys for this screen go directly below this line. ──
   // ── provider dashboards ──────────────────────────────────────────────────
   namaste: 'Namaste,',
   morning: 'Morning,',
@@ -1868,6 +1871,7 @@ const en = {
   tileVerification: 'Verification',
   tileVerificationSub: 'Identity and business documents',
 
+  // ── Redesign 7 (plans): new keys for this screen go directly below this line. ──
   // Account and privacy
   accountTitle: 'Account and privacy',
   accountSignIn: 'Sign-in',
