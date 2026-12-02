@@ -545,6 +545,25 @@ export async function acceptBooking(id: string): Promise<BookingDTO> {
 }
 
 /**
+ * The host declines a request or cancels an accepted or confirmed booking, with a reason from the
+ * host's list and an optional note (website ProviderDashboard: PATCH /bookings/:id/cancel,
+ * `as: 'host'` so a host who booked their own listing is still read as the host).
+ */
+export function hostCancelBooking(id: string, reason: string, note: string) {
+  return api.patch<CancelResponse>(`/api/bookings/${id}/cancel`, { reason, note, as: 'host' }, { auth: true });
+}
+
+/** The guest never came: the booking closes and does not count as a completed trip. */
+export function markNoShow(id: string) {
+  return api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/no-show`, undefined, { auth: true });
+}
+
+/** The host answers a guest's request to cancel a confirmed booking: accept (cancelled) or keep it. */
+export function answerCancelRequest(id: string, answer: 'accept' | 'keep') {
+  return api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/cancel-request/${answer}`, undefined, { auth: true });
+}
+
+/**
  * Edits the caller's provider profile. Type and status are not writable. `upi` is stored with the
  * profile ('' removes it), so a payout id no longer lives only on the device.
  */

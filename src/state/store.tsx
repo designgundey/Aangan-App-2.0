@@ -100,6 +100,25 @@ export type Booking = {
   /** Board, after completion: finished trips ask for a review, then a trip story. */
   completed?: boolean;
   reviewed?: boolean;
+  /** Host inbox: the host-side details the website's booking card reads (server detailFields). */
+  host?: HostBookingDetails;
+};
+
+/** The host inbox's extra fields for one booking (GET /api/bookings/provider). */
+export type HostBookingDetails = {
+  acceptedAt?: string | null;
+  pickupTime?: string | null;
+  pickupPlace?: string | null;
+  dropPlace?: string | null;
+  days?: number | null;
+  cancelReason?: string | null;
+  cancelNote?: string | null;
+  cancelledBy?: string | null;
+  cancelLate?: boolean;
+  declined?: boolean;
+  cancelRequest?: { reason: string | null; note: string | null; late: boolean } | null;
+  cancelRequestKept?: boolean;
+  noShowOpen?: boolean;
 };
 
 export type AppNotification = {
@@ -1336,6 +1355,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         routeName: dto.route_name ?? undefined,
         services: dto.services ?? [],
         completed: dto.completed ?? false,
+        room: dto.room_name ?? undefined,
+        host: {
+          acceptedAt: dto.accepted_at ?? null,
+          pickupTime: dto.pickup_time ?? null,
+          pickupPlace: dto.pickup_place ?? null,
+          dropPlace: dto.drop_place ?? null,
+          days: dto.days ?? null,
+          cancelReason: dto.cancel_reason ?? null,
+          cancelNote: dto.cancel_note ?? null,
+          cancelledBy: dto.cancelled_by ?? null,
+          cancelLate: !!dto.cancel_late,
+          declined: !!dto.declined,
+          cancelRequest: dto.cancel_request
+            ? { reason: dto.cancel_request.reason, note: dto.cancel_request.note, late: !!dto.cancel_request.late }
+            : null,
+          cancelRequestKept: !!dto.cancel_request_kept,
+          noShowOpen: !!dto.no_show_open,
+        },
       };
     });
 

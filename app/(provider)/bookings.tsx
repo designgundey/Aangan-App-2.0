@@ -1,10 +1,10 @@
-import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, Chips, Icon, useAg, useAgStyles, type Ag } from '@/ag';
 import { myProvider, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
-import { Body, RequestCard, Screen } from '@/components';
+import { Body, HostFeedbackCard, RequestCard, Screen } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { BAND_ICON, TYPE_LABEL } from '@/provider/bookings/bookingStage';
@@ -15,7 +15,9 @@ import { useStore, type Booking } from '@/state/store';
  * The host's Bookings tab, laid out as the website's (ProviderDashboard ?s=bookings): the page
  * title and its line, a chip per listing for a host with more than one, every booking as the
  * website's host booking card (RequestCard: Accept / Decline on a request, Call / WhatsApp once
- * confirmed), or an empty box with a way to the host's page; then the business figures and points.
+ * confirmed), or an empty box with a way to the host's page; then the business figures and points,
+ * and the feedback form for the aangan team at the bottom. A booking opened from a notification
+ * (`?b=<id>`) shows every listing's bookings, scrolls to that card and marks it for a moment.
  */
 export default function ProviderBookings() {
   const styles = useAgStyles(makeStyles);
@@ -79,6 +81,31 @@ export default function ProviderBookings() {
   const loading = live && !state.providerLive && load !== 'error';
   const scoped = activeId ? all.filter((b) => b.subjectId === activeId) : all;
 
+  // ?b=<id> (a notification): every listing's bookings, that card brought into view and marked
+  // for a moment (website ProviderDashboard focusBooking, 2.4 s).
+  const { b: focusParam } = useLocalSearchParams<{ b?: string | string[] }>();
+  const focusId = Array.isArray(focusParam) ? focusParam[0] : focusParam;
+  const scrollRef = useRef<ScrollView>(null);
+  const cardY = useRef<Record<string, number>>({});
+  const [found, setFound] = useState<string | null>(null);
+  const focusReady = !!focusId && all.some((b) => b.id === focusId);
+  useEffect(() => {
+    if (focusId) setActiveId(null);
+  }, [focusId]);
+  useEffect(() => {
+    if (!focusId || !focusReady) return undefined;
+    const go = setTimeout(() => {
+      const y = cardY.current[focusId];
+      if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 80), animated: true });
+      setFound(focusId);
+    }, 60);
+    const clear = setTimeout(() => setFound(null), 2460);
+    return () => {
+      clearTimeout(go);
+      clearTimeout(clear);
+    };
+  }, [focusId, focusReady]);
+
   const onRefresh = async () => {
     setRefreshing(true);
     reloadListings();
@@ -89,6 +116,7 @@ export default function ProviderBookings() {
   return (
     <Screen>
       <Body
+        ref={scrollRef}
         padded={false}
         bottomPad={28}
         contentContainerStyle={styles.page}
@@ -136,7 +164,16 @@ export default function ProviderBookings() {
             ) : null}
           </Box>
         ) : (
-          scoped.map((b) => <RequestCard key={b.id} booking={b} />)
+          scoped.map((b) => (
+            <View
+              key={b.id}
+              onLayout={(e) => {
+                cardY.current[b.id] = e.nativeEvent.layout.y;
+              }}
+            >
+              <RequestCard booking={b} highlight={found === b.id} />
+            </View>
+          ))
         )}
 
         <BookingFigures
@@ -146,6 +183,8 @@ export default function ProviderBookings() {
           remote={remote}
           revenue={state.providerStats.revenue}
         />
+
+        {live ? <HostFeedbackCard /> : null}
       </Body>
     </Screen>
   );

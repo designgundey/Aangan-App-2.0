@@ -58,5 +58,6 @@ export function notificationTarget(
     if (own.status === 'confirmed' || own.status === 'cancelled') return { type: 'route', path: `/confirmed/${own.id}` };
     return { type: 'route', path: '/trips' };
   }
-  return { type: 'route', path: ctx.isHost ? '/(provider)/bookings' : '/trips' };
+  // The host's inbox opens on that booking (website: /provider/dashboard?s=bookings&b=<id>).
+  return { type: 'route', path: ctx.isHost ? `/(provider)/bookings?b=${encodeURIComponent(n.refId)}` : '/trips' };
 }

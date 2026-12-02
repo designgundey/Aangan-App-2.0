@@ -249,6 +249,26 @@ export type ProviderBookingDTO = BookingDTO & {
   listing: Partial<ListingDTO> | null;
   /** What the booking is worth to the host, from the server (older servers omit it). */
   amount?: number;
+  /** The room, the driver trip and the cancelling details (server detailFields). */
+  room_name?: string | null;
+  pickup_place?: string | null;
+  drop_place?: string | null;
+  /** "09:30" */
+  pickup_time?: string | null;
+  days?: number | null;
+  cancel_reason?: string | null;
+  cancel_note?: string | null;
+  /** 'guest' | 'host' | 'admin' */
+  cancelled_by?: string | null;
+  cancel_late?: boolean | null;
+  /** The host declined the request (a host cancel of a pending booking). */
+  declined?: boolean;
+  /** A guest's open request to cancel a confirmed booking, for the host to answer. */
+  cancel_request?: { reason: string | null; note: string | null; requested_at: string; late: boolean } | null;
+  /** The guest asked to cancel and the host kept the booking. */
+  cancel_request_kept?: boolean;
+  /** The host may say the guest never came (POST /bookings/:id/no-show). */
+  no_show_open?: boolean;
 };
 
 /** GET /api/bookings/provider */

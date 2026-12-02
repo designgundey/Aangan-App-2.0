@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, FieldError, Icon, Status, useAg, useAgStyles, type Ag } from '@/ag';
-import { ApiError } from '@/api/client';
+import { ApiError, isApiEnabled } from '@/api/client';
+import { answerCancelRequest, hostCancelBooking, markNoShow } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { guideTripMessage, waLink } from '@/lib/tripMessages';
@@ -11,34 +12,45 @@ import {
   BAND_ICON,
   bookingStage,
   bookingType,
+  cancelledTitle,
+  isNoShow,
   journeySteps,
+  reasonLine,
+  rideLine,
   stageStatus,
   TYPE_LABEL,
 } from '@/provider/bookings/bookingStage';
+import { HostCancelSheet } from '@/provider/bookings/HostCancelSheet';
 import { useStore, type Booking } from '@/state/store';
 
 /**
  * One booking, drawn as the website's host booking card (provider/dashboard/BookingCard.tsx):
  * a "Homestay booked" band, the listing and its status, the dates, people and amount, the journey
- * (Request sent → You accepted → Booking confirmed → Completed), what the guest asked for, the
- * guest, then the actions for that stage. Used by the Bookings tab for every booking and by the
- * dashboard for the requests waiting on the host.
+ * (Request sent → You accepted → Booking confirmed → Completed), what the guest asked for, the room
+ * or the ride, who cancelled and why, a guest's cancel request, the guest, then the actions for that
+ * stage: Accept / Decline (with a reason), Accept cancellation / Keep booking, Call / WhatsApp,
+ * Guest did not come, and Cancel booking (with a reason). Used by the Bookings tab for every
+ * booking and by the dashboard for the requests waiting on the host.
  *
  * Contact rule: the guest's number, Call and WhatsApp show only once the booking is CONFIRMED.
  */
-export function RequestCard({ booking: b }: { booking: Booking }) {
+export function RequestCard({ booking: b, highlight }: { booking: Booking; highlight?: boolean }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
   const { state, confirmBooking, declineBooking, syncProviderInbox } = useStore();
-  const [action, setAction] = useState<'confirm' | 'decline' | null>(null);
+  const [action, setAction] = useState<'confirm' | 'answer-accept' | 'answer-keep' | 'noshow' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [noShowAsk, setNoShowAsk] = useState(false);
 
   const s = bookingStage(b);
+  const host = b.host ?? {};
   // A pending booking the host must answer (the website's awaiting_host); otherwise it waits on payment.
   const waitsOnHost = s === 0 && b.awaitingHost !== false;
-  const status = stageStatus(s, waitsOnHost);
-  const steps = journeySteps(s, waitsOnHost);
+  const noShow = isNoShow(b);
+  const status = stageStatus(s, waitsOnHost, noShow);
+  const steps = journeySteps(s, waitsOnHost, host);
   const at = steps.map((x) => x.done).lastIndexOf(true);
   const provider = state.provider;
   const type = bookingType(b, provider?.role);
@@ -50,6 +62,14 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
   const when = b.dates || new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const people = b.guests == null ? '' : `, ${b.guests === 1 ? t('agBkPerson1') : t('agBkPeople', { n: b.guests })}`;
   const placed = new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const request = s >= 0 && host.cancelRequest ? host.cancelRequest : null;
+  const kept = s === 2 && !request && !!host.cancelRequestKept;
+  const ride = rideLine(t, host);
+  const cxTitle = s < 0 ? cancelledTitle(b) : null;
+  // A no-show's reason is the title itself; only a note is added.
+  const cxReason = s < 0 ? reasonLine(t, noShow ? null : host.cancelReason, host.cancelNote) : '';
+  // Talking to the server (a server id); the local demo's rows go through the store instead.
+  const live = isApiEnabled() && state.signedIn && !b.id.startsWith('b-');
 
   // Board: the guide sends the traveller one long WhatsApp message with the whole trip.
   const guideMessage =
@@ -68,49 +88,81 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
         }))
       : null;
 
-  const act = async (kind: 'confirm' | 'decline') => {
+  const refresh = async () => {
+    if (state.providerLive) await syncProviderInbox().catch(() => {});
+  };
+
+  const run = async (kind: NonNullable<typeof action>, call: () => Promise<unknown>, failKey: 'agBkAcceptFailed' | 'agBkCxFailed') => {
     if (action) return;
     setError(null);
     setAction(kind);
     try {
-      if (kind === 'confirm') {
-        // Accepting takes the dates off the market (PATCH /bookings/:id/confirm).
-        await confirmBooking(b.id);
-        if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      } else {
-        await declineBooking(b.id);
-      }
-      if (state.providerLive) await syncProviderInbox().catch(() => {});
+      await call();
+      await refresh();
+      return true;
     } catch (err) {
-      // A 409 means the nights went to someone else while the request sat in the inbox: worth
-      // saying plainly, because the host's next move is to tell the guest, not retry.
+      // A 409 on Accept means the nights went to someone else while the request sat in the inbox:
+      // worth saying plainly, because the host's next move is to tell the guest, not retry.
       setError(
-        err instanceof ApiError && err.isConflict
+        kind === 'confirm' && err instanceof ApiError && err.isConflict
           ? t('bookDatesGoneBody')
-          : (err as Error).message || t(kind === 'confirm' ? 'agBkAcceptFailed' : 'retry')
+          : (err as Error).message || t(failKey)
       );
+      return false;
     } finally {
       setAction(null);
     }
   };
 
-  // Declining cancels the guest's request, so it asks first (the website opens its decline sheet).
-  const askDecline = () => {
-    if (action) return;
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(t('agBkDeclineAsk'))) void act('decline');
-      return;
+  const accept = () =>
+    void run('confirm', async () => {
+      // Accepting confirms the booking (PATCH /bookings/:id/confirm).
+      await confirmBooking(b.id);
+      if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }, 'agBkAcceptFailed');
+
+  const answer = (a: 'accept' | 'keep') => void run(a === 'accept' ? 'answer-accept' : 'answer-keep', () => answerCancelRequest(b.id, a), 'agBkCxFailed');
+
+  const markGone = async () => {
+    if (await run('noshow', () => markNoShow(b.id), 'agBkCxFailed')) setNoShowAsk(false);
+  };
+
+  // Declining or cancelling carries the host's reason; an error stays in the sheet.
+  const doCancel = async (reason: string, note: string) => {
+    if (live) {
+      await hostCancelBooking(b.id, reason, note);
+      await refresh();
+    } else {
+      await declineBooking(b.id);
     }
-    Alert.alert(t('agBkDeclineAsk'), t('agBkDeclineAskBody'), [
-      { text: t('agBkKeep'), style: 'cancel' },
-      { text: t('decline'), style: 'destructive', onPress: () => void act('decline') },
-    ]);
+    setCancelling(false);
   };
 
   const open = (url: string) => void Linking.openURL(url).catch(() => {});
 
+  // From the trip's first day to a week after it, the host can say the guest never came.
+  const noShowBtn =
+    live && host.noShowOpen && !request && !noShowAsk ? (
+      <Button size="sm" icon="close" label={t('agBkStNoShow')} disabled={action !== null} onPress={() => setNoShowAsk(true)} testID={`booking-noshow-${b.id}`} />
+    ) : null;
+
+  const declineBtn =
+    s >= 0 && s < 3 && !request ? (
+      <Button
+        variant="stop"
+        size="sm"
+        icon="close"
+        label={s >= 1 ? t('agBkCxGo') : t('decline')}
+        disabled={action !== null}
+        onPress={() => setCancelling(true)}
+        testID={`booking-cancel-${b.id}`}
+      />
+    ) : null;
+
+  const busyLabel = t('agBkLoading');
+
   return (
-    <Box style={styles.card} testID={`booking-${b.id}`}>
+    <Box style={[styles.card, highlight && { borderColor: c.r, borderWidth: 3 }]} testID={`booking-${b.id}`}>
       <View style={styles.band}>
         <Icon name={BAND_ICON[type] ?? 'home'} size={16} color={c.r} />
         <AgText variant="eyebrow" style={{ flex: 1 }} numberOfLines={1}>
@@ -134,7 +186,7 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
           {steps.map((step, j) => {
             const reached = j <= at;
             return (
-              <View key={step.key} style={styles.step}>
+              <View key={`${step.key}-${j}`} style={styles.step}>
                 {j > 0 ? (
                   <View style={styles.ln}>
                     {[0, 1, 2, 3, 4].map((d) => (
@@ -152,7 +204,7 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
         </View>
       ) : null}
 
-      {b.message || b.services?.length || b.room || b.routeName ? (
+      {b.message || b.services?.length || b.room || b.routeName || ride ? (
         <View style={styles.more}>
           {b.message ? <AgText variant="small" color={c.ink7} style={{ fontStyle: 'italic' }}>“{b.message}”</AgText> : null}
           {b.services?.length ? (
@@ -170,15 +222,37 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
               {t('agBkRoute')}: <AgText variant="small" style={styles.strong}>{b.routeName}</AgText>
             </AgText>
           ) : null}
+          {ride ? (
+            <AgText variant="small" color={c.ink7} testID={`booking-ride-${b.id}`}>
+              {t('agBkRide')}: <AgText variant="small" style={styles.strong}>{ride}</AgText>
+            </AgText>
+          ) : null}
         </View>
       ) : null}
 
-      {b.status === 'declined' ? (
+      {cxTitle ? (
         <View style={styles.cxban} testID={`booking-cancelled-${b.id}`}>
           <Icon name="close" size={18} color={c.fail} />
-          <AgText variant="small" style={[styles.strong, { flex: 1 }]}>{t('agBkDeclined')}</AgText>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AgText variant="small" style={styles.strong}>{t(cxTitle)}</AgText>
+            {cxReason ? <AgText variant="small" color={c.ink7}>{cxReason}</AgText> : null}
+            {host.cancelLate ? <AgText variant="small" color={c.ink7}>{t('agBkCxLate')}</AgText> : null}
+          </View>
         </View>
       ) : null}
+
+      {request ? (
+        <View style={[styles.cxban, styles.warn]} testID={`booking-cancel-request-${b.id}`}>
+          <Icon name="bell" size={18} color={c.pending} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <AgText variant="small" color={c.pending} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('agBkCxHreq')}</AgText>
+            <AgText variant="small" color={c.pending}>
+              {reasonLine(t, request.reason, request.note)}{request.late ? ` · ${t('agBkCxLate')}` : ''}
+            </AgText>
+          </View>
+        </View>
+      ) : null}
+      {kept ? <AgText variant="small" testID={`booking-cancel-kept-${b.id}`}>{t('agBkCxKeptHost')}</AgText> : null}
 
       <AgText variant="small" testID={`booking-guest-${b.id}`}>
         {t('agBkGuest')}: <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{guestName}</AgText>
@@ -189,27 +263,40 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
       {s === 1 ? <AgText variant="small">{t('agBkAcceptedNote')}</AgText> : null}
       <FieldError testID={`booking-error-${b.id}`}>{error}</FieldError>
 
-      {waitsOnHost ? (
+      {request ? (
+        <View style={styles.btns}>
+          <Button
+            variant="stop"
+            size="sm"
+            label={action === 'answer-accept' ? busyLabel : t('agBkCxAccept')}
+            disabled={action !== null}
+            onPress={() => answer('accept')}
+            testID={`booking-cxaccept-${b.id}`}
+          />
+          <Button
+            size="sm"
+            label={action === 'answer-keep' ? busyLabel : t('agBkCxKeep')}
+            disabled={action !== null}
+            onPress={() => answer('keep')}
+            testID={`booking-cxkeep-${b.id}`}
+          />
+          {digits ? (
+            <Button variant="tonal" size="sm" icon="phone" label={t('agBkCall')} onPress={() => open(`tel:${phone}`)} testID={`booking-call-${b.id}`} />
+          ) : null}
+        </View>
+      ) : waitsOnHost ? (
         <View style={styles.btns}>
           <Button
             variant="primary"
             size="sm"
-            label={action === 'confirm' ? t('agBkLoading') : t('agBkAccept')}
+            label={action === 'confirm' ? busyLabel : t('agBkAccept')}
             disabled={action !== null}
-            onPress={() => void act('confirm')}
+            onPress={accept}
             testID={`booking-accept-${b.id}`}
           />
-          <Button
-            variant="stop"
-            size="sm"
-            icon="close"
-            label={action === 'decline' ? t('agBkLoading') : t('decline')}
-            disabled={action !== null}
-            onPress={askDecline}
-            testID={`booking-cancel-${b.id}`}
-          />
+          {declineBtn}
         </View>
-      ) : confirmed && (digits || guideMessage) ? (
+      ) : s >= 0 && s < 3 ? (
         <View style={styles.btns}>
           {digits ? (
             <Button variant="tonal" size="sm" icon="phone" label={t('agBkCall')} onPress={() => open(`tel:${phone}`)} testID={`booking-call-${b.id}`} />
@@ -227,8 +314,37 @@ export function RequestCard({ booking: b }: { booking: Booking }) {
           {guideMessage ? (
             <Button variant="tonal" size="sm" icon="news" label={t('agBkTripDetails')} onPress={() => open(guideMessage)} testID={`guide-message-${b.id}`} />
           ) : null}
+          {noShowBtn}
+          {declineBtn}
         </View>
+      ) : s === 3 && noShowBtn ? (
+        <View style={styles.btns}>{noShowBtn}</View>
       ) : null}
+
+      {noShowAsk ? (
+        <Box tone="blush" flat testID={`booking-noshow-confirm-${b.id}`} style={{ gap: 10 }}>
+          <AgText variant="small" color={c.inkStrong}>{t('agBkNoShowQ')}</AgText>
+          <View style={styles.btns}>
+            <Button
+              variant="stop"
+              size="sm"
+              label={action === 'noshow' ? busyLabel : t('agBkNoShowYes')}
+              disabled={action !== null}
+              onPress={() => void markGone()}
+              testID={`booking-noshow-yes-${b.id}`}
+            />
+            <Button size="sm" label={t('agBkBack')} disabled={action !== null} onPress={() => setNoShowAsk(false)} testID={`booking-noshow-back-${b.id}`} />
+          </View>
+        </Box>
+      ) : null}
+
+      <HostCancelSheet
+        booking={b}
+        visible={cancelling}
+        mode={b.status === 'pending' ? 'host_decline' : 'host_cancel'}
+        onSubmit={doCancel}
+        onClose={() => setCancelling(false)}
+      />
     </Box>
   );
 }
@@ -265,6 +381,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     justifyContent: 'center',
   },
   more: { gap: 2 },
+  // .ag-cxban.no
   cxban: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -276,5 +393,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     borderColor: c.failLine,
     backgroundColor: c.failBg,
   },
+  // .ag-cxban.warn
+  warn: { borderWidth: 0, backgroundColor: c.pendingBg },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
