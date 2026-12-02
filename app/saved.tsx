@@ -10,6 +10,7 @@ import { inr } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { colors, radius } from '@/theme';
+import { PageHead } from '@/ag';
 
 /**
  * Saved listings.
@@ -59,8 +60,9 @@ export default function SavedScreen() {
   if (!state.signedIn && isApiEnabled()) {
     return (
       <Screen>
-        <ScreenHeader title={t('rowSaved')} />
+        <ScreenHeader />
         <Body>
+          <PageHead eyebrow={t('agYourFavourites')} title={t('agTabSaved')} />
           <Card style={styles.empty}>
             <Txt size={13} lineHeight={20} color={colors.textMuted} center>
               {t('savedNeedsAccount')}
@@ -78,8 +80,9 @@ export default function SavedScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('savedTitle')} />
+      <ScreenHeader />
       <Body bottomPad={28} contentContainerStyle={{ gap: 11, paddingTop: 8 }}>
+        <PageHead eyebrow={t('agYourFavourites')} title={t('agTabSaved')} />
         {/* As the website: how many places, under the title. */}
         {!loading && !error ? (
           <Txt size={13} color={colors.textMuted}>

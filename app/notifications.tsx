@@ -9,6 +9,7 @@ import { colors, gutter, touch } from '@/theme';
 import { relativeTime } from '@/lib/relativeTime';
 import { notificationTarget } from '@/lib/notificationLink';
 import { useAudience } from '@/lib/audience';
+import { Button, PageHead } from '@/ag';
 
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
@@ -39,14 +40,10 @@ export default function NotificationsScreen() {
     <Screen>
       <ScreenHeader />
       <View style={styles.header}>
-        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5, flex: 1 }}>
-          {t('activityTitle')}
-        </Txt>
-        <Touch accessibilityRole="button" onPress={markAllRead} style={{ minHeight: touch, justifyContent: 'center' }}>
-          <Txt font="bodySemi" size={12} color={colors.green}>
-            {t('markAllRead')}
-          </Txt>
-        </Touch>
+        <View style={{ flex: 1 }}>
+          <PageHead eyebrow={t('agUpdates')} title={t('activityTitle')} />
+        </View>
+        <Button variant="text" size="sm" label={t('markAllRead')} onPress={markAllRead} />
       </View>
 
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 14 }}>

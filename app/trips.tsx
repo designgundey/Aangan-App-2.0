@@ -26,6 +26,7 @@ import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useStore, type Booking } from '@/state/store';
 import { colors, gutter, radius, useLayout, touch } from '@/theme';
+import { PageHead } from '@/ag';
 
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
@@ -61,18 +62,7 @@ export default function TripsScreen() {
     <Screen>
       <ScreenHeader />
       <View style={styles.header}>
-        <View style={styles.eyebrow}>
-          <Ticket size={13} color={colors.flag} weight="bold" />
-          <Txt font="bodyBold" size={11} color={colors.flag} letterSpacing={1.4}>
-            {t('tripsEyebrow').toUpperCase()}
-          </Txt>
-        </View>
-        <Txt font="displayBlack" size={24} style={{ letterSpacing: -0.5, marginTop: 4 }}>
-          {t('tripsTitle')}
-        </Txt>
-        <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 4 }}>
-          {t('tripsLead')}
-        </Txt>
+        <PageHead eyebrow={t('tripsEyebrow')} title={t('tripsTitle')} sub={t('tripsLead')} />
         <View style={[styles.summary, isWide && styles.summaryWide]}>
           <TripStat value={state.bookings.length} label={t('tripsTotal')} tone="total"
             active={filter === 'all'} onPress={() => setFilter('all')} />

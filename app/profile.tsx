@@ -314,6 +314,7 @@ function PassCard() {
   const router = useRouter();
   const { t } = useI18n();
   const { state } = useStore();
+  const { c } = useAg();
 
   // Three states. Paid (or exempt, as a registered host or an admin): for life. Free time from a
   // referral: active until a date, and the ₹1 is still worth buying. Neither: not active.
@@ -331,7 +332,7 @@ function PassCard() {
   const body = forLife ? t('passActiveBody') : limited ? t('passLimitedBody', { date: state.passUntil }) : t('passInactiveBody');
 
   return (
-    <View style={styles.darkCard}>
+    <View style={[styles.darkCard, { backgroundColor: c.rPress }]}>
       <MemberCard
         status={forLife ? 'lifetime' : limited ? 'limited' : 'inactive'}
         name={state.user.name}
@@ -346,7 +347,7 @@ function PassCard() {
       </Txt>
       <View style={[styles.inlineBetween, { marginTop: 16 }]}>
         <Touch accessibilityRole="button" onPress={() => router.push('/pass')} style={styles.goldBtn}>
-          <Txt font="bodyBold" size={buttonSize.main.font} color={colors.cream}>
+          <Txt font="bodyBold" size={buttonSize.main.font} color={c.r}>
             {active ? t('passCtaView') : t('passCtaGet')}
           </Txt>
         </Touch>
@@ -951,7 +952,7 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   goldBtn: {
-    backgroundColor: colors.button,
+    backgroundColor: '#FFFFFF',
     borderRadius: radius.pill,
     paddingHorizontal: buttonSize.main.padX,
     minHeight: buttonSize.main.height,

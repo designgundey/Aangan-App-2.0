@@ -8,6 +8,7 @@ import { colors, radius } from '@/theme';
 
 import { Logo } from './Logo';
 import { Txt } from './Txt';
+import { useAg } from '@/ag/ThemeProvider';
 
 export type PassCardStatus = 'lifetime' | 'limited' | 'inactive';
 
@@ -44,6 +45,7 @@ export function PassCard({
   badgeLabel?: string;
 }) {
   const { t } = useI18n();
+  const { c } = useAg();
   const active = status !== 'inactive';
   const validity =
     status === 'lifetime'
@@ -51,9 +53,10 @@ export function PassCard({
       : status === 'limited'
         ? (until ?? '')
         : (validityLabel ?? t('passCardNotActive'));
+  // The website's member card (.ag-mcard): the accent into its press shade; greys while inactive.
   const gradient: readonly [string, string, string] = active
-    ? [colors.greenDeep, colors.green, '#0E5A45']
-    : ['#3A4640', '#2A332E', '#202722'];
+    ? [c.r, c.rPress, c.rPress]
+    : ['#6B6B6B', '#4A4A4A', '#3A3A3A'];
 
   return (
     <View
