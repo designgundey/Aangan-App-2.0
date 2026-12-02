@@ -20,10 +20,13 @@ import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useBooking, useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { colors, radius, readingMax, touch } from '@/theme';
+import { radius, readingMax, touch } from '@/theme';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /** 11 · TOURIST GETS CONFIRMATION */
 export default function Confirmed() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const navClear = useNavClearance();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -45,7 +48,7 @@ export default function Confirmed() {
     return (
       <Screen>
         <View style={styles.empty}>
-          <Txt size={14} color={colors.textMuted}>
+          <Txt size={14} color={c.inkMuted}>
             That booking is no longer available.
           </Txt>
           <SecondaryButton
@@ -83,8 +86,8 @@ export default function Confirmed() {
                   ? `${t('instantlyConfirmed')} ⚡`
                   : `${t('confirmedIn')} ${minutes} ${t('minutes')} ⚡`
           }
-          background={cancelled ? colors.danger : colors.green}
-          color={colors.cream}
+          background={cancelled ? c.fail : c.r}
+          color={c.onR}
         />
 
         <Txt font="displayBlack" size={30} lineHeight={33} style={styles.title}>
@@ -92,7 +95,7 @@ export default function Confirmed() {
             ? t('cancelledTitle')
             : `${isRide ? t('confirmedTitleRide') : t('confirmedTitle')}${firstName ? `, ${firstName}` : ''}! 🏔`}
         </Txt>
-        <Txt size={13.5} color={colors.textMuted} style={{ marginTop: 8 }}>
+        <Txt size={13.5} color={c.inkMuted} style={{ marginTop: 8 }}>
           {cancelled
             ? t('cancelledBody')
             : isRide
@@ -103,10 +106,10 @@ export default function Confirmed() {
         <View style={styles.ticket}>
           <View style={styles.ticketTop}>
             <View style={{ flex: 1 }}>
-              <Txt font="displayBold" size={16} color={colors.cream}>
+              <Txt font="displayBold" size={16} color={c.onR}>
                 {booking.title}
               </Txt>
-              <Txt size={12} color={colors.textOnDarkMuted} style={{ marginTop: 3 }}>
+              <Txt size={12} color={'rgba(255,255,255,0.78)'} style={{ marginTop: 3 }}>
                 {booking.subtitle}
               </Txt>
             </View>
@@ -116,12 +119,12 @@ export default function Confirmed() {
           <View style={styles.ticketDivider} />
 
           <View style={styles.ticketBottom}>
-            <Slab color={colors.sage} letterSpacing={1.1}>
+            <Slab color={'rgba(255,255,255,0.78)'} letterSpacing={1.1}>
               {t('code')} · {booking.code}
             </Slab>
-            <Txt font="displayBlack" size={18} color={colors.lime}>
+            <Txt font="displayBlack" size={18} color={c.onR}>
               ₹{payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')}{' '}
-              <Txt font="bodyMedium" size={11} color={colors.textOnDarkMuted}>
+              <Txt font="bodyMedium" size={11} color={'rgba(255,255,255,0.78)'}>
                 {isRide ? t('payDriverShort') : t('payAtStayShort')}
               </Txt>
             </Txt>
@@ -152,20 +155,20 @@ export default function Confirmed() {
 
         {cancelled ? (
           <View style={styles.cancelledNote}>
-            <Txt font="bodyBold" size={13} color={colors.danger}>
+            <Txt font="bodyBold" size={13} color={c.fail}>
               {t('statusCancelled')}
             </Txt>
-            <Txt size={12.5} color={colors.textBody} style={{ marginTop: 3 }}>
+            <Txt size={12.5} color={c.ink7} style={{ marginTop: 3 }}>
               {isRide ? t('cancelledDriverTold') : t('cancelledHostTold')}
             </Txt>
           </View>
         ) : (
           <>
             <View style={styles.upsell}>
-              <Txt font="bodyBold" size={13} color={colors.green}>
+              <Txt font="bodyBold" size={13} color={c.r}>
                 {t('makeItATrip')}
               </Txt>
-              <Txt size={12.5} lineHeight={19} color={colors.textBody} style={{ marginTop: 4 }}>
+              <Txt size={12.5} lineHeight={19} color={c.ink7} style={{ marginTop: 4 }}>
                 {t('makeItATripBody')}
               </Txt>
             </View>
@@ -176,7 +179,7 @@ export default function Confirmed() {
               onPress={() => setCancelOpen(true)}
               style={styles.cancelLink}
             >
-              <Txt font="bodySemi" size={12.5} color={colors.danger} center>
+              <Txt font="bodySemi" size={12.5} color={c.fail} center>
                 {t('cancelBooking')}
               </Txt>
             </Touch>
@@ -214,7 +217,7 @@ export default function Confirmed() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 30,
@@ -227,7 +230,8 @@ const styles = StyleSheet.create({
   title: { marginTop: 14, letterSpacing: -0.6 },
   ticket: {
     marginTop: 20,
-    backgroundColor: colors.ink,
+    // The ticket is a brand surface: the accent band, white on it.
+    backgroundColor: c.r,
     borderRadius: radius.hero,
     paddingHorizontal: 20,
     paddingVertical: 18,
@@ -237,14 +241,14 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderTopWidth: 1,
     borderStyle: 'dashed',
-    borderTopColor: 'rgba(244,241,231,0.25)',
+    borderTopColor: 'rgba(255,255,255,0.25)', // white line on the accent ticket
     paddingTop: 12,
   },
   ticketBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
   actions: { marginTop: 20 },
   upsell: {
     marginTop: 18,
-    backgroundColor: colors.greenTint,
+    backgroundColor: c.soft,
     borderRadius: radius.cardSm,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -260,7 +264,7 @@ const styles = StyleSheet.create({
   cancelLink: { marginTop: 16, paddingVertical: 10, minHeight: touch, justifyContent: 'center' },
   cancelledNote: {
     marginTop: 18,
-    backgroundColor: colors.orangeSoft,
+    backgroundColor: c.failBg,
     borderRadius: radius.cardSm,
     paddingHorizontal: 16,
     paddingVertical: 14,

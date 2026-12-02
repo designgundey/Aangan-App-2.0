@@ -2,10 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { addDays, fromISODate, startOfDay, toISODate } from '@/data/search';
-import { colors, useLayout, touch } from '@/theme';
+import { useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -54,6 +55,8 @@ export function DateRangePicker({
   onChange: (next: { checkIn: string; checkOut: string }) => void;
   months?: number;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { isWide } = useLayout();
   const visibleMonths = months ?? (isWide ? 2 : 1);
 
@@ -100,7 +103,7 @@ export function DateRangePicker({
           onPress={() => shift(-1)}
           style={styles.navBtn}
         >
-          <Txt size={15} color={colors.text}>
+          <Txt size={15} color={c.inkStrong}>
             ←
           </Txt>
         </Touch>
@@ -116,7 +119,7 @@ export function DateRangePicker({
           onPress={() => shift(1)}
           style={styles.navBtn}
         >
-          <Txt size={15} color={colors.text}>
+          <Txt size={15} color={c.inkStrong}>
             →
           </Txt>
         </Touch>
@@ -128,7 +131,7 @@ export function DateRangePicker({
           return (
             <View key={`${m.getFullYear()}-${m.getMonth()}`} style={styles.month}>
               {visibleMonths > 1 ? (
-                <Txt font="bodyBold" size={12.5} color={colors.textMuted} center style={{ marginBottom: 6 }}>
+                <Txt font="bodyBold" size={12.5} color={c.inkMuted} center style={{ marginBottom: 6 }}>
                   {MONTH_NAMES[m.getMonth()]} {m.getFullYear()}
                 </Txt>
               ) : null}
@@ -136,7 +139,7 @@ export function DateRangePicker({
               <View style={styles.week}>
                 {WEEKDAYS.map((w, wi) => (
                   <View key={`${w}-${wi}`} style={styles.cell}>
-                    <Txt mono size={10} color={colors.textFaint} center>
+                    <Txt mono size={10} color={c.inkFaint} center>
                       {w}
                     </Txt>
                   </View>
@@ -173,10 +176,10 @@ export function DateRangePicker({
                           center
                           color={
                             disabled
-                              ? colors.textFaint
+                              ? c.inkFaint
                               : isStart || isEnd
-                                ? colors.cream
-                                : colors.text
+                                ? c.onR
+                                : c.inkStrong
                           }
                         >
                           {cell.day}
@@ -191,7 +194,7 @@ export function DateRangePicker({
         })}
       </View>
 
-      <Txt size={11.5} color={colors.textFaint} center style={{ marginTop: 8 }}>
+      <Txt size={11.5} color={c.inkFaint} center style={{ marginTop: 8 }}>
         {anchor ? 'Now pick your check-out date' : 'Tap a date to start a new stay'}
       </Txt>
     </View>
@@ -200,15 +203,15 @@ export function DateRangePicker({
 
 const CELL = `${100 / 7}%`;
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   navBtn: {
     width: touch,
     height: touch,
     borderRadius: touch / 2,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -218,7 +221,7 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', flexWrap: 'wrap' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: CELL as unknown as number, paddingVertical: 2, alignItems: 'center' },
-  inRange: { backgroundColor: colors.greenTint },
+  inRange: { backgroundColor: c.soft },
   // As wide as the cell allows, up to the 44 touch size (a seventh of a 360px phone is ~45).
   day: {
     width: '100%',
@@ -228,6 +231,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  daySelected: { backgroundColor: colors.green },
+  daySelected: { backgroundColor: c.r },
   dayDisabled: { opacity: 0.4 },
 });

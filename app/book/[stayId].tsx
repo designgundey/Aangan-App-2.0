@@ -39,10 +39,13 @@ import { PaymentCancelled } from '@/payments/razorpay';
 import { rupees, usePrice } from '@/lib/prices';
 import { useKeyboardOpen } from '@/components/useKeyboardOpen';
 import { useStore } from '@/state/store';
-import { colors, radius, readingMax, useLayout } from '@/theme';
+import { radius, readingMax, useLayout } from '@/theme';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /** REVIEW & BOOK — the checkout step between a rate and a confirmation. */
 export default function BookScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const keyboardOpen = useKeyboardOpen();
   const params = useLocalSearchParams<{ stayId: string; rate?: string }>();
   const router = useRouter();
@@ -131,9 +134,9 @@ export default function BookScreen() {
         <ScreenHeader title={t('reviewTitle')} />
         <View style={styles.centre}>
           {loading ? (
-            <ActivityIndicator color={colors.green} />
+            <ActivityIndicator color={c.r} />
           ) : (
-            <Txt size={13} color={colors.textMuted} center>
+            <Txt size={13} color={c.inkMuted} center>
               {t('stayUnavailableBody')}
             </Txt>
           )}
@@ -286,7 +289,7 @@ export default function BookScreen() {
       <Txt font="displayBold" size={16} style={{ marginTop: 6 }}>
         {stay.name}
       </Txt>
-      <Txt size={12} color={colors.textMuted} style={{ marginTop: 2 }}>
+      <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
         {stay.area}
       </Txt>
 
@@ -298,9 +301,9 @@ export default function BookScreen() {
               {query.adults} {t('guests').toLowerCase()}
             </Txt>
           </View>
-          <Txt font="bodyBold" size={14} color={colors.green}>
+          <Txt font="bodyBold" size={14} color={c.r}>
             {inr(stay.pricePerNight)}
-            <Txt size={11} color={colors.textFaint}>
+            <Txt size={11} color={c.inkFaint}>
               {isGuide ? ` ${t('detailOnwards')}` : t('perDay')}
             </Txt>
           </Txt>
@@ -312,7 +315,7 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
             {formatDateLong(query.checkIn)}
           </Txt>
-          <Txt size={11} color={colors.textFaint}>
+          <Txt size={11} color={c.inkFaint}>
             {t('checkInTime')}
           </Txt>
         </View>
@@ -322,7 +325,7 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
             {formatDateLong(query.checkOut)}
           </Txt>
-          <Txt size={11} color={colors.textFaint}>
+          <Txt size={11} color={c.inkFaint}>
             {t('checkOutTime')}
           </Txt>
         </View>
@@ -339,7 +342,7 @@ export default function BookScreen() {
               </Txt>
             </View>
             <Touch onPress={() => setPickingDate((v) => !v)} testID="book-trip-date-change">
-              <Txt font="bodyBold" size={12.5} color={colors.green}>
+              <Txt font="bodyBold" size={12.5} color={c.r}>
                 {pickingDate ? 'Done' : 'Change'}
               </Txt>
             </Touch>
@@ -365,7 +368,7 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={13}>
             {stay.rooms}
           </Txt>
-          <Txt size={11.5} color={colors.textMuted}>
+          <Txt size={11.5} color={c.inkMuted}>
             {guestsNightsLabel(query.adults + query.children, nights, {
               guest: t('guestOne'),
               guests: t('guests').toLowerCase(),
@@ -376,7 +379,7 @@ export default function BookScreen() {
         </View>
         <Txt font="bodyBold" size={13}>
           {inr(stay.pricePerNight)}
-          <Txt size={11} color={colors.textFaint}>
+          <Txt size={11} color={c.inkFaint}>
             {t('perHead')}
           </Txt>
         </Txt>
@@ -408,7 +411,7 @@ export default function BookScreen() {
                 key={s.name}
                 label={s.price ? `${s.name} · ₹${s.price.toLocaleString('en-IN')}` : s.name}
                 active={services.includes(s.name)}
-                activeBackground={colors.button}
+                activeBackground={c.r}
                 onPress={() => setServices((list) => (list.includes(s.name) ? list.filter((x) => x !== s.name) : [...list, s.name]))}
               />
             ))}
@@ -424,7 +427,7 @@ export default function BookScreen() {
                 key={r.name}
                 label={r.price ? `${r.name} · ₹${r.price.toLocaleString('en-IN')}` : r.name}
                 active={routeName === r.name}
-                activeBackground={colors.button}
+                activeBackground={c.r}
                 onPress={() => setRouteName(routeName === r.name ? '' : r.name)}
               />
             ))}
@@ -462,11 +465,11 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={13}>
             {t('platformFeeLabel')}
           </Txt>
-          <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+          <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
             {state.hasPass ? t('platformFeeNote') : t('platformFeeNoPass', { total: rupees(bookingFee.total) })}
           </Txt>
         </View>
-        <Txt font="displayBlack" size={20} color={colors.green}>
+        <Txt font="displayBlack" size={20} color={c.r}>
           {state.hasPass ? t('platformFeeFree') : rupees(bookingFee.total)}
         </Txt>
       </View>
@@ -478,11 +481,11 @@ export default function BookScreen() {
           <Txt font="bodyBold" size={13}>
             {t('paidToHostLabel')}
           </Txt>
-          <Txt size={11.5} lineHeight={17} color={colors.textMuted} style={{ marginTop: 2 }}>
+          <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
             {isDriver ? t('paidToHostNoteGeneric') : t('paidToHostNote')}
           </Txt>
         </View>
-        <Txt font="bodyBold" size={15} color={colors.textBody} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: colors.textMuted } : undefined}>
+        <Txt font="bodyBold" size={15} color={c.ink7} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: c.inkMuted } : undefined}>
           {inr(hostTotal)}
         </Txt>
       </View>
@@ -490,14 +493,14 @@ export default function BookScreen() {
       {discountAmount > 0 && (
         <View style={styles.feeRow}>
           <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13} color={colors.green}>
+            <Txt font="bodyBold" size={13} color={c.r}>
               {t('voucherDiscount')}
             </Txt>
-            <Txt size={11.5} lineHeight={17} color={colors.green} style={{ marginTop: 2 }}>
+            <Txt size={11.5} lineHeight={17} color={c.r} style={{ marginTop: 2 }}>
               {t('voucherPercentOff', { pct: selectedVoucher?.discountPercentage ?? 0 })}
             </Txt>
           </View>
-          <Txt font="displayBold" size={16} color={colors.green}>
+          <Txt font="displayBold" size={16} color={c.r}>
             - {inr(discountAmount)}
           </Txt>
         </View>
@@ -510,7 +513,7 @@ export default function BookScreen() {
               {t('voucherFinal')}
             </Txt>
           </View>
-          <Txt font="displayBlack" size={17} color={colors.textBody}>
+          <Txt font="displayBlack" size={17} color={c.ink7}>
             {inr(finalTotal)}
           </Txt>
         </View>
@@ -533,12 +536,12 @@ export default function BookScreen() {
               <View style={[styles.radio, isSelected && styles.radioOn]}>
                 {isSelected ? <View style={styles.radioDot} /> : null}
               </View>
-              <Ticket size={24} color={isSelected ? colors.green : colors.gold} />
+              <Ticket size={24} color={isSelected ? c.r : c.rPress} />
               <View style={{ flex: 1 }}>
-                <Txt font="bodyBold" size={13.5} color={isSelected ? colors.green : colors.textBody}>
+                <Txt font="bodyBold" size={13.5} color={isSelected ? c.r : c.ink7}>
                   {t('voucherPercentOff', { pct: v.discountPercentage })}
                 </Txt>
-                <Txt size={12} color={colors.textMuted}>
+                <Txt size={12} color={c.inkMuted}>
                   {t('voucherReferralReward')}
                 </Txt>
               </View>
@@ -552,10 +555,10 @@ export default function BookScreen() {
   const policyCard = (
     <Card style={styles.block}>
       <Slab size={10}>{t('cancellationTitle')}</Slab>
-      <Txt size={12.5} color={colors.textBody} style={{ marginTop: 8, lineHeight: 19 }}>
+      <Txt size={12.5} color={c.ink7} style={{ marginTop: 8, lineHeight: 19 }}>
         {t('policyDirect')}
       </Txt>
-      <Txt size={11.5} color={colors.textFaint} style={{ marginTop: 6 }}>
+      <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 6 }}>
         {t('policyFeeNonRefundable')}
       </Txt>
     </Card>
@@ -574,11 +577,11 @@ export default function BookScreen() {
         haptic="success"
       />
       {submitError || tooManyGuests ? (
-        <Txt size={11.5} color={colors.danger} center style={{ marginTop: 8 }} testID="book-error">
+        <Txt size={11.5} color={c.fail} center style={{ marginTop: 8 }} testID="book-error">
           {submitError ?? t('bookTooManyGuests', { max: maxGuests })}
         </Txt>
       ) : (
-        <Txt size={11} color={colors.textFaint} center style={{ marginTop: 8 }}>
+        <Txt size={11} color={c.inkFaint} center style={{ marginTop: 8 }}>
           {state.hasPass ? t('bookingTerms') : t('bookFeeHint')}
         </Txt>
       )}
@@ -677,6 +680,8 @@ function Field({
   multiline?: boolean;
   keyboardType?: 'phone-pad' | 'email-address';
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <View style={{ marginTop: 12 }}>
       {hideLabel ? null : <Slab size={9.5}>{label}</Slab>}
@@ -684,14 +689,14 @@ function Field({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={colors.textFaint}
+        placeholderTextColor={c.inkFaint}
         accessibilityLabel={label}
         multiline={multiline}
         keyboardType={keyboardType}
         style={[styles.input, multiline && styles.inputMulti, !!error && styles.inputError]}
       />
       {error ? (
-        <Txt size={11} color={colors.danger} style={{ marginTop: 4 }}>
+        <Txt size={11} color={c.fail} style={{ marginTop: 4 }}>
           {error}
         </Txt>
       ) : null}
@@ -699,7 +704,7 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   routeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   block: { paddingHorizontal: 16, paddingVertical: 15 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
@@ -707,7 +712,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     marginTop: 13,
-    backgroundColor: colors.greenTint,
+    backgroundColor: c.soft,
     borderRadius: radius.cardXs,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -717,12 +722,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 13,
-    backgroundColor: colors.greenTint,
+    backgroundColor: c.soft,
     borderRadius: radius.cardXs,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
-  dateDivider: { width: 1, backgroundColor: colors.greenTintBorder, marginHorizontal: 12 },
+  dateDivider: { width: 1, backgroundColor: c.warmline, marginHorizontal: 12 },
   roomRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -730,53 +735,53 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 11,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   input: {
     fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
-    color: colors.text,
+    color: c.inkStrong,
     marginTop: 5,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
+    borderColor: c.hairline,
+    backgroundColor: c.page,
     borderRadius: radius.tile,
     paddingHorizontal: 13,
     paddingVertical: 11,
   },
   inputMulti: { minHeight: 66, textAlignVertical: 'top' },
-  inputError: { borderColor: colors.danger },
+  inputError: { borderColor: c.fail },
   payOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     borderRadius: radius.cardXs,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  payOptionOn: { borderColor: colors.green, backgroundColor: colors.greenTint },
+  payOptionOn: { borderColor: c.r, backgroundColor: c.soft },
   radio: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: colors.borderStrong,
+    borderColor: c.outline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: colors.green },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.green },
+  radioOn: { borderColor: c.r },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.r },
   feeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
-  feeDivider: { height: 1, backgroundColor: colors.border, marginTop: 13 },
+  feeDivider: { height: 1, backgroundColor: c.hairline, marginTop: 13 },
   footer: {
     paddingHorizontal: 22,
     paddingTop: 12,
     paddingBottom: 28,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: c.hairline,
   },
   footerTyping: { paddingBottom: 12 },
   split: { flexDirection: 'row', gap: 30, alignItems: 'flex-start', marginTop: 10 },

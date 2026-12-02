@@ -2,10 +2,11 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, gutter, radius, shadow, useLayout, touch } from '@/theme';
+import { gutter, radius, shadow, useLayout, touch } from '@/theme';
 
 import { Txt } from './Txt';
 import { Touch } from './ui';
+import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * One overlay, two personalities: a bottom sheet on a phone and a centred
@@ -28,6 +29,8 @@ export function Sheet({
   footer?: React.ReactNode;
   width?: number;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const insets = useSafeAreaInsets();
   const { isWide } = useLayout();
 
@@ -66,7 +69,7 @@ export function Sheet({
                 onPress={onClose}
                 style={styles.close}
               >
-                <Txt size={15} color={colors.textMuted}>
+                <Txt size={15} color={c.inkMuted}>
                   ✕
                 </Txt>
               </Touch>
@@ -88,12 +91,12 @@ export function Sheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(23,33,27,0.55)', justifyContent: 'flex-end' },
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(23,33,27,0.55)', justifyContent: 'flex-end' }, // dark scrim behind the sheet, the same in both modes
   backdropWide: { justifyContent: 'center', alignItems: 'center' },
   sheet: {
     maxHeight: '88%',
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     paddingHorizontal: gutter,
@@ -101,7 +104,7 @@ const styles = StyleSheet.create({
   },
   dialog: {
     maxHeight: '86%',
-    backgroundColor: colors.bg,
+    backgroundColor: c.page,
     borderRadius: radius.card,
     paddingHorizontal: 24,
     paddingTop: 20,
@@ -111,7 +114,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 3,
-    backgroundColor: colors.borderStrong,
+    backgroundColor: c.outline,
     alignSelf: 'center',
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, paddingBottom: 4 },
@@ -119,9 +122,9 @@ const styles = StyleSheet.create({
     width: touch,
     height: touch,
     borderRadius: touch / 2,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -40,14 +40,14 @@ import React from 'react';
 import { Image, Linking, Modal, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg } from '@/ag';
+import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO, ReviewDTO } from '@/api/types';
 import { isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import type { Host, Offer } from '@/lib/listingMeta';
-import { colors, radius, shadow, touch } from '@/theme';
+import { radius, shadow, touch } from '@/theme';
 import { LocationCard } from './LocationCard';
 import { Photo } from './Photo';
 import { Txt } from './Txt';
@@ -93,6 +93,7 @@ export function SectionHead({ label, title, note }: { label?: string; title: str
 }
 
 export function Stars({ value, size }: { value: number; size: number }) {
+  const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   return (
     <View style={[styles.row, { gap: 2 }]}>
@@ -105,6 +106,7 @@ export function Stars({ value, size }: { value: number; size: number }) {
 
 /** The detail page: the website's column of cards (gap 16), the book bar pinned above the tab bar. */
 export function DetailPage({ children, sticky }: { children: React.ReactNode; sticky?: React.ReactNode }) {
+  const styles = useAgStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const navClear = useNavClearance();
   const bottom = Math.max(navClear, insets.bottom);
@@ -168,6 +170,7 @@ export function DetailHero({
   /** The Direction pill; left out when the page has no place to go to. */
   onDirections?: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const router = useRouter();
   const ag = useAg();
@@ -247,6 +250,7 @@ export function DetailHero({
 
 /** A photo full screen, swiping through the rest (the website's PhotoViewer). */
 function PhotoZoom({ photos, at, title, onClose }: { photos: string[]; at: number | null; title: string; onClose: () => void }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -264,7 +268,7 @@ function PhotoZoom({ photos, at, title, onClose }: { photos: string[]; at: numbe
         </ScrollView>
         <View style={{ position: 'absolute', top: insets.top + 12, right: 16 }}>
           <Touch accessibilityRole="button" accessibilityLabel={t('agClose')} onPress={onClose} style={styles.zoomClose}>
-            <X size={22} color="#FFFFFF" weight="bold" />
+            <X size={22} color="#FFFFFF" /* on the black photo viewer */ weight="bold" />
           </Touch>
         </View>
       </View>
@@ -275,13 +279,15 @@ function PhotoZoom({ photos, at, title, onClose }: { photos: string[]; at: numbe
 /* ── Sections (sections.tsx) ─────────────────────────────────────────────── */
 
 export function AboutSection({ label, title, about, tags }: { label: string; title: string; about?: string; tags: string[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <DetailSection tone="bg">
       <SectionHead label={label} title={title} />
       {/* The listing read aloud, before the text, as on the website (AboutSection's audioComponent). */}
       <AudioGuide title={title} about={about} />
       {about ? (
-        <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+        <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
           {about}
         </Txt>
       ) : null}
@@ -289,8 +295,8 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
         <View style={styles.tagRow}>
           {tags.map((tag) => (
             <View key={tag} style={styles.tag}>
-              <Tag size={11} color={colors.chipInk} />
-              <Txt font="bodySemi" size={12} color={colors.chipInk}>
+              <Tag size={11} color={c.rPress} />
+              <Txt font="bodySemi" size={12} color={c.rPress}>
                 {tag}
               </Txt>
             </View>
@@ -302,15 +308,17 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
 }
 
 export function HighlightsSection({ highlights }: { highlights: string[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="white">
       <SectionHead label={t('detailHighlights')} title={t('detailHighlights')} note={t('detailHighlightsNote')} />
       <View style={{ gap: 16 }}>
         {highlights.map((h, i) => (
-          <View key={i} style={[styles.card, { backgroundColor: colors.bg, alignItems: 'flex-start' }]}>
-            <Compass size={20} color={colors.pine} />
-            <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
+          <View key={i} style={[styles.card, { backgroundColor: c.page, alignItems: 'flex-start' }]}>
+            <Compass size={20} color={c.r} />
+            <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
               {h}
             </Txt>
           </View>
@@ -321,6 +329,7 @@ export function HighlightsSection({ highlights }: { highlights: string[] }) {
 }
 
 export function PhotosSection({ images, title }: { images: string[]; title?: string }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const w = Math.min(width, 760) - 32;
@@ -350,6 +359,8 @@ export function VisitInfoSection({
   facts: { timings?: string; entryFee?: string; bestTime?: string; altitude?: string };
   howToReach?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const cards = [
     { key: 'timings', Icon: Clock, label: t('detailTimings'), value: facts.timings },
@@ -364,16 +375,16 @@ export function VisitInfoSection({
         <View style={{ gap: 16 }}>
           {cards.map(({ key, Icon, label, value }) => (
             <View key={key} style={styles.factCard}>
-              <Icon size={22} color={colors.pine} />
-              <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginTop: 16 }}>
+              <Icon size={22} color={c.r} />
+              <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginTop: 16 }}>
                 {label.toUpperCase()}
               </Txt>
-              <Txt font="displayBlack" size={20} lineHeight={26} color={colors.ink} style={{ marginTop: 4 }}>
+              <Txt font="displayBlack" size={20} lineHeight={26} color={c.inkStrong} style={{ marginTop: 4 }}>
                 {value}
               </Txt>
             </View>
           ))}
-          <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ fontStyle: 'italic' }}>
+          <Txt size={12} lineHeight={17} color={c.ink7} style={{ fontStyle: 'italic' }}>
             * {t('detailTicketDisclaimer')}
           </Txt>
         </View>
@@ -381,12 +392,12 @@ export function VisitInfoSection({
       {howToReach ? (
         <View style={[styles.factCard, { marginTop: 24 }]}>
           <View style={styles.row}>
-            <Compass size={16} color={colors.pine} />
-            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6}>
+            <Compass size={16} color={c.r} />
+            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6}>
               {t('detailHowToReach').toUpperCase()}
             </Txt>
           </View>
-          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 12 }}>
+          <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 12 }}>
             {howToReach}
           </Txt>
         </View>
@@ -396,14 +407,16 @@ export function VisitInfoSection({
 }
 
 export function OffersSection({ offers, title }: { offers: Offer[]; title: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <DetailSection tone="mist">
       <SectionHead title={title} />
       <View style={{ gap: 16 }}>
         {offers.map(({ Icon, label }) => (
           <View key={label} style={styles.card}>
-            <Icon size={24} color={colors.pine} />
-            <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
+            <Icon size={24} color={c.r} />
+            <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
               {label}
             </Txt>
           </View>
@@ -426,6 +439,8 @@ const PHOTO_GROUP_TITLE = {
  * gets one untitled group.
  */
 export function StayGallerySection({ images, kinds }: { images: string[]; kinds?: Record<string, string> }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(width, 760) - 32 - 34 - 12) / 2);
@@ -438,7 +453,7 @@ export function StayGallerySection({ images, kinds }: { images: string[]; kinds?
       {groups.map(({ kind, urls }) => (
         <View key={kind} style={{ marginTop: titled ? 28 : 0 }} testID={`gallery-group-${kind}`}>
           {titled ? (
-            <Txt font="displayBold" size={17} color={colors.ink} style={{ marginBottom: 12 }}>
+            <Txt font="displayBold" size={17} color={c.inkStrong} style={{ marginBottom: 12 }}>
               {t(PHOTO_GROUP_TITLE[kind])}
             </Txt>
           ) : null}
@@ -466,11 +481,13 @@ export function StayGallerySection({ images, kinds }: { images: string[]; kinds?
 
 /** The round portrait used by "Meet your host" and "Meet your driver". */
 function Avatar({ photo, initial, label }: { photo?: string; initial: string; label: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return photo ? (
     <Photo uri={photo} label={label} height={144} width={144} radius={72} style={styles.avatarRing} />
   ) : (
-    <LinearGradient colors={[colors.pine, colors.pineDark]} style={[styles.avatar, styles.avatarRing]}>
-      <Txt font="displayBlack" size={56} color="#FFFFFF">
+    <LinearGradient colors={[c.r, c.rPress]} style={[styles.avatar, styles.avatarRing]}>
+      <Txt font="displayBlack" size={56} color="#FFFFFF" /* on the accent gradient */>
         {initial}
       </Txt>
     </LinearGradient>
@@ -478,16 +495,18 @@ function Avatar({ photo, initial, label }: { photo?: string; initial: string; la
 }
 
 function NameRow({ name, verified }: { name: string; verified: boolean }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <View style={[styles.row, { marginTop: 24, flexWrap: 'wrap', gap: 8 }]}>
-      <Txt font="displayBlack" size={24} color={colors.ink}>
+      <Txt font="displayBlack" size={24} color={c.inkStrong}>
         {name}
       </Txt>
       {verified ? (
         <View style={styles.verifiedPill}>
-          <SealCheck size={12} color={colors.pine} />
-          <Txt font="bodyBold" size={11} color={colors.pine}>
+          <SealCheck size={12} color={c.r} />
+          <Txt font="bodyBold" size={11} color={c.r}>
             {t('detailVerified')}
           </Txt>
         </View>
@@ -497,6 +516,8 @@ function NameRow({ name, verified }: { name: string; verified: boolean }) {
 }
 
 export function HostSection({ host, photo, location, extras }: { host: Host; photo?: string; location: string; extras?: Record<string, unknown> }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const ownLanguages = Array.isArray(extras?.languages) && (extras?.languages as unknown[]).length > 0;
   return (
@@ -506,18 +527,18 @@ export function HostSection({ host, photo, location, extras }: { host: Host; pho
         <Avatar photo={photo} initial={host.initial} label={host.name} />
         <NameRow name={host.name} verified={host.verified} />
         <View style={[styles.row, { marginTop: 8 }]}>
-          <MapPin size={13} color={colors.inkSoft} />
-          <Txt size={14} color={colors.inkSoft}>
+          <MapPin size={13} color={c.ink7} />
+          <Txt size={14} color={c.ink7}>
             {location}
           </Txt>
         </View>
-        <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+        <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
           {host.bio}
         </Txt>
         {ownLanguages ? null : (
           <View style={[styles.row, { marginTop: 20, alignItems: 'flex-start' }]}>
-            <Translate size={18} color={colors.pine} />
-            <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+            <Translate size={18} color={c.r} />
+            <Txt size={15} color={c.ink7} style={{ flex: 1 }}>
               {t('detailSpeaks')}: {host.languages.join(', ')}
             </Txt>
           </View>
@@ -545,6 +566,8 @@ export function DriverSection({
   /** The driver's profile: languages, experience, video and social links. */
   extras?: Record<string, unknown>;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="bg">
@@ -554,17 +577,17 @@ export function DriverSection({
         <NameRow name={name} verified={verified} />
         {chips.length ? (
           <View style={[styles.tagRow, { marginTop: 12 }]}>
-            {chips.map((c) => (
-              <View key={c} style={styles.whiteChip}>
-                <Txt font="bodyBold" size={12} color={colors.ink}>
-                  {c}
+            {chips.map((chip) => (
+              <View key={chip} style={styles.whiteChip}>
+                <Txt font="bodyBold" size={12} color={c.inkStrong}>
+                  {chip}
                 </Txt>
               </View>
             ))}
           </View>
         ) : null}
         {about ? (
-          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+          <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
             {about}
           </Txt>
         ) : null}
@@ -575,13 +598,15 @@ export function DriverSection({
 }
 
 export function BestTimeSection({ bestTime }: { bestTime: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="white">
       <SectionHead label={t('detailBestTime')} title={t('detailBestTime')} />
-      <View style={[styles.factCard, { backgroundColor: colors.bg, borderRadius: radius.panel, padding: 32 }]}>
-        <CalendarStar size={40} color={colors.pine} />
-        <Txt font="displayBold" size={21} lineHeight={28} color={colors.ink} style={{ marginTop: 16 }}>
+      <View style={[styles.factCard, { backgroundColor: c.page, borderRadius: radius.panel, padding: 32 }]}>
+        <CalendarStar size={40} color={c.r} />
+        <Txt font="displayBold" size={21} lineHeight={28} color={c.inkStrong} style={{ marginTop: 16 }}>
           {bestTime}
         </Txt>
       </View>
@@ -592,6 +617,8 @@ export function BestTimeSection({ bestTime }: { bestTime: string }) {
 export type Route = { route: string; price: number; unit?: string };
 
 export function RoutesSection({ routes }: { routes: Route[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="mist">
@@ -599,17 +626,17 @@ export function RoutesSection({ routes }: { routes: Route[] }) {
       <View style={{ gap: 12 }}>
         {routes.map((r, i) => (
           <View key={i} style={styles.card}>
-            <Signpost size={22} color={colors.pine} />
-            <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
+            <Signpost size={22} color={c.r} />
+            <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
               {r.route}
             </Txt>
             {r.price > 0 ? (
               <View style={{ alignItems: 'flex-end' }}>
-                <Txt font="displayBlack" size={18} color={colors.ink}>
+                <Txt font="displayBlack" size={18} color={c.inkStrong}>
                   ₹{r.price}
                 </Txt>
                 {r.unit ? (
-                  <Txt font="bodySemi" size={11} color={colors.inkSoft}>
+                  <Txt font="bodySemi" size={11} color={c.ink7}>
                     {r.unit === 'trip' ? t('detailPerTrip') : t('perDay')}
                   </Txt>
                 ) : null}
@@ -636,6 +663,8 @@ export function LocationSection({
   /** Biodiversity: where it is most often seen, instead of a "where you'll be". */
   spotted?: string[];
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const isBio = spotted !== undefined;
   return (
@@ -651,8 +680,8 @@ export function LocationSection({
           <View style={styles.tagRow}>
             {spotted.map((s) => (
               <View key={s} style={styles.tag}>
-                <Crosshair size={12} color={colors.chipInk} />
-                <Txt font="bodySemi" size={12} color={colors.chipInk}>
+                <Crosshair size={12} color={c.rPress} />
+                <Txt font="bodySemi" size={12} color={c.rPress}>
                   {s}
                 </Txt>
               </View>
@@ -666,8 +695,10 @@ export function LocationSection({
 
 /** The mist panel the Reserve and contact sections sit their actions in. */
 export function ActionCard({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
-    <LinearGradient colors={['#FFFFFF', colors.mist]} style={[styles.actionCard, style]}>
+    <LinearGradient colors={[c.surface, c.soft]} style={[styles.actionCard, style]}>
       {children}
     </LinearGradient>
   );
@@ -693,6 +724,7 @@ export function ContactSection({
   onCalendar?: () => void;
   onDirections: () => void;
 }) {
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="white">
@@ -700,16 +732,16 @@ export function ContactSection({
       <ActionCard style={{ gap: 12 }}>
         {canCall ? (
           <>
-            <WideButton label={callLabel} Icon={Phone} onPress={onCall} background={colors.button} />
-            <WideButton label={t('whatsappProvider')} Icon={ChatCircle} onPress={onWhatsApp} background="#25D366" />
+            <WideButton label={callLabel} Icon={Phone} onPress={onCall} background={c.r} />
+            <WideButton label={t('whatsappProvider')} Icon={ChatCircle} onPress={onWhatsApp} background="#25D366" /* WhatsApp brand green */ />
           </>
         ) : (
-          <Txt size={14} lineHeight={20} color={colors.inkSoft}>
+          <Txt size={14} lineHeight={20} color={c.ink7}>
             {t('detailNoContact')}
           </Txt>
         )}
         {onCalendar ? (
-          <WideButton label={t('addToCalendar')} Icon={CalendarStar} onPress={onCalendar} background={colors.button} />
+          <WideButton label={t('addToCalendar')} Icon={CalendarStar} onPress={onCalendar} background={c.r} />
         ) : null}
         <WideButton label={t('getDirections')} Icon={NavigationArrow} onPress={onDirections} outline iconRight />
       </ActionCard>
@@ -733,7 +765,10 @@ function WideButton({
   /** Arrows always sit after the label; other icons (phone, chat, calendar) lead it. */
   iconRight?: boolean;
 }) {
-  const fg = outline ? colors.ink : '#FFFFFF';
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  // White on the filled ones: the accent, or WhatsApp's own green.
+  const fg = outline ? c.inkStrong : '#FFFFFF';
   return (
     <Touch
       accessibilityRole="button"
@@ -774,6 +809,8 @@ export function ReviewsSection({
   onReportReview: (r: ReviewDTO, name: string) => void;
   onReportListing: () => void;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <DetailSection tone="bg">
@@ -781,10 +818,10 @@ export function ReviewsSection({
       {count > 0 ? (
         <View style={[styles.row, { marginTop: 16, gap: 10 }]}>
           <Stars value={average} size={22} />
-          <Txt font="displayBold" size={18} color={colors.ink}>
+          <Txt font="displayBold" size={18} color={c.inkStrong}>
             {average.toFixed(1)}
           </Txt>
-          <Txt size={14} color={colors.inkSoft}>
+          <Txt size={14} color={c.ink7}>
             {count} {count === 1 ? t('reviewOne') : t('reviews')}
           </Txt>
         </View>
@@ -792,7 +829,7 @@ export function ReviewsSection({
 
       {!signedIn ? (
         <ActionCard>
-          <Txt size={14} color={colors.inkSoft}>
+          <Txt size={14} color={c.ink7}>
             {t('reviewSignInPrompt')}
           </Txt>
           <PrimaryButton label={t('reviewSignIn')} onPress={onWrite} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
@@ -801,23 +838,23 @@ export function ReviewsSection({
         // Same as the website: homestays, drivers and guides are reviewed by people who stayed,
         // rode or toured with them.
         <ActionCard>
-          <Txt size={14} lineHeight={20} color={colors.inkSoft} testID="review-stay-required">
+          <Txt size={14} lineHeight={20} color={c.ink7} testID="review-stay-required">
             {t('reviewStayRequired')}
           </Txt>
         </ActionCard>
       ) : (
       <ActionCard>
-        <Txt font="displayBold" size={18} color={colors.ink}>
+        <Txt font="displayBold" size={18} color={c.inkStrong}>
           {t('writeReview')}
         </Txt>
         <Touch accessibilityRole="button" accessibilityLabel={t('writeReview')} onPress={onWrite}>
           <View style={[styles.row, { marginTop: 14 }]}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <Star key={n} size={26} color={colors.borderStrong} />
+              <Star key={n} size={26} color={c.outline} />
             ))}
           </View>
           <View style={styles.reviewPrompt}>
-            <Txt size={14} color={colors.textFaint}>
+            <Txt size={14} color={c.inkFaint}>
               {t('detailReviewPrompt')}
             </Txt>
           </View>
@@ -827,7 +864,7 @@ export function ReviewsSection({
       )}
 
       {reviews.length === 0 ? (
-        <Txt size={14} color={colors.inkSoft} style={{ marginTop: 20 }}>
+        <Txt size={14} color={c.ink7} style={{ marginTop: 20 }}>
           {t('beFirstToReview')}
         </Txt>
       ) : null}
@@ -837,16 +874,16 @@ export function ReviewsSection({
           return (
             <View key={r.id} style={styles.reviewCard}>
               <View style={styles.row}>
-                <LinearGradient colors={[colors.pine, colors.pineDark]} style={styles.reviewAvatar}>
-                  <Txt font="bodyBold" size={14} color="#FFFFFF">
+                <LinearGradient colors={[c.r, c.rPress]} style={styles.reviewAvatar}>
+                  <Txt font="bodyBold" size={14} color="#FFFFFF" /* on the accent gradient */>
                     {name.trim().charAt(0).toUpperCase()}
                   </Txt>
                 </LinearGradient>
                 <View style={{ flex: 1, marginLeft: 4 }}>
-                  <Txt font="bodyBold" size={14} color={colors.ink} numberOfLines={1}>
+                  <Txt font="bodyBold" size={14} color={c.inkStrong} numberOfLines={1}>
                     {name}
                   </Txt>
-                  <Txt size={11} color={colors.inkSoft}>
+                  <Txt size={11} color={c.ink7}>
                     {new Date(r.created_at).toLocaleDateString('en-IN')}
                   </Txt>
                 </View>
@@ -859,14 +896,14 @@ export function ReviewsSection({
                     onPress={() => onReportReview(r, name)}
                     style={{ marginLeft: 10 }}
                   >
-                    <Txt font="bodyBold" size={12} color={colors.inkSoft}>
+                    <Txt font="bodyBold" size={12} color={c.ink7}>
                       {t('reportReviewLink')}
                     </Txt>
                   </Touch>
                 ) : null}
               </View>
               {r.comment ? (
-                <Txt size={14} lineHeight={21} color={colors.ink} style={{ marginTop: 12 }}>
+                <Txt size={14} lineHeight={21} color={c.inkStrong} style={{ marginTop: 12 }}>
                   {r.comment}
                 </Txt>
               ) : null}
@@ -876,7 +913,7 @@ export function ReviewsSection({
       </View>
       {isApiEnabled() ? (
         <Touch accessibilityRole="button" onPress={onReportListing} style={{ marginTop: 14, alignSelf: 'flex-start', minHeight: touch, justifyContent: 'center' }}>
-          <Txt font="bodyBold" size={12} color={colors.inkSoft} style={{ textDecorationLine: 'underline' }}>
+          <Txt font="bodyBold" size={12} color={c.ink7} style={{ textDecorationLine: 'underline' }}>
             {t('reportListingLink')}
           </Txt>
         </Touch>
@@ -902,6 +939,7 @@ export function StickyPriceCard({
   disabled?: boolean;
   warning?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c } = useAg();
   return (
@@ -929,6 +967,7 @@ export function StickyPriceCard({
 
 /** "Get directions" on its own, for listings with nothing to book or price (spots, nature). */
 export function StickyDirections({ onPress }: { onPress: () => void }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c } = useAg();
   return (
@@ -949,6 +988,8 @@ const SOCIAL_LINKS = [
 
 /** Languages, years of experience, an intro video and social links, as one block of facts. */
 export function HostFacts({ extras }: { extras?: Record<string, unknown> }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const e = extras ?? {};
   const languages = Array.isArray(e.languages) ? (e.languages as string[]) : [];
@@ -961,16 +1002,16 @@ export function HostFacts({ extras }: { extras?: Record<string, unknown> }) {
     <View style={{ marginTop: 20, gap: 12 }} testID="host-facts">
       {languages.length ? (
         <View style={[styles.row, { alignItems: 'flex-start' }]}>
-          <Translate size={18} color={colors.pine} />
-          <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+          <Translate size={18} color={c.r} />
+          <Txt size={15} color={c.ink7} style={{ flex: 1 }}>
             {t('detailSpeaks')}: {languages.join(', ')}
           </Txt>
         </View>
       ) : null}
       {years > 0 ? (
         <View style={styles.row}>
-          <Medal size={18} color={colors.pine} />
-          <Txt size={15} color={colors.inkSoft}>
+          <Medal size={18} color={c.r} />
+          <Txt size={15} color={c.ink7}>
             {t(years === 1 ? 'profileExperienceOne' : 'profileExperience', { count: years })}
           </Txt>
         </View>
@@ -980,15 +1021,15 @@ export function HostFacts({ extras }: { extras?: Record<string, unknown> }) {
         <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
           {video && !isVideoFile(video) ? (
             <Touch accessibilityRole="link" onPress={() => void Linking.openURL(video)} style={styles.factPill}>
-              <Txt font="bodyBold" size={13} color={colors.ink}>
+              <Txt font="bodyBold" size={13} color={c.inkStrong}>
                 {t('profileWatchIntro')}
               </Txt>
-              <PlayCircle size={16} color={colors.pine} />
+              <PlayCircle size={16} color={c.r} />
             </Touch>
           ) : null}
           {links.map(({ key, Icon, href }) => (
             <Touch key={key} accessibilityRole="link" accessibilityLabel={key} onPress={() => void Linking.openURL(href(social[key]))} style={styles.socialBtn}>
-              <Icon size={18} color={colors.ink} />
+              <Icon size={18} color={c.inkStrong} />
             </Touch>
           ))}
         </View>
@@ -1015,6 +1056,8 @@ export const unitKey = (u: string): StringKey => UNIT_KEYS[u] ?? 'unitDay';
 
 /** "Meet your guide": portrait, name, the kinds of guiding they do, seasons and the facts. */
 export function GuideSection({ name, photo, verified, extras }: { name: string; photo?: string; verified: boolean; extras?: Record<string, unknown> }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const e = extras ?? {};
   const types = (Array.isArray(e.guide_types) ? (e.guide_types as string[]) : []).map((g) => (GUIDE_TYPE_KEYS[g] ? t(GUIDE_TYPE_KEYS[g]) : g));
@@ -1035,24 +1078,24 @@ export function GuideSection({ name, photo, verified, extras }: { name: string; 
         <NameRow name={name} verified={verified} />
         {chips.length ? (
           <View style={[styles.tagRow, { marginTop: 12 }]}>
-            {chips.map((c) => (
-              <View key={c} style={styles.whiteChip}>
-                <Txt font="bodyBold" size={12} color={colors.ink}>
-                  {c}
+            {chips.map((chip) => (
+              <View key={chip} style={styles.whiteChip}>
+                <Txt font="bodyBold" size={12} color={c.inkStrong}>
+                  {chip}
                 </Txt>
               </View>
             ))}
           </View>
         ) : null}
         {bio ? (
-          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+          <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
             {bio}
           </Txt>
         ) : null}
         {seasons.length ? (
           <View style={[styles.row, { marginTop: 16 }]}>
-            <CalendarBlank size={18} color={colors.pine} />
-            <Txt size={15} color={colors.inkSoft} style={{ flex: 1 }}>
+            <CalendarBlank size={18} color={c.r} />
+            <Txt size={15} color={c.ink7} style={{ flex: 1 }}>
               {t('profileSeasons')}: {seasons.join(', ')}
             </Txt>
           </View>
@@ -1066,25 +1109,27 @@ export function GuideSection({ name, photo, verified, extras }: { name: string; 
 export type Priced = { name: string; price: number; unit?: string; photo?: string };
 
 function PriceRows({ rows, Icon, fallbackUnit }: { rows: Priced[]; Icon: typeof Phone; fallbackUnit: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <View style={{ gap: 12 }}>
       {rows.map((r, i) => (
         <View key={i} style={styles.card}>
           {r.photo ? (
-            <Image source={{ uri: fixMediaUrl(r.photo) }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: colors.mist }} />
+            <Image source={{ uri: fixMediaUrl(r.photo) }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: c.soft }} />
           ) : (
-            <Icon size={22} color={colors.pine} />
+            <Icon size={22} color={c.r} />
           )}
-          <Txt font="bodySemi" size={15} color={colors.ink} style={{ flex: 1 }}>
+          <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
             {r.name}
           </Txt>
           {r.price > 0 ? (
             <View style={{ alignItems: 'flex-end' }}>
-              <Txt font="displayBlack" size={18} color={colors.ink}>
+              <Txt font="displayBlack" size={18} color={c.inkStrong}>
                 ₹{r.price.toLocaleString('en-IN')}
               </Txt>
-              <Txt font="bodySemi" size={11} color={colors.inkSoft}>
+              <Txt font="bodySemi" size={11} color={c.ink7}>
                 {t(unitKey(r.unit || fallbackUnit))}
               </Txt>
             </View>
@@ -1111,6 +1156,8 @@ export function ServicesSection({ services }: { services: Priced[] }) {
 
 /** A homestay's rooms and food, each with its charge. */
 export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced[]; meals: Priced[]; homeDelivery?: boolean }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   if (!rooms.length && !meals.length) return null;
   return (
@@ -1119,7 +1166,7 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
       <View style={{ gap: 24 }} testID="detail-rooms">
         {rooms.length ? (
           <View>
-            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginBottom: 10 }}>
+            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginBottom: 10 }}>
               {t('profileRooms').toUpperCase()}
             </Txt>
             <PriceRows rows={rooms} Icon={Bed} fallbackUnit="night" />
@@ -1127,7 +1174,7 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
         ) : null}
         {meals.length ? (
           <View>
-            <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginBottom: 10 }}>
+            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginBottom: 10 }}>
               {t('profileMeals').toUpperCase()}
             </Txt>
             <PriceRows rows={meals} Icon={ForkKnife} fallbackUnit="meal" />
@@ -1135,8 +1182,8 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
         ) : null}
         {homeDelivery ? (
           <View style={styles.row}>
-            <MoonStars size={18} color={colors.pine} />
-            <Txt size={15} color={colors.inkSoft}>
+            <MoonStars size={18} color={c.r} />
+            <Txt size={15} color={c.ink7}>
               {t('profileHomeDeliveryOn')}
             </Txt>
           </View>
@@ -1152,6 +1199,7 @@ export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced
  * website's OwnerSection.
  */
 export function OwnerSection({ title, verified, extras }: { title: string; verified: boolean; extras?: Record<string, unknown> }) {
+  const { c } = useAg();
   const { t } = useI18n();
   const e = extras ?? {};
   const name = typeof e.host_name === 'string' ? e.host_name : '';
@@ -1166,7 +1214,7 @@ export function OwnerSection({ title, verified, extras }: { title: string; verif
         <Avatar photo={avatar ? fixMediaUrl(avatar) : undefined} initial={((name || title).trim()[0] ?? '?').toUpperCase()} label={name || title} />
         {name ? <NameRow name={name} verified={verified} /> : null}
         {bio ? (
-          <Txt size={17} lineHeight={27} color={colors.ink} style={{ marginTop: 24 }}>
+          <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
             {bio}
           </Txt>
         ) : null}
@@ -1190,6 +1238,8 @@ export function PriceListSection({
   capacity?: number;
   shopKind?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   if (!rows.length && !homeDelivery && !(capacity > 0)) return null;
   const menu = kind === 'menu';
@@ -1203,7 +1253,7 @@ export function PriceListSection({
       <View style={{ gap: 24 }} testID={`detail-${kind}`}>
         {shopKind ? (
           <View style={[styles.whiteChip, { alignSelf: 'flex-start' }]} testID="detail-shop-kind">
-            <Txt font="bodyBold" size={12} color={colors.ink}>
+            <Txt font="bodyBold" size={12} color={c.inkStrong}>
               {shopKind}
             </Txt>
           </View>
@@ -1211,16 +1261,16 @@ export function PriceListSection({
         {rows.length ? <PriceRows rows={rows} Icon={menu ? ForkKnife : Storefront} fallbackUnit={menu ? 'plate' : 'item'} /> : null}
         {homeDelivery ? (
           <View style={styles.row} testID="detail-home-delivery">
-            <Moped size={18} color={colors.pine} />
-            <Txt size={15} color={colors.inkSoft}>
+            <Moped size={18} color={c.r} />
+            <Txt size={15} color={c.ink7}>
               {t(menu ? 'profileHomeDeliveryOn' : 'profileHomeDeliveryShop')}
             </Txt>
           </View>
         ) : null}
         {capacity > 0 ? (
           <View style={styles.row} testID="detail-capacity">
-            <UsersThree size={18} color={colors.pine} />
-            <Txt size={15} color={colors.inkSoft}>
+            <UsersThree size={18} color={c.r} />
+            <Txt size={15} color={c.ink7}>
               {t(menu ? 'profileCapacityCafe' : 'profileCapacityShop', { count: capacity })}
             </Txt>
           </View>
@@ -1232,6 +1282,8 @@ export function PriceListSection({
 
 /** The drivers a homestay recommends, each opening the driver's own page. */
 export function RecommendedDriversSection({ ids }: { ids: string[] }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const [drivers, setDrivers] = React.useState<ListingDTO[]>([]);
@@ -1255,14 +1307,14 @@ export function RecommendedDriversSection({ ids }: { ids: string[] }) {
           <Touch key={d.id} accessibilityRole="button" onPress={() => router.push(`/listing/${d.id}` as never)} style={styles.card}>
             <Photo uri={d.image || undefined} label={d.title} height={56} width={56} radius={radius.input} />
             <View style={{ flex: 1 }}>
-              <Txt font="bodyBold" size={15} color={colors.ink} numberOfLines={1}>
+              <Txt font="bodyBold" size={15} color={c.inkStrong} numberOfLines={1}>
                 {d.title}
               </Txt>
-              <Txt size={13} color={colors.inkSoft} numberOfLines={1}>
+              <Txt size={13} color={c.ink7} numberOfLines={1}>
                 {d.location}
               </Txt>
             </View>
-            <Car size={18} color={colors.pine} />
+            <Car size={18} color={c.r} />
           </Touch>
         ))}
       </View>
@@ -1272,20 +1324,22 @@ export function RecommendedDriversSection({ ids }: { ids: string[] }) {
 
 /** Shown in place of booking when a host has switched availability off. */
 export function UnavailableNotice() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   return (
     <View style={styles.factCard} testID="host-unavailable">
-      <Txt font="bodyBold" size={15} color={colors.ink}>
+      <Txt font="bodyBold" size={15} color={c.inkStrong}>
         {t('detailUnavailableTitle')}
       </Txt>
-      <Txt size={14} lineHeight={20} color={colors.inkSoft} style={{ marginTop: 4 }}>
+      <Txt size={14} lineHeight={20} color={c.ink7} style={{ marginTop: 4 }}>
         {t('detailUnavailableBody')}
       </Txt>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   factPill: {
     flexDirection: 'row',
@@ -1295,8 +1349,8 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     minHeight: touch,
   },
   socialBtn: {
@@ -1304,87 +1358,61 @@ const styles = StyleSheet.create({
     height: touch,
     borderRadius: touch / 2,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   heroTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  heroBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   heroContent: { position: 'absolute', left: 16, right: 16, bottom: 104, alignItems: 'flex-start' },
-  heroChip: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   heroTitle: { marginTop: 18, letterSpacing: -1 },
   heroBadges: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  heroVerified: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
   heroMeta: { marginTop: 18, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 },
-  counter: {
-    position: 'absolute',
-    right: 16,
-    backgroundColor: 'rgba(20,32,26,0.7)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
 
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 24 },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.mist,
+    backgroundColor: c.soft,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   whiteChip: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  photoBorder: { borderWidth: 1, borderColor: colors.line },
+  photoBorder: { borderWidth: 1, borderColor: c.hairline },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
     padding: 20,
-    backgroundColor: 'rgba(255,255,255,0.62)',
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.card,
   },
-  factCard: { padding: 24, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: colors.line, borderRadius: radius.card },
+  factCard: { padding: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.card },
   galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   avatar: { width: 144, height: 144, borderRadius: 72, alignItems: 'center', justifyContent: 'center' },
-  avatarRing: { borderWidth: 4, borderColor: '#FFFFFF', ...shadow.card },
+  avatarRing: { borderWidth: 4, borderColor: c.surface, ...shadow.card },
   verifiedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(0,124,133,0.1)',
+    backgroundColor: c.rTint,
     borderRadius: radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  actionCard: { padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line },
+  actionCard: { padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.hairline },
   wideBtn: {
     minHeight: 50,
     borderRadius: radius.pill,
@@ -1394,17 +1422,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 20,
   },
-  wideBtnOutline: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  wideBtnOutline: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline },
   reviewPrompt: {
     marginTop: 14,
     minHeight: 80,
     padding: 14,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.hairline,
     borderRadius: radius.input,
   },
-  reviewCard: { padding: 16, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: colors.line, borderRadius: radius.card },
+  reviewCard: { padding: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.card },
   reviewAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 
   stickyWrap: { position: 'absolute', left: 0, right: 0 },
@@ -1412,11 +1440,11 @@ const styles = StyleSheet.create({
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
   stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
   memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  zoomClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+  zoomClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' /* on the black photo viewer */ },
   stickyDirections: {
     minHeight: 50,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
