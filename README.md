@@ -2,10 +2,8 @@
 
 One Darjeeling. Every experience.
 
-A React Native app built with Expo + TypeScript from the `1Darjeeling App v2` design
-handoff. Single codebase, real Android and iOS builds. Every screen in the handoff is
-implemented, plus the working request → confirm → confirmed booking loop that ties the
-tourist and provider sides together.
+A React Native app built with Expo + TypeScript. Single codebase, real Android and iOS
+builds, in the same Aangan 2.0 design as the website (aanganerp.in), talking to the same server.
 
 ---
 
@@ -100,86 +98,80 @@ To build locally instead: `npx expo prebuild` then `npx expo run:android` / `run
 
 ## What's in here
 
-### Tourist side
+The app follows the website's Aangan 2.0 design (`1darjeelingvv1/frontend`): the same tokens,
+primitives, tabs and page layouts, ported in `docs/REDESIGN_PLAN_2026-12-01.md`.
 
-| Design | Screen                  | Route                            |
-| ------ | ----------------------- | -------------------------------- |
-| 0A     | Splash                  | `app/index.tsx`                  |
-| 00     | Choose language         | `app/(onboarding)/language.tsx`  |
-| 0B     | Login — mobile + OTP    | `app/(onboarding)/login.tsx`     |
-| 0C     | Pick your vibe          | `app/(onboarding)/interests.tsx` |
-| 01     | Home / discover         | `app/(tourist)/home.tsx`         |
-| 03     | Stays — search results  | `app/(tourist)/stays.tsx`        |
-| 02     | Homestay detail         | `app/stay/[id].tsx`              |
-| 02B    | Booking request sheet   | `app/request/[stayId].tsx`       |
-| 04     | Rides & local drivers   | `app/(tourist)/rides.tsx`        |
-| 05     | Eat & shop              | `app/eat.tsx`                    |
-| 06     | Biodiversity / nature   | `app/(tourist)/nature.tsx`       |
-| 07     | Culture & highlights    | `app/(tourist)/culture.tsx`      |
-| 08     | Tourist pass — ₹12/year | `app/pass.tsx`                   |
-| 09     | Booking request sent    | `app/request-sent/[id].tsx`      |
-| 11     | Confirmation            | `app/confirmed/[id].tsx`         |
-| 12     | My trips                | `app/trips.tsx`                  |
-| 13     | Notifications           | `app/notifications.tsx`          |
-| 14     | Tourist profile         | `app/profile.tsx`                |
-| 15     | Refer & earn            | `app/refer.tsx`                  |
+**Tabs.** Traveller: Home, Feed, My trip, Saved, Account. Business mode: Home, Feed, Bookings
+(with the waiting count), Saved, Account; the business dashboard opens from Account. Explore is
+reached from Home's search and tiles, not the tab bar.
 
-### Provider side
+### Traveller side
 
-| Design   | Screen                             | Route                          |
-| -------- | ---------------------------------- | ------------------------------ |
-| P1       | Join as a provider                 | `app/provider/join.tsx`        |
-| P2       | Listing setup & KYC                | `app/provider/setup.tsx`       |
-| P3       | Provider plan — ₹99/year           | `app/provider/plan.tsx`        |
-| P4/P5/P6 | Homestay / driver / shop dashboard | `app/(provider)/dashboard.tsx` |
-| 10       | Push & confirm a request           | `app/(provider)/bookings.tsx`  |
-| P7       | Listing editor                     | `app/(provider)/listing.tsx`   |
-| —        | Chats inbox                        | `app/(provider)/chats.tsx`     |
-| —        | Provider account                   | `app/(provider)/account.tsx`   |
+| Screen | Route |
+| --- | --- |
+| Launch (opens Home) | `app/index.tsx` |
+| Log in (phone + OTP) | `app/(onboarding)/login.tsx` |
+| Pick your interests | `app/(onboarding)/interests.tsx` |
+| Home: banners, search, tiles, a section per kind | `app/(tourist)/home.tsx` |
+| Explore | `app/explore.tsx` |
+| Category list (stays, drivers, guides, cafes, shops, spots) | `app/category/[type].tsx` |
+| Homestay page | `app/stay/[id].tsx` |
+| Driver, guide, cafe, shop and spot page | `app/listing/[id].tsx` |
+| Host's public page | `app/host/[type]/[slug].tsx` |
+| Booking request | `app/book/[stayId].tsx` |
+| Request sent | `app/request-sent/[id].tsx` |
+| Booking confirmed | `app/confirmed/[id].tsx` |
+| Feed and new post | `app/feed.tsx`, `app/feed-compose.tsx` |
+| Plan a trip | `app/plan.tsx` |
+| My trip | `app/trips.tsx` |
+| Saved | `app/saved.tsx` |
+| Account | `app/profile.tsx` |
+| Edit profile | `app/edit-profile.tsx` |
+| Theme colour | `app/theme.tsx` |
+| aangan pass | `app/pass.tsx` |
+| Notifications | `app/notifications.tsx` |
+| Refer | `app/refer.tsx` |
+| Terms, privacy, refunds, about | `app/legal.tsx` |
 
-One app, two modes. A tourist becomes a provider from **Profile → Run a homestay, taxi
-or shop?**, and switches back from **Provider → Profile → Switch to tourist mode**.
+### Business side
+
+| Screen | Route |
+| --- | --- |
+| Join (pick your business type) | `app/provider/join.tsx` |
+| Sign-up wizard | `app/provider/setup.tsx` |
+| Business dashboard | `app/(provider)/dashboard.tsx` |
+| Bookings (requests to accept or decline) | `app/(provider)/bookings.tsx` |
+| Chats | `app/(provider)/chats.tsx` |
+| Business profile | `app/provider/profile.tsx` |
+| Listings and the listing editor | `app/provider/listings.tsx`, `app/provider/listing-editor.tsx` |
+| Customise your page | `app/provider/website.tsx` |
+| Documents (KYC) | `app/provider/kyc.tsx` |
+| Plans and membership | `app/provider/plan.tsx` |
+
+One app, two modes. A traveller starts a business from **Account → For businesses**, and
+a host switches back with **Switch to Traveller**. In Business mode you can browse
+everything; booking or saving asks you to switch first.
 
 ---
 
 ## The booking loop
 
-This is the part of the design that had to actually work, and it does:
+1. A traveller opens a stay or a listing and taps **Request to book**.
+2. Sending a request costs a small convenience fee (or is covered by the aangan pass).
+3. The host sees it in **Bookings** and accepts or declines.
+4. On acceptance the traveller's request turns into a confirmed booking. Phone and
+   WhatsApp for the host open only then, never before.
 
-1. Tourist opens a stay → **Request to book** → the request sheet.
-2. Without a pass, the sheet's CTA becomes **Get the pass · ₹12** and routes to the pass
-   screen. Browsing is always free; only booking needs a pass — exactly as designed.
-3. Sending a request creates a `pending` booking, fires a "request sent" notification,
-   and lands on the tracker screen (09).
-4. The provider sees it under **Needs your action** on their dashboard and in the
-   Bookings tab (10). Tapping **Confirm** issues a booking code and notifies the tourist.
-5. The tourist's tracker flips straight to the confirmation screen (11), the code and
-   host contact unlock, and the trip appears in My Trips with a **CONFIRMED** badge.
-
-**Demo convenience:** so one person can see the whole loop without two phones, a pending
-request auto-confirms after 20 seconds. Confirming manually from provider mode cancels
-that timer. The constant is `AUTO_CONFIRM_MS` in `src/state/store.tsx` — delete it and
-the timer when you wire a real backend.
-
-Rides and guided walks use the same loop, and a provider only sees requests for the kind
-of business they run.
+**No-server demo:** without a backend URL, a pending request auto-confirms after 20
+seconds so one person can see the whole loop (`AUTO_CONFIRM_MS` in `src/state/store.tsx`).
 
 ---
 
-## Languages
+## Languages and fonts
 
-English, हिन्दी, বাংলা and नेपाली, switchable at first launch and any time from
-**Profile → Language**. The choice persists across restarts.
-
-App chrome — nav, buttons, headings, statuses — is translated in
-`src/i18n/strings.ts`. Listing content (homestay names, host names, places) stays in its
-original form, as it would in a real marketplace.
-
-Bricolage Grotesque and Instrument Sans have no Devanagari or Bengali glyphs, so
-`src/theme/typography.ts` swaps in Noto Sans for those scripts automatically. Every piece
-of text goes through the `<Txt>` component, which is what makes that swap invisible —
-including the small monospace slab labels, which fall back to the script font rather than
-rendering as boxes.
+The app ships in English; the strings live in `src/i18n/strings.ts`. Text is set in Noto Sans
+(400, 500 and 600), with Noto Sans Devanagari and Bengali loaded for names written in those
+scripts.
 
 ---
 
@@ -187,36 +179,33 @@ rendering as boxes.
 
 ```
 app/                      expo-router routes (file = screen)
-  (onboarding)/           language → login → interests
-  (tourist)/              5-tab bar: Home, Stays, Rides, Nature, Culture
-  (provider)/             5-tab bar, labels change with the provider's role
-  stay/ request/ …        pushed + modal screens
+  (onboarding)/           login, interests
+  (tourist)/              Home
+  (provider)/             dashboard, bookings, chats
+  provider/               join, setup, profile, listings, editor, website, kyc, plan
+  stay/ listing/ book/ …  pushed screens
 src/
-  theme/                  colours, typography, radii, shadows — ported from the CSS
-  components/             Txt, Card, Chip, Tag, buttons, tab bar, placeholders
-  i18n/                   4-language strings + provider/hook
-  state/                  app store: pass, bookings, notifications, provider profile
-  data/content.ts         seed content — the one file to replace with API calls
+  ag/                     the design system: tokens, ThemeProvider, icons, primitives, chrome, cards
+  theme/                  radii, spacing, fonts and layout helpers (no colours)
+  components/             shared screens parts (listing detail, sheets, cards)
+  provider/               host forms
+  i18n/                   strings + hook
+  state/                  app store: user, mode, bookings, notifications, provider profile
+  api/                    the server client and its types
 ```
 
-### Design fidelity notes
+### Design notes
 
-- Colours, type sizes, radii and spacing are taken from the prototype CSS rather than
-  eyeballed. `src/theme/colors.ts` is the single source of truth.
-- The design swaps different items into the bottom nav per screen (Trips replaces Rides
-  on screen 12, Profile replaces Culture on screen 14). A real tab bar has one fixed set,
-  so the five discover destinations stay in the bar and Notifications, Trips and Profile
-  live in the Home header row.
-- Photos are still the striped placeholders from the design, each labelled with the shot
-  it's waiting for (`<Placeholder label="homestay photo — tea garden view" />`). Swap them
-  for `<Image>` when the photography lands.
-
-### Still to come (from the handoff's own Next Steps)
-
-- Chat thread UI (the inbox is built; opening a thread is not)
-- Review-writing flow, SOS / offline mode, guide dashboard
-- Real photography and a full translation pass on listing content
-- Backend: auth, bookings, payments (UPI), and push notifications for the confirm step
+- **Colour comes only from the theme.** Screens read `const { c } = useAg()` or build their
+  styles with `useAgStyles(makeStyles)`; nothing imports a fixed colour. The tokens in
+  `src/ag/tokens.ts` mirror the website's `aangan.css` variables, and every colour is derived
+  from one accent with the website's `varsFor` and `readableOnLight` (Mitti `#947C47` by default,
+  13 palettes or your own colour, from **Account → Theme colour**).
+- **Dark mode** uses the website's dark values; the sun/moon switch sits in the header and the
+  choice is saved on the device.
+- `app/dev/design.tsx` shows every primitive in the current theme.
+- A host's public page paints itself in the host's business colour (`src/lib/businessTheme.ts`),
+  not the viewer's.
 
 ---
 
