@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Screen, ScreenHeader, Txt, useToast } from '@/components';
-import { useAg } from '@/ag';
+import { Screen, ScreenHeader, useToast } from '@/components';
+import { AgText, FieldError } from '@/ag';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { createListing, providerBookings, updateListing, uploadListingImage } from '@/api/endpoints';
@@ -15,13 +15,14 @@ import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { HostPlanOffer, type StartMode } from '@/provider/form/HostPlanOffer';
 
 /**
- * P3 · PROVIDER YEARLY PLAN: the pricing card (2026-11-08), as on the website's last sign-up step.
+ * P3 · PROVIDER YEARLY PLAN: the pricing card (2026-11-08), built from the website's Aangan 2.0 parts.
+ * The website's sign-up has no such step any more (its wizard goes straight to the free start); the
+ * app keeps it, with Pay later chosen first so the free start stays the default.
  * ₹499 a year for homestays, drivers and guides, ₹99 for cafes (per listing); pay later or pay now.
  */
 export default function ProviderPlan() {
   const router = useRouter();
   const { t } = useI18n();
-  const { c } = useAg();
   const toast = useToast();
   const { state, activatePlan, setMode, registerProvider, usingApi } = useStore();
   const { description, price, vehicle, plate, lat, lng } = useLocalSearchParams<{
@@ -144,13 +145,13 @@ export default function ProviderPlan() {
           busy={busy}
         />
         {error ? (
-          <Txt size={12.5} lineHeight={18} color={c.fail} center style={{ marginTop: 12 }}>
-            {error}
-          </Txt>
+          <View style={{ marginTop: 12 }}>
+            <FieldError testID="plan-error">{error}</FieldError>
+          </View>
         ) : null}
-        <Txt size={12} lineHeight={17} color={c.ink7} center style={{ marginTop: 14 }}>
+        <AgText variant="hint" style={{ marginTop: 14, textAlign: 'center' }}>
           {t('planFooter')}
-        </Txt>
+        </AgText>
         <HelpWhatsApp type={state.provider?.role} name={state.user.name} phone={state.user.phone} />
       </ScrollView>
     </Screen>

@@ -1872,6 +1872,25 @@ const en = {
   tileVerificationSub: 'Identity and business documents',
 
   // ── Redesign 7 (plans): new keys for this screen go directly below this line. ──
+  // Membership card (the website's HostPlanCard)
+  pdPlanLabel: 'Membership card',
+  pdPlanActivateBody: '{price} a year, plus 18% GST, to publish listings and start receiving booking requests.',
+  pdPlanPaidUntil: 'Plan paid until {date}',
+  pdPlanRenewBody: 'Renewal opens 30 days before your plan ends. It is {price} a year + 18% GST, and the new year starts when this one ends.',
+  pdPlanEndsSoonOne: 'Ends in {count} day. Renew for {price} + 18% GST to keep your listings live.',
+  pdPlanEndsSoon: 'Ends in {count} days. Renew for {price} + 18% GST to keep your listings live.',
+  pdPlanLapsedBody: 'Your listings are hidden from travellers and not taking bookings. Renew for {price} + 18% GST to bring them back straight away.',
+  pdPlanReviewsOne: '{count} review · {average} average',
+  pdPlanReviews: '{count} reviews · {average} average',
+  pdPlanNoReviews: 'No reviews yet',
+  // Each listing's membership card (the website's ListingMembershipCard)
+  mcardYearly: 'Yearly pass {price}/year',
+  mcardCheer: 'Your listing is up. Your first {limit} bookings are free',
+  mcardCheerBody: '{used} of {limit} done. After that, the yearly pass is {price}/year. Pay any time.',
+  mcardCheerDone: 'Well done, your first {limit} bookings are complete',
+  mcardCheerDoneBody: 'Keep the bookings coming with the yearly pass: {price}/year.',
+  mcardGstAdded: 'GST is added when you pay.',
+  hostPayNow: 'Pay now',
   // Account and privacy
   accountTitle: 'Account and privacy',
   accountSignIn: 'Sign-in',

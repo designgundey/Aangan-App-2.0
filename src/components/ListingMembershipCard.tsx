@@ -1,20 +1,16 @@
-import { CalendarCheck, CrownSimple, Storefront, WarningCircle } from 'phosphor-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
+import { AgSheet, AgText, Button, FieldError, Icon, useAg, useAgStyles, type Ag } from '@/ag';
 import * as apiEndpoints from '@/api/endpoints';
 import type { ListingPlanDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { rupees, type PriceBreakup as Breakup } from '@/lib/prices';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { radius, touch } from '@/theme';
 
 import { PriceBreakup } from './PriceBreakup';
-import { Sheet } from './Sheet';
-import { Txt } from './Txt';
-import { PrimaryButton, Touch } from './ui';
 
 /** Renewal opens this many days before the year ends (the server's HOST_RENEWAL_WINDOW_DAYS). */
 const RENEW_SOON_DAYS = 30;
@@ -24,16 +20,25 @@ const TYPE_LABEL: Record<string, string> = {
   homestay: 'Homestay', driver: 'Driver', guide: 'Guide', cafe: 'Cafe', shop: 'Local shop',
 };
 
+/** The card number in a monospace face, as on the website (host.css .ag-host-mcard .no). */
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+/** The accent at an alpha (0 to 1), for the member card's wash; `fallback` when it is not plain hex. */
+const withAlpha = (hex: string, alpha: number, fallback: string) =>
+  /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}` : fallback;
+
 /** Whether the server sent per-listing plans (older servers do not; fall back to MembershipCard). */
 export const hasListingPlans = (listings: { plan?: ListingPlanDTO }[]) => listings.some((l) => !!l.plan);
 
 /**
- * Each listing's membership card (one yearly membership per listing, 2026-11-25). Paid: "aangan
- * member", the card number, the type and valid until. On the free start: bookings used of the
- * free ones, then the yearly price. Lapsed: says so, with Renew. A local shop lists free. Pay opens
- * the price breakup for this listing and pays `listing_plan` / `listing_renewal` against its id.
- * Same as the website's components/provider/dashboard/ListingMembershipCard.tsx (no GSTIN field:
- * the app has none yet).
+ * Each listing's membership card (one yearly membership per listing, 2026-11-25), laid out as the
+ * website's components/provider/dashboard/ListingMembershipCard.tsx (host.css .ag-host-mcard).
+ * Paid: "aangan member", the card number, the type and valid until. On the free start (every
+ * listing starts there: sign-up asks for no payment): the good news first, then bookings used of
+ * the free ones and the yearly price. Lapsed: says so, with Renew. A local shop lists free. Pay
+ * opens a sheet with the price breakup for this listing and pays `listing_plan` /
+ * `listing_renewal` against its id (Razorpay order, checkout, verify). No GSTIN step yet: the
+ * app's order call does not send one (the website's GstDetails).
  */
 export function ListingMembershipCard({ listing, onPaid }: {
   listing: { id?: string; title?: string; type?: string; plan?: ListingPlanDTO };
@@ -53,12 +58,14 @@ export function ListingMembershipCard({ listing, onPaid }: {
   if (plan.needed === false) {
     if (!plan.free) return null;
     return (
-      <View style={[styles.card, styles.free]} testID={`membership-${id}`}>
-        <Storefront size={20} color={c.r} weight="bold" />
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13.5} color={c.inkStrong}>{t('shopFree')}</Txt>
-          <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>{t('shopFreeBody')}</Txt>
+      <View style={styles.card} testID={`membership-${id}`}>
+        <View style={styles.row}>
+          <View style={styles.brand}>
+            <Icon name="badge" size={16} color={c.r} />
+            <AgText variant="eyebrow" style={{ flexShrink: 1 }}>{t('shopFree')}</AgText>
+          </View>
         </View>
+        <AgText variant="meta" color={c.ink7}>{t('shopFreeBody')}</AgText>
       </View>
     );
   }
@@ -75,28 +82,48 @@ export function ListingMembershipCard({ listing, onPaid }: {
   const due = plan.lapsed || !!plan.grace?.paused;
   const flow = firstYear ? 'listing_plan' : 'listing_renewal';
   const total = rupees(plan.price.total);
+  const price = rupees(plan.price.base);
   const typeLabel = TYPE_LABEL[listing.type ?? ''] ?? listing.type ?? '';
   const breakup: Breakup = { ...plan.price, gst_rate: 18, platform_fee_rate: 0 };
+  const title = firstYear ? t('mcardPayTitle', { name: listing.title ?? '' }) : t('mcardRenewTitle');
 
+  // The state as a heading: member and lapsed in the accent capitals (web .brand), the free start
+  // and the yearly price as a sentence that wraps (web .title).
   let heading: string;
-  let line: string;
+  let line: React.ReactNode;
   if (plan.member) {
     heading = t('mcardMember');
     const days = Math.max(daysLeft, 0);
-    line = `${typeLabel} · ${t('mcardValid', { date: until })}${soon ? ` · ${days === 1 ? t('mcardEndsInOne') : t('mcardEndsIn', { count: days })}` : ''}`;
+    line = (
+      <>
+        {`${typeLabel} · ${t('mcardValid', { date: until })}`}
+        {soon ? (
+          <>
+            {' · '}
+            <AgText variant="meta" style={styles.bold}>{days === 1 ? t('mcardEndsInOne') : t('mcardEndsIn', { count: days })}</AgText>
+          </>
+        ) : null}
+      </>
+    );
   } else if (plan.lapsed) {
     heading = t('mcardLapsed');
     line = t('mcardLapsedBody', { date: until });
   } else if (plan.grace) {
-    heading = t('mcardFree');
-    line = plan.grace.paused
-      ? t('mcardFreePaused', { limit: plan.grace.limit, total })
-      : t('mcardFreeBody', { used: plan.grace.used, limit: plan.grace.limit, total });
+    // Sign-up asks for no payment, so this card is where the pass is first offered: it opens with
+    // the good news (the free start, or the free bookings used well), and the price comes after.
+    const { used, limit } = plan.grace;
+    if (plan.grace.paused) {
+      heading = t('mcardCheerDone', { limit });
+      line = t('mcardCheerDoneBody', { price });
+    } else {
+      heading = t('mcardCheer', { limit });
+      line = t('mcardCheerBody', { used, limit, price });
+    }
   } else {
-    heading = t('mcardFree');
-    line = t('mcardPrice', { total });
+    heading = t('mcardYearly', { price });
+    line = t('mcardGstAdded');
   }
-  const Icon = plan.member ? CrownSimple : due ? WarningCircle : CalendarCheck;
+  const brand = plan.member || plan.lapsed;
 
   const refresh = async () => {
     await Promise.all([Promise.resolve(onPaid()), syncProvider().catch(() => {})]);
@@ -130,94 +157,91 @@ export function ListingMembershipCard({ listing, onPaid }: {
   };
 
   return (
-    <View style={[styles.card, plan.member ? styles.member : due ? styles.due : styles.free]} testID={`membership-${id}`}>
-      <Icon size={20} color={plan.member ? c.rPress : due ? c.fail : c.r} weight={plan.member ? 'fill' : 'bold'} />
-      <View style={{ flex: 1 }}>
-        <View style={styles.head}>
-          <Txt font="bodyBold" size={13.5} color={c.inkStrong} style={{ flexShrink: 1 }}>{heading}</Txt>
-          {plan.member_no ? (
-            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={0.6} testID={`membership-no-${id}`}>
-              {plan.member_no}
-            </Txt>
-          ) : null}
+    <View style={[styles.card, due && styles.due, plan.member && styles.member]} testID={`membership-${id}`}>
+      {plan.member ? (
+        <LinearGradient
+          colors={[withAlpha(c.r, 0.22, c.rTint), withAlpha(c.r, 0.06, c.rTint), c.creme2]}
+          locations={[0, 0.6, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+      <View style={styles.row}>
+        <View style={brand ? styles.brand : styles.title}>
+          <View style={brand ? null : styles.titleIcon}>
+            <Icon name="badge" size={16} color={c.r} />
+          </View>
+          {brand ? (
+            <AgText variant="eyebrow" style={{ flexShrink: 1 }}>{heading}</AgText>
+          ) : (
+            <AgText variant="label" style={styles.titleText}>{heading}</AgText>
+          )}
         </View>
-        <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 2 }}>{line}</Txt>
-        {canPay ? (
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel={firstYear ? t('mcardPay', { total }) : t('mcardRenew', { total })}
-            onPress={() => { setError(null); setConfirming(true); }}
-            disabled={busy}
-            style={[styles.payBtn, !(due || soon || firstYear) && styles.payBtnQuiet]}
-            testID={`membership-pay-${id}`}
-          >
-            <Txt font="bodyBold" size={12.5} color={due || soon || firstYear ? c.onR : c.inkStrong}>
-              {busy ? t('renewingPlan') : firstYear ? t('mcardPay', { total }) : t('mcardRenew', { total })}
-            </Txt>
-          </Touch>
-        ) : null}
-        {coOwner && payable ? (
-          <Txt size={11.5} color={c.ink7} style={{ marginTop: 6 }} testID={`membership-owner-pays-${id}`}>
-            {t('mcardMainOwner')}
-          </Txt>
-        ) : null}
-        {error && !confirming ? (
-          <Txt size={12} color={c.fail} style={{ marginTop: 6 }}>{error}</Txt>
+        {plan.member_no ? (
+          <AgText variant="label" style={styles.no} numberOfLines={1} testID={`membership-no-${id}`}>{plan.member_no}</AgText>
         ) : null}
       </View>
-
-      <Sheet
-        visible={confirming}
-        onClose={() => { if (!busy) setConfirming(false); }}
-        title={firstYear ? t('mcardPayTitle', { name: listing.title ?? '' }) : t('mcardRenewTitle')}
-      >
-        <Txt size={12.5} color={c.inkMuted}>
-          {[listing.title, typeLabel].filter(Boolean).join(' · ')}
-        </Txt>
-        <PriceBreakup
-          breakup={breakup}
-          label={firstYear ? t('priceHostFirstYear') : t('priceHostRenewal')}
-          style={{ marginTop: 12 }}
-        />
-        {error ? (
-          <Txt size={12.5} color={c.fail} style={{ marginTop: 10 }} testID="host-plan-error">{error}</Txt>
-        ) : null}
-        <PrimaryButton
-          label={busy ? t('renewingPlan') : t('mcardPay', { total })}
-          haptic="success"
+      <AgText variant="meta" color={c.ink7}>{line}</AgText>
+      {canPay ? (
+        <Button
+          size="sm"
+          variant={due || soon || firstYear ? 'primary' : 'std'}
+          label={busy ? t('renewingPlan') : firstYear ? t('hostPayNow') : t('mcardRenew', { total })}
+          accessibilityLabel={firstYear ? t('mcardPay', { total }) : t('mcardRenew', { total })}
+          onPress={() => { setError(null); setConfirming(true); }}
           disabled={busy}
-          onPress={() => void pay()}
-          style={{ marginTop: 16 }}
+          testID={`membership-pay-${id}`}
         />
-      </Sheet>
+      ) : null}
+      {coOwner && payable ? (
+        <AgText variant="small" testID={`membership-owner-pays-${id}`}>{t('mcardMainOwner')}</AgText>
+      ) : null}
+      {error && !confirming ? <FieldError>{error}</FieldError> : null}
+
+      <AgSheet visible={confirming} onClose={() => { if (!busy) setConfirming(false); }} testID="host-plan-confirm">
+        <View style={{ gap: 16 }}>
+          <View style={{ gap: 2, paddingRight: 44 }}>
+            <AgText variant="eyebrow">{[listing.title, typeLabel].filter(Boolean).join(' · ')}</AgText>
+            <AgText variant="section" accessibilityRole="header">{title}</AgText>
+          </View>
+          <PriceBreakup breakup={breakup} label={firstYear ? t('priceHostFirstYear') : t('priceHostRenewal')} />
+          <FieldError testID="host-plan-error">{error}</FieldError>
+          <Button
+            variant="primary"
+            go
+            block
+            label={busy ? t('renewingPlan') : t('mcardPay', { total })}
+            disabled={busy}
+            onPress={() => void pay()}
+            testID="host-plan-pay"
+          />
+        </View>
+      </AgSheet>
     </View>
   );
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.cardXs,
+    position: 'relative',
+    gap: 6,
+    marginBottom: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: c.hairline,
-    backgroundColor: c.surface,
+    backgroundColor: c.creme2,
+    overflow: 'hidden',
   },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  member: { borderColor: c.blush2, backgroundColor: c.rTint },
-  due: { borderColor: c.failLine, backgroundColor: c.failBg },
-  free: { borderColor: c.warmline, backgroundColor: c.cremeHi },
-  payBtn: {
-    alignSelf: 'flex-start',
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.chip,
-    backgroundColor: c.r,
-    minHeight: touch,
-    justifyContent: 'center',
-  },
-  payBtnQuiet: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline },
+  member: { borderColor: withAlpha(c.r, 0.45, c.blush2) },
+  due: { backgroundColor: c.blush },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  title: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, flex: 1, minWidth: 0 },
+  titleIcon: { marginTop: 2 },
+  titleText: { flex: 1, fontFamily: 'NotoSans_600SemiBold', fontSize: 14, lineHeight: 20 },
+  no: { flexShrink: 0, fontFamily: MONO, fontSize: 13, lineHeight: 16, letterSpacing: 1, color: c.inkStrong },
+  bold: { fontFamily: 'NotoSans_600SemiBold', color: c.ink7 },
 });
