@@ -65,7 +65,8 @@ import {
   type Row,
 } from '@/provider/profileFields';
 import { useStore } from '@/state/store';
-import { colors, formMax } from '@/theme';
+import { formMax } from '@/theme';
+import { useAg, useAgStyles, type Ag } from '@/ag';
 
 /**
  * P9 · LISTING EDITOR — create or edit one listing.
@@ -155,6 +156,8 @@ function ownFrom(type: string, e: Record<string, any>, business: Record<string, 
 export default function ListingEditor() {
   const router = useRouter();
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const toast = useToast();
   const { state, syncProvider } = useStore();
   // `section=location` (from Verification's "Verify this place") scrolls to the Location card.
@@ -381,7 +384,7 @@ export default function ListingEditor() {
       <Screen>
         <ScreenHeader title={t('editListing')} />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.green} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -564,7 +567,7 @@ export default function ListingEditor() {
                     <Field label={t('hpVehicleNumber')} value={own.vehicleNumber} onChange={(vehicleNumber) => setOwn({ vehicleNumber: vehicleNumber.toUpperCase() })} placeholder="WB 74 A 1234" testID="listing-vehicle-number" />
                     <Field label={t('hpLicenseNumber')} value={own.licenseNumber} onChange={(licenseNumber) => setOwn({ licenseNumber })} testID="listing-license-number" />
                     <Field label={t('hpSeats')} value={own.seats} onChange={(seats) => setOwn({ seats: seats.replace(/[^0-9]/g, '') })} keyboard="number-pad" testID="profile-seats" />
-                    <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+                    <Txt size={12} lineHeight={17} color={c.ink7}>
                       {t('hpVehicleDocsNote')}
                     </Txt>
                     <View style={{ alignSelf: 'flex-start' }}>
@@ -596,7 +599,7 @@ export default function ListingEditor() {
 
               {/* Co-owners run the whole business, so they are the same on every listing's page. */}
               <View style={{ gap: 6 }}>
-                <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+                <Txt size={12} lineHeight={17} color={c.ink7}>
                   {t('leOwnersNote')}
                 </Txt>
                 <OwnersCard
@@ -610,7 +613,7 @@ export default function ListingEditor() {
           ) : null}
 
           {error ? (
-            <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
+            <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 12 }}>
               {error}
             </Txt>
           ) : null}
@@ -635,6 +638,8 @@ const STEPS = ['listingStep1', 'listingStep2', 'listingStep3', 'listingStep4'] a
 function GateCard({ gate }: { gate: HostGate }) {
   const router = useRouter();
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { completeProviderRegistration } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -667,7 +672,7 @@ function GateCard({ gate }: { gate: HostGate }) {
       <Txt font="displayBlack" size={20} lineHeight={24}>
         {t(step.title)}
       </Txt>
-      <Txt size={13} lineHeight={19} color={colors.textMuted} style={{ marginTop: 8 }}>
+      <Txt size={13} lineHeight={19} color={c.inkMuted} style={{ marginTop: 8 }}>
         {t(step.body)}
       </Txt>
       <Slab style={{ marginTop: 16 }}>{t('listingStepsTitle')}</Slab>
@@ -678,14 +683,14 @@ function GateCard({ gate }: { gate: HostGate }) {
           return (
             <View key={key} style={styles.stepRow}>
               <View style={[styles.stepDot, done && styles.stepDone, now && styles.stepNow]}>
-                <Txt font="bodyBold" size={11} color={done || now ? colors.cream : colors.textFaint}>
+                <Txt font="bodyBold" size={11} color={now ? c.page : done ? c.onR : c.inkFaint}>
                   {done ? '✓' : i + 1}
                 </Txt>
               </View>
               <Txt
                 font={now ? 'bodyBold' : 'body'}
                 size={13}
-                color={now ? colors.text : done ? colors.textMuted : colors.textFaint}
+                color={now ? c.inkStrong : done ? c.inkMuted : c.inkFaint}
                 style={done ? { textDecorationLine: 'line-through' } : undefined}
               >
                 {t(key)}
@@ -695,7 +700,7 @@ function GateCard({ gate }: { gate: HostGate }) {
         })}
       </View>
       {error ? (
-        <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
+        <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 12 }}>
           {error}
         </Txt>
       ) : null}
@@ -706,7 +711,7 @@ function GateCard({ gate }: { gate: HostGate }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: {
     paddingHorizontal: 24,
     paddingTop: 8,
@@ -727,8 +732,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.hairline,
   },
-  stepDone: { backgroundColor: colors.green, borderColor: colors.green },
-  stepNow: { backgroundColor: colors.ink, borderColor: colors.ink },
+  stepDone: { backgroundColor: c.r, borderColor: c.r },
+  stepNow: { backgroundColor: c.inkStrong, borderColor: c.inkStrong },
 });

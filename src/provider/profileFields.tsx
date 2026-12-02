@@ -10,8 +10,8 @@ import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { PHOTO_KINDS, type PhotoKind } from '@/lib/photoGroups';
 import { pickImage, PickCancelled } from '@/media/pick';
-import { AgText, useAg } from '@/ag';
-import { colors, radius, touch } from '@/theme';
+import { AgText, useAg, useAgStyles, type Ag } from '@/ag';
+import { radius, touch } from '@/theme';
 
 /**
  * The form pieces the Business profile (app/provider/profile.tsx) and each listing's editor
@@ -69,6 +69,7 @@ export const numStr = (v: unknown) => (typeof v === 'number' && Number.isFinite(
 /** A host form's card, as the website's (.ag-box): creme, warm line, an 18/24 heading and a small note. */
 export function Card({ title, note, children, testID }: { title?: string; note?: string; children: React.ReactNode; testID?: string }) {
   const ag = useAg();
+  const formStyles = useAgStyles(makeFormStyles);
   return (
     <View style={[formStyles.card, { backgroundColor: ag.c.creme, borderColor: ag.c.warmline, boxShadow: ag.shadow.warm }]} testID={testID}>
       {title ? <AgText variant="section" accessibilityRole="header">{title}</AgText> : null}
@@ -106,6 +107,8 @@ export function Field({
   editable?: boolean;
   testID?: string;
 }) {
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   return (
     <View>
       <Label text={label} />
@@ -113,7 +116,7 @@ export function Field({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={colors.textFaint}
+        placeholderTextColor={c.inkFaint}
         keyboardType={keyboard ?? 'default'}
         multiline={multiline}
         editable={editable}
@@ -123,7 +126,7 @@ export function Field({
         style={[formStyles.input, multiline && { minHeight: 120, borderRadius: 18, paddingTop: 14, textAlignVertical: 'top' }, editable === false && { opacity: 0.7 }]}
       />
       {hint ? (
-        <Txt size={12} color={colors.inkSoft} style={{ marginTop: 4 }}>
+        <Txt size={12} color={c.ink7} style={{ marginTop: 4 }}>
           {hint}
         </Txt>
       ) : null}
@@ -146,14 +149,16 @@ export function ToggleRow({
   disabled?: boolean;
   testID?: string;
 }) {
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   return (
     <View style={[formStyles.row, { gap: 12 }]}>
       <View style={{ flex: 1 }}>
-        <Txt font="bodyBold" size={15} color={colors.ink}>
+        <Txt font="bodyBold" size={15} color={c.inkStrong}>
           {label}
         </Txt>
         {note ? (
-          <Txt size={13} lineHeight={19} color={colors.inkSoft}>
+          <Txt size={13} lineHeight={19} color={c.ink7}>
             {note}
           </Txt>
         ) : null}
@@ -164,14 +169,16 @@ export function ToggleRow({
         disabled={disabled}
         testID={testID}
         accessibilityLabel={label}
-        trackColor={{ true: colors.button, false: colors.line }}
-        thumbColor="#FFFFFF"
+        trackColor={{ true: c.r, false: c.hairline }}
+        thumbColor="#FFFFFF" // the switch knob stays white on the track, on or off
       />
     </View>
   );
 }
 
 export function Chips({ options, selected, onChange, label }: { options: string[]; selected: string[]; onChange: (v: string[]) => void; label: (o: string) => string }) {
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   return (
     <View style={formStyles.chips}>
       {options.map((o) => {
@@ -185,7 +192,7 @@ export function Chips({ options, selected, onChange, label }: { options: string[
             hitSlop={{ top: 4, bottom: 4 }}
             style={[formStyles.chip, on && formStyles.chipOn]}
           >
-            <Txt font="bodyMedium" size={14} color={on ? '#FFFFFF' : colors.ink}>
+            <Txt font="bodyMedium" size={14} color={on ? c.onR : c.inkStrong}>
               {label(o)}
             </Txt>
           </Touch>
@@ -196,9 +203,11 @@ export function Chips({ options, selected, onChange, label }: { options: string[
 }
 
 export function SmallButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   return (
     <Touch accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={formStyles.smallBtn} testID={testID}>
-      <Txt font="bodyBold" size={13} color={colors.ink}>
+      <Txt font="bodyBold" size={13} color={c.inkStrong}>
         {label}
       </Txt>
     </Touch>
@@ -208,6 +217,8 @@ export function SmallButton({ label, onPress, testID }: { label: string; onPress
 /** The website's AmenityPicker: tick the presets, or add your own. */
 export function AmenityPicker({ presets, selected, onChange }: { presets: string[]; selected: string[]; onChange: (v: string[]) => void }) {
   const { t } = useI18n();
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const [custom, setCustom] = useState('');
   const options = [...presets, ...selected.filter((a) => !presets.includes(a))];
   const add = () => {
@@ -223,7 +234,7 @@ export function AmenityPicker({ presets, selected, onChange }: { presets: string
           <Field label={t('hpAmenityCustom')} value={custom} onChange={setCustom} placeholder={t('hpAmenityCustomPh')} testID="profile-amenity-custom" />
         </View>
         <Touch accessibilityRole="button" accessibilityLabel={t('hpAmenityAdd')} onPress={add} style={formStyles.addAmenity} testID="profile-amenity-add">
-          <Txt font="bodyBold" size={13} color={colors.cream}>{t('hpAmenityAdd')}</Txt>
+          <Txt font="bodyBold" size={13} color={c.onR}>{t('hpAmenityAdd')}</Txt>
         </Touch>
       </View>
     </View>
@@ -236,6 +247,8 @@ export function AmenityPicker({ presets, selected, onChange }: { presets: string
  */
 export function DriverChips({ drivers, selected, onChange }: { drivers: ListingDTO[]; selected: string[]; onChange: (ids: string[]) => void }) {
   const { t } = useI18n();
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const shown = drivers.filter((d) => !needle || `${d.title ?? ''} ${d.location ?? ''}`.toLowerCase().includes(needle)).slice(0, 12);
@@ -245,12 +258,12 @@ export function DriverChips({ drivers, selected, onChange }: { drivers: ListingD
     <View testID="recommended-drivers">
       <Label text={t('hpRecommended')} />
       <View style={formStyles.search}>
-        <MagnifyingGlass size={16} color={colors.inkSoft} />
+        <MagnifyingGlass size={16} color={c.ink7} />
         <TextInput
           value={q}
           onChangeText={setQ}
           placeholder={t('hpFindDriver')}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={c.inkFaint}
           accessibilityLabel={t('hpFindDriver')}
           style={formStyles.searchInput}
           testID="recommended-drivers-search"
@@ -268,13 +281,13 @@ export function DriverChips({ drivers, selected, onChange }: { drivers: ListingD
               style={[formStyles.driverCard, on && formStyles.driverCardOn]}
               testID={`recommended-driver-${d.id}`}
             >
-              <Txt font="bodyBold" size={13.5} color={colors.ink} numberOfLines={1}>{d.title}</Txt>
-              {d.location ? <Txt size={12.5} color={colors.inkSoft} numberOfLines={1}>{d.location}</Txt> : null}
+              <Txt font="bodyBold" size={13.5} color={c.inkStrong} numberOfLines={1}>{d.title}</Txt>
+              {d.location ? <Txt size={12.5} color={c.ink7} numberOfLines={1}>{d.location}</Txt> : null}
             </Touch>
           );
         })}
       </View>
-      <Txt size={12} color={colors.inkSoft} style={{ marginTop: 8 }} testID="recommended-drivers-count">
+      <Txt size={12} color={c.ink7} style={{ marginTop: 8 }} testID="recommended-drivers-count">
         {t(selected.length === 1 ? 'hpDriversSelectedOne' : 'hpDriversSelectedOther', { count: selected.length })}
       </Txt>
     </View>
@@ -303,6 +316,8 @@ export function RowsEditor({
   fullNote?: string;
 }) {
   const { t } = useI18n();
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const full = max !== undefined && rows.length >= max;
   const [busyRow, setBusyRow] = useState<number | null>(null);
   const set = (i: number, patch: Partial<Row>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -324,21 +339,21 @@ export function RowsEditor({
           <View style={[formStyles.row, { gap: 8 }]}>
             <Touch accessibilityRole="button" accessibilityLabel={t('hpRowPhoto')} onPress={() => void addRowPhoto(i)} style={formStyles.rowPhoto}>
               {busyRow === i ? (
-                <ActivityIndicator size="small" color={colors.pine} />
+                <ActivityIndicator size="small" color={c.r} />
               ) : r.photo ? (
                 <Image source={{ uri: fixMediaUrl(r.photo) }} style={StyleSheet.absoluteFill} />
               ) : (
-                <Camera size={16} color={colors.inkSoft} />
+                <Camera size={16} color={c.ink7} />
               )}
             </Touch>
-            <TextInput value={r.name} onChangeText={(v) => set(i, { name: v })} placeholder={placeholder} placeholderTextColor={colors.textFaint} style={[formStyles.input, { flex: 1, marginTop: 0 }]} accessibilityLabel={placeholder} />
+            <TextInput value={r.name} onChangeText={(v) => set(i, { name: v })} placeholder={placeholder} placeholderTextColor={c.inkFaint} style={[formStyles.input, { flex: 1, marginTop: 0 }]} accessibilityLabel={placeholder} />
           </View>
           <View style={[formStyles.row, { gap: 8, marginTop: 8 }]}>
             <TextInput
               value={r.price}
               onChangeText={(v) => set(i, { price: v.replace(/[^0-9]/g, '') })}
               placeholder="₹"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={c.inkFaint}
               keyboardType="number-pad"
               style={[formStyles.input, { flex: 1, marginTop: 0 }]}
               accessibilityLabel={t('hpPrice')}
@@ -350,24 +365,24 @@ export function RowsEditor({
               accessibilityHint={t('hpUnitHint')}
               style={formStyles.unitBtn}
             >
-              <Txt font="bodyBold" size={13} color={colors.ink}>
+              <Txt font="bodyBold" size={13} color={c.inkStrong}>
                 {t(unitKey(r.unit))}
               </Txt>
             </Touch>
             <Touch accessibilityRole="button" accessibilityLabel={t('hpRemove')} onPress={() => onChange(rows.filter((_, j) => j !== i))} style={formStyles.iconBtn}>
-              <Trash size={18} color={colors.inkSoft} />
+              <Trash size={18} color={c.ink7} />
             </Touch>
           </View>
         </View>
       ))}
       {full ? (
-        <Txt size={12} lineHeight={17} color={colors.inkSoft}>
+        <Txt size={12} lineHeight={17} color={c.ink7}>
           {fullNote}
         </Txt>
       ) : (
         <Touch accessibilityRole="button" onPress={() => onChange([...rows, { name: '', price: '', unit: units[0] }])} style={[formStyles.smallBtn, formStyles.row, { alignSelf: 'flex-start', gap: 6 }]}>
-          <Plus size={16} color={colors.ink} />
-          <Txt font="bodyBold" size={13} color={colors.ink}>
+          <Plus size={16} color={c.inkStrong} />
+          <Txt font="bodyBold" size={13} color={c.inkStrong}>
             {addLabel}
           </Txt>
         </Touch>
@@ -398,6 +413,8 @@ export function PhotoGallery({
   onError?: (message: string) => void;
 }) {
   const { t } = useI18n();
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const [uploading, setUploading] = useState(false);
   const [labelling, setLabelling] = useState<string | null>(null);
   const labelled = !!kinds && !!onKinds;
@@ -430,6 +447,7 @@ export function PhotoGallery({
               // The badge stays small so it doesn't hide the photo; the tap area is 44.
               hitSlop={10}
             >
+              {/* White on the dark scrim over the photo. */}
               <Trash size={14} color="#FFFFFF" />
             </Touch>
             {labelled ? (
@@ -443,6 +461,7 @@ export function PhotoGallery({
                 hitSlop={{ top: 21, bottom: 4, left: 4, right: 4 }}
                 testID={`photo-kind-${i}`}
               >
+                {/* White on the dark scrim over the photo. */}
                 <Txt font="bodyBold" size={10} color="#FFFFFF" numberOfLines={1}>
                   {kinds![uri] ? t(KIND_LABEL[kinds![uri]]) : t('photoKindPick')} ▾
                 </Txt>
@@ -451,10 +470,10 @@ export function PhotoGallery({
           </View>
         ))}
         <Touch accessibilityRole="button" accessibilityLabel={t('hpAddPhotos')} onPress={() => void add()} style={formStyles.addPhoto} testID="listing-gallery-add">
-          {uploading ? <ActivityIndicator color={colors.pine} /> : <Plus size={22} color={colors.inkSoft} />}
+          {uploading ? <ActivityIndicator color={c.r} /> : <Plus size={22} color={c.ink7} />}
         </Touch>
       </View>
-      {labelled ? <Txt size={12} lineHeight={17} color={colors.inkSoft}>{t('photoKindHint')}</Txt> : null}
+      {labelled ? <Txt size={12} lineHeight={17} color={c.ink7}>{t('photoKindHint')}</Txt> : null}
 
       {/* "What this photo shows": the website's label menu on each gallery photo. */}
       {labelled ? (
@@ -480,7 +499,7 @@ export function PhotoGallery({
                   style={[formStyles.kindOption, on && formStyles.kindOptionOn]}
                   testID={`photo-kind-option-${kind ?? 'none'}`}
                 >
-                  <Txt font="bodyBold" size={14} color={on ? colors.button : colors.ink}>
+                  <Txt font="bodyBold" size={14} color={on ? c.r : c.inkStrong}>
                     {kind ? t(KIND_LABEL[kind]) : t('photoKindNone')}
                   </Txt>
                 </Touch>
@@ -493,10 +512,10 @@ export function PhotoGallery({
   );
 }
 
-export const formStyles = StyleSheet.create({
+export const makeFormStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   card: { padding: 16, borderRadius: 22, borderWidth: 1 },
-  divider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#E9E5DD' },
+  divider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.warmline },
   input: {
     marginTop: 6,
     minHeight: 56,
@@ -504,29 +523,30 @@ export const formStyles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#B8B8B8',
-    backgroundColor: colors.surface,
-    color: colors.ink,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
+    color: c.inkStrong,
     fontFamily: 'NotoSans_400Regular',
     fontSize: 16,
   },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, paddingHorizontal: 18, minHeight: 56, borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
-  searchInput: { flex: 1, color: colors.ink, fontFamily: 'NotoSans_400Regular', fontSize: 16, paddingVertical: 10 },
-  driverCard: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  driverCardOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.08)' },
-  rowPhoto: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, paddingHorizontal: 18, minHeight: 56, borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
+  searchInput: { flex: 1, color: c.inkStrong, fontFamily: 'NotoSans_400Regular', fontSize: 16, paddingVertical: 10 },
+  driverCard: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  driverCardOn: { borderColor: c.r, backgroundColor: c.rTint },
+  rowPhoto: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // kindPill and removePhoto sit on a photo: a dark scrim, the same in both modes.
   kindPill: { position: 'absolute', left: 4, bottom: 4, maxWidth: 76, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(11,10,8,0.7)' },
-  kindOption: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  kindOptionOn: { borderColor: colors.button, backgroundColor: 'rgba(133,111,64,0.12)' },
-  addAmenity: { alignSelf: 'flex-end', height: 56, paddingHorizontal: 20, borderRadius: 999, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },
+  kindOption: { paddingHorizontal: 16, paddingVertical: 13, borderRadius: radius.input, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  kindOptionOn: { borderColor: c.r, backgroundColor: c.rTint },
+  addAmenity: { alignSelf: 'flex-end', height: 56, paddingHorizontal: 20, borderRadius: 999, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 16, paddingVertical: 8, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface, maxWidth: '100%', justifyContent: 'center' },
-  chipOn: { borderColor: colors.button, backgroundColor: colors.button },
-  smallBtn: { paddingHorizontal: 18, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.surface },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface, maxWidth: '100%', justifyContent: 'center' },
+  chipOn: { borderColor: c.r, backgroundColor: c.r },
+  smallBtn: { paddingHorizontal: 18, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   removePhoto: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,10,8,0.7)', alignItems: 'center', justifyContent: 'center' },
-  addPhoto: { width: 84, height: 84, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  rowCard: { padding: 10, borderRadius: 18, borderWidth: 1, borderColor: '#E9E5DD', backgroundColor: 'rgba(255,255,255,0.62)' },
-  unitBtn: { minHeight: 56, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: '#B8B8B8', backgroundColor: colors.mist },
+  addPhoto: { width: 84, height: 84, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: c.hairline, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  rowCard: { padding: 10, borderRadius: 18, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.cremeHi },
+  unitBtn: { minHeight: 56, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.soft },
   iconBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

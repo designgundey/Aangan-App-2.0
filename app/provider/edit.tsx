@@ -3,13 +3,14 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PrimaryButton, Screen, ScreenHeader, Txt, useToast } from '@/components';
+import { useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 import { FormField } from '@/provider/form/FormField';
 import { MapsLinkVerify } from '@/provider/form/MapsLinkVerify';
 import { PlaceField, usePlacePicker } from '@/provider/form/PlaceField';
 import { roleCopy } from '@/provider/form/roleCopy';
 import { useStore } from '@/state/store';
-import { colors, formMax } from '@/theme';
+import { formMax } from '@/theme';
 
 /**
  * EDIT BUSINESS.
@@ -22,6 +23,7 @@ import { colors, formMax } from '@/theme';
 export default function EditBusiness() {
   const router = useRouter();
   const { t } = useI18n();
+  const { c } = useAg();
   const toast = useToast();
   const { state, updateProviderProfile, verifyLocation } = useStore();
   const provider = state.provider;
@@ -97,7 +99,7 @@ export default function EditBusiness() {
           {!place.pin?.verified ? <MapsLinkVerify onVerify={verify} /> : null}
 
           {error ? (
-            <Txt size={12.5} lineHeight={18} color={colors.danger} style={{ marginTop: 12 }}>
+            <Txt size={12.5} lineHeight={18} color={c.fail} style={{ marginTop: 12 }}>
               {error}
             </Txt>
           ) : null}

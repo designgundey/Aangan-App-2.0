@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { getHostSignupInfo, type HostSignupInfo } from '@/api/endpoints';
 import { isApiEnabled } from '@/api/client';
 import { Touch, Txt } from '@/components';
@@ -13,7 +14,7 @@ import {
   isHostType,
   toggleDescriptionChip,
 } from '@/lib/hostQuickFill';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
 /**
  * Tap-to-fill pieces of the quick host sign-up, for hosts who find typing hard. The website has
@@ -22,6 +23,8 @@ import { colors, radius, touch } from '@/theme';
  */
 
 function Pill({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="button"
@@ -31,7 +34,7 @@ function Pill({ label, on, onPress, testID }: { label: string; on: boolean; onPr
       style={[styles.pill, on && styles.pillOn]}
       testID={testID}
     >
-      <Txt font="bodyBold" size={12.5} color={on ? colors.cream : colors.text}>
+      <Txt font="bodyBold" size={12.5} color={on ? c.onR : c.inkStrong}>
         {label}
       </Txt>
     </Touch>
@@ -51,10 +54,12 @@ export function DescriptionChips({
   onChange: (next: string) => void;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   if (!isHostType(type)) return null;
   return (
     <View style={styles.block} testID="description-chips">
-      <Txt size={11.5} color={colors.textMuted} style={styles.hint}>
+      <Txt size={11.5} color={c.inkMuted} style={styles.hint}>
         {t('quickTapDescribe')}
       </Txt>
       <View style={styles.row}>
@@ -74,10 +79,12 @@ export function DescriptionChips({
 /** Common prices as one-tap choices. */
 export function PriceChips({ type, value, onPick }: { type: string; value: string; onPick: (v: string) => void }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   if (!isHostType(type)) return null;
   return (
     <View style={styles.block} testID="price-chips">
-      <Txt size={11.5} color={colors.textMuted} style={styles.hint}>
+      <Txt size={11.5} color={c.inkMuted} style={styles.hint}>
         {t('quickTapPrice')}
       </Txt>
       <View style={styles.row}>
@@ -123,6 +130,7 @@ export function useHostSignupInfo(): HostSignupInfo {
 /** "Need help? WhatsApp us": a chat with the team, message written. Hidden without a number. */
 export function HelpWhatsApp({ type, name, phone }: { type?: string; name?: string; phone?: string }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
   const { support_phone } = useHostSignupInfo();
   const link = helpWhatsAppLink(support_phone, { type: isHostType(type) ? type : null, name, phone });
   if (!link) return null;
@@ -144,6 +152,8 @@ export function HelpWhatsApp({ type, name, phone }: { type?: string; name?: stri
 /** The big "I am here now" button: the phone's position, no typing and no map. */
 export function HereNowButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   return (
     <Touch
       accessibilityRole="button"
@@ -153,15 +163,15 @@ export function HereNowButton({ busy, onPress }: { busy: boolean; onPress: () =>
       style={styles.here}
       testID="location-here"
     >
-      {busy ? <ActivityIndicator color={colors.cream} /> : null}
-      <Txt font="bodyBold" size={14} color={colors.cream}>
+      {busy ? <ActivityIndicator color={c.onR} /> : null}
+      <Txt font="bodyBold" size={14} color={c.onR}>
         {busy ? t('quickLocating') : `📍 ${t('quickHereNow')}`}
       </Txt>
     </Touch>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   block: { marginTop: 8 },
   hint: { marginBottom: 6, marginLeft: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -170,11 +180,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
     justifyContent: 'center',
   },
-  pillOn: { backgroundColor: colors.button, borderColor: colors.button },
+  pillOn: { backgroundColor: c.r, borderColor: c.r },
   help: {
     marginTop: 14,
     minHeight: touch,
@@ -189,7 +199,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     minHeight: touch,
     borderRadius: radius.pill,
-    backgroundColor: colors.button,
+    backgroundColor: c.r,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',

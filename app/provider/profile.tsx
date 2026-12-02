@@ -3,7 +3,7 @@ import { CaretDown, CaretRight, CaretUp, Plus, WarningCircle } from 'phosphor-re
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AgText, useAg } from '@/ag';
+import { AgText, useAg, useAgStyles, type Ag } from '@/ag';
 import { listListings, myInviteCode, myProvider, saveBusinessProfile, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
@@ -15,9 +15,9 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { pickImage, PickCancelled } from '@/media/pick';
 import { InviteHostCard } from '@/provider/InviteHostCard';
 import type { MissingItem } from '@/provider/listingApi';
-import { Card, Chips, DriverChips, Field, formStyles, Label, numStr, SmallButton, str, ToggleRow } from '@/provider/profileFields';
+import { Card, Chips, DriverChips, Field, Label, makeFormStyles, numStr, SmallButton, str, ToggleRow } from '@/provider/profileFields';
 import { useStore } from '@/state/store';
-import { colors, formMax, radius, touch } from '@/theme';
+import { formMax, radius, touch } from '@/theme';
 
 /**
  * The host's business profile, kept to the basics as on the website's /provider/profile
@@ -46,6 +46,9 @@ const KIND_KEY: Record<string, StringKey> = {
 
 export default function BusinessProfile() {
   const ag = useAg();
+  const { c } = ag;
+  const styles = useAgStyles(makeStyles);
+  const formStyles = useAgStyles(makeFormStyles);
   const router = useRouter();
   const { t } = useI18n();
   const toast = useToast();
@@ -246,7 +249,7 @@ export default function BusinessProfile() {
       <Screen>
         <ScreenHeader title={t('hpTitle')} />
         <View style={styles.centre}>
-          <ActivityIndicator color={colors.pine} />
+          <ActivityIndicator color={c.r} />
         </View>
       </Screen>
     );
@@ -266,12 +269,12 @@ export default function BusinessProfile() {
           keyboardShouldPersistTaps="handled"
           testID="business-profile"
         >
-          <Txt size={15} lineHeight={22} color={colors.inkSoft}>
+          <Txt size={15} lineHeight={22} color={c.ink7}>
             {t('hpSubtitle')}
           </Txt>
 
           {!p && error ? (
-            <Txt size={13} lineHeight={19} color={colors.danger}>
+            <Txt size={13} lineHeight={19} color={c.fail}>
               {t('hpLoadFailed')}
             </Txt>
           ) : null}
@@ -279,25 +282,25 @@ export default function BusinessProfile() {
           {missing.length ? (
             <View style={styles.warn} testID="profile-missing">
               <View style={formStyles.row}>
-                <WarningCircle size={20} color="#B7791F" />
-                <Txt font="bodyBold" size={15} color={colors.ink}>
+                <WarningCircle size={20} color={c.pending} />
+                <Txt font="bodyBold" size={15} color={c.inkStrong}>
                   {t('hpRequiredTitle')}
                 </Txt>
               </View>
               {missing.map((m, i) => (
                 <View key={`${m.key}-${m.listing_id ?? i}`} style={[formStyles.row, { marginTop: 6, alignItems: 'flex-start' }]}>
-                  <Txt size={14} lineHeight={20} color={colors.ink} style={{ flex: 1 }}>
+                  <Txt size={14} lineHeight={20} color={c.inkStrong} style={{ flex: 1 }}>
                     • {m.label}
                     {m.listing_title && listings.length > 1 ? ` · ${m.listing_title}` : ''}
                   </Txt>
                   <Touch accessibilityRole="link" onPress={() => fix(m)} hitSlop={12} testID={`profile-missing-fix-${m.key}`}>
-                    <Txt font="bodyBold" size={13} color={colors.pine} style={{ textDecorationLine: 'underline' }}>
+                    <Txt font="bodyBold" size={13} color={c.r} style={{ textDecorationLine: 'underline' }}>
                       {t('hpFixEdit')}
                     </Txt>
                   </Touch>
                 </View>
               ))}
-              <Txt size={12} lineHeight={17} color={colors.inkSoft} style={{ marginTop: 8 }}>
+              <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 8 }}>
                 {t('hpRequiredNote')}
               </Txt>
             </View>
@@ -359,7 +362,7 @@ export default function BusinessProfile() {
                   <Photo uri={fixMediaUrl(avatar)} label={t('hpYourPhoto')} height={64} width={64} radius={32} />
                 ) : (
                   <View style={styles.avatarEmpty}>
-                    <Txt font="displayBlack" size={24} color="#FFFFFF">
+                    <Txt font="displayBlack" size={24} color={c.onR}>
                       {(hostName || businessName || '?').charAt(0).toUpperCase()}
                     </Txt>
                   </View>
@@ -415,17 +418,17 @@ export default function BusinessProfile() {
                         <View style={styles.listingPic} />
                       )}
                       <View style={{ flex: 1 }}>
-                        <Txt font="bodyBold" size={14} color={colors.ink} numberOfLines={1}>
+                        <Txt font="bodyBold" size={14} color={c.inkStrong} numberOfLines={1}>
                           {l.title}
                         </Txt>
-                        <Txt size={12.5} color={colors.inkSoft} numberOfLines={1}>
+                        <Txt size={12.5} color={c.ink7} numberOfLines={1}>
                           {[l.location, price > 0 ? t('hpListingFrom', { price: price.toLocaleString('en-IN') }) : ''].filter(Boolean).join(' · ')}
                         </Txt>
-                        <Txt size={12} color={on ? colors.inkSoft : colors.danger} numberOfLines={1}>
+                        <Txt size={12} color={on ? c.ink7 : c.fail} numberOfLines={1}>
                           {on ? t('hpListingPhotos', { count: pics }) : t('hpListingPaused')}
                         </Txt>
                       </View>
-                      <CaretRight size={18} color={colors.inkSoft} />
+                      <CaretRight size={18} color={c.ink7} />
                     </Touch>
                   );
                 })}
@@ -437,8 +440,8 @@ export default function BusinessProfile() {
               style={[formStyles.smallBtn, formStyles.row, { alignSelf: 'flex-start', gap: 6 }]}
               testID="profile-add-listing"
             >
-              <Plus size={16} color={colors.ink} />
-              <Txt font="bodyBold" size={13} color={colors.ink}>
+              <Plus size={16} color={c.inkStrong} />
+              <Txt font="bodyBold" size={13} color={c.inkStrong}>
                 {t('hpAddListing')}
               </Txt>
             </Touch>
@@ -454,7 +457,7 @@ export default function BusinessProfile() {
               testID="profile-more-toggle"
             >
               <AgText variant="section" style={{ flex: 1 }}>{t('hpMore')}</AgText>
-              {moreOpen ? <CaretUp size={18} color={colors.ink} /> : <CaretDown size={18} color={colors.ink} />}
+              {moreOpen ? <CaretUp size={18} color={c.inkStrong} /> : <CaretDown size={18} color={c.inkStrong} />}
             </Touch>
             {moreOpen ? (
               <View style={{ gap: 14, marginTop: 12 }}>
@@ -465,13 +468,13 @@ export default function BusinessProfile() {
           </View>
 
           {error && p ? (
-            <Txt size={13} lineHeight={19} color={colors.danger} testID="profile-error">
+            <Txt size={13} lineHeight={19} color={c.fail} testID="profile-error">
               {error}
             </Txt>
           ) : null}
           <PrimaryButton label={saving ? '…' : t('hpSave')} arrow onPress={() => void save()} disabled={saving || !p || !!uploading} />
           <Touch accessibilityRole="link" onPress={() => router.back()} style={{ alignSelf: 'center', padding: 8 }}>
-            <Txt font="bodyBold" size={13} color={colors.pine} style={{ textDecorationLine: 'underline' }}>
+            <Txt font="bodyBold" size={13} color={c.r} style={{ textDecorationLine: 'underline' }}>
               {t('businessGateDashboard')}
             </Txt>
           </Touch>
@@ -481,12 +484,12 @@ export default function BusinessProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 16, paddingTop: 8, gap: 16, width: '100%', maxWidth: formMax, alignSelf: 'center' },
-  warn: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: '#F0B90B', backgroundColor: '#FFF8E1' },
-  avatarEmpty: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center' },
-  coverEmpty: { width: 128, height: 72, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, backgroundColor: colors.surface },
-  listing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  listingPic: { width: 52, height: 52, borderRadius: 12, backgroundColor: colors.mist, borderWidth: 1, borderColor: colors.line },
+  warn: { padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: c.pending, backgroundColor: c.pendingBg },
+  avatarEmpty: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
+  coverEmpty: { width: 128, height: 72, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: c.hairline, backgroundColor: c.surface },
+  listing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  listingPic: { width: 52, height: 52, borderRadius: 12, backgroundColor: c.soft, borderWidth: 1, borderColor: c.hairline },
 });

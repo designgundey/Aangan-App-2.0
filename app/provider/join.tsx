@@ -2,11 +2,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { Card, PrimaryButton, Screen, ScreenHeader, Tag, Touch, Txt } from '@/components';
 import { PROVIDER_ROLES, type ProviderRoleId } from '@/data/content';
 import { useI18n, type StringKey } from '@/i18n';
 import { useStore } from '@/state/store';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 import { readHostLink } from '@/lib/hostQuickFill';
 import { setPendingInvite } from '@/provider/pendingInvite';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
@@ -23,6 +24,8 @@ const ROLE_STRINGS: Record<ProviderRoleId, { title: StringKey; meta: StringKey }
 export default function ProviderJoin() {
   const router = useRouter();
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { state, setProvider } = useStore();
   // A shortcut link from a poster or a field agent: /provider/join?type=homestay&ref=CODE.
   const params = useLocalSearchParams<{ type?: string; ref?: string }>();
@@ -55,7 +58,7 @@ export default function ProviderJoin() {
         <Txt font="displayBlack" size={27} lineHeight={30} style={styles.title}>
           {t('providerTitle')}
         </Txt>
-        <Txt size={13} color={colors.textMuted} style={{ marginTop: 6 }}>
+        <Txt size={13} color={c.inkMuted} style={{ marginTop: 6 }}>
           {t('providerSubtitle')}
         </Txt>
 
@@ -74,16 +77,16 @@ export default function ProviderJoin() {
                 <Card style={[styles.option, on && styles.optionOn]}>
                   <Txt size={23}>{r.emoji}</Txt>
                   <View style={{ flex: 1 }}>
-                    <Txt font="bodyBold" size={15} color={on ? colors.cream : colors.text}>
+                    <Txt font="bodyBold" size={15} color={on ? c.onR : c.inkStrong}>
                       {t(s.title)}
                     </Txt>
-                    <Txt size={11.5} color={on ? colors.textOnDarkMuted : colors.textFaint}>
+                    <Txt size={11.5} color={on ? 'rgba(255,255,255,0.78)' /* soft white on the accent */ : c.inkFaint}>
                       {t(s.meta)}
                     </Txt>
                   </View>
                   {on ? (
                     <View style={styles.check}>
-                      <Txt font="bodyBold" size={12} color={colors.limeInk}>
+                      <Txt font="bodyBold" size={12} color={c.rPress}>
                         ✓
                       </Txt>
                     </View>
@@ -103,7 +106,7 @@ export default function ProviderJoin() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 },
   title: { marginTop: 12, letterSpacing: -0.6 },
   list: { marginTop: 16, gap: 10 },
@@ -115,12 +118,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
-  optionOn: { backgroundColor: colors.green, borderColor: colors.green },
+  optionOn: { backgroundColor: c.r, borderColor: c.r },
   check: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.lime,
+    backgroundColor: c.rTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

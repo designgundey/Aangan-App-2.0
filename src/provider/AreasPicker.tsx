@@ -2,13 +2,14 @@ import { MagnifyingGlass, MapPin, Plus, X } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAg, useAgStyles, type Ag } from '@/ag';
 import { geocodeSearch } from '@/api/endpoints';
 import { Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { PLACES, straightKm } from '@/lib/nearPlaces';
-import { colors, radius, touch } from '@/theme';
+import { radius, touch } from '@/theme';
 
-import { formStyles } from './profileFields';
+import { makeFormStyles } from './profileFields';
 
 /** A place a driver picks travellers up from (extras.areas; the server keeps 12, lib/driverMatch.ts). */
 export type Area = { name: string; lat: number; lng: number };
@@ -47,6 +48,9 @@ export function AreasPicker({
   testID?: string;
 }) {
   const { t } = useI18n();
+  const styles = useAgStyles(makeStyles);
+  const formStyles = useAgStyles(makeFormStyles);
+  const { c } = useAg();
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Area[]>([]);
   const [looking, setLooking] = useState(false);
@@ -113,39 +117,39 @@ export function AreasPicker({
               style={[styles.chip, styles.chipOn]}
               testID={`${testID}-chosen-${a.name}`}
             >
-              <MapPin size={14} color="#FFFFFF" weight="bold" />
-              <Txt font="bodyMedium" size={14} color="#FFFFFF" numberOfLines={1} style={{ flexShrink: 1 }}>
+              <MapPin size={14} color={c.onR} weight="bold" />
+              <Txt font="bodyMedium" size={14} color={c.onR} numberOfLines={1} style={{ flexShrink: 1 }}>
                 {a.name}
               </Txt>
-              <X size={13} color="#FFFFFF" weight="bold" />
+              <X size={13} color={c.onR} weight="bold" />
             </Touch>
           ))}
         </View>
       ) : null}
       {full ? (
-        <Txt size={12} lineHeight={17} color={colors.inkSoft} accessibilityRole="text">
+        <Txt size={12} lineHeight={17} color={c.ink7} accessibilityRole="text">
           {t('areasFull', { max: MAX_AREAS })}
         </Txt>
       ) : (
         <>
           <View style={formStyles.search}>
-            <MagnifyingGlass size={16} color={colors.inkSoft} />
+            <MagnifyingGlass size={16} color={c.ink7} />
             <TextInput
               value={q}
               onChangeText={setQ}
               placeholder={t('areasSearch')}
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={c.inkFaint}
               accessibilityLabel={t('areasSearch')}
               autoCorrect={false}
               style={formStyles.searchInput}
               testID={`${testID}-search`}
             />
-            {looking ? <ActivityIndicator size="small" color={colors.pine} /> : null}
+            {looking ? <ActivityIndicator size="small" color={c.r} /> : null}
           </View>
           {offers.length > 0 ? (
             <View style={{ gap: 6 }}>
               {!typed ? (
-                <Txt size={12} color={colors.inkSoft}>
+                <Txt size={12} color={c.ink7}>
                   {t('areasNearby')}
                 </Txt>
               ) : null}
@@ -158,8 +162,8 @@ export function AreasPicker({
                     style={styles.chip}
                     testID={`${testID}-add-${a.name}`}
                   >
-                    <Plus size={13} color={colors.inkSoft} weight="bold" />
-                    <Txt font="bodyBold" size={13} color={colors.inkSoft} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    <Plus size={13} color={c.ink7} weight="bold" />
+                    <Txt font="bodyBold" size={13} color={c.ink7} numberOfLines={1} style={{ flexShrink: 1 }}>
                       {a.name}
                     </Txt>
                   </Touch>
@@ -168,7 +172,7 @@ export function AreasPicker({
             </View>
           ) : null}
           {!looking && typed.length >= 3 && offers.length === 0 ? (
-            <Txt size={12} color={colors.inkSoft}>
+            <Txt size={12} color={c.ink7}>
               {t('areasNone')}
             </Txt>
           ) : null}
@@ -178,7 +182,7 @@ export function AreasPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',
@@ -190,8 +194,8 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#B8B8B8',
-    backgroundColor: colors.surface,
+    borderColor: c.outline,
+    backgroundColor: c.surface,
   },
-  chipOn: { borderColor: colors.button, backgroundColor: colors.button },
+  chipOn: { borderColor: c.r, backgroundColor: c.r },
 });
