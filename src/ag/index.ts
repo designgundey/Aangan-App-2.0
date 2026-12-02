@@ -7,6 +7,7 @@ export { AG_TABBAR_H, AgHeader, BusinessBrowseNote, AgTabBar, DARK_MODE_SWITCH, 
 export { askToSwitch } from './switchPrompt';
 export { Press } from './Press';
 export { GuideCard, HomeTiles, listingHref, priceParts, SaveHeart, ShopCard, SpotCard, StayCard } from './cards';
+export { CategoryTiles, RoundAction, SearchPill, type CategoryTile } from './search';
 export { Banners, Grid, HomeSection, JoinCard, SearchRow, SeeAllLink } from './home';
 export { AgScope, ThemeProvider, useAg, useAgStyles, useAgTheme, type Ag } from './ThemeProvider';
 export { accentOf, coloursFor, DEFAULT_THEME, isThemeKey, layout, RED_THEME, shape, type AgColours, type Mode } from './tokens';

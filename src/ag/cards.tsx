@@ -374,7 +374,7 @@ export function HomeTiles({ testIDPrefix }: { testIDPrefix?: string }) {
           <Press key={tile.key} accessibilityRole="link" accessibilityLabel={t(tile.title)} onPress={() => router.push(tile.go as never)}
             style={[s.tile, { borderColor: surface.border, boxShadow: ag.shadow.warm }]} testID={testIDPrefix ? `${testIDPrefix}${tile.key}` : undefined}>
             <LinearGradient colors={surface.colors} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
-            <Icon name={tile.icon} size={20} color={c.r} />
+            <View style={{ marginTop: 2 }}><Icon name={tile.icon} size={20} color={c.r} /></View>
             <AgText variant="lead" numberOfLines={2} style={{ fontSize: 15, lineHeight: 18, letterSpacing: -0.15, minHeight: 36 }}>{twoLines(t(tile.title))}</AgText>
             <View style={[s.tileGo, { borderColor: c.r }]}><Icon name="arrowne" size={13} color={c.r} /></View>
           </Press>
