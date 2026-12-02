@@ -574,7 +574,7 @@ function Step({
   );
 }
 
-const SHEET_BG = '#14201A';
+const SHEET_BG = '#111111';
 
 const styles = StyleSheet.create({
   searchWrap: {

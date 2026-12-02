@@ -10,7 +10,7 @@ import { useStore } from '@/state/store';
 
 /** The website's splash (frontend/index.html, #app-splash): typography only, no photo. */
 const SPLASH_BG = '#F7F8F4';
-const SPLASH_INK = '#1F6656';
+const SPLASH_INK = '#856F40';
 /** A beat on the finished wordmark before moving on, so the drawing reads as complete. */
 const HOLD_MS = 250;
 

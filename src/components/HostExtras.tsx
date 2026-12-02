@@ -111,7 +111,7 @@ export function DeliveryRequestsPanel() {
     return (
       <View style={styles.card} testID="host-deliveries">
         <View style={styles.row}>
-          <Package size={16} color="#007C85" weight="bold" />
+          <Package size={16} color="#856F40" weight="bold" />
           <Txt font="bodyBold" size={14}>Home delivery requests</Txt>
         </View>
         <Txt size={12.5} lineHeight={18} color={colors.textMuted} style={{ marginTop: 6 }}>
@@ -136,7 +136,7 @@ export function DeliveryRequestsPanel() {
   return (
     <View style={styles.card} testID="host-deliveries">
       <View style={styles.row}>
-        <Package size={16} color="#007C85" weight="bold" />
+        <Package size={16} color="#856F40" weight="bold" />
         <Txt font="bodyBold" size={14}>Home delivery requests</Txt>
       </View>
       {items.map((r) => (

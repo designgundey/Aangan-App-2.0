@@ -194,7 +194,7 @@ export function MyDeliveries() {
   return (
     <View style={styles.card} testID="my-deliveries">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Package size={17} color="#007C85" weight="bold" />
+        <Package size={17} color="#856F40" weight="bold" />
         <Txt font="bodyBold" size={15}>{t('deliveryMine')}</Txt>
       </View>
       {items.map((r) => (

@@ -153,7 +153,7 @@ export function listingsToStays(items: ListingDTO[]): Stay[] {
  * between devices. Picked from the brand palette rather than generated, because an arbitrary
  * hash-to-hex lands outside the design system as often as not.
  */
-const MONOGRAM_COLORS = ['#2C5E3B', '#E07B39', '#1E4029', '#A86416', '#B0483A'];
+const MONOGRAM_COLORS = ['#5E4F2E', '#E07B39', '#1E4029', '#A86416', '#B0483A'];
 
 function monogramColorFor(id: string): string {
   let sum = 0;

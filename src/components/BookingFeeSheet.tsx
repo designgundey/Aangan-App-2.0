@@ -147,6 +147,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  optionMain: { borderWidth: 2, borderColor: colors.pine, backgroundColor: '#EEF5F2' },
+  optionMain: { borderWidth: 2, borderColor: colors.pine, backgroundColor: '#F3F1EC' },
   optionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

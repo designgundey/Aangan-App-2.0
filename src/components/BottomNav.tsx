@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   float: {
     marginHorizontal: 12,
     borderRadius: 32,
-    shadowColor: '#14201A',
+    shadowColor: '#111111',
     // Deeper than before so the bar still stands out on white screens.
     shadowOpacity: 0.28,
     shadowRadius: 26,

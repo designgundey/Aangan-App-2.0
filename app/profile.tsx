@@ -606,7 +606,7 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
         {state.mode !== 'provider' ? (
           <View style={styles.sideRow}>
             <View style={styles.sideTag} testID="profile-mode-tag">
-              <Txt font="bodyBold" size={10.5} color="#0E4A4F" style={{ letterSpacing: 0.8 }}>
+              <Txt font="bodyBold" size={10.5} color="#3B3220" style={{ letterSpacing: 0.8 }}>
                 {t('profileTraveller').toUpperCase()}
               </Txt>
             </View>

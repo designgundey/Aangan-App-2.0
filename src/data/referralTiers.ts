@@ -41,7 +41,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'Welcome tea at your next check-in',
       'Rewards stay valid until you use them',
     ],
-    accent: '#2C5E3B',
+    accent: '#5E4F2E',
     tint: '#EFF6F1',
   },
   {

@@ -350,7 +350,7 @@ function TripCard({ booking, onReviewed }: { booking: Booking; onReviewed?: () =
 
 /** Flat colours, as on the website: total light teal, upcoming middle teal, completed light green. */
 const STAT_TONES = {
-  total: { bg: '#DDF0F1', ink: '#0E4A4F' },
+  total: { bg: '#DDF0F1', ink: '#3B3220' },
   upcoming: { bg: '#8FCFD3', ink: '#083A3E' },
   completed: { bg: '#DDF3E1', ink: '#1E5A2E' },
 } as const;

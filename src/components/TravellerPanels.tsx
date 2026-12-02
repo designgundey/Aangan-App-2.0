@@ -101,18 +101,18 @@ export function TravellerPanels() {
         <>
           <View style={styles.points} testID="panel-points">
             <View style={styles.row}>
-              <Sparkle size={14} color="#0E4A4F" />
-              <Txt font="bodyBold" size={11} color="#0E4A4F" style={{ letterSpacing: 1 }}>
+              <Sparkle size={14} color="#3B3220" />
+              <Txt font="bodyBold" size={11} color="#3B3220" style={{ letterSpacing: 1 }}>
                 {t('aanganPoints').toUpperCase()}
               </Txt>
             </View>
-            <Txt font="displayBlack" size={34} color="#0E4A4F" style={{ marginTop: 4 }}>
+            <Txt font="displayBlack" size={34} color="#3B3220" style={{ marginTop: 4 }}>
               {data.points.toLocaleString('en-IN')}
             </Txt>
             {data.points_rules ? (
-              <PointsRules rows={travellerPointsRows(data.points_rules, data.points_breakdown)} color="#0E4A4F" testID="panel-points-rules" />
+              <PointsRules rows={travellerPointsRows(data.points_rules, data.points_breakdown)} color="#3B3220" testID="panel-points-rules" />
             ) : (
-              <Txt size={12} color="#0E4A4F">
+              <Txt size={12} color="#3B3220">
                 {t('pointsRule')}
               </Txt>
             )}
