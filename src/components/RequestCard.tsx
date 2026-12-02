@@ -1,128 +1,265 @@
+import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, FieldError, Icon, Status, useAg, useAgStyles, type Ag } from '@/ag';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
-import { useStore, type Booking } from '@/state/store';
-import { button as buttonSize, radius } from '@/theme';
-
-import { Txt } from './Txt';
-import { Card, SecondaryButton, Touch } from './ui';
 import { payableAmount } from '@/lib/discount';
+import { guideTripMessage, waLink } from '@/lib/tripMessages';
+import {
+  BAND_ICON,
+  bookingStage,
+  bookingType,
+  journeySteps,
+  stageStatus,
+  TYPE_LABEL,
+} from '@/provider/bookings/bookingStage';
+import { useStore, type Booking } from '@/state/store';
 
-/** The "needs your action" request card shared by all provider dashboards. */
-export function RequestCard({ booking }: { booking: Booking }) {
+/**
+ * One booking, drawn as the website's host booking card (provider/dashboard/BookingCard.tsx):
+ * a "Homestay booked" band, the listing and its status, the dates, people and amount, the journey
+ * (Request sent → You accepted → Booking confirmed → Completed), what the guest asked for, the
+ * guest, then the actions for that stage. Used by the Bookings tab for every booking and by the
+ * dashboard for the requests waiting on the host.
+ *
+ * Contact rule: the guest's number, Call and WhatsApp show only once the booking is CONFIRMED.
+ */
+export function RequestCard({ booking: b }: { booking: Booking }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
-  const { confirmBooking, declineBooking } = useStore();
+  const { state, confirmBooking, declineBooking, syncProviderInbox } = useStore();
   const [action, setAction] = useState<'confirm' | 'decline' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // The real guest, as the inbox reports them. This used to fall back to a hardcoded "Aanya S."
-  // for every request that came off the server, so a host saw the same invented name on all of them.
-  const guestLabel = booking.title.includes('·')
-    ? booking.title
-    : `${booking.guestName ?? 'Guest'} · ${booking.room ?? booking.title}`;
+  const s = bookingStage(b);
+  const status = stageStatus(s);
+  const steps = journeySteps(s);
+  const at = steps.map((x) => x.done).lastIndexOf(true);
+  const provider = state.provider;
+  const type = bookingType(b, provider?.role);
+  const confirmed = s === 2;
+  const phone = confirmed ? (b.guestPhone ?? '') : '';
+  const digits = phone.replace(/\D/g, '');
+  const guestName = b.guestName ?? b.providerName ?? t('agBkGuestFallback');
+  const amount = b.appliedDiscount ? payableAmount(b.amount, b.appliedDiscount) : b.amount;
+  const when = b.dates || new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const people = b.guests == null ? '' : `, ${b.guests === 1 ? t('agBkPerson1') : t('agBkPeople', { n: b.guests })}`;
+  const placed = new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+  // Board: the guide sends the traveller one long WhatsApp message with the whole trip.
+  const guideMessage =
+    confirmed && type === 'guide' && phone
+      ? waLink(phone, guideTripMessage({
+          guestName: b.guestName,
+          hostName: state.user?.name || provider?.businessName || '',
+          businessName: provider?.businessName || '',
+          date: b.checkIn,
+          endDate: b.checkOut,
+          guests: b.guests,
+          services: b.services?.length ? b.services.map((name) => ({ name })) : [{ name: b.room || b.title }],
+          meetingPoint: provider?.location,
+          phone: provider?.contactPhone,
+          notes: b.message,
+        }))
+      : null;
 
   const act = async (kind: 'confirm' | 'decline') => {
     if (action) return;
     setError(null);
     setAction(kind);
     try {
-      if (kind === 'confirm') await confirmBooking(booking.id);
-      else await declineBooking(booking.id);
+      if (kind === 'confirm') {
+        // Accepting takes the dates off the market (PATCH /bookings/:id/confirm).
+        await confirmBooking(b.id);
+        if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      } else {
+        await declineBooking(b.id);
+      }
+      if (state.providerLive) await syncProviderInbox().catch(() => {});
     } catch (err) {
-      setError((err as Error).message || t('contactFailed'));
+      // A 409 means the nights went to someone else while the request sat in the inbox: worth
+      // saying plainly, because the host's next move is to tell the guest, not retry.
+      setError(
+        err instanceof ApiError && err.isConflict
+          ? t('bookDatesGoneBody')
+          : (err as Error).message || t(kind === 'confirm' ? 'agBkAcceptFailed' : 'retry')
+      );
     } finally {
       setAction(null);
     }
   };
 
+  const open = (url: string) => void Linking.openURL(url).catch(() => {});
+
   return (
-    <Card style={styles.card}>
-      <View style={styles.top}>
-        <Txt font="bodyBold" size={14} style={{ flex: 1 }} numberOfLines={1}>
-          {guestLabel}
-        </Txt>
-        <Txt size={11} color={c.inkFaint}>
-          {relative(booking.createdAt)}
-        </Txt>
+    <Box style={styles.card} testID={`booking-${b.id}`}>
+      <View style={styles.band}>
+        <Icon name={BAND_ICON[type] ?? 'home'} size={16} color={c.r} />
+        <AgText variant="eyebrow" style={{ flex: 1 }} numberOfLines={1}>
+          {t('agBkBand', { type: TYPE_LABEL[type] ? t(TYPE_LABEL[type]) : type })}
+        </AgText>
       </View>
 
-      <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
-        {booking.dates ?? booking.subtitle} · {booking.guests ?? 2}{' '}
-        {t('guests').toLowerCase()}
-        {booking.appliedDiscount ? ` · ${booking.appliedDiscount}% Voucher` : ''}
-        {' · '}{t('youEarn').toLowerCase()} ₹
-        {booking.appliedDiscount
-          ? payableAmount(booking.amount, booking.appliedDiscount).toLocaleString('en-IN')
-          : booking.amount.toLocaleString('en-IN')}
-      </Txt>
-      {booking.services?.length ? (
-        <Txt size={12} color={c.inkStrong} style={{ marginTop: 3 }} testID={`request-asked-${booking.id}`}>
-          Asked for: {booking.services.join(', ')}
-        </Txt>
-      ) : null}
-      {booking.routeName ? (
-        <Txt size={12} color={c.inkStrong} style={{ marginTop: 3 }}>Route: {booking.routeName}</Txt>
+      <View style={styles.head}>
+        <AgText variant="section" style={{ flex: 1 }} numberOfLines={2}>{b.title}</AgText>
+        <Status tone={status.tone} testID={`booking-status-${b.id}`}>{t(status.key)}</Status>
+      </View>
+
+      <AgText variant="body" style={styles.line}>
+        {when}{people}.
+        {amount > 0 ? <AgText variant="body" style={[styles.line, styles.strong]}> ₹{amount.toLocaleString('en-IN')}</AgText> : null}
+        {b.appliedDiscount ? ` (${t('agBkVoucher', { n: b.appliedDiscount })})` : ''}
+      </AgText>
+
+      {s >= 0 ? (
+        <View accessibilityLabel={t('agBkJourney')} style={styles.journey} testID={`booking-journey-${b.id}`}>
+          {steps.map((step, j) => {
+            const reached = j <= at;
+            return (
+              <View key={step.key} style={styles.step}>
+                {j > 0 ? (
+                  <View style={styles.ln}>
+                    {[0, 1, 2, 3, 4].map((d) => (
+                      <View key={d} style={[styles.lnDot, { backgroundColor: reached ? c.r : c.outline }]} />
+                    ))}
+                  </View>
+                ) : null}
+                <View style={[styles.dot, reached && { backgroundColor: c.r, borderColor: c.r }]}>
+                  {j === at ? <Icon name="check" size={14} color={c.onR} /> : null}
+                </View>
+                <AgText variant="label" color={reached ? c.inkStrong : c.inkMuted}>{t(step.key)}</AgText>
+              </View>
+            );
+          })}
+        </View>
       ) : null}
 
-      <View style={styles.actions}>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel={t('confirm')}
-          haptic="success"
-          disabled={action !== null}
-          onPress={() => void act('confirm')}
-          style={styles.confirm}
-        >
-          {action === 'confirm' ? <ActivityIndicator size="small" color={c.onR} /> : (
-            <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} center>
-              {t('confirm')} ✓
-            </Txt>
-          )}
-        </Touch>
-        <SecondaryButton
-          label={action === 'decline' ? '…' : t('decline')}
-          size={buttonSize.small.font}
-          disabled={action !== null}
-          onPress={() => void act('decline')}
-          style={{ width: 86, minHeight: buttonSize.small.height, paddingHorizontal: 8 }}
-        />
-      </View>
-      {error ? (
-        <Txt size={11.5} lineHeight={16} color={c.fail} style={{ marginTop: 8 }}>
-          {error}
-        </Txt>
+      {b.message || b.services?.length || b.room || b.routeName ? (
+        <View style={styles.more}>
+          {b.message ? <AgText variant="small" color={c.ink7} style={{ fontStyle: 'italic' }}>“{b.message}”</AgText> : null}
+          {b.services?.length ? (
+            <AgText variant="small" color={c.ink7} testID={`request-asked-${b.id}`}>
+              {t('agBkAskedFor')}: <AgText variant="small" style={styles.strong}>{b.services.join(', ')}</AgText>
+            </AgText>
+          ) : null}
+          {b.room ? (
+            <AgText variant="small" color={c.ink7} testID={`booking-room-${b.id}`}>
+              {t('agBkRoom')}: <AgText variant="small" style={styles.strong}>{b.room}</AgText>
+            </AgText>
+          ) : null}
+          {b.routeName ? (
+            <AgText variant="small" color={c.ink7}>
+              {t('agBkRoute')}: <AgText variant="small" style={styles.strong}>{b.routeName}</AgText>
+            </AgText>
+          ) : null}
+        </View>
       ) : null}
-    </Card>
+
+      {b.status === 'declined' ? (
+        <View style={styles.cxban} testID={`booking-cancelled-${b.id}`}>
+          <Icon name="close" size={18} color={c.fail} />
+          <AgText variant="small" style={[styles.strong, { flex: 1 }]}>{t('agBkDeclined')}</AgText>
+        </View>
+      ) : null}
+
+      <AgText variant="small" testID={`booking-guest-${b.id}`}>
+        {t('agBkGuest')}: <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{guestName}</AgText>
+        {phone ? ` · ${phone}` : ''}
+        {' · '}{t('agBkPlaced')}: {placed}
+      </AgText>
+      {s === 0 ? <AgText variant="small" testID={`booking-request-note-${b.id}`}>{t('agBkRequestNote')}</AgText> : null}
+      {s === 1 ? <AgText variant="small">{t('agBkAcceptedNote')}</AgText> : null}
+      <FieldError testID={`booking-error-${b.id}`}>{error}</FieldError>
+
+      {s === 0 ? (
+        <View style={styles.btns}>
+          <Button
+            variant="primary"
+            size="sm"
+            label={action === 'confirm' ? t('agBkLoading') : t('agBkAccept')}
+            disabled={action !== null}
+            onPress={() => void act('confirm')}
+            testID={`booking-accept-${b.id}`}
+          />
+          <Button
+            variant="stop"
+            size="sm"
+            icon="close"
+            label={action === 'decline' ? t('agBkLoading') : t('decline')}
+            disabled={action !== null}
+            onPress={() => void act('decline')}
+            testID={`booking-cancel-${b.id}`}
+          />
+        </View>
+      ) : confirmed && (digits || guideMessage) ? (
+        <View style={styles.btns}>
+          {digits ? (
+            <Button variant="tonal" size="sm" icon="phone" label={t('agBkCall')} onPress={() => open(`tel:${phone}`)} testID={`booking-call-${b.id}`} />
+          ) : null}
+          {digits ? (
+            <Button
+              variant="tonal"
+              size="sm"
+              icon="wa"
+              label={t('agBkWhatsApp')}
+              onPress={() => open(waLink(phone, t('agBkWaMessage', { name: b.guestName ?? '', listing: b.title })))}
+              testID={`booking-wa-${b.id}`}
+            />
+          ) : null}
+          {guideMessage ? (
+            <Button variant="tonal" size="sm" icon="news" label={t('agBkTripDetails')} onPress={() => open(guideMessage)} testID={`guide-message-${b.id}`} />
+          ) : null}
+        </View>
+      ) : null}
+    </Box>
   );
 }
 
-function relative(at: number): string {
-  const mins = Math.round((Date.now() - at) / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs} hr ago`;
-  return `${Math.round(hrs / 24)} d ago`;
-}
-
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  card: {
+  // .ag-host-trip: the band runs to the card's edges, so no top padding and the corners clip it.
+  card: { paddingTop: 0, overflow: 'hidden', gap: 10 },
+  band: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: -16,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderLeftWidth: 3,
-    borderLeftColor: c.fail,
+    paddingVertical: 10,
+    backgroundColor: c.blush,
   },
-  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 11 },
-  confirm: {
-    flex: 1,
-    backgroundColor: c.r,
-    borderRadius: radius.chip,
-    minHeight: buttonSize.small.height,
+  head: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  line: { fontSize: 16, lineHeight: 24, letterSpacing: 0.3 },
+  strong: { fontFamily: 'NotoSans_500Medium', color: c.inkStrong },
+  journey: { marginVertical: 4 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 4 },
+  // From the dot above to this one (rows are 44 high, dots 26 and centred).
+  ln: { position: 'absolute', left: 12, top: -11, height: 22, width: 2, justifyContent: 'space-between' },
+  lnDot: { width: 2, height: 2, borderRadius: 1 },
+  dot: {
+    zIndex: 1,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: c.hairline,
+    backgroundColor: c.surface,
+    alignItems: 'center',
     justifyContent: 'center',
   },
+  more: { gap: 2 },
+  cxban: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: c.failLine,
+    backgroundColor: c.failBg,
+  },
+  btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
