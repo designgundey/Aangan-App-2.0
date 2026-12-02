@@ -7,7 +7,7 @@
  *   GuideCard / ShopCard - the small three-across cards for guides, cafes and shops
  *   HomeTiles - the six categories, three by two
  */
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -33,7 +33,7 @@ type Item = Partial<ListingDTO> & { id: string; title?: string; type?: string; e
  * every other listing's page.
  */
 export const listingHref = (it: Item, query?: string) =>
-  it.type === 'homestay' ? `/stay/${it.id}${query ? `?${query}` : ''}` : `/listing/${it.id}`;
+  it.type === 'homestay' ? `/stay/${it.id}${query ? `?${query}` : ''}` : `/listing/${it.id}${query && it.type === 'driver' ? `?${query}` : ''}`;
 
 const photoOf = (it: Item): string | undefined => {
   const ex = it.extras ?? {};
@@ -99,6 +99,7 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
   const { t } = useI18n();
   const { c } = useAg();
   const { state, toggleSaved } = useStore();
+  const here = usePathname();
   const saved = state.savedIds.includes(id);
   const [on, setOn] = useState(saved);
   useEffect(() => setOn(saved), [saved]);
@@ -106,12 +107,13 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
     setOn(!on);
     toggleSaved(id).catch((err) => {
       setOn(saved);
-      if (err instanceof ApiError && err.isAuth) router.push('/(onboarding)/login' as never);
-      else if (err instanceof ApiError && err.isSupportRequired) router.push('/pass' as never);
+      const next = `?next=${encodeURIComponent(here)}`;
+      if (err instanceof ApiError && err.isAuth) router.push(`/(onboarding)/login${next}` as never);
+      else if (err instanceof ApiError && err.isSupportRequired) router.push(`/pass${next}` as never);
     });
   };
   return (
-    <Press accessibilityRole="button" accessibilityLabel={t('agSave')} accessibilityState={{ selected: on }} onPress={press} testID={testID}
+    <Press accessibilityRole="button" accessibilityLabel={t('agSave')} accessibilityState={{ selected: on }} onPress={press} testID={testID} hitSlop={2}
       style={[s.heart, { borderColor: on ? c.r : c.outline, backgroundColor: onPhoto ? 'rgba(255,255,255,0.92)' : c.surface }]}>
       <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.r : 'none'} stroke={on ? c.r : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <Path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
@@ -190,7 +192,7 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }:
         <Price it={it} big />
         <View style={s.stayAct}>
           <Press accessibilityRole="link" onPress={open} style={[s.reserve, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
-            <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ fontSize: 13, flexShrink: 1 }}>{ctaLabel || t(it.type === 'spot' ? 'agExplore' : 'agViewDetails')}</AgText>
+            <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ fontSize: 13, flexShrink: 1 }}>{ctaLabel || t(it.type === 'spot' ? 'agExplore' : it.type === 'biodiversity' ? 'agLearnMore' : 'agViewDetails')}</AgText>
             <View style={s.reserveGo}><Icon name="arrowne" size={14} color={c.r} /></View>
           </Press>
           <SaveHeart id={it.id} testID={testID ? `${testID}-save` : undefined} />
@@ -413,7 +415,7 @@ export function HomeTiles({ testIDPrefix }: { testIDPrefix?: string }) {
   const ag = useAg();
   const { c } = ag;
   return (
-    <View style={s.tiles} accessibilityRole="menu" accessibilityLabel={t('agCategories')}>
+    <View style={s.tiles} accessibilityLabel={t('agCategories')}>
       {TILES.map((tile, i) => {
         const surface = i % 2 ? { colors: [c.blushHi, c.blush] as const, border: c.blush2 } : { colors: [c.cremeHi, c.creme2] as const, border: c.warmline };
         return (

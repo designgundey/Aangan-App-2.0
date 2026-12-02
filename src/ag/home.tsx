@@ -90,7 +90,11 @@ export function Banners() {
     p.muted = true;
   });
 
-  const go = (k: number) => track.current?.scrollTo({ x: slideW * k, animated: !still });
+  // The index follows every move (a scroll without animation fires no momentum event).
+  const go = (k: number) => {
+    setAt(k);
+    track.current?.scrollTo({ x: slideW * k, animated: !still });
+  };
   const next = () => go((at + 1) % count);
 
   // The video plays only while it is the slide on show, from the start each time.
@@ -109,18 +113,21 @@ export function Banners() {
   useEffect(() => {
     fill.setValue(0);
     if (still) return undefined;
-    const ms = at === 0 ? Math.max(4000, (player.duration || 20) * 1000) : PHOTO_MS;
+    // The video's own length (it moves on when it ends, playToEnd); a video stuck loading or never
+    // playing moves on once well past its length, as the website does (+4 s).
+    const video = at === 0 && !!videoUri;
+    const ms = video ? Math.max(4000, (player.duration || 20) * 1000) + 4000 : PHOTO_MS;
     const anim = Animated.timing(fill, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: false });
     anim.start(({ finished }) => {
-      // The video moves on when it ends (playToEnd); a photo, or a video that never loads, here.
-      if (finished && (at !== 0 || !videoUri)) next();
+      if (finished) next();
     });
     return () => anim.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at, still, videoUri]);
 
   return (
-    <View style={[s.banners, { width: slideW, height: (slideW * 9) / 16 }]} accessibilityLabel={t('agBanners')} testID="home-banners">
+    <View style={[s.banners, { width: slideW, height: (slideW * 9) / 16 }]} accessibilityLabel={t('agBanners')} testID="home-banners"
+      onTouchStart={() => fill.setValue(0)}>
       <ScrollView
         ref={track}
         horizontal
@@ -130,7 +137,7 @@ export function Banners() {
       >
         <View style={{ width: slideW, height: '100%' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <ImageBackground source={{ uri: media('/media/hero-poster.jpg') }} style={StyleSheet.absoluteFill} resizeMode="cover">
-            {videoUri && !still ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} pointerEvents="none" /> : null}
+            {videoUri && !still ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} pointerEvents="none" surfaceType="textureView" /> : null}
           </ImageBackground>
         </View>
         {slides.map((sl, i) => (
@@ -264,14 +271,21 @@ export function SearchRow() {
 
 /* ---------- List your Business ---------- */
 
-function useSignupInfo(): HostSignupInfo | null {
+/** The sign-up info, read once per launch and shared by both cards on Home. */
+let signupCache: Promise<HostSignupInfo> | null = null;
+function useSignupInfo(enabled: boolean): HostSignupInfo | null {
   const [info, setInfo] = useState<HostSignupInfo | null>(null);
   useEffect(() => {
-    if (!isApiEnabled()) return undefined;
-    const ctl = new AbortController();
-    getHostSignupInfo(ctl.signal).then(setInfo).catch(() => {});
-    return () => ctl.abort();
-  }, []);
+    if (!enabled || !isApiEnabled()) return undefined;
+    let alive = true;
+    signupCache ??= getHostSignupInfo();
+    signupCache.then((v) => alive && setInfo(v)).catch(() => {
+      signupCache = null;
+    });
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
   return info;
 }
 
@@ -308,7 +322,7 @@ export function JoinCard({ end }: { end?: boolean }) {
   const ag = useAg();
   const { c } = ag;
   const { state } = useStore();
-  const info = useSignupInfo();
+  const info = useSignupInfo(state.mode !== 'provider');
   if (state.mode === 'provider') return null;
   return (
     <View style={[s.join, { borderColor: c.blush2, boxShadow: ag.shadow.warm }]} testID={end ? 'home-join-card-end' : 'home-join-card'}>
@@ -352,7 +366,7 @@ export function SeeAllLink({ label, go, icon, testID }: { label: string; go: str
     <View style={[s.circ, { borderColor: c.r }]}><Icon name={name} size={16} color={c.r} /></View>
   );
   return (
-    <Press accessibilityRole="link" onPress={() => router.push(go as never)} style={s.seeAll} testID={testID}>
+    <Press accessibilityRole="link" onPress={() => router.push(go as never)} hitSlop={4} style={s.seeAll} testID={testID}>
       {icon ? circ(icon) : null}
       <AgText variant="segment" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{label}</AgText>
       {circ('arrowne')}

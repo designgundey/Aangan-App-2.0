@@ -240,6 +240,9 @@ export default function ListingDetail() {
           onToggleSave={() => void onSave()}
           onShare={share}
           fallbackRoute={`/category/${type}`}
+          rating={item.rating}
+          reviewCount={item.review_count}
+          onDirections={directions}
         />
 
         <DetailBody>

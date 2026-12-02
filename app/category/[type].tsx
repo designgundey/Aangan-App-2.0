@@ -12,7 +12,7 @@ import {
   ALL_LOCATIONS,
   CategoryFilters,
   emptyFilters,
-  GridTile,
+  hasActiveFilters,
   type CategoryFilterState,
 } from '@/components/category';
 import { useListings } from '@/data/useListings';
@@ -38,15 +38,31 @@ import { normalizeRoutes, tripMatch, type TripMatch } from '@/lib/routeFares';
  * treats drivers as bookable and already gates on the pass and on sign-in.
  */
 
+/** Each category's title and the eyebrow over it, as the website's Category HEAD (and Home's tiles). */
 const TITLE: Record<string, StringKey> = {
-  homestay: 'navHomestays',
-  spot: 'navSpots',
-  driver: 'navDrivers',
-  shop: 'navShops',
-  cafe: 'navCafes',
-  event: 'navEvents',
-  biodiversity: 'navBiodiversity',
+  homestay: 'agTileStays',
+  spot: 'agTileSpots',
+  driver: 'agTileCars',
+  shop: 'agTileShops',
+  cafe: 'agCafesTitle',
+  guide: 'agTileGuides',
+  event: 'agFestivals',
+  biodiversity: 'agNatureTitle',
 };
+const EYEBROW: Record<string, StringKey> = {
+  homestay: 'homeStayLocal',
+  driver: 'agEyebrowCars',
+  spot: 'homeMustVisit',
+  cafe: 'agEyebrowEat',
+  shop: 'agEyebrowShop',
+  guide: 'agEyebrowGuides',
+  event: 'agEyebrowEvents',
+  biodiversity: 'agEyebrowNature',
+};
+/** The website's cardOf: stay cards two across, spot cards for places, rows for the rest and for search. */
+const STAY_TYPES = new Set(['homestay', 'driver', 'guide', 'cafe', 'shop']);
+const SPOT_TYPES = new Set(['spot', 'biodiversity']);
+const BOOKABLE = new Set(['homestay', 'driver', 'guide']);
 
 /**
  * Drivers grouped by the kind of trip they offer, read from their listing tags. A driver can sit
@@ -388,6 +404,15 @@ export default function CategoryScreen() {
 
   const tileW = Math.floor((width - gutter * 2 - 12) / 2);
   const { c } = useAg();
+  // Filters on (beyond the search words): an empty list then offers to clear them.
+  const filtering = hasActiveFilters({ ...filters, search: '' }) || !!near;
+  // A driver opened from a route search carries where from and where to, so booking starts filled.
+  const rideQuery = useMemo(() => {
+    const q = new URLSearchParams();
+    if (tripFrom) q.set('from', String(tripFrom));
+    if (params.to) q.set('to', String(params.to));
+    return q.toString();
+  }, [tripFrom, params.to]);
   const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
   const offbeatFirst = params.section === 'offbeat';
 
@@ -463,7 +488,7 @@ export default function CategoryScreen() {
     <Screen>
       <ScreenHeader onBack={goBack} />
       <Body padded={false} contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, gap: 12 }}>
-        <PageHead eyebrow={isAll || routeTrip ? t('agSearch') : t('agDiscover')} title={title} />
+        <PageHead eyebrow={isAll || routeTrip || !EYEBROW[type] ? t('agSearch') : t(EYEBROW[type])} title={title} />
         {/* The website's order (Category.tsx): count, search and filters, Near me, then the list. */}
         <AgText variant="small" accessibilityRole="text" testID="category-count">
           {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
@@ -503,7 +528,7 @@ export default function CategoryScreen() {
 
         <CategoryFilters type={type} value={filters} onChange={setFilters} />
 
-        <Chips scroll>
+        <Chips scroll style={undefined}>
           <Chip
             label={locating ? t('agFindingYou') : t('agMyLocation')}
             icon="locate"
@@ -538,10 +563,15 @@ export default function CategoryScreen() {
           <>
             <Box style={{ alignItems: 'center' }} testID="category-empty">
               <AgText variant="body" color={c.inkStrong} style={{ textAlign: 'center' }}>
-                {fallbackTerm ? t('categoryNoneInCategory', { category: title, query: fallbackTerm }) : t('categoryEmpty')}
+                {filtering && !fallbackTerm ? t('agNoneFiltered') : fallbackTerm ? t('categoryNoneInCategory', { category: title, query: fallbackTerm }) : t('categoryEmpty')}
               </AgText>
+              {filtering && !fallbackTerm ? (
+                <Button icon="close" label={t('agClearFilters')} onPress={() => setFilters(emptyFilters)} testID="category-clear-filters" />
+              ) : fallbackTerm && !isAll ? (
+                <Button go icon="search" label={t('agSearchAll')} onPress={() => router.push(`/category/all?q=${encodeURIComponent(fallbackTerm)}` as never)} testID="search-all-categories" />
+              ) : null}
               {/* An empty category (no guides live yet, say) is not a dead end (website: Category.tsx). */}
-              {!fallbackTerm ? (
+              {!fallbackTerm && !filtering ? (
                 <View style={{ gap: 8, alignSelf: 'stretch' }}>
                   {HOST_TYPES.has(type) ? (
                     <Button variant="primary" go block label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} testID="category-empty-list" />
@@ -559,37 +589,37 @@ export default function CategoryScreen() {
               </View>
             ) : null}
           </>
-        ) : type === 'driver' ? (
-          <View style={{ gap: 12 }} testID="category-results">
-            {results.map((item: ListingDTO, i: number) => (
-              <React.Fragment key={item.id}>
-                {/* Same as the website: after the drivers who cover the trip, the ones who have
-                    not listed routes yet, under their own heading. */}
-                {routeTrip && tripOf(item) !== 'covers' && (i === 0 || tripOf(results[i - 1]) === 'covers') ? (
-                  <View testID="trip-unlisted-heading" style={{ marginTop: i === 0 ? 0 : 12, gap: 2 }}>
-                    <AgText variant="section">{t('tripUnlistedTitle')}</AgText>
-                    <AgText variant="small">{t('tripUnlistedBody')}</AgText>
-                  </View>
-                ) : null}
-                <StayCard it={item} wide selfie alt={i % 2 === 1} ctaLabel={t('agReserve')} testID={`grid-tile-${item.id}`} />
-              </React.Fragment>
-            ))}
-          </View>
-        ) : isAll || type === 'cafe' || type === 'shop' ? (
+        ) : isAll || !(STAY_TYPES.has(type) || SPOT_TYPES.has(type)) ? (
           <View style={{ gap: 10 }} testID="category-results">
             {results.map((item: ListingDTO, i: number) => (
               <ListRow key={item.id} it={item} alt={i % 2 === 1} query={staySearch} testID={`grid-tile-${item.id}`} />
             ))}
           </View>
-        ) : type === 'spot' || type === 'biodiversity' || type === 'event' ? (
+        ) : SPOT_TYPES.has(type) ? (
           <View testID="category-results">
             <Grid items={results} n={2} gap={12} render={(item: ListingDTO) => <SpotCard it={item} testID={`grid-tile-${item.id}`} />} />
           </View>
         ) : (
           <View testID="category-results">
-            <Grid items={results} n={2} gap={12} render={(item: ListingDTO, i) => (
-              <StayCard it={item} alt={i % 2 === 1} query={staySearch} ctaLabel={type === 'homestay' || type === 'guide' ? t('agReserve') : t('agView')} testID={`grid-tile-${item.id}`} />
-            )} />
+            {/* Same as the website: after the drivers who cover the trip, the ones who have not listed
+                routes yet, under their own heading. */}
+            {(routeTrip && type === 'driver'
+              ? [results.filter((it) => tripOf(it) === 'covers'), results.filter((it) => tripOf(it) !== 'covers')]
+              : [results, []]
+            ).map((group, g) => (group.length ? (
+              <View key={g} style={{ gap: 10, marginTop: g ? 16 : 0 }}>
+                {g ? (
+                  <View testID="trip-unlisted-heading" style={{ gap: 2 }}>
+                    <AgText variant="section">{t('tripUnlistedTitle')}</AgText>
+                    <AgText variant="small">{t('tripUnlistedBody')}</AgText>
+                  </View>
+                ) : null}
+                <Grid items={group} n={2} gap={12} render={(item: ListingDTO, i) => (
+                  <StayCard it={item} alt={i % 2 === 1} selfie={type === 'driver'} query={type === 'driver' ? rideQuery : staySearch}
+                    ctaLabel={BOOKABLE.has(type) ? t('agReserve') : t('agView')} testID={`grid-tile-${item.id}`} />
+                )} />
+              </View>
+            ) : null))}
           </View>
         )}
 

@@ -41,7 +41,7 @@ export const DARK_MODE_SWITCH = false;
  * redesigned whose own top runs under the status bar: the listing
  * pages' photo heroes until Phase 3.
  */
-const OWN_TOP = [/^\/$/, /^\/login/, /^\/interests/, /^\/dev\//, /^\/stay\//, /^\/listing\//];
+const OWN_TOP = [/^\/$/, /^\/login/, /^\/interests/, /^\/dev\//];
 
 /** The tab roots: Log in shows on these when signed out (the website's TAB_ROOTS). */
 export const TAB_ROOTS = ['/home', '/feed', '/trips', '/saved', '/profile', '/bookings'];

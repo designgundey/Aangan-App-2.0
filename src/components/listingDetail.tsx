@@ -33,12 +33,14 @@ import {
   Tag,
   Ticket,
   Translate,
+  X,
   YoutubeLogo,
 } from 'phosphor-react-native';
 import React from 'react';
-import { Image, Linking, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Image, Linking, Modal, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg } from '@/ag';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO, ReviewDTO } from '@/api/types';
 import { isApiEnabled } from '@/api/client';
@@ -65,52 +67,50 @@ import { AudioGuide } from './AudioGuide';
 
 /* ── Section primitives (listing-detail/primitives.tsx) ──────────────────── */
 
-const SECTION_BG = { bg: colors.bg, white: colors.surface, mist: colors.mist } as const;
-export type SectionTone = keyof typeof SECTION_BG;
+/**
+ * Every section is one of the website's warm cards (.ag-box), stacked with the page's 16 gap. `tone`
+ * keeps the old three backgrounds apart: `mist` sections are the blush card, the rest creme.
+ */
+export type SectionTone = 'bg' | 'white' | 'mist';
 
 export function DetailSection({ tone, children }: { tone: SectionTone; children: React.ReactNode }) {
-  return <View style={[styles.section, { backgroundColor: SECTION_BG[tone] }]}>{children}</View>;
+  return (
+    <View style={{ marginHorizontal: 16 }}>
+      <Box tone={tone === 'mist' ? 'blush' : undefined}>{children}</Box>
+    </View>
+  );
 }
 
+/** A section's heading (.ag-listing .ag-box h2: 18/24), an accent eyebrow over it when given. */
 export function SectionHead({ label, title, note }: { label?: string; title: string; note?: string }) {
   return (
-    <View>
-      {label ? (
-        <Txt font="bodyBold" size={11} color={colors.inkSoft} letterSpacing={1.6} style={{ marginBottom: 12 }}>
-          {label.toUpperCase()}
-        </Txt>
-      ) : null}
-      <Txt font="displayBlack" size={28} lineHeight={33} color={colors.ink} style={{ letterSpacing: -0.4 }}>
-        {title}
-      </Txt>
-      {note ? (
-        <Txt size={15} lineHeight={22} color={colors.inkSoft} style={{ marginTop: 10 }}>
-          {note}
-        </Txt>
-      ) : null}
+    <View style={{ gap: 2 }}>
+      {label ? <AgText variant="eyebrow">{label}</AgText> : null}
+      <AgText variant="section" accessibilityRole="header">{title}</AgText>
+      {note ? <AgText variant="small" style={{ marginTop: 4 }}>{note}</AgText> : null}
     </View>
   );
 }
 
 export function Stars({ value, size }: { value: number; size: number }) {
+  const { c } = useAg();
   return (
     <View style={[styles.row, { gap: 2 }]}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={size} weight="fill" color={n <= Math.round(value) ? colors.gold : colors.borderStrong} />
+        <Star key={n} size={size} weight="fill" color={n <= Math.round(value) ? c.star : c.hairline} />
       ))}
     </View>
   );
 }
 
-/** The detail page's own layout: scrolling sections, with the floating card pinned over them. */
+/** The detail page: the website's column of cards (gap 16), the book bar pinned above the tab bar. */
 export function DetailPage({ children, sticky }: { children: React.ReactNode; sticky?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  // Above the bottom tab bar on a phone, as the website's card sits above its bottom nav.
   const navClear = useNavClearance();
-  const bottom = Math.max(navClear, insets.bottom) + 8;
+  const bottom = Math.max(navClear, insets.bottom);
   return (
     <>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom + 90 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingTop: 4, paddingBottom: bottom + (sticky ? 96 : 24) }}>
         {children}
       </ScrollView>
       {sticky ? <View style={[styles.stickyWrap, { bottom }]}>{sticky}</View> : null}
@@ -121,11 +121,16 @@ export function DetailPage({ children, sticky }: { children: React.ReactNode; st
 /** Keeps section content readable on a tablet, full width on a phone. */
 export function DetailBody({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
-  return <View style={{ width: Math.min(width, 760), alignSelf: 'center' }}>{children}</View>;
+  return <View style={{ width: Math.min(width, 760), alignSelf: 'center', gap: 16 }}>{children}</View>;
 }
 
 /* ── Hero (DetailHero.tsx) ───────────────────────────────────────────────── */
 
+/**
+ * Top of the listing page, as the website's DetailHero (prototype V.item): the round back button, the
+ * 16:10 photo, the photo strip, then the name, the place, the verified and member tags with the
+ * rating, the price, and one row of pills (save, Direction, share). Any photo opens full screen.
+ */
 export function DetailHero({
   photos,
   title,
@@ -139,6 +144,9 @@ export function DetailHero({
   onToggleSave,
   onShare,
   fallbackRoute,
+  rating,
+  reviewCount,
+  onDirections,
 }: {
   photos: string[];
   title: string;
@@ -147,135 +155,117 @@ export function DetailHero({
   /** e.g. "₹1,800 /head" or "₹200 onwards"; omitted when there is no price. */
   price?: { amount: string; unit: string };
   verified?: boolean;
-  /** This listing's paid membership is live (item.provider_member): the Member badge. */
+  /** This listing's paid membership is live (item.provider_member): the Member tag. */
   member?: boolean;
-  /** Its membership card number (e.g. AGN-00042), read out with the badge. */
+  /** Its membership card number (e.g. AGN-00042), read out with the tag. */
   memberNo?: string | null;
   liked: boolean;
   onToggleSave: () => void;
   onShare: () => void;
   fallbackRoute: string;
+  rating?: number;
+  reviewCount?: number;
+  /** The Direction pill; left out when the page has no place to go to. */
+  onDirections?: () => void;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const [index, setIndex] = React.useState(0);
-  const heroHeight = Math.round(height * 0.86);
+  const ag = useAg();
+  const { c } = ag;
+  const [zoom, setZoom] = React.useState<number | null>(null);
+  const hero = photos[0];
+  const strip = photos.slice(1);
+  const rated = (reviewCount ?? 0) > 0 && (rating ?? 0) > 0;
 
   return (
-    <View style={{ height: heroHeight, backgroundColor: colors.mist }}>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)))}
-      >
-        {(photos.length ? photos : [undefined]).map((uri, i) => (
-          <Photo
-            key={uri ?? 'none'}
-            uri={uri}
-            label={i === 0 ? title : t('photoOf', { n: i + 1, total: photos.length })}
-            height={heroHeight}
-            width={width}
-          />
-        ))}
-      </ScrollView>
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.40)', 'rgba(0,0,0,0.85)']}
-        locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <View style={[styles.heroTop, { top: insets.top + 12 }]}>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel={t('detailBack')}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace(fallbackRoute as never))}
-          style={styles.heroBtn}
-        >
-          <ArrowLeft size={18} color={colors.ink} />
-        </Touch>
-        <View style={styles.row}>
-          <Touch
-            accessibilityRole="button"
-            accessibilityState={{ selected: liked }}
-            accessibilityLabel={liked ? t('unsaveStay') : t('saveStay')}
-            onPress={onToggleSave}
-            style={styles.heroBtn}
-          >
-            <Heart size={18} weight={liked ? 'fill' : 'regular'} color={liked ? colors.flag : colors.ink} />
-          </Touch>
-          <Touch accessibilityRole="button" accessibilityLabel={t('detailShare')} onPress={onShare} style={styles.heroBtn}>
-            <ShareNetwork size={18} color={colors.ink} />
-          </Touch>
-        </View>
+    <View style={{ paddingHorizontal: 16, gap: 12 }}>
+      <View style={{ paddingTop: 8 }}>
+        <PageBack onBack={undefined} />
       </View>
+      <Touch accessibilityRole="imagebutton" accessibilityLabel={t('agViewPhoto')} onPress={() => setZoom(0)}
+        style={[styles.hero, { backgroundColor: c.creme2 }]} testID="detail-hero">
+        {hero ? <Image source={{ uri: hero }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={title} /> : null}
+      </Touch>
 
-      {photos.length > 1 ? (
-        <View style={[styles.counter, { top: insets.top + 68 }]}>
-          <Txt font="bodySemi" size={11} color="#FFFFFF">
-            {index + 1} / {photos.length}
-          </Txt>
-        </View>
+      {strip.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel={t('agPhotos')} testID="detail-photos">
+          {strip.map((uri, i) => (
+            <Touch key={uri + i} accessibilityRole="imagebutton" accessibilityLabel={t('photoOf', { n: i + 2, total: photos.length })}
+              onPress={() => setZoom(i + 1)} style={[styles.stripTile, { backgroundColor: c.creme2 }]}>
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            </Touch>
+          ))}
+        </ScrollView>
       ) : null}
 
-      <View pointerEvents="none" style={styles.heroContent}>
-        <View style={styles.heroChip}>
-          <Txt font="bodySemi" size={12} color={colors.chipInk}>
-            {category}
-          </Txt>
-        </View>
-        <Txt font="displayBlack" size={42} lineHeight={44} color="#FFFFFF" style={styles.heroTitle}>
-          {title}
-        </Txt>
-        {verified || member ? (
-          <View style={styles.heroBadges}>
-            {verified ? (
-              <View style={styles.heroVerified}>
-                <SealCheck size={14} color={colors.pine} />
-                <Txt font="bodyBold" size={12} color={colors.pine}>
-                  {t('detailVerified')}
-                </Txt>
+      <View style={{ gap: 8 }}>
+        <AgText variant="eyebrow">{category}</AgText>
+        <AgText variant="question" accessibilityRole="header" testID="listing-title">{title}</AgText>
+        {location ? (
+          <View style={[styles.row, { gap: 8 }]}>
+            <Icon name="pin" size={20} color={c.inkMuted} />
+            <AgText variant="small" style={{ fontSize: 16, lineHeight: 24, letterSpacing: 0.5, flexShrink: 1 }}>{location}</AgText>
+          </View>
+        ) : null}
+        {verified || member || rated ? (
+          <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
+            {verified ? <Status tone="ok">{t('detailVerified')}</Status> : null}
+            {member ? (
+              <View accessible accessibilityLabel={memberNo ? t('memberBadgeLabel', { no: memberNo }) : t('miniMember')} testID="badge-member"
+                style={[styles.row, styles.memberTag, { backgroundColor: c.creme2 }]}>
+                <CrownSimple size={13} color={c.inkStrong} weight="fill" />
+                <AgText variant="tag" color={c.inkStrong}>{t('miniMember')}</AgText>
               </View>
             ) : null}
-            {member ? (
-              <View
-                style={styles.heroVerified}
-                accessible
-                accessibilityLabel={memberNo ? t('memberBadgeLabel', { no: memberNo }) : t('miniMember')}
-                testID="badge-member"
-              >
-                <CrownSimple size={14} color="#7a5d00" weight="fill" />
-                <Txt font="bodyBold" size={12} color="#7a5d00">
-                  {t('miniMember')}
-                </Txt>
+            {rated ? (
+              <View style={styles.row} accessibilityLabel={t('agOutOf5', { value: Number(rating).toFixed(1) })}>
+                <Star size={18} weight="fill" color={c.star} />
+                <AgText variant="lead" color={c.star} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{Number(rating).toFixed(1)}</AgText>
+                <AgText variant="small">({reviewCount})</AgText>
               </View>
             ) : null}
           </View>
         ) : null}
-        <View style={styles.heroMeta}>
-          {location ? (
-            <View style={styles.row}>
-              <MapPin size={18} color="rgba(255,255,255,0.9)" />
-              <Txt font="bodySemi" size={16} color="rgba(255,255,255,0.92)">
-                {location}
-              </Txt>
+        {price ? (
+          <AgText variant="leadText" color={c.ink7} style={{ letterSpacing: 0.5 }}>
+            <AgText variant="leadText">{price.amount}</AgText>
+            <AgText variant="small"> {price.unit}</AgText>
+          </AgText>
+        ) : null}
+      </View>
+
+      <View style={[styles.row, { gap: 8 }]} testID="detail-actions">
+        <IconButton label={liked ? t('unsaveStay') : t('saveStay')} icon="heart" on={liked} onPress={onToggleSave} testID="detail-like" />
+        {onDirections ? <Button variant="tonal" size="sm" icon="pin" label={t('agDirection')} onPress={onDirections} testID="detail-directions" /> : null}
+        <IconButton label={t('detailShare')} icon="share" onPress={onShare} testID="detail-share" />
+      </View>
+
+      <PhotoZoom photos={photos} at={zoom} title={title} onClose={() => setZoom(null)} />
+    </View>
+  );
+}
+
+/** A photo full screen, swiping through the rest (the website's PhotoViewer). */
+function PhotoZoom({ photos, at, title, onClose }: { photos: string[]; at: number | null; title: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={at != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' }} testID="detail-photo-viewer">
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (at ?? 0) * width, y: 0 }}>
+          {photos.map((uri, i) => (
+            <View key={uri + i} style={{ width, height: '100%' }}>
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={i === 0 ? title : t('photoOf', { n: i + 1, total: photos.length })} />
             </View>
-          ) : null}
-          {price ? (
-            <Txt font="bodySemi" size={16} color="rgba(255,255,255,0.92)">
-              {price.amount}
-              <Txt size={16} color="rgba(255,255,255,0.75)">
-                {' '}
-                {price.unit}
-              </Txt>
-            </Txt>
-          ) : null}
+          ))}
+        </ScrollView>
+        <View style={{ position: 'absolute', top: insets.top + 12, right: 16 }}>
+          <Touch accessibilityRole="button" accessibilityLabel={t('agClose')} onPress={onClose} style={styles.zoomClose}>
+            <X size={22} color="#FFFFFF" weight="bold" />
+          </Touch>
         </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -892,8 +882,9 @@ export function ReviewsSection({
   );
 }
 
-/* ── The floating card (MobileStickyBar) ─────────────────────────────────── */
+/* ── The book bar (.ag-bookbar) ──────────────────────────────────────────── */
 
+/** The website's fixed bar on item pages: "From" and the price on the left, the action on the right. */
 export function StickyPriceCard({
   price,
   ctaLabel,
@@ -901,7 +892,7 @@ export function StickyPriceCard({
   disabled,
   warning,
 }: {
-  /** Omitted when the listing has no price: the card then holds only the button. */
+  /** Omitted when the listing has no price: the bar then holds only the button. */
   price?: { amount: string; unit: string } | { text: string };
   ctaLabel: string;
   onPress: () => void;
@@ -909,35 +900,26 @@ export function StickyPriceCard({
   warning?: string;
 }) {
   const { t } = useI18n();
+  const { c } = useAg();
   return (
-    <View style={styles.sticky}>
+    <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline }]} testID="book-bar">
       {price ? (
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={10} color={colors.inkSoft} letterSpacing={1.2}>
-            {t('detailFrom')}
-          </Txt>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AgText variant="hint">{t('detailFrom')}</AgText>
           {'text' in price ? (
-            <Txt font="displayBold" size={15} color={colors.ink}>
-              {price.text}
-            </Txt>
+            <AgText variant="lead" numberOfLines={1}>{price.text}</AgText>
           ) : (
-            <Txt font="displayBlack" size={17} color={colors.ink}>
+            <AgText variant="price" numberOfLines={1}>
               {price.amount}
-              <Txt size={11} color={colors.inkSoft}>
-                {price.unit}
-              </Txt>
-            </Txt>
+              <AgText variant="hint"> {price.unit}</AgText>
+            </AgText>
           )}
-          {warning ? (
-            <Txt font="bodyBold" size={10.5} color={colors.danger}>
-              {warning}
-            </Txt>
-          ) : null}
+          {warning ? <AgText variant="error">{warning}</AgText> : null}
         </View>
       ) : (
         <View style={{ flex: 1 }} />
       )}
-      <PrimaryButton label={ctaLabel} arrow onPress={onPress} disabled={disabled} style={{ paddingHorizontal: 22 }} />
+      <Button variant="primary" go label={ctaLabel} onPress={onPress} disabled={disabled} style={{ height: 52, minHeight: 52, minWidth: 170 }} testID="book-bar-cta" />
     </View>
   );
 }
@@ -945,13 +927,11 @@ export function StickyPriceCard({
 /** "Get directions" on its own, for listings with nothing to book or price (spots, nature). */
 export function StickyDirections({ onPress }: { onPress: () => void }) {
   const { t } = useI18n();
+  const { c } = useAg();
   return (
-    <Touch accessibilityRole="button" accessibilityLabel={t('getDirections')} onPress={onPress} style={styles.stickyDirections}>
-      <Txt font="bodyBold" size={15} color="#FFFFFF">
-        {t('getDirections')}
-      </Txt>
-      <NavigationArrow size={16} color="#FFFFFF" />
-    </Touch>
+    <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline }]}>
+      <Button variant="primary" go block center icon="pin" label={t('getDirections')} onPress={onPress} style={{ flex: 1 }} />
+    </View>
   );
 }
 
@@ -1326,7 +1306,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  section: { paddingHorizontal: 16, paddingVertical: 64 },
 
   heroTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   heroBtn: {
@@ -1425,18 +1404,12 @@ const styles = StyleSheet.create({
   reviewCard: { padding: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card },
   reviewAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 
-  stickyWrap: { position: 'absolute', left: 16, right: 16 },
-  sticky: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingLeft: 18,
-    paddingRight: 8,
-    paddingVertical: 8,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    ...shadow.card,
-  },
+  stickyWrap: { position: 'absolute', left: 0, right: 0 },
+  sticky: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
+  hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
+  stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
+  memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  zoomClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   stickyDirections: {
     minHeight: 50,
     borderRadius: radius.pill,

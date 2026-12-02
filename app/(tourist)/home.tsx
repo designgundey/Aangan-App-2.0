@@ -170,10 +170,21 @@ export default function HomeScreen() {
 }
 
 /** An offer an admin switched on (GET /api/promotions), drawn as a spot card. */
+/** The website's paths ("/homestays") as the app's ("/category/homestay"); the app's own pass through. */
+const WEB_PATHS: Record<string, string> = {
+  '/homestays': 'homestay', '/drivers': 'driver', '/spots': 'spot', '/cafes': 'cafe', '/shops': 'shop',
+  '/guides': 'guide', '/events': 'event', '/biodiversity': 'biodiversity',
+};
+const dealHref = (link: string) => {
+  const kind = WEB_PATHS[(link || '').replace(/\/$/, '')];
+  if (kind) return `/category/${kind}`;
+  return link && link.startsWith('/') ? link : '/explore';
+};
+
 function DealCard({ d }: { d: PromotionDTO }) {
   const ag = useAg();
   return (
-    <Press accessibilityRole="link" accessibilityLabel={d.title} onPress={() => router.push((d.link || '/explore') as never)}
+    <Press accessibilityRole="link" accessibilityLabel={d.title} onPress={() => router.push(dealHref(d.link) as never)}
       style={[styles.deal, { backgroundColor: ag.c.blush, boxShadow: ag.shadow.warm }]} testID={`deal-${d.id}`}>
       {d.image ? <Image source={{ uri: fixMediaUrl(d.image) }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.9)']} locations={[0.2, 0.55, 1]} style={StyleSheet.absoluteFill} />
