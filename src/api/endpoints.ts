@@ -1031,7 +1031,13 @@ export function getAppVersionPolicy(signal?: AbortSignal) {
 }
 
 /** What the host sign-up needs: the team's help number (null when unset) and the free bookings. */
-export type HostSignupInfo = { support_phone: string | null; grace_bookings: number };
+export type HostSignupInfo = {
+  support_phone: string | null;
+  grace_bookings: number;
+  /** Hosts live now, and up to three public ones with a photo (Home's "N are in"). */
+  live_hosts?: number;
+  recent_hosts?: { avatar: string }[];
+};
 
 export function getHostSignupInfo(signal?: AbortSignal) {
   return api.get<HostSignupInfo>('/api/app/host-signup', { signal });

@@ -38,10 +38,10 @@ export const DARK_MODE_SWITCH = false;
 
 /**
  * Screens that draw their own top: the splash, sign-in, the design gallery, and screens not yet
- * redesigned whose own top runs under the status bar: Home and Explore until Phase 2, the listing
+ * redesigned whose own top runs under the status bar: Explore until Phase 2, the listing
  * pages' photo heroes until Phase 3.
  */
-const OWN_TOP = [/^\/$/, /^\/home$/, /^\/explore$/, /^\/login/, /^\/interests/, /^\/dev\//, /^\/stay\//, /^\/listing\//];
+const OWN_TOP = [/^\/$/, /^\/explore$/, /^\/login/, /^\/interests/, /^\/dev\//, /^\/stay\//, /^\/listing\//];
 
 /** The tab roots: Log in shows on these when signed out (the website's TAB_ROOTS). */
 export const TAB_ROOTS = ['/home', '/feed', '/trips', '/saved', '/profile', '/bookings'];
