@@ -39,6 +39,7 @@ import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { colors, radius, touch } from '@/theme';
+import { BusinessBrowseNote } from '@/ag';
 
 /**
  * 02 · HOMESTAY DETAIL — the website's listing page for a homestay (frontend/src/pages/
@@ -117,15 +118,10 @@ export default function StayDetail() {
     );
   }
 
-  // On the business side a host sees only their own listing, as a preview with booking off.
+  // On the business side a host's own listing is a preview with booking off; anyone else's can be
+  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && stay.providerId === state.provider.id;
-  if (side === 'business' && !ownPreview) {
-    return (
-      <Screen>
-        <BusinessModeNotice />
-      </Screen>
-    );
-  }
+  const browsing = side === 'business' && !ownPreview;
 
   // The host's price for the requested nights, settled with the host directly.
   const guestCount = query.adults + query.children;
@@ -180,7 +176,7 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          ownPreview || !available ? undefined : <StickyPriceCard
+          browsing ? <BusinessBrowseNote /> : ownPreview || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
             onPress={goBook}

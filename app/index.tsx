@@ -47,7 +47,8 @@ export default function Splash() {
     // Straight on, with no fade of our own: the stack cross-fades this route (app/_layout.tsx),
     // and it keeps the wordmark up until the next screen has drawn.
     const timer = setTimeout(() => {
-      router.replace(state.mode === 'provider' ? '/(provider)/dashboard' : '/(tourist)/home');
+      // Home on both sides; a host's dashboard opens from Account (the website, 2026-11-27).
+      router.replace('/(tourist)/home');
     }, HOLD_MS);
     return () => clearTimeout(timer);
   }, [drawn, ready, state.hydrated, state.mode, router]);

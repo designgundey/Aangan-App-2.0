@@ -11,5 +11,5 @@ import { bottomNavH, useLayout } from '@/theme';
 export function useNavClearance(): number {
   const { isWide } = useLayout();
   const insets = useSafeAreaInsets();
-  return isWide ? 0 : bottomNavH + Math.max(insets.bottom, 10);
+  return isWide ? 0 : bottomNavH + insets.bottom;
 }

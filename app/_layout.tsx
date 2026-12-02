@@ -192,6 +192,7 @@ export default function RootLayout() {
               <View style={{ flex: 1, backgroundColor: colors.bg }}>
                 <SiteHeader />
                 <AgHeader />
+                <View style={{ flex: 1 }}>
                 <Stack
                   screenOptions={{
                     headerShown: false,
@@ -205,6 +206,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
                 </Stack>
                 <BusinessGate />
+                </View>
                 <SwitchPromptHost />
                 <PhoneNav />
                 <UpdateGate />

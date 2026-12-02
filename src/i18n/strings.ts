@@ -903,6 +903,7 @@ const en = {
   agSwitchSave: 'To save places, switch to Traveller mode. Your business stays as it is, and you can switch back from Account at any time.',
   agSwitchOk: 'OK, switch to Traveller',
   agNotNow: 'Not now',
+  agBrowseNote: 'You are in Business mode: look around as much as you like. To book or save, switch to Traveller.',
   hostLapsed: 'Membership ended',
   hostEdit: 'Edit',
   hostViewAndBook: 'View and book',

@@ -13,7 +13,7 @@ import React, {
 } from 'react';
 
 import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSide } from '@/api/client';
-import { askToSwitch } from '@/ag/switchPrompt';
+import { askToSwitch, SwitchAsked } from '@/ag/switchPrompt';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
@@ -1254,10 +1254,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * and the screen sends the guest to the pass.
    */
   const toggleSaved = useCallback<StoreValue['toggleSaved']>(async (listingId) => {
-    const was = stateRef.current.savedIds.includes(listingId);
-    // On the business side saving asks to switch to Traveller first; nothing changes until then.
-    if (stateRef.current.mode === 'provider' && askToSwitch('save')) return was;
-    const on = !was;
+    // On the business side saving asks to switch to Traveller first; nothing is saved, and the
+    // caller's heart flips back as for any failed save.
+    if (stateRef.current.mode === 'provider' && askToSwitch('save')) throw new SwitchAsked();
+    const on = !stateRef.current.savedIds.includes(listingId);
     // Saving belongs to an account. A heart tapped while signed out used to fill and live only on
     // the phone until the next sign-in replaced it; refuse it so the caller can ask them to sign in.
     if (isApiEnabled() && !stateRef.current.signedIn) {

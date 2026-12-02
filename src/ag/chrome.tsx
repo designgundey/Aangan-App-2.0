@@ -37,10 +37,11 @@ export const DARK_MODE_SWITCH = false;
 /* ---------- where the chrome shows ---------- */
 
 /**
- * Screens that draw their own top: the splash, sign-in, the design gallery, and Home until Phase 2
- * rebuilds it (its video hero carries the wordmark and Log in today).
+ * Screens that draw their own top: the splash, sign-in, the design gallery, and screens not yet
+ * redesigned whose own top runs under the status bar: Home and Explore until Phase 2, the listing
+ * pages' photo heroes until Phase 3.
  */
-const OWN_TOP = [/^\/$/, /^\/home$/, /^\/login/, /^\/interests/, /^\/dev\//];
+const OWN_TOP = [/^\/$/, /^\/home$/, /^\/explore$/, /^\/login/, /^\/interests/, /^\/dev\//, /^\/stay\//, /^\/listing\//];
 
 /** The tab roots: Log in shows on these when signed out (the website's TAB_ROOTS). */
 export const TAB_ROOTS = ['/home', '/feed', '/trips', '/saved', '/profile', '/bookings'];
@@ -76,12 +77,12 @@ export function AgHeader() {
           <Status tone="info" style={{ alignSelf: 'center' }}>{t('agBeta')}</Status>
         </Press>
         <View style={s.actions}>
-          <IconButton label={t('agSearch')} icon="search" onPress={() => router.push('/explore' as never)} testID="header-search" />
+          <IconButton label={t('agSearch')} icon="search" onPress={() => router.navigate('/explore' as never)} testID="header-search" />
           {DARK_MODE_SWITCH ? (
             <IconButton label={t('agDarkMode')} icon={mode === 'dark' ? 'sun' : 'moon'} on={false}
               onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} testID="header-mode" />
           ) : null}
-          <IconButton label={t('agNotifications')} icon="bell" badge={unread} onPress={() => router.push('/notifications' as never)} testID="header-notifications" />
+          <IconButton label={t('agNotifications')} icon="bell" badge={unread} badgeMax={9} onPress={() => router.navigate('/notifications' as never)} testID="header-notifications" />
           {isRoot && !state.signedIn ? (
             <Press accessibilityRole="link" onPress={() => router.push(`/(onboarding)/login?next=${encodeURIComponent(pathname)}` as never)}
               style={[s.login, { backgroundColor: c.r }]} testID="header-login">
@@ -164,7 +165,9 @@ export function AgTabBar() {
     { key: 'saved', label: t('agTabSaved'), icon: 't_saved', go: '/saved', active: on('/saved'), badge: saved },
     {
       key: 'account', label: t('agTabAccount'), icon: 't_me', go: '/profile',
-      active: on('/profile', '/account', '/edit-profile', '/dashboard', '/provider', '/listing'),
+      // A host's business pages open from Account, so it stays lit on them (exact '/listing' is the
+      // host's own listings tab; '/listing/:id' is a place page and lights nothing).
+      active: on('/profile', '/account', '/edit-profile') || (host && (on('/dashboard', '/provider', '/chats') || pathname === '/listing')),
     },
   ];
 
@@ -237,6 +240,24 @@ export function PageBack({ onBack, testID = 'page-back' }: { onBack?: () => void
 
 /* ---------- switch to traveller ---------- */
 
+/**
+ * Over a place opened on the business side (the website's BusinessBrowseNote): look around freely;
+ * booking and saving wait for Traveller. Used as a listing page's bottom bar in place of Book.
+ */
+export function BusinessBrowseNote() {
+  const { t } = useI18n();
+  const ag = useAg();
+  const { c } = ag;
+  const { setMode } = useStore();
+  return (
+    <View style={[s.browse, { backgroundColor: c.blush, borderColor: c.blush2 }]} testID="business-browse-note">
+      <AgText variant="small" color={c.inkStrong} style={{ flex: 1, minWidth: 160 }}>{t('agBrowseNote')}</AgText>
+      <Button size="sm" go label={t('businessGateSwitch')} onPress={() => setMode('tourist')} testID="business-browse-switch" />
+    </View>
+  );
+}
+
+
 /** The "You're in Business mode" sheet, mounted once in app/_layout.tsx. */
 export function SwitchPromptHost() {
   const { t } = useI18n();
@@ -283,5 +304,6 @@ const s = StyleSheet.create({
   av: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   badge: { position: 'absolute', top: -2, right: 4, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   back: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  browse: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 22, borderWidth: 1 },
   bigIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });

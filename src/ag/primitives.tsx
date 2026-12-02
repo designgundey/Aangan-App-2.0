@@ -172,6 +172,7 @@ export function IconButton({
   on,
   small,
   badge,
+  badgeMax = 99,
   onPress,
   disabled,
   testID,
@@ -183,6 +184,8 @@ export function IconButton({
   small?: boolean;
   /** A count on the corner (notifications). */
   badge?: number;
+  /** Above this the badge reads "<max>+" (the website's bell: 9+). */
+  badgeMax?: number;
   onPress?: () => void;
   disabled?: boolean;
   testID?: string;
@@ -209,7 +212,7 @@ export function IconButton({
       {renderIcon(icon, small ? 20 : 24, fg)}
       {badge ? (
         <View style={[s.badge, { backgroundColor: c.fail }]}>
-          <AgText variant="badge" color="#FFFFFF">{badge > 99 ? '99+' : badge}</AgText>
+          <AgText variant="badge" color="#FFFFFF">{badge > badgeMax ? `${badgeMax}+` : badge}</AgText>
         </View>
       ) : null}
     </Press>

@@ -4,6 +4,14 @@
  */
 export type SwitchWhat = 'book' | 'save';
 
+/** Thrown by a save that asked to switch instead: callers undo their heart as for any failed save. */
+export class SwitchAsked extends Error {
+  constructor() {
+    super('Switch to Traveller to save places.');
+    this.name = 'SwitchAsked';
+  }
+}
+
 const listeners = new Set<(what: SwitchWhat) => void>();
 
 /**

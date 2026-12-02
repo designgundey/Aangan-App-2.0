@@ -49,6 +49,7 @@ import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { colors } from '@/theme';
+import { BusinessBrowseNote } from '@/ag';
 
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
@@ -145,15 +146,10 @@ export default function ListingDetail() {
     );
   }
 
-  // On the business side a host sees only their own listing, as a preview with booking off.
+  // On the business side a host's own listing is a preview with booking off; anyone else's can be
+  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && item.provider_id === state.provider.id;
-  if (side === 'business' && !ownPreview) {
-    return (
-      <Screen>
-        <BusinessModeNotice />
-      </Screen>
-    );
-  }
+  const browsing = side === 'business' && !ownPreview;
 
   const type = item.type;
   const behaviour = behaviourFor(type);
@@ -223,7 +219,7 @@ export default function ListingDetail() {
 
   return (
     <Screen edges="none">
-      <DetailPage sticky={sticky}>
+      <DetailPage sticky={browsing ? <BusinessBrowseNote /> : sticky}>
         {ownPreview ? (
           <View style={styles.previewBar}>
             <Txt font="bodySemi" size={13} color="#FFFFFF" center>

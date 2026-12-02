@@ -93,7 +93,7 @@ export const Body = React.forwardRef<
   // own — every scrolling body has to clear it itself. Wide screens use the
   // site header instead and need no allowance, as the site's
   // `pb-[var(--bottom-nav-h)] lg:pb-0` does.
-  const navPad = isWide ? 0 : bottomNavH + Math.max(insets.bottom, 10);
+  const navPad = isWide ? 0 : bottomNavH + insets.bottom;
   return (
     <ScrollView
       ref={ref}
