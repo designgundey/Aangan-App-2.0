@@ -50,14 +50,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState(DEFAULT_THEME);
   const [mode, setModeState] = useState<Mode>('light');
   const [ready, setReady] = useState(false);
+  // Set once the person picks a colour or mode, so the saved values read later do not undo it.
+  const picked = React.useRef({ theme: false, mode: false });
 
   useEffect(() => {
     let alive = true;
     AsyncStorage.multiGet([THEME_KEY, MODE_KEY])
       .then(([[, t], [, m]]) => {
         if (!alive) return;
-        if (isThemeKey(t)) setThemeState(t);
-        if (m === 'dark') setModeState('dark');
+        if (isThemeKey(t) && !picked.current.theme) setThemeState(t);
+        if (m === 'dark' && !picked.current.mode) setModeState('dark');
       })
       .catch(() => {})
       .finally(() => alive && setReady(true));
@@ -68,12 +70,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = useCallback((key: string) => {
     if (!isThemeKey(key)) return;
+    picked.current.theme = true;
     setThemeState(key);
     // The default is not stored, as on the website.
     void (key === DEFAULT_THEME ? AsyncStorage.removeItem(THEME_KEY) : AsyncStorage.setItem(THEME_KEY, key)).catch(() => {});
   }, []);
 
   const setMode = useCallback((m: Mode) => {
+    picked.current.mode = true;
     setModeState(m);
     void (m === 'dark' ? AsyncStorage.setItem(MODE_KEY, 'dark') : AsyncStorage.removeItem(MODE_KEY)).catch(() => {});
   }, []);
@@ -110,7 +114,10 @@ export function AgScope({ themeKey, children }: { themeKey?: string | null; chil
   return <AgContext.Provider value={ag}>{children}</AgContext.Provider>;
 }
 
-/** Styles built from the theme, rebuilt only when it changes: `const s = useAgStyles(makeStyles)`. */
+/**
+ * Styles built from the theme, rebuilt only when it changes: `const s = useAgStyles(makeStyles)`.
+ * `make` must be defined outside the component (an inline function rebuilds every render).
+ */
 export function useAgStyles<T>(make: (ag: Ag) => T): T {
   const ag = useAg();
   return useMemo(() => make(ag), [make, ag]);

@@ -3,9 +3,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme';
+import { AgText, useAg } from '@/ag';
 
-import { Txt } from './Txt';
 
 /**
  * Brief, non-blocking feedback. Replaces `Alert.alert` for outcomes ("Photo updated", "Upload
@@ -71,8 +70,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [show],
   );
 
-  const tone = toast ? TONES[toast.kind] : TONES.info;
-  const Icon = tone.Icon;
+  const { c, shadow } = useAg();
+  // sonner's rich colours on the website: a tinted card, its own coloured text and icon.
+  const look = {
+    success: { bg: c.okBg, fg: c.ok, line: c.ok, Icon: CheckCircle },
+    error: { bg: c.failBg, fg: c.fail, line: c.failLine, Icon: WarningCircle },
+    info: { bg: c.surface, fg: c.inkStrong, line: c.hairline, Icon: Info },
+  }[toast?.kind ?? 'info'];
+  const Icon = look.Icon;
 
   return (
     <ToastContext.Provider value={api}>
@@ -84,17 +89,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             accessibilityRole="alert"
             style={[
               styles.toast,
-              { backgroundColor: tone.bg },
+              { backgroundColor: look.bg, borderColor: look.line, boxShadow: shadow.lg },
               {
                 opacity: progress,
                 transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }],
               },
             ]}
           >
-            <Icon size={20} color={colors.cream} weight="fill" />
-            <Txt font="bodyBold" size={13.5} lineHeight={19} color={colors.cream} style={styles.text}>
+            <Icon size={20} color={look.fg} weight="fill" />
+            <AgText variant="small" color={look.fg} style={styles.text}>
               {toast.message}
-            </Txt>
+            </AgText>
           </Animated.View>
         </View>
       ) : null}
@@ -108,11 +113,7 @@ export function useToast(): ToastApi {
   return ctx;
 }
 
-const TONES = {
-  success: { bg: colors.green, Icon: CheckCircle },
-  error: { bg: colors.danger, Icon: WarningCircle },
-  info: { bg: colors.text, Icon: Info },
-} as const;
+
 
 const styles = StyleSheet.create({
   host: {
@@ -131,10 +132,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 14,
-    ...Platform.select({
-      web: { boxShadow: '0 6px 20px rgba(0,0,0,0.22)' } as object,
-      default: { elevation: 8, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
-    }),
+    borderWidth: 1,
   },
   text: { flexShrink: 1 },
 });

@@ -28,10 +28,11 @@ export function useAudience(): Audience {
 }
 
 /**
- * Screens for travelling: browsing, booking, saved places, trips, planning and the ₹1 pass.
- * Listing pages are not here; they check for themselves, because a host may preview their own.
+ * Screens only for travelling: saved places, trips, the ₹1 pass and the booking steps. Places to
+ * look at (Home, Explore, the categories, a listing, planning) open on the business side too, as on
+ * the website since 2026-11-27; there saving asks to switch (src/ag/chrome.tsx askToSwitch).
  */
-const TRAVELLER_ONLY = [/^\/explore$/, /^\/category(\/|$)/, /^\/book\//, /^\/saved$/, /^\/trips$/, /^\/plan$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//];
+const TRAVELLER_ONLY = [/^\/book\//, /^\/saved$/, /^\/trips$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//];
 
 export function isTravellerOnlyPath(pathname: string): boolean {
   return TRAVELLER_ONLY.some((re) => re.test(pathname));

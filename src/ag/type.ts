@@ -36,16 +36,20 @@ export const ROLES = {
   section: { weight: 500, size: 18, line: 24, spacing: em(-0.01, 18), colour: 'inkStrong' },
   /** .ag-box h2/h3, .ag-tile b */
   boxTitle: { weight: 500, size: 16, line: 24, spacing: 0.15, colour: 'inkStrong' },
-  /** .ag-lead, .ag-card .name, .ag-price, .ag-menu rows */
+  /** .ag-card .name, .ag-price, .ag-menu rows */
   lead: { weight: 500, size: 16, line: 22, colour: 'inkStrong' },
+  /** .ag-lead: a lead paragraph */
+  leadText: { weight: 500, size: 16, line: 24, colour: 'inkStrong' },
   /** .ag-hero p and running text */
   body: { weight: 400, size: 15, line: 22, colour: 'ink7' },
   /** .ag-small */
   small: { weight: 400, size: 14, line: 20, spacing: 0.25, colour: 'inkMuted' },
   /** .ag-card .meta */
   meta: { weight: 400, size: 13, line: 18, colour: 'inkMuted' },
-  /** .ag-field .hint, .ag-tile span, .ag-price .unit */
+  /** .ag-field .hint, .ag-price .unit */
   hint: { weight: 400, size: 12, line: 16, colour: 'inkMuted' },
+  /** .ag-tile span */
+  tileSub: { weight: 400, size: 12, line: 16, spacing: 0.4, colour: 'inkMuted' },
   /** .ag-err */
   error: { weight: 400, size: 12, line: 16, spacing: 0.4, colour: 'fail' },
   /** .ag-eyebrow */
@@ -57,9 +61,13 @@ export const ROLES = {
   /** .ag-btn */
   button: { weight: 500, size: 15, line: 20, spacing: 0.1, colour: 'inkStrong' },
   /** .ag-btn.primary */
-  buttonPrimary: { weight: 500, size: 16, line: 22, colour: 'onR' },
-  /** .ag-btn.sm, .ag-chip, .ag-seg */
+  buttonPrimary: { weight: 500, size: 16, line: 22, spacing: 0.1, colour: 'onR' },
+  /** .ag-btn.sm, .ag-chip */
   buttonSmall: { weight: 500, size: 14, line: 20, spacing: 0.1, colour: 'inkStrong' },
+  /** .ag-seg buttons, .ag-seeall (600 there) */
+  segment: { weight: 500, size: 14, line: 20, colour: 'inkStrong' },
+  /** .ag-badge */
+  badge: { weight: 600, size: 11, line: 14, colour: 'onR' },
   /** .ag-status, .ag-tab */
   tag: { weight: 500, size: 12, line: 16, spacing: 0.5, colour: 'pending' },
   /** .ag-stepper .n */

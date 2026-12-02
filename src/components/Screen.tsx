@@ -3,6 +3,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAg, useAgHeaderShown } from '@/ag';
 import { bottomNavH, colors, contentMax, useLayout } from '@/theme';
 
 type Tone = 'light' | 'green' | 'ink';
@@ -31,10 +32,14 @@ export function Screen({
   edges?: 'top' | 'none';
 }) {
   const insets = useSafeAreaInsets();
+  const { c, dark } = useAg();
+  // The global header (src/ag/chrome.tsx) already sits under the status bar on most screens.
+  const headerShown = useAgHeaderShown();
+  const bg = tone === 'light' ? c.page : TONE_BG[tone];
   return (
-    <View style={[styles.root, { backgroundColor: TONE_BG[tone] }, style]}>
-      <StatusBar style={tone === 'light' ? 'dark' : 'light'} />
-      {edges === 'top' ? <View style={{ height: insets.top }} /> : null}
+    <View style={[styles.root, { backgroundColor: bg }, style]}>
+      <StatusBar style={tone === 'light' && !dark ? 'dark' : 'light'} />
+      {edges === 'top' && !headerShown ? <View style={{ height: insets.top }} /> : null}
       {children}
     </View>
   );

@@ -1,15 +1,14 @@
-import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, gutter, touch } from '@/theme';
+import { usePathname } from 'expo-router';
 
-import { Txt } from './Txt';
-import { Touch } from './ui';
+import { AgText, PageBack, TAB_ROOTS, useAg } from '@/ag';
 
 /**
- * Compact back header for pushed screens. The design's modal screens use a
- * circular glyph button over the hero; this is the plain-background variant.
+ * The back row of a pushed screen, as the website's PageBack: a 36 round outlined button that goes
+ * one step back. Screens not yet moved to the redesign keep their title beside it; redesigned ones
+ * show a PageHead instead and pass no title. `tone="dark"` is for a screen over a dark hero.
  */
 export function ScreenHeader({
   title,
@@ -22,32 +21,21 @@ export function ScreenHeader({
   right?: React.ReactNode;
   tone?: 'light' | 'dark';
 }) {
-  const router = useRouter();
-  const fg = tone === 'dark' ? colors.cream : colors.text;
-
+  const { c } = useAg();
+  // A tab's own screen has no way back, as on the website (PageBack hides on TAB_ROOTS).
+  const isTab = TAB_ROOTS.includes(usePathname());
+  const fg = tone === 'dark' ? '#FFFFFF' : c.inkStrong;
   return (
     <View style={styles.row}>
-      <Touch
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')))}
-        style={[
-          styles.circle,
-          { backgroundColor: tone === 'dark' ? colors.onDarkFillStrong : colors.surface },
-        ]}
-      >
-        <Txt size={16} color={fg}>
-          ←
-        </Txt>
-      </Touch>
+      {isTab && !onBack ? null : <PageBack onBack={onBack} />}
       {title ? (
-        <Txt font="displayBold" size={17} color={fg} style={styles.title} numberOfLines={1}>
+        <AgText variant="section" color={fg} style={styles.title} numberOfLines={1}>
           {title}
-        </Txt>
+        </AgText>
       ) : (
         <View style={styles.title} />
       )}
-      {right ?? <View style={styles.circle} />}
+      {right ?? null}
     </View>
   );
 }
@@ -57,16 +45,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: gutter,
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  circle: {
-    width: touch,
-    height: touch,
-    borderRadius: touch / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
   title: { flex: 1 },
 });

@@ -172,7 +172,6 @@ export default function HomeScreen() {
   const heroH = isWide ? Math.round(height * 0.86) : viewportH || Math.round(height * 0.86);
 
   // Home is for travelling; on the business side it is the host's own dashboard.
-  if (side === 'business') return <Redirect href={'/(provider)/dashboard' as never} />;
 
   return (
     <Screen edges="none">

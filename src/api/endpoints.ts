@@ -520,6 +520,12 @@ export function payListingPlan(
   return payFixedFlow(flow, listingId, prefill, shownTotal);
 }
 
+/** How many booking requests wait for the host's Accept or Decline (the Bookings tab's badge). */
+export async function providerWaitingCount(signal?: AbortSignal): Promise<number> {
+  const res = await api.get<{ waiting: number }>('/api/bookings/provider/waiting', { auth: true, signal });
+  return Number(res.waiting) || 0;
+}
+
 /** Bookings against every listing this provider owns, with the guest's contact details. */
 export function providerBookings(signal?: AbortSignal) {
   return api.get<ProviderInboxDTO>('/api/bookings/provider', { auth: true, signal });

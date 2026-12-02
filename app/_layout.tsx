@@ -21,8 +21,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { BottomNav, BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
-import { ThemeProvider } from '@/ag';
+import { BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
+import { AgHeader, AgTabBar, SwitchPromptHost, ThemeProvider } from '@/ag';
 import { I18nProvider } from '@/i18n';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { ScrollBusProvider } from '@/state/scrollContext';
@@ -132,7 +132,7 @@ function PhoneNav() {
 
   return (
     <View style={styles.phoneNav}>
-      <BottomNav />
+      <AgTabBar />
     </View>
   );
 }
@@ -191,6 +191,7 @@ export default function RootLayout() {
                   pushed routes on web, and renders nothing on phone widths. */}
               <View style={{ flex: 1, backgroundColor: colors.bg }}>
                 <SiteHeader />
+                <AgHeader />
                 <Stack
                   screenOptions={{
                     headerShown: false,
@@ -204,6 +205,7 @@ export default function RootLayout() {
                   <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
                 </Stack>
                 <BusinessGate />
+                <SwitchPromptHost />
                 <PhoneNav />
                 <UpdateGate />
                 <NotificationTapRouter />

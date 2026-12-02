@@ -3,6 +3,8 @@
  * Redesigned screens import from here only; the old `@/theme` colours go as each screen moves over.
  */
 export * from './primitives';
+export { AG_TABBAR_H, AgHeader, AgTabBar, DARK_MODE_SWITCH, PageBack, SwitchPromptHost, TAB_ROOTS, useAgHeaderShown } from './chrome';
+export { askToSwitch } from './switchPrompt';
 export { Press } from './Press';
 export { AgScope, ThemeProvider, useAg, useAgStyles, useAgTheme, type Ag } from './ThemeProvider';
 export { accentOf, coloursFor, DEFAULT_THEME, isThemeKey, layout, RED_THEME, shape, type AgColours, type Mode } from './tokens';

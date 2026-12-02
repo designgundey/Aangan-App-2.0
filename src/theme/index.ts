@@ -64,7 +64,7 @@ export const gutter = 22;
  */
 // The floating pill bar: 64 tall plus a little air above it. The gap below it is the safe-area
 // inset (at least 10), added wherever this is used.
-export const bottomNavH = 72;
+export const bottomNavH = 60;
 
 /** Standard elevation for the raised "most loved" style cards. */
 export const shadow = {
