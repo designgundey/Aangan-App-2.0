@@ -402,5 +402,5 @@ export default function ListingDetail() {
 
 const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
+  previewBar: { backgroundColor: colors.pine, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

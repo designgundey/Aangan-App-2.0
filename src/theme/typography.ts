@@ -15,11 +15,12 @@ import { Platform } from 'react-native';
 /**
  * BRIDGE (2026-12-02, docs/REDESIGN_PLAN_2026-12-01.md): the old DM Sans tokens now name the
  * redesign's Noto Sans, weighted as the website sets type (src/ag/type.ts: only 400, 500 and 600;
- * headings at 500, emphasis at 600), so screens not yet moved to `AgText` already read alike.
+ * the old screens lean on weight for their headings, so those take 600, emphasis 600, text 400/500),
+ * so screens not yet moved to `AgText` already read alike.
  */
 export const fonts = {
-  displayBold: 'NotoSans_500Medium',
-  displayBlack: 'NotoSans_500Medium',
+  displayBold: 'NotoSans_600SemiBold',
+  displayBlack: 'NotoSans_600SemiBold',
   displaySemi: 'NotoSans_500Medium',
 
   body: 'NotoSans_400Regular',

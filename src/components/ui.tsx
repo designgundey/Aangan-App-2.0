@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   btn2: {
     borderRadius: radius.chip,
     borderWidth: 1,
-    minHeight: 52,
+    minHeight: 56,
     paddingHorizontal: 22,
     alignItems: 'center',
     justifyContent: 'center',

@@ -33,6 +33,7 @@ import { useI18n } from '@/i18n';
 import { useAudience } from '@/lib/audience';
 import { WEB_BASE } from '@/lib/legal';
 import { hostFor, offersFor } from '@/lib/listingMeta';
+import { openDirections } from '@/lib/contact';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { photoKindsFrom } from '@/lib/photoGroups';
 import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
@@ -205,6 +206,12 @@ export default function StayDetail() {
           onToggleSave={onToggleSave}
           onShare={share}
           fallbackRoute="/category/homestay"
+          rating={summary?.count ? summary.average : stay.rating}
+          reviewCount={summary?.count ?? stay.reviews}
+          onDirections={typeof stay.latitude === 'number' && typeof stay.longitude === 'number'
+            ? () => void openDirections({ latitude: stay.latitude as number, longitude: stay.longitude as number, label: `${stay.name}, ${stay.area}` },
+              { unavailable: t('contactUnavailable'), failed: t('contactFailed') })
+            : undefined}
         />
 
         <DetailBody>
@@ -374,5 +381,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
   },
   divider: { height: 1, backgroundColor: colors.line, marginVertical: 14 },
-  previewBar: { backgroundColor: colors.pine, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 },
+  previewBar: { backgroundColor: colors.pine, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });
