@@ -26,8 +26,11 @@ import {
   type IconProps,
 } from 'phosphor-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
+import { accentOf, AgText, Box, Button, Icon, IconButton, MenuIcon, MenuRow, PageHead, PALETTES, useAg, useAgTheme } from '@/ag';
+import { Wordmark } from '@/components/Wordmark';
+import { mix as mixColour } from '@/lib/businessTheme';
 import { TravellerPanels } from '@/components/TravellerPanels';
 import { Avatar, Body, Card, PassCard as MemberCard, PriceBreakup, ProgressBar, Screen, Touch, Txt } from '@/components';
 import { rupees, useHostPlanPrice } from '@/lib/prices';
@@ -58,7 +61,7 @@ import { button as buttonSize, colors, radius, touch } from '@/theme';
 export default function ProfileScreen() {
   const router = useRouter();
   const { t } = useI18n();
-  const { state, setMode, signOut, usingApi } = useStore();
+  const { state, signOut, usingApi } = useStore();
   const photo = useProfilePhoto();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -76,21 +79,11 @@ export default function ProfileScreen() {
     }
   };
 
+  // The Account tab, as the website's (TouristDashboard): who you are, the menu, then the rest.
   return (
     <Screen>
-      <Body bottomPad={28} contentContainerStyle={{ paddingTop: 14 }}>
-        <View style={styles.titleRow}>
-          <Txt font="displayBlack" size={26} style={{ letterSpacing: -0.4 }}>
-            {t('profileTitle')}
-          </Txt>
-          {state.provider ? (
-            <ModeSwitch
-              value={isHost ? 'provider' : 'tourist'}
-              onChange={setMode}
-              labels={[t('profileTraveller'), t('profileHost')]}
-            />
-          ) : null}
-        </View>
+      <Body padded={false} bottomPad={28} contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 16, gap: 16 }}>
+        <PageHead eyebrow={t('agYourAccount')} title={t('agTabAccount')} />
 
         {identified ? (
           <IdentityCard onPhoto={photo.edit} photoBusy={photo.busy} />
@@ -98,25 +91,130 @@ export default function ProfileScreen() {
           <SignedOutCard onSignIn={() => router.push('/(onboarding)/login?next=%2Fprofile')} />
         )}
 
+        <AccountMenu identified={identified} isHost={isHost} />
+
         {identified && !isHost ? <CompletionCard onPhoto={photo.choose} /> : null}
 
         {isHost ? <HostSide /> : <TravellerSide identified={identified} />}
 
+        <BusinessCard isHost={isHost} />
+
+        <AccountFoot />
+
         {usingApi && state.signedIn ? (
-          <Touch
-            accessibilityRole="button"
-            onPress={onSignOut}
-            disabled={signingOut}
-            style={styles.signOut}
-          >
-            <SignOut size={18} color={colors.ink} />
-            <Txt font="bodyBold" size={14} color={colors.ink}>
-              {t('signOut')}
-            </Txt>
-          </Touch>
+          <Button icon={<SignOut size={18} color={colors.ink} />} label={t('signOut')} onPress={() => void onSignOut()}
+            disabled={signingOut} style={{ alignSelf: 'center' }} testID="profile-sign-out" />
         ) : null}
       </Body>
     </Screen>
+  );
+}
+
+/**
+ * The website's menu card: a host's business pages first (in Business mode), then Profile, Theme
+ * colour (with its swatches) and Membership. Language is left out: the app is English only.
+ */
+function AccountMenu({ identified, isHost }: { identified: boolean; isHost: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { c } = useAg();
+  const { theme } = useAgTheme();
+  const { state } = useStore();
+  const pal = PALETTES.find((p) => p.key === theme);
+  const accent = accentOf(theme);
+  const go = (to: string) => () => router.push(to as never);
+  const arrow = <Icon name="arrowne" size={18} color={c.inkFaint} />;
+  const passOn = !!state.user.supportExpiresAt && new Date(state.user.supportExpiresAt) > new Date();
+  const rows = [
+    ...(isHost
+      ? [
+          { key: 'bdash', icon: 't_dash' as const, title: t('agBusinessDashboard'), sub: undefined, onPress: go('/(provider)/dashboard') },
+          { key: 'bprof', icon: 'bag' as const, title: t('hpOpen'), sub: state.provider?.businessName || undefined, onPress: go('/provider/profile') },
+          { key: 'blist', icon: 'home' as const, title: t('tileListings'), sub: undefined, onPress: go('/provider/listings') },
+        ]
+      : []),
+    {
+      key: 'profile', icon: 'person' as const, title: t('editProfile'), sub: identified ? maskPhone(state.user.phone) : undefined,
+      onPress: go(identified ? '/edit-profile' : '/(onboarding)/login?next=%2Fedit-profile'),
+    },
+  ];
+  return (
+    <Box style={{ gap: 0, paddingVertical: 4 }} testID="account-menu">
+      {rows.map((r) => <MenuRow key={r.key} icon={r.icon} title={r.title} sub={r.sub} right={arrow} onPress={r.onPress} testID={`account-${r.key}`} />)}
+      <MenuRow icon="sun" title={t('agThemeTitle')} sub={pal ? `${pal.name} · ${pal.en}` : accent} onPress={go('/theme')} testID="account-theme"
+        right={(
+          <View style={{ flexDirection: 'row', paddingLeft: 4, marginRight: 4 }}>
+            {[accent, mixColour(accent, '#0B0A08', 0.68), mixColour(accent, '#FFFFFF', 0.86)].map((col, i) => (
+              <View key={i} style={{ width: 14, height: 14, marginLeft: i ? -4 : 0, borderRadius: 7, borderWidth: 2, borderColor: c.creme, backgroundColor: col }} />
+            ))}
+          </View>
+        )} />
+      <MenuRow icon="badge" title={isHost ? t('agBusinessMembership') : t('agMembership')}
+        sub={isHost ? undefined : passOn ? t('agPassActive') : t('agGetPass')} right={arrow} last
+        onPress={go(isHost ? '/(provider)/dashboard' : '/pass')} testID="account-pass" />
+    </Box>
+  );
+}
+
+/** "For businesses" / "Going somewhere?": the way across between the two sides (the website's biz card). */
+function BusinessCard({ isHost }: { isHost: boolean }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { state, setMode } = useStore();
+  const provider = state.provider;
+  return (
+    <View style={{ gap: 8 }}>
+      <AgText variant="eyebrow">{isHost ? t('agGoingSomewhere') : t('agForBusinesses')}</AgText>
+      <Box tone="blush" testID="account-business-card">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <MenuIcon icon={isHost ? 't_trip' : 'bag'} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AgText variant="lead" numberOfLines={1}>
+              {isHost ? t('profileTraveller') : provider ? provider.businessName || t('profileHost') : t('agBizStart')}
+            </AgText>
+            <AgText variant="small">
+              {isHost ? t('agTravelBoxSub') : provider ? t('agBusinessDashboard') : t('agBizBoxSub')}
+            </AgText>
+          </View>
+        </View>
+        {isHost ? (
+          <Button go label={t('agSwitchTraveller')} onPress={() => setMode('tourist')} testID="account-switch-traveller" />
+        ) : provider ? (
+          <Button go label={t('agCheckBusiness')} onPress={() => { setMode('provider'); router.push('/(provider)/dashboard' as never); }} testID="account-switch-business" />
+        ) : (
+          <Button go label={t('agJoinCta')} onPress={() => router.push('/provider/join')} testID="account-switch-business" />
+        )}
+      </Box>
+    </View>
+  );
+}
+
+/** The help card that closes the Account tab (the website's AccountFoot). */
+function AccountFoot() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { c } = useAg();
+  const arrow = <Icon name="arrowne" size={16} color={c.inkFaint} />;
+  return (
+    <Box testID="account-foot">
+      <View style={{ gap: 2 }}>
+        <Wordmark height={18} color={c.inkStrong} />
+        <AgText variant="small">{t('agByStudio')}</AgText>
+      </View>
+      <View>
+        <MenuRow title={t('agAboutAangan')} right={arrow} onPress={() => router.push('/legal')} />
+        <MenuRow title={t('agPolicies')} right={arrow} onPress={() => router.push('/legal')} last />
+      </View>
+      <AgText variant="small">
+        {t('agHelp1')} <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold' }}>+91 90932 77919</AgText>
+        {'\n'}{t('agCallHours')}
+      </AgText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button size="sm" icon="phone" label={t('agCall')} onPress={() => void Linking.openURL('tel:+919093277919')} />
+        <IconButton label="Instagram" icon="insta" onPress={() => void Linking.openURL('https://www.instagram.com/aanganerp')} />
+        <IconButton label="Facebook" icon="fb" onPress={() => void Linking.openURL('https://www.facebook.com/profile.php?id=61594349938326')} />
+      </View>
+    </Box>
   );
 }
 
@@ -602,28 +700,6 @@ function IdentityCard({ onPhoto, photoBusy }: { onPhoto: () => void; photoBusy: 
               .join(' · ')}
           </Txt>
         </Touch>
-        {/* Below the phone: which side you are on, and the way across to the business side. */}
-        {state.mode !== 'provider' ? (
-          <View style={styles.sideRow}>
-            <View style={styles.sideTag} testID="profile-mode-tag">
-              <Txt font="bodyBold" size={10.5} color="#3B3220" style={{ letterSpacing: 0.8 }}>
-                {t('profileTraveller').toUpperCase()}
-              </Txt>
-            </View>
-            <Touch
-              accessibilityRole="button"
-              testID="profile-switch-business"
-              onPress={() => (state.provider ? setMode('provider') : router.push('/provider/join'))}
-              style={styles.switchPill}
-            >
-              <Storefront size={13} color={colors.button} />
-              <Txt font="bodyBold" size={11.5} color={colors.button}>
-                {t('switchToBusiness')}
-              </Txt>
-              <ArrowRight size={12} color={colors.button} />
-            </Touch>
-          </View>
-        ) : null}
       </View>
     </Card>
   );
@@ -710,51 +786,35 @@ type RowSpec = {
 
 function RowGroup({ rows }: { rows: RowSpec[] }) {
   const router = useRouter();
+  const { c } = useAg();
   return (
-    <Card style={styles.group}>
-      {rows.map(({ Icon, title, sub, value, go }, i) => (
-        <Touch
+    <Box style={{ gap: 0, paddingVertical: 4 }}>
+      {rows.map(({ Icon: RowIcon, title, sub, value, go }, i) => (
+        <MenuRow
           key={title}
-          accessibilityRole="button"
-          accessibilityLabel={title}
+          icon={<RowIcon size={20} color={c.r} />}
+          title={title}
+          sub={sub}
+          last={i === rows.length - 1}
           onPress={() => router.push(go as never)}
-          style={[styles.row, i < rows.length - 1 && styles.rowDivider]}
-        >
-          <IconBox Icon={Icon} />
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13.5}>
-              {title}
-            </Txt>
-            <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 1 }} numberOfLines={1}>
-              {sub}
-            </Txt>
-          </View>
-          {value ? (
-            <Txt size={12} color={colors.textMuted}>
-              {value}
-            </Txt>
-          ) : null}
-          <CaretRight size={14} color={colors.textFaint} />
-        </Touch>
+          right={value ? <AgText variant="small">{value}</AgText> : <Icon name="arrowne" size={18} color={c.inkFaint} />}
+        />
       ))}
-    </Card>
+    </Box>
   );
 }
 
-function IconBox({ Icon }: { Icon: React.ComponentType<IconProps> }) {
+function IconBox({ Icon: BoxIcon }: { Icon: React.ComponentType<IconProps> }) {
+  const { c } = useAg();
   return (
-    <View style={styles.iconBox}>
-      <Icon size={17} color={colors.green} />
+    <View style={[styles.iconBox, { backgroundColor: c.rTint }]}>
+      <BoxIcon size={17} color={c.r} />
     </View>
   );
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return (
-    <Txt font="bodyBold" size={12.5} color={colors.textBody} style={styles.sectionTitle}>
-      {children}
-    </Txt>
-  );
+  return <AgText variant="eyebrow" style={{ marginTop: 8 }}>{children}</AgText>;
 }
 
 function Pill({
