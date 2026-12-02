@@ -487,6 +487,7 @@ const en = {
   reviews: 'reviews',
   reviewOne: 'review',
 
+  // ── Redesign 8 (bookings2): new keys for this work go directly below this line. ──
   // ── onboarding ───────────────────────────────────────────────────────────
   tagline: 'One Darjeeling. Every experience.',
   madeInHills: 'MADE IN THE HILLS',
@@ -1051,6 +1052,7 @@ const en = {
   agKindFood: 'Food',
   agKindShop: 'Shop',
   agDelivers: 'Home delivery',
+  // ── Redesign 8 (wizard2): new keys for this work go directly below this line. ──
   // Explore (app/explore.tsx), as the website's Explore.
   agDiscover: 'Discover',
   agRegion: 'Darjeeling',
@@ -1322,6 +1324,7 @@ const en = {
   shopLocal: 'Shop local',
   shopLocalMeta: 'Wool, crafts and estate tea from local shops',
 
+  // ── Redesign 8 (hostpage): new keys for this work go directly below this line. ──
   // ── trips ────────────────────────────────────────────────────────────────
   tripsTitle: 'My Trips & Bookings',
   tripsLead: 'Your journey history, upcoming reservations, and completed stays through aangan.',
@@ -1702,6 +1705,7 @@ const en = {
   tip: 'Tip:',
   driverTipBody: "post tomorrow's NJP run now so travellers can find it.",
 
+  // ── Redesign 8 (pages): new keys for this work go directly below this line. ──
   // ── provider profile ─────────────────────────────────────────────────────
   hostSince: 'host since',
   verified: 'VERIFIED ✓',
@@ -2048,6 +2052,7 @@ const en = {
   tileVerificationSub: 'Identity and business documents',
 
   // ── Redesign 7 (plans): new keys for this screen go directly below this line. ──
+  // ── Redesign 8 (plans2): new keys for this work go directly below this line. ──
   // Membership card (the website's HostPlanCard)
   pdPlanLabel: 'Membership card',
   pdPlanActivateBody: '{price} a year, plus 18% GST, to publish listings and start receiving booking requests.',
