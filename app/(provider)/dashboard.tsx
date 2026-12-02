@@ -218,9 +218,10 @@ function RoleDashboard({ kind }: { kind: DashboardKind }) {
           <HostPassLine />
         )}
 
-        <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} />
+        <HostPageCard path={me?.page_path} live={!provider.approvalPending && !!provider.planActive} planActive={!!provider.planActive} name={provider.businessName} />
         <HostReviewsCard stats={remoteStats} />
-        {role === 'cafe' || role === 'shop' || role === 'homestay' ? <DeliveryRequestsPanel /> : null}
+        {/* Home delivery is for cafes and shops only (removed from homestays 2026-11-21, as on the website). */}
+        {role === 'cafe' || role === 'shop' ? <DeliveryRequestsPanel /> : null}
 
         <BusinessProfileCard />
 
