@@ -712,6 +712,10 @@ type StoreValue = {
     /** A driver's vehicle and the number on its plate. */
     vehicle?: string;
     vehicleNumber?: string;
+    /** The sign-up wizard's photos (the first is the cover), sent as the onboarding body's `images`. */
+    images?: string[];
+    /** The sign-up wizard's listing extras (rooms, menu, goods, offers, photos...), as the website sends them. */
+    extras?: Record<string, unknown>;
     mode?: 'free' | 'pay';
   }) => Promise<void>;
   /** Settles the ₹499 first-year payment for an existing provider profile (also ends the free start). */
@@ -1416,7 +1420,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,
         price_from: input.priceFrom ?? 0,
+        ...(input.images?.length ? { images: input.images } : {}),
         extras: {
+          ...(input.extras ?? {}),
           ...(input.upi ? { upi: input.upi } : {}),
           ...(input.vehicle ? { vehicle: input.vehicle } : {}),
           ...(input.vehicleNumber ? { vehicle_number: input.vehicleNumber } : {}),

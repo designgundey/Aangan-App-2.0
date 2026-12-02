@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n';
 import { captureLivePosition } from '@/location/live';
 import { toPlaces, type Place } from '@/lib/places';
 import { nearestAreaLabel } from '@/lib/hostQuickFill';
-import { inServiceRegion } from '@/lib/region';
+import { inListingRegion } from '@/lib/setupForm';
 import { radius, touch } from '@/theme';
 
 import { FormField } from './FormField';
@@ -56,7 +56,7 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
     const controller = new AbortController();
     setSearching(true);
     const timer = setTimeout(() => {
-      geocodeSearch(`${needle}, Darjeeling`, controller.signal)
+      geocodeSearch(needle, controller.signal)
         .then((results) => {
           setPlaces(toPlaces(results));
           setSearched(true);
@@ -88,8 +88,8 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
   };
 
   const pick = (place: Place) => {
-    if (!inServiceRegion(place)) {
-      setError(t('placeOutside'));
+    if (!inListingRegion(place)) {
+      setError(t('wzLocOutside'));
       return;
     }
     setLocationText(place.label);
@@ -105,9 +105,9 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
     setError(null);
     try {
       const fix = await captureLivePosition();
-      if (!inServiceRegion(fix)) {
-        // The phone is somewhere aangan does not operate; a pin there would be refused later.
-        setError(t('placeOutside'));
+      if (!inListingRegion(fix)) {
+        // Outside India: a pin there would be refused later (hosts list anywhere in India).
+        setError(t('wzLocOutside'));
         return;
       }
       // Nothing typed yet: name the spot after the nearest known place ("Near Ghum Railway
