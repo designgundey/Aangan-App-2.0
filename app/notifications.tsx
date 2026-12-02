@@ -5,14 +5,16 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { Body, Card, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore, type AppNotification } from '@/state/store';
-import { colors, gutter, touch } from '@/theme';
+import { gutter, touch } from '@/theme';
 import { relativeTime } from '@/lib/relativeTime';
 import { notificationTarget } from '@/lib/notificationLink';
 import { useAudience } from '@/lib/audience';
-import { Button, PageHead } from '@/ag';
+import { Button, PageHead, useAg, useAgStyles, type Ag } from '@/ag';
 
 /** 13 · NOTIFICATIONS */
 export default function NotificationsScreen() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
   const router = useRouter();
   const { state, markAllRead, markRead, syncNotifications } = useStore();
@@ -48,7 +50,7 @@ export default function NotificationsScreen() {
 
       <Body bottomPad={30} contentContainerStyle={{ gap: 10, paddingTop: 14 }}>
         {state.notifications.length === 0 ? (
-          <Txt size={13} color={colors.textMuted} center style={{ paddingVertical: 40 }}>
+          <Txt size={13} color={c.inkMuted} center style={{ paddingVertical: 40 }}>
             {t('notifEmpty')}
           </Txt>
         ) : (
@@ -61,7 +63,7 @@ export default function NotificationsScreen() {
             <Card
               style={[
                 styles.item,
-                n.accent && { borderLeftWidth: 3, borderLeftColor: colors.green },
+                n.accent && { borderLeftWidth: 3, borderLeftColor: c.r },
               ]}
             >
               <View
@@ -69,7 +71,7 @@ export default function NotificationsScreen() {
                   styles.icon,
                   {
                     backgroundColor:
-                      n.iconTone === 'orange' ? colors.orangeSoft : colors.greenTint,
+                      n.iconTone === 'orange' ? c.failBg : c.soft,
                   },
                 ]}
               >
@@ -79,10 +81,10 @@ export default function NotificationsScreen() {
                 <Txt font="bodyBold" size={13}>
                   {n.title}
                 </Txt>
-                <Txt size={11.5} color={colors.textMuted} style={{ marginTop: 2 }}>
+                <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 2 }}>
                   {n.body}
                 </Txt>
-                <Txt size={10.5} color={colors.textFaint} style={{ marginTop: 3 }}>
+                <Txt size={10.5} color={c.inkFaint} style={{ marginTop: 3 }}>
                   {relativeTime(n.at)}
                 </Txt>
               </View>
@@ -97,7 +99,7 @@ export default function NotificationsScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -107,5 +109,5 @@ const styles = StyleSheet.create({
   },
   item: { flexDirection: 'row', gap: 12, paddingHorizontal: 15, paddingVertical: 13 },
   icon: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green, marginTop: 4 },
+  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.r, marginTop: 4 },
 });

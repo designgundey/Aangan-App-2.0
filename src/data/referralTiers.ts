@@ -24,9 +24,13 @@ export type ReferralTier = {
   /** What each friend earns at this tier. */
   perFriend: string;
   perks: string[];
-  /** The tier's accent: its icon ring, and the tint of its card when it is yours. */
-  accent: string;
-  tint: string;
+  /**
+   * The tier's own colour (its medal, ring, dots and the tint of its card when it is yours), or null
+   * for the person's theme accent. The metal tiers keep fixed colours on purpose: bronze, silver, gold
+   * and platinum are the tier's identity, the same in every theme and mode, like a medal. The card
+   * tint is mixed from this colour and the theme's surface on the Refer screen, so it follows dark mode.
+   */
+  accent: string | null;
 };
 
 export const REFERRAL_TIERS: ReferralTier[] = [
@@ -41,8 +45,8 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'Welcome tea at your next check-in',
       'Rewards stay valid until you use them',
     ],
-    accent: '#5E4F2E',
-    tint: '#EFF6F1',
+    // The first tier wears the person's own accent.
+    accent: null,
   },
   {
     id: 'bronze',
@@ -55,8 +59,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'Early check-in and late checkout, when the host can',
       'Bronze badge on your profile',
     ],
-    accent: '#A0522D',
-    tint: '#FAF1E8',
+    accent: '#A0522D', // metal colour, tier identity (data)
   },
   {
     id: 'silver',
@@ -69,8 +72,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'Free station pickup, twice a year',
       'Six extra months on your pass',
     ],
-    accent: '#64748B',
-    tint: '#F1F5F9',
+    accent: '#64748B', // metal colour, tier identity (data)
   },
   {
     id: 'gold',
@@ -83,8 +85,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'A free guided tea estate walk each trip',
       'A year of pass, free',
     ],
-    accent: '#C8921A',
-    tint: '#FDF6E3',
+    accent: '#C8921A', // metal colour, tier identity (data)
   },
   {
     id: 'platinum',
@@ -97,8 +98,7 @@ export const REFERRAL_TIERS: ReferralTier[] = [
       'Priority booking in peak season',
       'Pass free for life',
     ],
-    accent: '#3F6F8C',
-    tint: '#EEF4F8',
+    accent: '#3F6F8C', // metal colour, tier identity (data)
   },
 ];
 

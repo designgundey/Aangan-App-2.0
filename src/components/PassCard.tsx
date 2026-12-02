@@ -4,11 +4,11 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { radius } from '@/theme';
 
 import { Logo } from './Logo';
 import { Txt } from './Txt';
-import { useAg } from '@/ag/ThemeProvider';
+import { useAg, useAgStyles, type Ag } from '@/ag/ThemeProvider';
 
 export type PassCardStatus = 'lifetime' | 'limited' | 'inactive';
 
@@ -44,6 +44,7 @@ export function PassCard({
   validityLabel?: string;
   badgeLabel?: string;
 }) {
+  const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c } = useAg();
   const active = status !== 'inactive';
@@ -54,6 +55,7 @@ export function PassCard({
         ? (until ?? '')
         : (validityLabel ?? t('passCardNotActive'));
   // The website's member card (.ag-mcard): the accent into its press shade; greys while inactive.
+  // The inactive greys are a fixed dark card under fixed white text, painted the same in both modes.
   const gradient: readonly [string, string, string] = active
     ? [c.r, c.rPress, c.rPress]
     : ['#6B6B6B', '#4A4A4A', '#3A3A3A'];
@@ -73,13 +75,13 @@ export function PassCard({
         {/* Decorative rings, clipped by the card — the same device printed cards use. */}
         <View style={[styles.ring, styles.ringBig]} />
         <View style={[styles.ring, styles.ringSmall]} />
-        <View style={[styles.sheen, { backgroundColor: active ? colors.limeGlow : 'transparent' }]} />
+        <View style={[styles.sheen, { backgroundColor: active ? 'rgba(240,185,11,0.30)' : 'transparent' }]} />
 
         <View style={styles.top}>
           <View style={styles.brand}>
             <Logo size={30} style={{ borderRadius: 8 }} />
             <View>
-              <Txt font="displayBlack" size={16} color={colors.cream} style={{ letterSpacing: -0.2 }}>
+              <Txt font="displayBlack" size={16} color={c.onR} style={{ letterSpacing: -0.2 }}>
                 aangan
               </Txt>
               <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={{ letterSpacing: 1.6 }}>
@@ -88,8 +90,8 @@ export function PassCard({
             </View>
           </View>
           <View style={[styles.badge, active ? styles.badgeOn : styles.badgeOff]}>
-            {active ? <SealCheck size={13} weight="fill" color={colors.ink} /> : null}
-            <Txt font="bodyBold" size={11} color={active ? colors.ink : colors.textOnDarkMuted}>
+            {active ? <SealCheck size={13} weight="fill" color={c.rPress} /> : null}
+            <Txt font="bodyBold" size={11} color={active ? c.rPress : 'rgba(255,255,255,0.78)'}>
               {badgeLabel ?? (active ? t('passBadgeActive') : t('passBadgeInactive'))}
             </Txt>
           </View>
@@ -97,7 +99,7 @@ export function PassCard({
 
         <View style={styles.chip} />
 
-        <Txt font="bodyBold" size={15} color={colors.cream} style={styles.number}>
+        <Txt font="bodyBold" size={15} color={c.onR} style={styles.number}>
           {memberCode(memberId)}
         </Txt>
 
@@ -106,7 +108,7 @@ export function PassCard({
             <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={styles.cap}>
               {holderLabel ?? t('passCardHolder')}
             </Txt>
-            <Txt font="displayBold" size={16} color={colors.cream} numberOfLines={1}>
+            <Txt font="displayBold" size={16} color={c.onR} numberOfLines={1}>
               {name || t('passCardGuest')}
             </Txt>
           </View>
@@ -114,7 +116,7 @@ export function PassCard({
             <Txt font="bodyBold" size={9.5} color="rgba(255,255,255,0.85)" style={styles.cap}>
               {status === 'limited' ? t('passCardValidUntil') : t('passCardValid')}
             </Txt>
-            <Txt font="displayBold" size={16} color={active ? '#FFFFFF' : colors.textOnDarkMuted}>
+            <Txt font="displayBold" size={16} color={active ? c.onR : 'rgba(255,255,255,0.78)'}>
               {validity}
             </Txt>
           </View>
@@ -124,8 +126,9 @@ export function PassCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ c }: Ag) => StyleSheet.create({
   shadow: {
+    // A black drop shadow under the card, the same in both modes.
     shadowColor: '#000',
     shadowOpacity: 0.28,
     shadowRadius: 18,
@@ -139,12 +142,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: colors.onDarkLine,
+    borderColor: 'rgba(255,255,255,0.30)',
   },
   ring: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: colors.onDarkLineSoft,
+    borderColor: 'rgba(255,255,255,0.16)',
     borderRadius: 999,
   },
   ringBig: { width: 260, height: 260, right: -90, top: -110 },
@@ -160,13 +163,13 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.pill,
   },
-  badgeOn: { backgroundColor: colors.lime },
-  badgeOff: { backgroundColor: colors.onDarkFillStrong },
+  badgeOn: { backgroundColor: c.rTint },
+  badgeOff: { backgroundColor: 'rgba(255,255,255,0.12)' },
   chip: {
     width: 38,
     height: 28,
     borderRadius: 6,
-    backgroundColor: colors.limeGlow,
+    backgroundColor: 'rgba(240,185,11,0.30)',
     borderWidth: 1,
     borderColor: 'rgba(240,185,11,0.55)',
   },
