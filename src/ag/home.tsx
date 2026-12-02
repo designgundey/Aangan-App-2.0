@@ -310,7 +310,7 @@ function HostFreeNote({ info }: { info: HostSignupInfo | null }) {
         </View>
       ) : null}
       <AgText variant="hint" style={{ fontSize: 13, lineHeight: 18, textAlign: 'right' }} testID="host-fee-chip">
-        {t('agFreeStart', { count: info?.grace_bookings ?? 3 })}
+        {t('agFreeStart', { count: info?.grace_bookings ?? 2 })}
       </AgText>
     </View>
   );

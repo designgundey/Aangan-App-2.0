@@ -1,6 +1,6 @@
 # App redesign plan: bring the website's Aangan 2.0 look to the app
 
-**Status:** Phases 0-5 done 2026-12-02 (design system, chrome, Home, Explore, category lists, listing pages, Account and Theme, host forms and dashboard). Still on their old layouts with the new colours and font: onboarding wizard, KYC, host bookings, plans, public host page. Phase 6 next.
+**Status:** Phases 0-7 done 2026-12-02. Phase 7 (owner ask, 2026-12-02): the sign-up wizard, KYC, host bookings and plans rebuilt to the website's layouts. Still on its old layout with the new colours: the public host page.
 **Web reference:** `1darjeelingvv1/frontend` on `fix/qa-security-report`
 **App:** this repo, from `fix/persona-gaps` at `a326b53`
 
