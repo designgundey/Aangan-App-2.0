@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: colors.mist,
     color: colors.text,
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
   },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.button, alignItems: 'center', justifyContent: 'center' },

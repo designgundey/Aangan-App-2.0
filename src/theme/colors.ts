@@ -1,4 +1,9 @@
 /**
+ * BRIDGE (2026-12-02, docs/REDESIGN_PLAN_2026-12-01.md): the old green and grey-green values below now
+ * hold the redesign's default Mitti light colours (src/ag/tokens.ts coloursFor('mitti', 'light')), so
+ * screens not yet moved to `useAg()` already read as the same product. They do not follow the
+ * person's theme or dark mode; each screen does once it reads `useAg()`. This file goes in Phase 6.
+ *
  * Colour tokens — the web app's palette (frontend/src/index.css `:root` and the
  * `pine`/`flag`/`gold`/`mist`/`ink` scales in frontend/tailwind.config.js).
  *
@@ -13,34 +18,34 @@
  */
 
 /** Pine — the website's brand teal (tailwind `pine`). Accents, icons, links, prices. */
-const PINE = '#007C85';
-const PINE_DARK = '#005F66';
-const PINE_LIGHT = '#1597A1';
+const PINE = '#856F40';
+const PINE_DARK = '#5E4F2E';
+const PINE_LIGHT = '#A49370';
 /** Flag red — the loudest action colour: Book Now, sign in, active nav. */
 const FLAG = '#C42E2E';
 /** Gold — ratings, badges, fees. */
 const GOLD = '#F0B90B';
 /** Mist — the neutral surface fill. */
-const MIST = '#EEF2ED';
-const INK = '#14201A';
-const INK_SOFT = '#4B5C55';
-const LINE = '#E6E8E3';
+const MIST = '#F3F1EC';
+const INK = '#111111';
+const INK_SOFT = '#454545';
+const LINE = '#E4E4E4';
 
 /** Button green — every filled button in the app and on the website (set Oct 2026). */
-const BUTTON = '#1F6656';
+const BUTTON = '#856F40';
 
 export const colors = {
   /** Filled buttons: primary actions everywhere, white label on it. */
   button: BUTTON,
   /** App canvas — warm off-white (`--bg`) */
-  bg: '#FAFAF7',
+  bg: '#FFFFFF',
   /** Canvas behind the phone frames in the handoff (web preview only) */
-  canvas: '#E4E9E4',
+  canvas: '#EEEBE4',
 
   /** Brand teal (the website's `pine`) — accents, icons, active nav, prices. Buttons use `button`. */
   green: PINE,
   /** Chip label, as the website's `.chip`. */
-  chipInk: '#2C5E3B',
+  chipInk: '#5E4F2E',
   greenDeep: PINE_DARK,
   /**
    * Was the lime "sticker" accent. The site has no lime; its bright accent is
@@ -64,9 +69,9 @@ export const colors = {
   /** Text */
   text: INK,
   textBody: INK_SOFT,
-  textMuted: '#6B7C74',
-  textFaint: '#8B9A93',
-  textMono: '#6B7C74',
+  textMuted: '#6B6B6B',
+  textFaint: '#9A9AA2',
+  textMono: '#6B6B6B',
   textOnDarkMuted: '#D6E0DA',
   textOnDarkFaint: '#A8B5AE',
   textOnDarkSoft: MIST,
@@ -75,17 +80,17 @@ export const colors = {
   /** Surfaces & lines */
   surface: '#FFFFFF',
   border: LINE,
-  borderStrong: '#C9D3CC',
-  borderDashed: '#C9D3CC',
+  borderStrong: '#B8B8B8',
+  borderDashed: '#B8B8B8',
 
   /** Tinted surfaces */
   greenTint: MIST,
-  greenTintBorder: '#D3DDD4',
+  greenTintBorder: '#E9E5DD',
   sage: PINE_LIGHT,
   sageSoft: MIST,
 
   /** Placeholder blocks (photos not yet supplied) */
-  phA: '#E4E9E4',
+  phA: '#EEEBE4',
   phB: MIST,
 
   /** Translucent helpers — white on dark, matching the site's overlays */
@@ -114,7 +119,7 @@ export const colors = {
   mist: MIST,
   inkSoft: INK_SOFT,
   line: LINE,
-  muted: '#6B7C74',
+  muted: '#6B6B6B',
 } as const;
 
 export type ColorToken = keyof typeof colors;

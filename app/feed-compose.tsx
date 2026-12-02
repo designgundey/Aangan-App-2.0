@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 40, width: '100%', maxWidth: formMax, alignSelf: 'center' },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 15,
     lineHeight: 22,
     color: colors.text,

@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   tick: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   step: { width: touch, height: touch, borderRadius: touch / 2, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  input: { fontFamily: 'DMSans_500Medium', fontSize: 14, color: colors.text, marginTop: 6, minHeight: 44, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.tile, paddingHorizontal: 13, paddingVertical: 10 },
+  input: { fontFamily: 'NotoSans_500Medium', fontSize: 14, color: colors.text, marginTop: 6, minHeight: 44, textAlignVertical: 'top', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.tile, paddingHorizontal: 13, paddingVertical: 10 },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.cardXs, padding: 15, marginTop: 14 },
   entry: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10 },
 });

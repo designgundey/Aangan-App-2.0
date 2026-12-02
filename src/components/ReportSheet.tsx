@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
     color: colors.text,
     marginTop: 6,

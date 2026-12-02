@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   phoneInput: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'NotoSans_600SemiBold',
     fontSize: 16,
     letterSpacing: 0.6,
     color: colors.ink,
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
   },
   inviteBox: { flex: 0, marginTop: 12, paddingVertical: 10, gap: 2 },
   inviteInput: {
-    fontFamily: 'DMSans_600SemiBold',
+    fontFamily: 'NotoSans_600SemiBold',
     fontSize: 15,
     letterSpacing: 1,
     color: colors.ink,

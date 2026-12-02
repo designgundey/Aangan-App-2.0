@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   input: {
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 14,
     color: colors.text,
     marginTop: 5,

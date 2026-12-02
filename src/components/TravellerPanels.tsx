@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     padding: 10,
     textAlignVertical: 'top',
     color: colors.text,
-    fontFamily: 'DMSans_500Medium',
+    fontFamily: 'NotoSans_500Medium',
     fontSize: 13.5,
   },
   send: {

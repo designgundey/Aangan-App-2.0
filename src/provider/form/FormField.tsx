@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   },
   fieldInvalid: { borderColor: colors.danger, borderWidth: 1.5 },
   input: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'NotoSans_600SemiBold',
     fontSize: 14,
     color: colors.text,
     marginTop: 3,

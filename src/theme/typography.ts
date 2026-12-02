@@ -12,15 +12,20 @@ import { Platform } from 'react-native';
  * DM Sans ships no Devanagari or Bengali glyphs, so `fontFor()` swaps in Noto
  * Sans for those scripts — as the site's stack does.
  */
+/**
+ * BRIDGE (2026-12-02, docs/REDESIGN_PLAN_2026-12-01.md): the old DM Sans tokens now name the
+ * redesign's Noto Sans, weighted as the website sets type (src/ag/type.ts: only 400, 500 and 600;
+ * headings at 500, emphasis at 600), so screens not yet moved to `AgText` already read alike.
+ */
 export const fonts = {
-  displayBold: 'DMSans_700Bold',
-  displayBlack: 'DMSans_800ExtraBold',
-  displaySemi: 'DMSans_600SemiBold',
+  displayBold: 'NotoSans_500Medium',
+  displayBlack: 'NotoSans_500Medium',
+  displaySemi: 'NotoSans_500Medium',
 
-  body: 'DMSans_400Regular',
-  bodyMedium: 'DMSans_500Medium',
-  bodySemi: 'DMSans_600SemiBold',
-  bodyBold: 'DMSans_700Bold',
+  body: 'NotoSans_400Regular',
+  bodyMedium: 'NotoSans_500Medium',
+  bodySemi: 'NotoSans_600SemiBold',
+  bodyBold: 'NotoSans_600SemiBold',
 
   devanagariMedium: 'Devanagari_500Medium',
   devanagariBold: 'Devanagari_700Bold',

@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   input: {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily: 'NotoSans_600SemiBold',
     fontSize: 14,
     color: colors.text,
     marginTop: 3,
