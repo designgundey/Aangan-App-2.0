@@ -132,8 +132,8 @@ export default function FeedScreen() {
   const heading = (
     <View testID="feed-heading">
       <View style={styles.eyebrow}>
-        <Newspaper size={14} color={c.fail} weight="bold" />
-        <Txt font="bodyBold" size={11} color={c.fail} letterSpacing={1.4}>
+        <Newspaper size={14} color={c.r} weight="bold" />
+        <Txt font="bodyBold" size={11} color={c.r} letterSpacing={1.4}>
           {t('feedStripEyebrow').toUpperCase()}
         </Txt>
       </View>

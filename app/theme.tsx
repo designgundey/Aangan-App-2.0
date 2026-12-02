@@ -6,7 +6,6 @@ import {
   accentOf,
   AgScope,
   AgText,
-  Box,
   DEFAULT_THEME,
   isThemeKey,
   PageHead,
@@ -196,11 +195,6 @@ function ThemeBody({ t, isHost, side, setSide, forBiz, current, pick, saveState 
           {saveState === 'saving' ? t('agThemeSaving') : saveState === 'saved' ? t('agThemeSaved') : t('agThemeError')}
         </AgText>
       ) : null}
-      {forBiz ? null : (
-        <Box tone="blush" flat style={{ paddingVertical: 12 }}>
-          <AgText variant="small">{t('agThemeBridgeNote')}</AgText>
-        </Box>
-      )}
     </Body>
   );
 }

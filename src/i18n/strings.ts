@@ -1043,7 +1043,6 @@ const en = {
   agThemeSaving: 'Saving…',
   agThemeSaved: 'Saved. Your public page now uses this colour.',
   agThemeError: 'That did not save. Please try again.',
-  agThemeBridgeNote: 'Some screens still show the default colour while they are being redesigned.',
   agUpdates: 'Updates',
   agYourFavourites: 'Your favourites',
   agPendingReview: 'Pending review',

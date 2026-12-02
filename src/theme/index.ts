@@ -1,4 +1,3 @@
-export { colors } from './colors';
 export { fonts, mono, fontFor } from './typography';
 export type { Script } from './typography';
 export { breakpoints, contentMax, readingMax, formMax, layoutFor, useLayout, pick } from './layout';

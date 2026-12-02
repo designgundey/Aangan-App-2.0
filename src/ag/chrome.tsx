@@ -28,11 +28,10 @@ import { onSwitchAsked, type SwitchWhat } from './switchPrompt';
 import { useAg, useAgTheme } from './ThemeProvider';
 
 /**
- * Light and dark are built (Phase 0) but most screens are still the old green ones, which have no
- * dark version. The header's sun/moon stays hidden until they move over, so a tap cannot leave a
- * light screen inside a dark frame.
+ * The header's sun/moon. On since Phase 6 (2026-12-02), when every screen reads its colours from
+ * the theme; it was hidden while the old fixed-colour screens had no dark version.
  */
-export const DARK_MODE_SWITCH = false;
+export const DARK_MODE_SWITCH = true;
 
 /* ---------- where the chrome shows ---------- */
 

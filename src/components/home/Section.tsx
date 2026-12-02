@@ -30,7 +30,7 @@ export function SectionHead({
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
         {eyebrow ? (
-          <Txt font="displayBlack" size={11} color={c.fail} style={styles.eyebrow}>
+          <Txt font="displayBlack" size={11} color={c.r} style={styles.eyebrow}>
             {eyebrow.toUpperCase()}
           </Txt>
         ) : null}
