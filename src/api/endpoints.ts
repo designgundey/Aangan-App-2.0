@@ -218,6 +218,12 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
   return res.item;
 }
 
+/** How many listings a traveller can find: About's "places mapped so far" (GET /listings/count). */
+export async function listingsCount(signal?: AbortSignal): Promise<number> {
+  const res = await api.get<{ count: number }>('/api/listings/count', { signal });
+  return res.count;
+}
+
 /**
  * Nights on a homestay that are already booked or held, for the window given. Dates and a coarse
  * state only. Any range returned overlaps the window, so a non-empty list means "not free".
@@ -445,6 +451,40 @@ export function buySupportPass(userId: string, prefill?: CheckoutPrefill) {
 /** The ₹1 convenience fee (GST included) on one booking, for a traveller without the pass. Paying it confirms the booking. */
 export function payBookingFee(bookingId: string, prefill?: CheckoutPrefill) {
   return payFixedFlow('booking_commission', bookingId, prefill);
+}
+
+/**
+ * A donation of the giver's own amount (paise; ₹10 to ₹1,00,000, checked again by the server).
+ * The only flow whose amount is sent from here, as the website's Donate page does. It grants
+ * nothing. Resolves to the amount the server's order (or its record) says was paid.
+ */
+export async function payDonation(userId: string, amountPaise: number, prefill?: CheckoutPrefill): Promise<number> {
+  const order = await api.post<OrderResponse>(
+    '/api/payments/order',
+    { flow: 'donation', reference_id: userId, amount: amountPaise },
+    { auth: true }
+  );
+  if (order.mock) {
+    const res = await api.post<{ ok: boolean; record?: { amount?: number } }>(
+      '/api/payments/mock/complete',
+      { order_id: order.order.id, flow: 'donation', reference_id: userId },
+      { auth: true }
+    );
+    return res?.record?.amount ?? order.amount;
+  }
+  const result = await openCheckout(order, FLOW_DESCRIPTION.donation, prefill);
+  try {
+    await verifyPayment({
+      razorpay_order_id: result.razorpay_order_id,
+      razorpay_payment_id: result.razorpay_payment_id,
+      razorpay_signature: result.razorpay_signature,
+      flow: 'donation',
+      reference_id: userId,
+    });
+  } catch (err) {
+    throw new PaymentUnconfirmed((err as Error).message);
+  }
+  return order.amount;
 }
 
 /** A booking that is waiting for the ₹1 fee or the pass before it can be confirmed. */
@@ -1048,6 +1088,19 @@ export function hostPage(type: string, slug: string, signal?: AbortSignal) {
   return api.get<HostPageDTO>(`/api/providers/page/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`, { auth: true, signal });
 }
 
+/** The old /business/<id> address (GET /providers/public/:id): the business, its page path and listings. */
+export type PublicBusinessDTO = {
+  business: {
+    id: string; name: string; type: string; slug?: string | null; page_path?: string | null;
+    description?: string | null; location?: string | null; images?: string[] | null; created_at?: string;
+  };
+  listings: { id: string; title: string; type: string; description?: string; location: string; price: number | null; image: string | null; extras?: Record<string, any> }[];
+};
+
+export function publicBusiness(id: string, signal?: AbortSignal) {
+  return api.get<PublicBusinessDTO>(`/api/providers/public/${encodeURIComponent(id)}`, { signal });
+}
+
 export type DeliveryRequestDTO = {
   id: string; listing_id: string; listing_title?: string; items: { name: string; qty: number; price?: number }[];
   address: string; phone: string; note: string; status: string; host_note?: string | null; created_at: string;
@@ -1143,6 +1196,13 @@ export type AppVersionPolicy = {
 /** The oldest app version the server still supports, and where to get a newer one. */
 export function getAppVersionPolicy(signal?: AbortSignal) {
   return api.get<AppVersionPolicy>('/api/app/version', { signal });
+}
+
+/** Site switches (GET /api/app/status). `donations` is the legal-pause switch the website's /donate reads. */
+export type AppStatus = { maintenance: boolean; home_delivery: boolean; donations: boolean };
+
+export function getAppStatus(signal?: AbortSignal) {
+  return api.get<AppStatus>('/api/app/status', { signal });
 }
 
 /** What the host sign-up needs: the team's help number (null when unset) and the free bookings. */

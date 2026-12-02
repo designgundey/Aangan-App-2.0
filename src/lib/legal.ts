@@ -27,7 +27,19 @@ export type LegalDocId =
   | 'refunds'
   | 'responsible'
   | 'about'
-  | 'contact';
+  | 'contact'
+  /** Google Play's open-web page on deleting an account (the in-app button is in Account). */
+  | 'delete-account';
+
+/**
+ * The documents the app now draws itself (app/about.tsx, app/responsible.tsx, app/contact.tsx), as
+ * app routes. The website stays canonical for the rest: privacy, terms, refunds and data deletion.
+ */
+export const IN_APP_DOCS: Partial<Record<LegalDocId, string>> = {
+  responsible: '/responsible',
+  about: '/about',
+  contact: '/contact',
+};
 
 /** Route paths as they exist in `frontend/src/App.tsx`. */
 const PATHS: Record<LegalDocId, string> = {
@@ -39,6 +51,7 @@ const PATHS: Record<LegalDocId, string> = {
   responsible: '/responsible',
   about: '/about',
   contact: '/contact',
+  'delete-account': '/delete-account',
 };
 
 export function legalUrl(doc: LegalDocId): string {
@@ -54,6 +67,15 @@ export function legalDisplayUrl(doc: LegalDocId): string {
 export const PRIVACY_URL = legalUrl('privacy');
 
 export async function openLegal(doc: LegalDocId, failureMessage: string): Promise<void> {
+  const inApp = IN_APP_DOCS[doc];
+  if (inApp) {
+    // Required here rather than at the top: this module is imported by screens and tests that
+    // never navigate, and only these three documents need the router.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { router } = require('expo-router') as typeof import('expo-router');
+    router.push(inApp as never);
+    return;
+  }
   try {
     await Linking.openURL(legalUrl(doc));
   } catch {
