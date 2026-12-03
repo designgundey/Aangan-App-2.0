@@ -6,7 +6,6 @@ export { Placeholder } from './Placeholder';
 export { Photo } from './Photo';
 export { Avatar } from './Avatar';
 export { Screen, Body, Container } from './Screen';
-export { BottomNav } from './BottomNav';
 export { CategorySheet } from './CategorySheet';
 export { TopNav, SiteHeader } from './TopNav';
 export type { NavLink } from './TopNav';

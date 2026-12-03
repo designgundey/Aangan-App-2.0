@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, TextInput, View } from 'react-native';
 
 import { useAg, useAgStyles, type Ag } from '@/ag';
+import { askToSwitch } from '@/ag/switchPrompt';
 import { isApiEnabled } from '@/api/client';
 import { cancelDelivery, myDeliveries, myInviteCode, requestDelivery, type DeliveryRequestDTO } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
@@ -164,6 +165,9 @@ export function ListingHostLinks({ listingId, place, type, hostPagePath, extras 
       router.push(`/(onboarding)/login?next=${encodeURIComponent(`/listing/${listingId}`)}` as never);
       return;
     }
+    // Business mode (a host's own site page opens there too): ask to switch before the form, not
+    // after, as the website's DeliveryRequestButton.
+    if (state.mode === 'provider' && askToSwitch('book')) return;
     setOpen(true);
   };
   return (

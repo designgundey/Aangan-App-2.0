@@ -5,7 +5,7 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt } from '@/components';
+import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -48,7 +48,7 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { BusinessBrowseNote, useAgStyles, useAg, type Ag } from '@/ag';
+import { askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
 
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
@@ -84,6 +84,8 @@ export default function ListingDetail() {
 
   const { reviews, summary, reload: reloadReviews, stayRequired } = useReviews(id);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [viewAs, setViewAs] = useState<ViewAs>('owner');
+  const toast = useToast();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   useEffect(() => {
@@ -147,10 +149,12 @@ export default function ListingDetail() {
     );
   }
 
-  // On the business side a host's own listing is a preview with booking off; anyone else's can be
-  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
+  // On the business side a host's own listing opens as a preview ("View as" Your view / Guest view);
+  // anyone else's opens to look at, and Book asks to switch to Traveller (the website's
+  // ListingDetail, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && item.provider_id === state.provider.id;
   const browsing = side === 'business' && !ownPreview;
+  const ownerView = ownPreview && viewAs === 'owner';
 
   const type = item.type;
   const behaviour = behaviourFor(type);
@@ -158,8 +162,8 @@ export default function ListingDetail() {
   // Off when the host switched availability off, or their free start is used up and not paid yet
   // (server lib/hostGrace.ts); the page stays up either way.
   const available = (item.extras as Record<string, unknown> | undefined)?.available !== false && item.bookings_paused !== true;
-  const bookable = !ownPreview && available && behaviour.kind === 'book';
-  const reservable = !ownPreview && behaviour.kind === 'book';
+  const bookable = !ownerView && available && behaviour.kind === 'book';
+  const reservable = !ownerView && behaviour.kind === 'book';
   const contactable = !ownPreview && behaviour.kind === 'contact';
   const isSpot = type === 'spot';
   const isDriver = type === 'driver';
@@ -203,14 +207,18 @@ export default function ListingDetail() {
   const labels = { unavailable: t('contactUnavailable'), failed: t('contactFailed') };
   const place = { latitude: item.latitude, longitude: item.longitude, label: `${item.title}, ${item.location}` };
   const directions = () => void openDirections(place, labels);
-  const goBook = () => router.push(`/book/${item.id}` as never);
+  const goBook = () => {
+    if (ownPreview) { toast.show('info', t('bgPreviewBook')); return; }
+    if (browsing && askToSwitch('book')) return;
+    router.push(`/book/${item.id}` as never);
+  };
   const share = () =>
     void Share.share({ title: item.title, message: `${item.title}\n${WEB_BASE}/listing/${encodeURIComponent(item.id)}` });
 
   const contactTitle =
     type === 'shop' ? t('ctaVisitShop') : type === 'cafe' ? t('ctaVisitCafe') : t('ctaJoinEvent');
 
-  const sticky = ownPreview || (reservable && !available) ? undefined : bookable ? (
+  const sticky = ownerView || (reservable && !available) ? undefined : bookable ? (
     <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook} />
   ) : price ? (
     <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
@@ -220,14 +228,9 @@ export default function ListingDetail() {
 
   return (
     <Screen edges="none">
-      <DetailPage sticky={browsing ? <BusinessBrowseNote /> : sticky}>
-        {ownPreview ? (
-          <View style={styles.previewBar}>
-            <Txt font="bodySemi" size={13} color={c.onR} center>
-              {t('businessGatePreview')}
-            </Txt>
-          </View>
-        ) : null}
+      <DetailPage sticky={sticky}>
+        {browsing ? <BusinessBrowseNote /> : null}
+        {ownPreview ? <OwnListingPreview viewAs={viewAs} onChange={setViewAs} /> : null}
         <DetailHero
           photos={photos}
           title={item.title}
@@ -248,7 +251,7 @@ export default function ListingDetail() {
 
         <DetailBody>
           {/* "See the host's page" and home delivery first, as on the website. */}
-          {ownPreview ? null : (
+          {ownerView ? null : (
             <ListingHostLinks listingId={item.id} place={item.title} type={type} hostPagePath={item.host_page_path} extras={extras} />
           )}
           <AboutSection
@@ -403,5 +406,4 @@ export default function ListingDetail() {
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  previewBar: { backgroundColor: c.r, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

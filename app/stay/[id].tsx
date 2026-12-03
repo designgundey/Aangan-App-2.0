@@ -3,7 +3,7 @@ import { Receipt } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 
-import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
@@ -40,7 +40,7 @@ import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { radius, touch } from '@/theme';
-import { BusinessBrowseNote, useAgStyles, useAg, type Ag } from '@/ag';
+import { askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
 
 /**
  * 02 · HOMESTAY DETAIL — the website's listing page for a homestay (frontend/src/pages/
@@ -61,6 +61,8 @@ export default function StayDetail() {
   const [liked, setLiked] = useOptimisticSaved(saved);
   const { reviews, summary, reload: reloadReviews, stayRequired } = useReviews(params.id);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [viewAs, setViewAs] = useState<ViewAs>('owner');
+  const toast = useToast();
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const { stay, loading, error } = useStay(params.id);
@@ -121,10 +123,12 @@ export default function StayDetail() {
     );
   }
 
-  // On the business side a host's own listing is a preview with booking off; anyone else's can be
-  // looked at, with the bottom bar saying how to book (the website, 2026-11-27).
+  // On the business side a host's own listing opens as a preview ("View as" Your view / Guest view);
+  // anyone else's opens to look at, and Book asks to switch to Traveller (the website's
+  // ListingDetail, 2026-11-27).
   const ownPreview = side === 'business' && !!state.provider?.id && stay.providerId === state.provider.id;
   const browsing = side === 'business' && !ownPreview;
+  const ownerView = ownPreview && viewAs === 'owner';
 
   // The host's price for the requested nights, settled with the host directly.
   const guestCount = query.adults + query.children;
@@ -137,7 +141,11 @@ export default function StayDetail() {
   });
   // A host who has not set a price yet. Booking it would reserve nights at ₹0.
   const unpriced = stay.pricePerNight <= 0;
-  const goBook = () => router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
+  const goBook = () => {
+    if (ownPreview) { toast.show('info', t('bgPreviewBook')); return; }
+    if (browsing && askToSwitch('book')) return;
+    router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
+  };
   const here = `/stay/${stay.id}`;
 
   const source = {
@@ -179,7 +187,7 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          browsing ? <BusinessBrowseNote /> : ownPreview || !available ? undefined : <StickyPriceCard
+          ownerView || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
             onPress={goBook}
@@ -188,13 +196,8 @@ export default function StayDetail() {
           />
         }
       >
-        {ownPreview ? (
-          <View style={styles.previewBar}>
-            <Txt font="bodySemi" size={13} color={c.onR} center>
-              {t('businessGatePreview')}
-            </Txt>
-          </View>
-        ) : null}
+        {browsing ? <BusinessBrowseNote /> : null}
+        {ownPreview ? <OwnListingPreview viewAs={viewAs} onChange={setViewAs} /> : null}
         <DetailHero
           photos={photos}
           title={stay.name}
@@ -218,7 +221,7 @@ export default function StayDetail() {
 
         <DetailBody>
           {/* "See the host's page" and home delivery first, as on the website. */}
-          {ownPreview ? null : (
+          {ownerView ? null : (
             <ListingHostLinks listingId={stay.id} place={stay.name} type="homestay" hostPagePath={stay.hostPagePath} extras={ex} />
           )}
           <AboutSection
@@ -244,7 +247,7 @@ export default function StayDetail() {
           ) : null}
 
           {/* ── Reserve ───────────────────────────────────────────────────── */}
-          {ownPreview ? null : (
+          {ownerView ? null : (
           <DetailSection tone="white">
             <SectionHead
               label={t('detailReserveLabel')}
@@ -385,5 +388,4 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     borderRadius: radius.card,
   },
   divider: { height: 1, backgroundColor: c.hairline, marginVertical: 14 },
-  previewBar: { backgroundColor: c.r, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

@@ -22,7 +22,7 @@ import { useStore } from '@/state/store';
 import { useLayout } from '@/theme';
 
 import type { IconName } from './icons';
-import { AgSheet, AgText, Button, Icon, IconButton, Status } from './primitives';
+import { AgSheet, AgText, Button, Icon, IconButton, Seg, Status } from './primitives';
 import { Press } from './Press';
 import { onSwitchAsked, type SwitchWhat } from './switchPrompt';
 import { useAg, useAgTheme } from './ThemeProvider';
@@ -239,9 +239,32 @@ export function PageBack({ onBack, testID = 'page-back' }: { onBack?: () => void
 
 /* ---------- switch to traveller ---------- */
 
+export type ViewAs = 'owner' | 'traveller';
+
+/**
+ * Over a host's own listing on the business side (the website's ListingDetail own-listing-preview):
+ * "View as" Your view / Guest view. Guest view shows the page as a traveller sees it, Book included,
+ * but Book only says it is a preview.
+ */
+export function OwnListingPreview({ viewAs, onChange }: { viewAs: ViewAs; onChange: (v: ViewAs) => void }) {
+  const { t } = useI18n();
+  const { c } = useAg();
+  return (
+    <View style={[s.browse, { backgroundColor: c.blush, borderColor: c.blush2, flexDirection: 'column', alignItems: 'flex-start' }]} testID="own-listing-preview">
+      <Seg<ViewAs> value={viewAs} onChange={onChange} label={t('bgViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264 }}
+        options={[
+          { value: 'owner', label: t('bgViewOwner'), testID: 'view-as-owner' },
+          { value: 'traveller', label: t('bgViewGuest'), testID: 'view-as-traveller' },
+        ]} />
+      <AgText variant="small" color={c.inkStrong}>{viewAs === 'owner' ? t('businessGatePreview') : t('bgPreviewGuest')}</AgText>
+    </View>
+  );
+}
+
 /**
  * Over a place opened on the business side (the website's BusinessBrowseNote): look around freely;
- * booking and saving wait for Traveller. Used as a listing page's bottom bar in place of Book.
+ * booking and saving wait for Traveller. Shown at the top of the page, as on the website; Book stays
+ * and asks to switch (askToSwitch).
  */
 export function BusinessBrowseNote() {
   const { t } = useI18n();
