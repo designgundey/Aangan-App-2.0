@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ArrowRight, Compass, Phone, Star, Storefront, Ticket } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,17 +16,19 @@ import {
   ShareStoryButton,
   Screen,
   ScreenHeader,
-  Slab,
   Touch,
   Txt,
 } from '@/components';
 import { formatRange, inr } from '@/data/search';
-import { sightCount, type TripPlan } from '@/lib/tripPlanner';
+import { isApiEnabled } from '@/api/client';
+import { fetchMyPlans, type TripPlan } from '@/api/plans';
+import { PlanCard } from '@/components/plans/PlanCard';
+import { useAudience } from '@/lib/audience';
 import { useI18n } from '@/i18n';
 import { payableAmount } from '@/lib/discount';
 import { useStore, type Booking } from '@/state/store';
 import { gutter, radius, useLayout, touch } from '@/theme';
-import { PageHead, useAg, useAgStyles, type Ag, type AgColours } from '@/ag';
+import { AgText, Icon, PageHead, useAg, useAgStyles, type Ag, type AgColours } from '@/ag';
 
 /** 12 · MY TRIPS */
 export default function TripsScreen() {
@@ -35,7 +37,20 @@ export default function TripsScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const { state, syncBookings } = useStore();
-  const plans = state.plans ?? [];
+  // Trip plans this person joined or posted (website MyTrips: hidden on the business side).
+  const business = useAudience().side === 'business';
+  const [plans, setPlans] = useState<{ joined: TripPlan[]; mine: TripPlan[] }>({ joined: [], mine: [] });
+  useFocusEffect(
+    useCallback(() => {
+      if (!state.signedIn || !isApiEnabled()) return;
+      fetchMyPlans().then((m) => setPlans({ joined: m.joined, mine: m.mine })).catch(() => {});
+    }, [state.signedIn, state.user.id])
+  );
+  const swap = (np: TripPlan) => setPlans((p) => ({
+    joined: p.joined.map((x) => (x.id === np.id ? np : x)),
+    mine: p.mine.map((x) => (x.id === np.id ? np : x)),
+  }));
+  const hasPlans = !business && (plans.joined.length > 0 || plans.mine.length > 0);
   // The three cards double as the filter, as on the website's My Trips.
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed' | 'cancelled'>('all');
   const { isWide } = useLayout();
@@ -87,7 +102,8 @@ export default function TripsScreen() {
       </View>
 
       <Body bottomPad={30} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
-        {list.length === 0 ? (
+        {/* As the website: no bookings but trip plans, so the plans below stand in for the empty box. */}
+        {state.bookings.length === 0 && hasPlans ? null : list.length === 0 ? (
           <View style={{ alignItems: 'center', paddingVertical: 28, gap: 6 }} testID="trips-empty">
             <Txt font="displayBold" size={17} color={c.inkStrong}>{t('tripsEmptyTitle')}</Txt>
             <Txt size={13} color={c.inkMuted} center>{t('tripsEmpty')}</Txt>
@@ -123,46 +139,23 @@ export default function TripsScreen() {
           </View>
         </View>
 
-        {filter !== 'completed' ? (
-          <View style={{ gap: 10, marginTop: 6 }}>
-            <Slab>{t('planSavedHeading')}</Slab>
-            {plans.length === 0 ? (
-              <Txt size={12.5} color={c.inkFaint}>
-                {t('planSavedEmpty')}
-              </Txt>
-            ) : (
-              plans.map((p) => <PlanCard key={p.id} plan={p} />)
-            )}
-            <PrimaryButton label={t('planCtaTitle')} onPress={() => router.push('/plan' as never)} />
+        {hasPlans && plans.joined.length > 0 ? (
+          <View style={{ gap: 12, marginTop: 6 }} testID="trips-joined-plans">
+            <View style={styles.eyebrow}>
+              <Icon name="t_trip" size={20} color={c.r} />
+              <AgText variant="section" accessibilityRole="header">{t('plTjH')}</AgText>
+            </View>
+            {plans.joined.map((p) => <PlanCard key={p.id} plan={p} onChange={swap} />)}
+          </View>
+        ) : null}
+        {hasPlans && plans.mine.length > 0 ? (
+          <View style={{ gap: 12, marginTop: 6 }} testID="trips-my-plans">
+            <AgText variant="section" accessibilityRole="header">{t('plTjMy')}</AgText>
+            {plans.mine.map((p) => <PlanCard key={p.id} plan={p} onChange={swap} />)}
           </View>
         ) : null}
       </Body>
     </Screen>
-  );
-}
-
-/** A saved itinerary: tapping it reopens the planner on that plan. */
-function PlanCard({ plan }: { plan: TripPlan }) {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  const router = useRouter();
-  const { t } = useI18n();
-  return (
-    <Touch
-      accessibilityRole="button"
-      accessibilityLabel={`${t('planOpen')}: ${plan.title}`}
-      onPress={() => router.push(`/plan?id=${plan.id}` as never)}
-    >
-      <Card style={styles.card}>
-        <Txt font="displayBold" size={15}>
-          {plan.title}
-        </Txt>
-        <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
-          {formatRange(plan.input.checkIn, plan.input.checkOut)} · {plan.days.length} days ·{' '}
-          {sightCount(plan)} places
-        </Txt>
-      </Card>
-    </Touch>
   );
 }
 

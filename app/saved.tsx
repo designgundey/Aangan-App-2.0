@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ApiError, isApiEnabled } from '@/api/client';
+import { fetchMyPlans, type TripPlan } from '@/api/plans';
 import { listFavorites } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
 import { Body, Card, Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
@@ -10,7 +11,8 @@ import { inr } from '@/data/search';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { radius } from '@/theme';
-import { PageHead, useAg } from '@/ag';
+import { Button, PageHead, useAg } from '@/ag';
+import { PlanCard } from '@/components/plans/PlanCard';
 
 /**
  * Saved listings.
@@ -30,6 +32,8 @@ export default function SavedScreen() {
   const [items, setItems] = useState<ListingDTO[]>([]);
   const [loading, setLoading] = useState(isApiEnabled() && state.signedIn);
   const [error, setError] = useState<string | null>(null);
+  // Trip plans saved with their heart (website Saved: the "Trip plans" section).
+  const [plans, setPlans] = useState<TripPlan[]>([]);
 
   const load = useCallback(async () => {
     if (!isApiEnabled() || !state.signedIn) {
@@ -37,6 +41,7 @@ export default function SavedScreen() {
       return;
     }
     setError(null);
+    fetchMyPlans().then((m) => setPlans(m.saved)).catch(() => setPlans([]));
     try {
       setItems(await listFavorites());
     } catch (err) {
@@ -92,6 +97,10 @@ export default function SavedScreen() {
         ) : null}
         {loading ? <ActivityIndicator color={c.r} style={{ marginTop: 24 }} /> : null}
 
+        {!loading && shown.length > 0 ? (
+          <Button size="sm" go icon="t_trip" label={t('plPlanTrip')} onPress={() => router.push('/plan' as never)} testID="build-itinerary-cta" />
+        ) : null}
+
         {!loading && error ? (
           <Card style={styles.empty}>
             <Txt size={13} lineHeight={20} color={c.fail} center>
@@ -100,7 +109,7 @@ export default function SavedScreen() {
           </Card>
         ) : null}
 
-        {!loading && !error && shown.length === 0 ? (
+        {!loading && !error && shown.length === 0 && plans.length === 0 ? (
           <Card style={styles.empty}>
             <Txt size={13} lineHeight={20} color={c.inkMuted} center>
               {t('savedEmpty')}
@@ -139,6 +148,18 @@ export default function SavedScreen() {
             </Card>
           </Touch>
         ))}
+
+        {plans.length > 0 ? (
+          <View style={{ gap: 12, marginTop: 8 }} testID="saved-plans">
+            <Txt font="bodyBold" size={18}>
+              {t('plKindPlans')} <Txt size={14} color={c.inkMuted}>{plans.length}</Txt>
+            </Txt>
+            {plans.map((p) => (
+              <PlanCard key={p.id} plan={p}
+                onChange={(np) => setPlans((list) => (np.viewer?.saved === false ? list.filter((x) => x.id !== np.id) : list.map((x) => (x.id === np.id ? np : x))))} />
+            ))}
+          </View>
+        ) : null}
       </Body>
     </Screen>
   );

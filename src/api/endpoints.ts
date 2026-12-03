@@ -1230,7 +1230,7 @@ export type ReportReason = 'spam' | 'fake' | 'offensive' | 'unsafe' | 'other';
 
 /** Flags a listing or a review for the aangan team to look at. Reporting twice is harmless. */
 export function reportContent(input: {
-  target_type: 'listing' | 'review' | 'post';
+  target_type: 'listing' | 'review' | 'post' | 'plan';
   target_id: string;
   reason: ReportReason;
   details?: string;

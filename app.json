@@ -11,7 +11,7 @@
                              "supportsTablet":  false,
                              "bundleIdentifier":  "io.aangan.app",
                              "usesAppleSignIn":  true,
-                             "buildNumber":  "26102801",
+                             "buildNumber":  "26120210",
                              "infoPlist":  {
                                                "UIViewControllerBasedStatusBarAppearance":  true,
                                                "ITSAppUsesNonExemptEncryption":  false
@@ -19,7 +19,7 @@
                          },
                  "android":  {
                                  "package":  "io.aangan.app",
-                                 "versionCode":  26102801,
+                                 "versionCode":  26120210,
                                  "predictiveBackGestureEnabled":  false,
                                  "adaptiveIcon":  {
                                                       "foregroundImage":  "./assets/adaptive-icon.png",
@@ -66,7 +66,8 @@
                                      }
                                  ],
                                  "expo-web-browser",
-                                 "expo-video"
+                                 "expo-video",
+                                 "expo-audio"
                              ],
                  "experiments":  {
                                      "typedRoutes":  true
