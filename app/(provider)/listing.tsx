@@ -1,28 +1,26 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAg, useAgStyles, type Ag } from '@/ag';
 import {
   Badge,
   Card,
+  hasListingPlans,
+  ListingMembershipCard,
+  MembershipCard,
   Monogram,
   Photo,
   Screen,
-  Slab,
   Touch,
   Txt,
-  useToast,
 } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { kycStateLabel } from '@/lib/kycLabels';
-import { rupees, useHostPlanPrice } from '@/lib/prices';
-import { renewalState } from '@/lib/hostPlan';
-import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
 import { useNavClearance } from '@/components/useNavClearance';
-import { gutter, radius, touch } from '@/theme';
+import { gutter } from '@/theme';
 
 /** P7 · PROVIDER PROFILE / LISTING EDITOR */
 export default function ProviderListing() {
@@ -31,24 +29,9 @@ export default function ProviderListing() {
   const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
-  const toast = useToast();
-  const { state, renewProvider } = useStore();
-  const [renewing, setRenewing] = useState(false);
-  const { listings } = useMyListings();
+  const { state } = useStore();
+  const { listings, reload } = useMyListings();
   const provider = state.provider;
-  const planPrice = rupees(useHostPlanPrice(provider?.role).base);
-
-  const renew = async () => {
-    setRenewing(true);
-    try {
-      await renewProvider();
-    } catch (err) {
-      // Dismissing the checkout sheet is a decision, not a fault. Anything else is shown.
-      if (!(err instanceof PaymentCancelled)) toast.error((err as Error).message || t('renewPlan'));
-    } finally {
-      setRenewing(false);
-    }
-  };
 
   // Two of these now go somewhere real. The rest stay as they were — a calendar and a payout
   // account are features the backend has no model for yet, and a row that navigates nowhere is
@@ -140,30 +123,21 @@ export default function ProviderListing() {
             ))}
           </Card>
 
-          <View style={styles.planCard}>
-            <View style={{ flex: 1 }}>
-              <Slab size={10} color={'rgba(255,255,255,0.78)' /* soft white on the accent card */} letterSpacing={1}>
-                {t('providerPlanLabel')}
-              </Slab>
-              <Txt font="displayBold" size={13.5} color={c.onR} style={{ marginTop: 3 }}>
-                {provider?.grace
-                ? `${t('graceLabel')} · ${t('graceUsedShort', { used: provider.grace.used, limit: provider.grace.limit })}`
-                : `${t('hostPlanShort', { price: planPrice })} · ${provider?.planLive === false ? t('hostPlanBadgeLapsed') : provider?.planActive ? t('active') : t('kycStatusPending')}`}
-              </Txt>
+          {/* One membership per listing (2026-11-25), as the website's dashboard listing cards and each
+              listing's page: its own free start, year and card number, paid or renewed on its own. The
+              business-wide card shows only for an older server that sends no per-listing plan. */}
+          {hasListingPlans(listings) ? (
+            listings.filter((l) => l.plan).map((l) => (
+              <View key={l.id} style={styles.member} testID={`listing-plan-${l.id}`}>
+                <Txt font="bodyBold" size={13} color={c.inkStrong} numberOfLines={1}>{l.title}</Txt>
+                <ListingMembershipCard listing={l} onPaid={reload} />
+              </View>
+            ))
+          ) : listings.length ? (
+            <View style={styles.member}>
+              <MembershipCard />
             </View>
-            {provider && renewalState(provider) !== 'closed' ? (
-              <Touch
-                accessibilityRole="button"
-                disabled={renewing || !provider?.planActive}
-                onPress={() => void renew()}
-                style={styles.ghostBtn}
-              >
-                <Txt font="bodyBold" size={11.5} color={c.onR}>
-                  {renewing ? t('renewingPlan') : t('renewPlan')}
-                </Txt>
-              </Touch>
-            ) : null}
-          </View>
+          ) : null}
         </View>
       </ScrollView>
     </Screen>
@@ -184,23 +158,5 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   rows: { marginTop: 11, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: c.hairline },
-  planCard: {
-    marginTop: 11,
-    backgroundColor: c.r,
-    borderRadius: radius.cardSm,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  ghostBtn: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.30)', // white line on the accent card
-    borderRadius: radius.chip,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    minHeight: touch,
-    justifyContent: 'center',
-  },
+  member: { marginTop: 11, gap: 6 },
 });

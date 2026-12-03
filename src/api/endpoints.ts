@@ -1379,3 +1379,16 @@ export async function updatePost(id: string, input: { body?: string; photos?: st
 export function deletePost(id: string) {
   return api.delete<{ ok: boolean }>(`/api/posts/${id}`, { auth: true });
 }
+
+/**
+ * One listing's own Taking bookings switch, saved at once (the one the server checks), as the
+ * website's My Listings and Business profile do: PATCH /listings/:id with the listing's extras and
+ * `available`. The server stores `extras` whole, so the listing's stored extras are read first from
+ * the host's own list (GET /bookings/provider, the list the website's switch reads them from).
+ */
+export async function setListingTaking(listingId: string, taking: boolean): Promise<ListingDTO> {
+  const inbox = await providerBookings();
+  const listing = (inbox.listings ?? []).find((l) => l.id === listingId);
+  if (!listing) throw new Error('Listing not found');
+  return updateListing(listingId, { extras: { ...((listing.extras ?? {}) as Record<string, unknown>), available: taking } });
+}
