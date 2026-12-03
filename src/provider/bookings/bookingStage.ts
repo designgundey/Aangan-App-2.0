@@ -83,6 +83,9 @@ export function cancelledTitle(b: Pick<Booking, 'status' | 'host'>): StringKey |
   }
 }
 
+/** Why a traveller cancels (server GUEST_CANCEL_REASONS, website CancelSheet GUEST_REASONS). */
+export const GUEST_REASONS = ['plans_changed', 'found_other', 'price_details', 'host_not_responding', 'weather_road', 'other'] as const;
+
 /** Why a host cancels or declines (server lib/bookingDetails.ts, website CancelSheet HOST_REASONS). */
 export const HOST_REASONS = ['fully_booked', 'not_available', 'family_health', 'weather_road', 'other'] as const;
 

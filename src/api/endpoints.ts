@@ -8,6 +8,7 @@ import type {
   BusinessType,
   CancelResponse,
   ListingDTO,
+  MyBookingDTO,
   OtpSendResponse,
   OtpVerifyResponse,
   KycDocDTO,
@@ -261,8 +262,8 @@ export async function createBooking(input: {
   return res.booking;
 }
 
-export async function myBookings(signal?: AbortSignal): Promise<BookingDTO[]> {
-  const res = await api.get<{ items: BookingDTO[] }>('/api/bookings/me', { auth: true, signal });
+export async function myBookings(signal?: AbortSignal): Promise<MyBookingDTO[]> {
+  const res = await api.get<{ items: MyBookingDTO[] }>('/api/bookings/me', { auth: true, signal });
   return res.items ?? [];
 }
 
@@ -602,6 +603,24 @@ export async function acceptBooking(id: string): Promise<BookingDTO> {
  */
 export function hostCancelBooking(id: string, reason: string, note: string) {
   return api.patch<CancelResponse>(`/api/bookings/${id}/cancel`, { reason, note, as: 'host' }, { auth: true });
+}
+
+/**
+ * The traveller's own cancel (website TripCard): a request the host has not said yes to, or an
+ * accepted one not yet confirmed, is cancelled at once, with the reason.
+ */
+export function guestCancelBooking(id: string, reason: string, note: string) {
+  return api.patch<CancelResponse>(`/api/bookings/${id}/cancel`, { reason, note }, { auth: true });
+}
+
+/** A confirmed booking: ask the host to accept the cancellation (they accept or keep it). */
+export function askToCancel(id: string, reason: string, note: string) {
+  return api.post<{ booking: BookingDTO }>(`/api/bookings/${id}/cancel-request`, { reason, note }, { auth: true });
+}
+
+/** Take back the request to cancel: the booking stands. */
+export function withdrawCancelRequest(id: string) {
+  return api.delete<{ booking: BookingDTO }>(`/api/bookings/${id}/cancel-request`, { auth: true });
 }
 
 /** The guest never came: the booking closes and does not count as a completed trip. */

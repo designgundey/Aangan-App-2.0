@@ -3,25 +3,32 @@ import { StyleSheet, View } from 'react-native';
 
 import { AgSheet, AgText, Button, FieldError, Icon, Option, TextArea, useAg, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
-import type { Booking } from '@/state/store';
+import { GUEST_REASONS, HOST_REASONS, REASON_LABEL } from './bookingStage';
 
-import { HOST_REASONS, REASON_LABEL } from './bookingStage';
+export type CancelMode = 'host_decline' | 'host_cancel' | 'guest_withdraw' | 'guest_cancel' | 'guest_request';
 
 /**
- * The host's side of the website's cancel sheet (frontend/src/components/CancelSheet.tsx, modes
- * `host_decline` and `host_cancel`): pick a reason, add a note, read what happens next, then
- * decline or cancel. `onSubmit` does the call; its error shows here and the sheet stays open.
+ * The website's cancel sheet (frontend/src/components/CancelSheet.tsx), for both sides: the host
+ * declines or cancels (`host_decline`, `host_cancel`); the traveller withdraws a request, cancels an
+ * accepted one, or asks the host to cancel a confirmed one (`guest_*`). Pick a reason, add a note,
+ * read what happens next (with the late warning under 24 hours), then go. `onSubmit` does the call;
+ * its error shows here and the sheet stays open.
  */
 export function HostCancelSheet({
   booking: b,
   visible,
   mode,
+  late = false,
+  submitTestID,
   onSubmit,
   onClose,
 }: {
-  booking: Booking;
+  booking: { id: string; title: string; dates?: string };
   visible: boolean;
-  mode: 'host_decline' | 'host_cancel';
+  mode: CancelMode;
+  /** Under 24 hours before the trip (a traveller's cancel counts as late). */
+  late?: boolean;
+  submitTestID?: string;
   onSubmit: (reason: string, note: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -42,10 +49,16 @@ export function HostCancelSheet({
     setBusy(false);
   }, [visible]);
 
-  const decline = mode === 'host_decline';
-  const title = decline ? t('agBkCxHDecline') : t('agBkCxHHost');
-  const info = decline ? t('agBkCxIDecline') : t('agBkCxIHost');
-  const go = decline ? t('agBkCxDoDecline') : t('agBkCxGo');
+  const host = mode === 'host_decline' || mode === 'host_cancel';
+  const reasons = host ? HOST_REASONS : GUEST_REASONS;
+  const warn = late && (mode === 'guest_request' || mode === 'guest_cancel');
+  const title = mode === 'host_decline' ? t('agBkCxHDecline') : mode === 'host_cancel' ? t('agBkCxHHost') : t('agBkCxHGuest');
+  const info = mode === 'host_decline' ? t('agBkCxIDecline')
+    : mode === 'host_cancel' ? t('agBkCxIHost')
+    : mode === 'guest_withdraw' ? t('agBkCxIPre')
+    : mode === 'guest_cancel' ? t('agBkCxIAccepted')
+    : t('agBkCxIPost');
+  const go = mode === 'host_decline' ? t('agBkCxDoDecline') : mode === 'guest_request' ? t('agBkCxDoSend') : t('agBkCxGo');
 
   const submit = async () => {
     if (busy) return;
@@ -71,7 +84,7 @@ export function HostCancelSheet({
       testID={`cancel-sheet-${b.id}`}
       footer={
         <View style={styles.btns}>
-          <Button variant="stop" label={busy ? t('agBkLoading') : go} disabled={busy} onPress={() => void submit()} testID={`booking-cancel-yes-${b.id}`} />
+          <Button variant="stop" label={busy ? t('agBkLoading') : go} disabled={busy} onPress={() => void submit()} testID={submitTestID ?? `booking-cancel-yes-${b.id}`} />
           <Button label={t('agBkCxKeep')} disabled={busy} onPress={onClose} testID="cancel-keep" />
         </View>
       }
@@ -79,7 +92,7 @@ export function HostCancelSheet({
       <View style={{ gap: 12 }}>
         <AgText variant="small">{b.title}{b.dates ? ` · ${b.dates}` : ''}</AgText>
         <View accessibilityRole="radiogroup" accessibilityLabel={title} style={{ gap: 8 }}>
-          {HOST_REASONS.map((r) => (
+          {reasons.map((r) => (
             <Option
               key={r}
               on={reason === r}
@@ -93,9 +106,13 @@ export function HostCancelSheet({
           ))}
         </View>
         <TextArea label={t('agBkCxNote')} value={note} onChangeText={setNote} maxLength={200} numberOfLines={2} testID="cancel-note" />
-        <View style={styles.info} testID="cancel-info">
-          <Icon name="check" size={18} color={c.ok} />
-          <AgText variant="small" color={c.ink7} style={{ flex: 1 }}>{info}</AgText>
+        <View style={[styles.info, warn && { backgroundColor: c.pendingBg }]} testID="cancel-info">
+          <Icon name={warn ? 'bell' : 'check'} size={18} color={warn ? c.pending : c.ok} />
+          <AgText variant="small" color={c.ink7} style={{ flex: 1 }}>
+            {info}
+            {warn ? <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }}>{`
+${t('agBkCxLateWarn')}`}</AgText> : null}
+          </AgText>
         </View>
         <FieldError testID="cancel-error">{err}</FieldError>
       </View>
