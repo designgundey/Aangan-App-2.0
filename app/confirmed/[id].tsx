@@ -191,16 +191,10 @@ export default function Confirmed() {
         <PrimaryButton
           label={t('planRest')}
           onPress={() => {
-            // A confirmed stay carries everything the planner needs. A ride has no dates to plan
-            // around, so it goes home as before.
-            if (booking.type === 'stay' && booking.checkIn && booking.checkOut) {
-              const q = new URLSearchParams({
-                stay: booking.subjectId,
-                in: booking.checkIn.slice(0, 10),
-                out: booking.checkOut.slice(0, 10),
-                adults: String(booking.guests ?? 2),
-              });
-              router.replace(`/plan?${q.toString()}` as never);
+            // A stay opens the trip planner (the website's /plan), where the route, stay and driver
+            // are chosen and the plan can go in the Feed. A ride has no trip to plan, so it goes home.
+            if (booking.type === 'stay') {
+              router.replace('/plan' as never);
             } else {
               router.replace('/(tourist)/home');
             }

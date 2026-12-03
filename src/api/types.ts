@@ -246,6 +246,36 @@ export type ListingPlanDTO =
       price: { base: number; gst: number; total: number; platform_fee: number };
     };
 
+/**
+ * A traveller's own booking as GET /api/bookings/me returns it (website MyTrips / TripCard): the
+ * booking, the room or ride and the cancelling details, and once confirmed the host's contact.
+ */
+export type MyBookingDTO = BookingDTO & {
+  room_name?: string | null;
+  pickup_place?: string | null;
+  drop_place?: string | null;
+  pickup_time?: string | null;
+  days?: number | null;
+  cancel_reason?: string | null;
+  cancel_note?: string | null;
+  cancelled_by?: string | null;
+  cancel_late?: boolean | null;
+  declined?: boolean;
+  cancel_request?: { reason: string | null; note: string | null; requested_at: string; late: boolean } | null;
+  cancel_request_kept?: boolean;
+  /** Confirmed and still ahead: how to reach the host (numbers open only on a confirmed booking). */
+  host_contact?: {
+    phone: string | null;
+    whatsapp: string | null;
+    address: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
+  /** The fixed total (homestays, quoted rides); null where the fare is agreed with the host. */
+  amount?: number | null;
+  amount_due?: number | null;
+};
+
 /** A booking as the provider sees it — with the guest's contact attached. */
 export type ProviderBookingDTO = BookingDTO & {
   customer: { name: string; phone: string } | null;
