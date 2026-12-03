@@ -6,7 +6,6 @@ import { AgText, Box, Button, FieldError, Icon, Status, useAg, useAgStyles, type
 import { ApiError, isApiEnabled } from '@/api/client';
 import { answerCancelRequest, hostCancelBooking, markNoShow } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
-import { payableAmount } from '@/lib/discount';
 import { guideTripMessage, waLink } from '@/lib/tripMessages';
 import {
   BAND_ICON,
@@ -32,7 +31,8 @@ import { useStore, type Booking } from '@/state/store';
  * Guest did not come, and Cancel booking (with a reason). Used by the Bookings tab for every
  * booking and by the dashboard for the requests waiting on the host.
  *
- * Contact rule: the guest's number, Call and WhatsApp show only once the booking is CONFIRMED.
+ * Contact, as the website: the guest's number, Call and WhatsApp show whenever the server sends a
+ * number (it decides when a host may see it).
  */
 export function RequestCard({ booking: b, highlight }: { booking: Booking; highlight?: boolean }) {
   const styles = useAgStyles(makeStyles);
@@ -54,11 +54,11 @@ export function RequestCard({ booking: b, highlight }: { booking: Booking; highl
   const at = steps.map((x) => x.done).lastIndexOf(true);
   const provider = state.provider;
   const type = bookingType(b, provider?.role);
-  const confirmed = s === 2;
-  const phone = confirmed ? (b.guestPhone ?? '') : '';
+  const phone = b.guestPhone ?? '';
   const digits = phone.replace(/\D/g, '');
   const guestName = b.guestName ?? b.providerName ?? t('agBkGuestFallback');
-  const amount = b.appliedDiscount ? payableAmount(b.amount, b.appliedDiscount) : b.amount;
+  // The booking's own amount, as the website's card shows it (no voucher maths here).
+  const amount = Number(b.amount) || 0;
   const when = b.dates || new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const people = b.guests == null ? '' : `, ${b.guests === 1 ? t('agBkPerson1') : t('agBkPeople', { n: b.guests })}`;
   const placed = new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -71,9 +71,11 @@ export function RequestCard({ booking: b, highlight }: { booking: Booking; highl
   // Talking to the server (a server id); the local demo's rows go through the store instead.
   const live = isApiEnabled() && state.signedIn && !b.id.startsWith('b-');
 
-  // Board: the guide sends the traveller one long WhatsApp message with the whole trip.
+  // Board: the guide sends the traveller one long WhatsApp message with the whole trip, once they
+  // said yes: the services asked for (every service when the guest did not pick) with price and
+  // unit, and the listing's own place to meet.
   const guideMessage =
-    confirmed && type === 'guide' && phone
+    type === 'guide' && (s === 1 || s === 2)
       ? waLink(phone, guideTripMessage({
           guestName: b.guestName,
           hostName: state.user?.name || provider?.businessName || '',
@@ -81,8 +83,8 @@ export function RequestCard({ booking: b, highlight }: { booking: Booking; highl
           date: b.checkIn,
           endDate: b.checkOut,
           guests: b.guests,
-          services: b.services?.length ? b.services.map((name) => ({ name })) : [{ name: b.room || b.title }],
-          meetingPoint: provider?.location,
+          services: (b.listingServices ?? []).filter((sv) => !b.services?.length || b.services.includes(sv.name)),
+          meetingPoint: b.listingLocation || provider?.location,
           phone: provider?.contactPhone,
           notes: b.message,
         }))
@@ -178,7 +180,6 @@ export function RequestCard({ booking: b, highlight }: { booking: Booking; highl
       <AgText variant="body" style={styles.line}>
         {when}{people}.
         {amount > 0 ? <AgText variant="body" style={[styles.line, styles.strong]}> ₹{amount.toLocaleString('en-IN')}</AgText> : null}
-        {b.appliedDiscount ? ` (${t('agBkVoucher', { n: b.appliedDiscount })})` : ''}
       </AgText>
 
       {s >= 0 ? (

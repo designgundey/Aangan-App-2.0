@@ -13,7 +13,7 @@ import {
   verifyLocation,
 } from '@/api/endpoints';
 import type { ChecklistItemDTO, KycDocDTO, ProviderProfileDTO } from '@/api/types';
-import { Body, Screen, ScreenHeader } from '@/components';
+import { Body, HostFeedbackCard, Screen, ScreenHeader } from '@/components';
 import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
 import { captureLivePosition } from '@/location/live';
 import { useI18n } from '@/i18n';
@@ -534,6 +534,8 @@ export default function ProviderKyc() {
       <Body padded={false} contentContainerStyle={styles.page} testID="kyc-page">
         <PageHead title={t('kvDocsTitle', { count: thingsCount })} sub={t('kvDocsSub')} />
         {content}
+        {/* The website's Documents screen ends with the feedback form for the aangan team. */}
+        <HostFeedbackCard />
       </Body>
 
       <AgSheet visible={chooser !== null} onClose={() => setChooser(null)} title={chooser?.label} testID="kyc-capture-sheet">

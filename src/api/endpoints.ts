@@ -1401,6 +1401,15 @@ export async function fetchPost(id: string, signal?: AbortSignal) {
 export async function setListingTaking(listingId: string, taking: boolean): Promise<ListingDTO> {
   const inbox = await providerBookings();
   const listing = (inbox.listings ?? []).find((l) => l.id === listingId);
-  if (!listing) throw new Error('Listing not found');
+  if (!listing) throw new ApiError(404, 'Listing not found');
   return updateListing(listingId, { extras: { ...((listing.extras ?? {}) as Record<string, unknown>), available: taking } });
+}
+
+/**
+ * "Taking bookings" for the whole business (website ProviderDashboard setBusinessTaking): the
+ * profile's `available`, which the server copies onto every listing.
+ */
+export async function setBusinessTaking(taking: boolean): Promise<ProviderDTO> {
+  const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', { profile: { available: taking } }, { auth: true });
+  return res.provider;
 }

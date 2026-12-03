@@ -14,8 +14,8 @@ import { useStore, type Booking } from '@/state/store';
 /**
  * The host's Bookings tab, laid out as the website's (ProviderDashboard ?s=bookings): the page
  * title and its line, a chip per listing for a host with more than one, every booking as the
- * website's host booking card (RequestCard: Accept / Decline on a request, Call / WhatsApp once
- * confirmed), or an empty box with a way to the host's page; then the business figures and points,
+ * website's host booking card (RequestCard: Accept / Decline on a request, Call / WhatsApp whenever
+ * the server sends the guest's number), or an empty box with a way to the host's page; then the business figures and points,
  * and the feedback form for the aangan team at the bottom. A booking opened from a notification
  * (`?b=<id>`) shows every listing's bookings, scrolls to that card and marks it for a moment.
  */
