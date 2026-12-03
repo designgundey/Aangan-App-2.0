@@ -166,7 +166,7 @@ export function AgTabBar() {
       key: 'account', label: t('agTabAccount'), icon: 't_me', go: '/profile',
       // A host's business pages open from Account, so it stays lit on them (exact '/listing' is the
       // host's own listings tab; '/listing/:id' is a place page and lights nothing).
-      active: on('/profile', '/account', '/edit-profile') || (host && (on('/dashboard', '/provider', '/chats') || pathname === '/listing')),
+      active: on('/profile', '/account', '/edit-profile', '/traveller-dashboard') || (host && (on('/dashboard', '/provider', '/chats') || pathname === '/listing')),
     },
   ];
 

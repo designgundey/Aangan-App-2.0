@@ -61,3 +61,35 @@ export function notificationTarget(
   // The host's inbox opens on that booking (website: /provider/dashboard?s=bookings&b=<id>).
   return { type: 'route', path: ctx.isHost ? `/(provider)/bookings?b=${encodeURIComponent(n.refId)}` : '/trips' };
 }
+/** A notice about a booking (or a cancel request on one), as the website's isBookingNote. */
+export const isBookingNote = (kind?: string | null) => !!kind && (kind.startsWith('booking_') || kind.startsWith('cancel_request'));
+
+export type NoteTone = 'ok' | 'pending' | 'fail';
+
+/**
+ * The colour of a notice's dot, by what happened (website lib/notificationLink.ts noteTone): green
+ * when a booking is on, orange while someone still has to answer, red when it ended. Else none.
+ */
+export function noteTone(kind?: string | null): NoteTone | null {
+  switch (kind) {
+    case 'booking_confirmed':
+    case 'booking_accepted':
+    case 'cancel_request_kept':
+    case 'cancel_request_withdrawn':
+      return 'ok';
+    case 'booking_request':
+    case 'booking_requested':
+    case 'booking_reminder':
+    case 'cancel_request':
+    case 'delivery_request':
+      return 'pending';
+    case 'booking_cancelled':
+    case 'booking_declined':
+    case 'booking_withdrawn':
+    case 'booking_expired':
+    case 'booking_no_show':
+      return 'fail';
+    default:
+      return null;
+  }
+}

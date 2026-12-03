@@ -1,4 +1,4 @@
-import { notificationTarget, type LinkContext } from '../notificationLink';
+import { isBookingNote, noteTone, notificationTarget, type LinkContext } from '../notificationLink';
 
 const traveller: LinkContext = { bookings: [{ id: 'b1', status: 'pending' }, { id: 'b2', status: 'confirmed' }], isHost: false, businessSide: false };
 const host: LinkContext = { bookings: [], isHost: true, businessSide: true };
@@ -23,5 +23,27 @@ describe('notificationTarget', () => {
     expect(notificationTarget({ kind: 'booking_request', refId: 'zz' }, host)).toEqual({ type: 'route', path: '/(provider)/bookings?b=zz' });
     expect(notificationTarget({ kind: 'booking_request', refId: 'zz' }, traveller)).toEqual({ type: 'route', path: '/trips' });
     expect(notificationTarget({ kind: 'other' }, traveller)).toBeNull();
+  });
+});
+
+describe('noteTone (website lib/notificationLink.ts)', () => {
+  it('colours a booking notice by what happened', () => {
+    expect(noteTone('booking_confirmed')).toBe('ok');
+    expect(noteTone('cancel_request_kept')).toBe('ok');
+    expect(noteTone('booking_request')).toBe('pending');
+    expect(noteTone('delivery_request')).toBe('pending');
+    expect(noteTone('booking_declined')).toBe('fail');
+    expect(noteTone('booking_expired')).toBe('fail');
+  });
+
+  it('gives anything else no tone', () => {
+    expect(noteTone('announcement')).toBeNull();
+    expect(noteTone(undefined)).toBeNull();
+  });
+
+  it('knows a booking notice', () => {
+    expect(isBookingNote('booking_cancelled')).toBe(true);
+    expect(isBookingNote('cancel_request')).toBe(true);
+    expect(isBookingNote('announcement')).toBe(false);
   });
 });
