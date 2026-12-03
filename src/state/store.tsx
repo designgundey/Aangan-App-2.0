@@ -98,6 +98,9 @@ export type Booking = {
   routeName?: string;
   /** A guide booking: the services asked for (board: "Asking for given items"). */
   services?: string[];
+  /** Host inbox: the listing's own services with price and unit (a guide's trip message), and where it is. */
+  listingServices?: { name: string; price: number; unit?: string }[];
+  listingLocation?: string;
   /** Board, after completion: finished trips ask for a review, then a trip story. */
   completed?: boolean;
   reviewed?: boolean;
@@ -1366,6 +1369,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         services: dto.services ?? [],
         completed: dto.completed ?? false,
         room: dto.room_name ?? undefined,
+        listingServices: Array.isArray(dto.listing?.extras?.services)
+          ? (dto.listing!.extras!.services as { name?: unknown; price?: unknown; unit?: unknown }[])
+              .filter((sv) => sv && typeof sv.name === 'string')
+              .map((sv) => ({ name: String(sv.name), price: Number(sv.price) || 0, unit: typeof sv.unit === 'string' ? sv.unit : undefined }))
+          : [],
+        listingLocation: dto.listing?.location || undefined,
         host: {
           acceptedAt: dto.accepted_at ?? null,
           pickupTime: dto.pickup_time ?? null,

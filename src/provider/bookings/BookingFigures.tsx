@@ -77,6 +77,11 @@ export function BookingFigures({ bookings, oneListing, role, remote, revenue }: 
       {isDriver && !oneListing && places.length ? (
         <AgText variant="small" testID="host-locations">{t('agBkPlaces', { places: places.join(', ') })}</AgText>
       ) : null}
+      {isDriver && !oneListing && (remote?.unknown_route_trips ?? 0) > 0 ? (
+        <AgText variant="small" testID="host-unknown-route">
+          {t(remote!.unknown_route_trips === 1 ? 'hdUnknownRouteOne' : 'hdUnknownRouteOther', { count: remote!.unknown_route_trips! })}
+        </AgText>
+      ) : null}
     </View>
   );
 }
