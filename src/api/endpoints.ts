@@ -51,6 +51,10 @@ export async function verifyOtp(input: {
   name?: string;
   /** Only ever honoured on the request that creates the account — see backend lib/referrals.ts. */
   referral_code?: string;
+  /** The side they sign in on (website Login `role`). */
+  role?: 'tourist' | 'provider';
+  /** They ticked I Agree (Terms, Privacy Policy, 18 or older); the server keeps the date once. */
+  consent?: boolean;
 }) {
   const res = await api.post<OtpVerifyResponse>('/api/auth/otp/verify', input);
   await setToken(res.token);
