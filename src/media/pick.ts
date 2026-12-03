@@ -127,6 +127,47 @@ export async function pickImage(
   };
 }
 
+/**
+ * Several photos from the library at once (the website's `<input type="file" multiple>`), up to
+ * `max`. There is no crop step: the system picker cannot crop when picking more than one. Each
+ * photo is checked as pickImage checks one; any that cannot be read or are too big are skipped and
+ * reported through `skipped`.
+ */
+export async function pickImages(max: number): Promise<{ files: PickedFile[]; skipped: string | null }> {
+  const limit = Math.max(1, max);
+  const result = await launchLibrary({
+    mediaTypes: ['images'],
+    quality: 0.7,
+    base64: true,
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    orderedSelection: true,
+    exif: false,
+  });
+  if (result.canceled) throw new PickCancelled();
+
+  const files: PickedFile[] = [];
+  let skipped: string | null = null;
+  for (const asset of result.assets.slice(0, limit)) {
+    if (!asset?.base64) {
+      skipped = 'That photo could not be read. Try another one.';
+      continue;
+    }
+    const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
+    const bytes = decodedBytes(asset.base64);
+    if (bytes > MAX_UPLOAD_BYTES) {
+      skipped = 'That photo is over 5 MB. Choose a smaller one.';
+      continue;
+    }
+    files.push({
+      dataUrl: `data:${mime};base64,${asset.base64}`,
+      filename: asset.fileName || `photo.${mime.split('/')[1] || 'jpg'}`,
+      bytes,
+    });
+  }
+  return { files, skipped };
+}
+
 /** An identity or registration document — JPEG, PNG or PDF, which is what the KYC route accepts. */
 export async function pickDocument(): Promise<PickedFile> {
   const result = await DocumentPicker.getDocumentAsync({

@@ -2784,6 +2784,21 @@ const en = {
   lgBadName: 'Please write your name.',
   lgReferralLabel: 'Referral code (if you have one)',
   lgNewCode: 'Send a new code',
+  // Feed posting, as the website's components/feed/PostComposer.tsx and PostCard.tsx (locales/en.json feed.*).
+  fpKindQ: 'What do you want to share?',
+  fpKindUpdate: 'Update',
+  fpKindUpdateS: 'News from your place',
+  fpKindOffer: 'Offer',
+  fpKindOfferS: 'A deal or free room',
+  fpKindEvent: 'Event',
+  fpKindEventS: 'Something happening',
+  fpKindPhoto: 'Photo',
+  fpKindPhotoS: 'A view worth sharing',
+  fpAddPhoto: 'Photo',
+  fpAboutWhich: 'Which listing is this about? (optional)',
+  fpUploadFailed: 'Photo upload failed.',
+  fpPostFailed: 'Could not save the post. Please try again.',
+  fpDeleteConfirm: 'Delete this post? This cannot be undone.',
 } as const;
 
 export type StringKey = keyof typeof en;

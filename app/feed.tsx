@@ -1,17 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, FieldError, FONT, Icon, IconButton, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
-import { deletePost, fetchFeed, fetchMyPosts, type CanPostReason, type HostPostDTO } from '@/api/endpoints';
+import { deletePost, fetchFeed, fetchMyPosts, fetchPost, type CanPostReason, type HostPostDTO } from '@/api/endpoints';
 import { fetchPlans, type TripPlan } from '@/api/plans';
 import { Body, ReportSheet, Screen, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import { HillWeather } from '@/components/feed/HillWeather';
 import { HostSites } from '@/components/feed/HostSites';
 import { PostCard } from '@/components/feed/PostCard';
+import { PostComposer } from '@/components/feed/PostComposer';
 import { TitleTrack } from '@/components/feed/TitleTrack';
 import { PlanCard } from '@/components/plans/PlanCard';
 import { useI18n, type StringKey } from '@/i18n';
@@ -33,7 +34,10 @@ const SHOW_KEY = 'aangan-feed-show';
  * THE FEED (website pages/Feed.tsx): the title track, a filter and Plan a trip (and Create a post
  * on the business side), then the hill weather, trip plans, business websites and host posts.
  * "Show me" narrows it to the kinds picked, remembered on the device. Anyone reads it; a host who
- * can post writes from the business side and sees their own hidden posts with the reason.
+ * can post writes (and edits) in the composer at the top, from the business side, and sees their
+ * own hidden posts with the reason. A shared link (/feed?post=<id>) opens that post on arrival;
+ * /feed?compose=1 opens the composer and /feed?compose=1&edit=<id> opens it on that post (the old
+ * /feed-compose screen forwards here).
  */
 export default function FeedScreen() {
   const styles = useAgStyles(makeStyles);
@@ -59,16 +63,30 @@ export default function FeedScreen() {
   const [postGate, setPostGate] = useState(false);
   const [mine, setMine] = useState<HostPostDTO[]>([]);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [editing, setEditing] = useState<HostPostDTO | null>(null);
+  const [composing, setComposing] = useState(false);
+  const bodyRef = useRef<ScrollView>(null);
 
+  const params = useLocalSearchParams<{ post?: string; compose?: string; edit?: string }>();
+  // A shared link (/feed?post=<id>) opens that post on arrival.
+  const sharedPostId = typeof params.post === 'string' && params.post ? params.post : null;
+  const editParam = typeof params.edit === 'string' && params.edit ? params.edit : null;
+  const composeParam = params.compose === '1' || !!editParam;
+
+  // A shared post always shows, whatever the reader last picked.
   const [show, setShow] = useState<Kind[]>(ALL);
   useEffect(() => {
+    if (sharedPostId) return;
     AsyncStorage.getItem(SHOW_KEY)
       .then((v) => {
         const list = JSON.parse(v || 'null');
         if (Array.isArray(list)) setShow(ALL.filter((k) => list.includes(k)));
       })
       .catch(() => {});
-  }, []);
+  }, [sharedPostId]);
+  useEffect(() => {
+    if (sharedPostId) setShow(ALL);
+  }, [sharedPostId]);
   const save = (list: Kind[]) => {
     setShow(list);
     void AsyncStorage.setItem(SHOW_KEY, JSON.stringify(list)).catch(() => {});
@@ -110,14 +128,22 @@ export default function FeedScreen() {
     setError('');
     try {
       const page = await fetchFeed({ limit: 20 });
-      setPosts(page.posts);
+      let list = page.posts;
+      // An older shared post is not on the first page: fetch it and put it on top.
+      if (sharedPostId && !list.some((p) => p.id === sharedPostId)) {
+        try {
+          const shared = await fetchPost(sharedPostId);
+          if (shared) list = [shared, ...list];
+        } catch { /* gone or hidden: show the feed as usual */ }
+      }
+      setPosts(list);
       setNextBefore(page.next_before);
     } catch {
       setError(t('fdLoadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, sharedPostId]);
 
   const userId = user?.id;
   const loadMine = useCallback(async () => {
@@ -161,8 +187,15 @@ export default function FeedScreen() {
     }
   };
 
+  const onSaved = () => {
+    setEditing(null);
+    setComposing(false);
+    void load();
+    void loadMine();
+  };
+
   const remove = (post: HostPostDTO) => {
-    Alert.alert(t('feedDeleteTitle'), t('feedDeleteBody'), [
+    Alert.alert(t('fpDeleteConfirm'), undefined, [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('feedDelete'),
@@ -171,19 +204,41 @@ export default function FeedScreen() {
           try {
             await deletePost(post.id);
             toast.success(t('feedDeleted'));
-            void load();
-            void loadMine();
+            onSaved();
           } catch (err) {
-            toast.error((err as Error).message);
+            toast.error((err as Error).message || t('fpPostFailed'));
           }
         },
       },
     ]);
   };
 
+  const startEdit = (post: HostPostDTO) => {
+    setEditing(post);
+    setComposing(true);
+    bodyRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  // /feed?compose=1 (and the old /feed-compose screen) opens the composer; with &edit=<id> it opens
+  // on that post once the host's own posts are in.
+  const composeOpened = useRef(false);
+  useEffect(() => {
+    if (!composeParam || composeOpened.current) return;
+    if (!editParam) {
+      composeOpened.current = true;
+      setComposing(true);
+      return;
+    }
+    const post = mine.find((p) => p.id === editParam);
+    if (post) {
+      composeOpened.current = true;
+      startEdit(post);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composeParam, editParam, mine]);
+
   const myHidden = business ? mine.filter((p) => p.hidden) : [];
   const isMine = (p: HostPostDTO) => !!user && p.author_user_id === user.id;
-  const edit = (p: HostPostDTO) => router.push(`/feed-compose?id=${p.id}` as never);
   const showWeather = show.includes('weather');
   const showPlans = show.includes('plans');
   const showSites = show.includes('sites');
@@ -192,7 +247,7 @@ export default function FeedScreen() {
 
   return (
     <Screen>
-      <Body contentContainerStyle={styles.page} testID="feed-page"
+      <Body ref={bodyRef} contentContainerStyle={styles.page} testID="feed-page"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.r} />}>
         <View style={{ gap: 8, marginVertical: 8 }}>
           <TitleTrack />
@@ -203,7 +258,11 @@ export default function FeedScreen() {
             </View>
             {user && business ? (
               <Button size="sm" go icon="news" label={t('fdCreatePost')} style={styles.barBtn}
-                onPress={() => (canPost ? router.push('/feed-compose' as never) : setPostGate((v) => !v))} testID="feed-create-post" />
+                onPress={() => {
+                  if (!canPost) { setPostGate((v) => !v); return; }
+                  if (composing) setEditing(null);
+                  setComposing((v) => !v);
+                }} testID="feed-create-post" />
             ) : null}
             {/* Anyone plans a trip, on either side; posting it in the Feed needs a verified person. */}
             <Button size="sm" go icon="t_trip" label={t('plPlanTrip')} style={styles.barBtn} onPress={() => router.push('/plan' as never)} testID="feed-plan-trip" />
@@ -229,6 +288,9 @@ export default function FeedScreen() {
           ) : null}
         </View>
 
+        {user && business && canPost && (composing || editing) ? (
+          <PostComposer editing={editing} onSaved={onSaved} onCancelEdit={() => { setEditing(null); setComposing(false); }} />
+        ) : null}
         {user && business && !canPost && postGate ? (
           <Box testID="feed-post-gate">
             <AgText variant="small" color={c.ink7}>
@@ -272,7 +334,7 @@ export default function FeedScreen() {
         {showPosts ? (
           <View style={{ gap: 12 }}>
             {heading(t('plKindPosts'))}
-            {myHidden.map((p) => <PostCard key={p.id} post={p} isMine onEdit={edit} onDelete={remove} />)}
+            {myHidden.map((p) => <PostCard key={p.id} post={p} isMine onEdit={startEdit} onDelete={remove} />)}
             {loading ? (
               <ActivityIndicator color={c.inkMuted} style={{ paddingVertical: 48 }} />
             ) : error ? (
@@ -293,9 +355,10 @@ export default function FeedScreen() {
                     isMine={business && isMine(p)}
                     ownBusiness={!business && isMine(p)}
                     canReport={!!user && !isMine(p)}
-                    onEdit={edit}
+                    onEdit={startEdit}
                     onDelete={remove}
-                    onReport={(post) => setReportTarget({ type: 'post', id: post.id, authorId: post.author_user_id, authorName: post.host.name })} />
+                    onReport={(post) => setReportTarget({ type: 'post', id: post.id, authorId: post.author_user_id, authorName: post.host.name })}
+                    autoOpen={p.id === sharedPostId} />
                 ))}
                 {nextBefore ? (
                   <Button label={t('plLoadMore')} onPress={() => void more()} disabled={loadingMore} center style={{ alignSelf: 'center' }}
