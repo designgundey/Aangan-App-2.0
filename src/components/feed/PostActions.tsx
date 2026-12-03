@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type Ag, useAg, useAgStyles } from '@/ag';
+import { type Ag, Icon, useAg, useAgStyles } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import {
   addPostComment,
@@ -40,17 +40,20 @@ import { radius, touch } from '@/theme';
 /** The link that opens one post on the website's feed. */
 export const postLink = (id: string) => `${WEB_BASE}/feed?post=${encodeURIComponent(id)}`;
 
-/** Like, comment and share under a post, as on the website. Liking and commenting need a sign-in. */
+/** Like, comment, share and report under a post, as on the website. Liking and commenting need a sign-in. */
 export function PostActionBar({
   post,
   engagement,
   onEngagement,
   onComment,
+  onReport,
 }: {
   post: HostPostDTO;
   engagement: PostEngagement;
   onEngagement: (e: PostEngagement) => void;
   onComment: () => void;
+  /** Readers who may report the post get a Report button at the end of the row (website PostActionBar). */
+  onReport?: () => void;
 }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
@@ -143,6 +146,11 @@ export function PostActionBar({
       <Touch accessibilityRole="button" accessibilityLabel={t('feedShare')} onPress={share} style={[styles.barBtn, { marginLeft: 'auto' }]} testID={`post-share-${post.id}`}>
         <ShareNetwork size={21} color={c.inkStrong} />
       </Touch>
+      {onReport ? (
+        <Touch accessibilityRole="button" accessibilityLabel={t('reportReviewLink')} onPress={onReport} style={styles.barBtn} testID={`post-report-${post.id}`}>
+          <Icon name="flag" size={21} color={c.inkStrong} />
+        </Touch>
+      ) : null}
     </View>
   );
 }

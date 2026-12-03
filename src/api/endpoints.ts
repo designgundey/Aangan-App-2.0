@@ -1284,9 +1284,15 @@ export function unblockUser(userId: string) {
 export const MAX_POST_LEN = 1000;
 export const MAX_POST_PHOTOS = 4;
 
+/** What a post is (the website's lib/posts.ts POST_KINDS; POST_KINDS in the backend's routes/posts.ts). */
+export const POST_KINDS = ['update', 'offer', 'event', 'photo'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
 export type HostPostDTO = {
   id: string;
   body: string;
+  /** update (the default), offer, event or photo. */
+  kind?: PostKind;
   photos: string[];
   created_at: string;
   updated_at: string | null;
@@ -1366,16 +1372,22 @@ export function fetchMyPosts(signal?: AbortSignal) {
   return api.get<{ can_post: boolean; reason: CanPostReason; posts: HostPostDTO[] }>('/api/posts/me', { auth: true, signal });
 }
 
-export async function createPost(input: { body: string; photos: string[]; listing_id?: string | null }) {
+export async function createPost(input: { body: string; photos: string[]; listing_id?: string | null; kind?: PostKind }) {
   const res = await api.post<{ post: HostPostDTO }>('/api/posts', input, { auth: true });
   return res.post;
 }
 
-export async function updatePost(id: string, input: { body?: string; photos?: string[]; listing_id?: string | null }) {
+export async function updatePost(id: string, input: { body?: string; photos?: string[]; listing_id?: string | null; kind?: PostKind }) {
   const res = await api.patch<{ post: HostPostDTO }>(`/api/posts/${id}`, input, { auth: true });
   return res.post;
 }
 
 export function deletePost(id: string) {
   return api.delete<{ ok: boolean }>(`/api/posts/${id}`, { auth: true });
+}
+
+/** One post by id (a shared /feed?post=<id> link whose post is not on the first page). */
+export async function fetchPost(id: string, signal?: AbortSignal) {
+  const res = await api.get<{ post: HostPostDTO }>(`/api/posts/${encodeURIComponent(id)}`, { auth: true, signal });
+  return res.post;
 }
