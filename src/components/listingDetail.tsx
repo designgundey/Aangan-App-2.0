@@ -17,7 +17,6 @@ import {
   InstagramLogo,
   MapPin,
   Medal,
-  MoonStars,
   Moped,
   Mountains,
   NavigationArrow,
@@ -56,6 +55,8 @@ import { useNavClearance } from './useNavClearance';
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { groupPhotos } from '@/lib/photoGroups';
+import type { Room } from '@/lib/bookingForm';
+import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
 import { AudioGuide } from './AudioGuide';
 
 /**
@@ -1154,41 +1155,88 @@ export function ServicesSection({ services }: { services: Priced[] }) {
   );
 }
 
-/** A homestay's rooms and food, each with its charge. */
-export function RoomsFoodSection({ rooms, meals, homeDelivery }: { rooms: Priced[]; meals: Priced[]; homeDelivery?: boolean }) {
+/** The label of one thing a room has (lib/roomFit.ts roomSpecKeys): "Double bed", "Attached bathroom", "Breakfast included". */
+const ROOM_SPEC: Record<string, StringKey> = {
+  bed_double: 'bkRoomBedDouble', bed_twin: 'bkRoomBedTwin', bed_single: 'bkRoomBedSingle', bed_family: 'bkRoomBedFamily',
+  bath_attached: 'bkRoomBathAttached', bath_shared: 'bkRoomBathShared',
+  food_none: 'bkRoomFoodNone', food_breakfast: 'bkRoomFoodBreakfast', food_all: 'bkRoomFoodAll',
+};
+
+/**
+ * A homestay's rooms and food, each with its charge, as the website's profileSections.tsx
+ * RoomsFoodSection: each room says what it sleeps and how many more fit on an extra mattress (and
+ * for how much), what it has (bed, bathroom, food), whether it is full, and per person a night or per
+ * night; its cover opens all its photos.
+ */
+export function RoomsFoodSection({ rooms, meals }: { rooms: Room[]; meals: Priced[] }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
+  // The room whose photos are open in the viewer (each room has up to 4, lib/roomFit.ts roomPhotos).
+  const [zoom, setZoom] = React.useState<{ name: string; photos: string[] } | null>(null);
   if (!rooms.length && !meals.length) return null;
   return (
     <DetailSection tone="mist">
-      <SectionHead label={t('detailRoomsLabel')} title={t('detailRoomsTitle')} />
+      <SectionHead label={t('detailRoomsLabel')} title={meals.length && !rooms.length ? t('profileMeals') : t('bkRooms')} />
       <View style={{ gap: 24 }} testID="detail-rooms">
         {rooms.length ? (
-          <View>
-            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginBottom: 10 }}>
-              {t('profileRooms').toUpperCase()}
-            </Txt>
-            <PriceRows rows={rooms} Icon={Bed} fallbackUnit="night" />
+          <View style={{ gap: 12 }}>
+            {rooms.map((r, i) => {
+              const size = Number(r.occ || (r as { capacity?: number }).capacity);
+              // "2 people · +1 on extra mattress (₹400)": what the room sleeps and how many more fit.
+              const fit = roomFit(r);
+              const extra = fit.extraBeds > 0
+                ? ` · ${t(fit.extraBeds === 1 ? 'bkExtraMattress1' : 'bkExtraMattress', { count: fit.extraBeds })}${fit.extraBedPrice > 0 ? ` (₹${fit.extraBedPrice.toLocaleString('en-IN')})` : ''}`
+                : '';
+              // Then what the room has: "Double bed · Attached bathroom · Breakfast included".
+              const sizeText = [size > 0 ? `${size} ${t('bkPpl')}${extra}` : '', ...roomSpecKeys(r).map((k) => (ROOM_SPEC[k] ? t(ROOM_SPEC[k]) : ''))]
+                .filter(Boolean).join(' · ');
+              const photos = roomPhotos(r).map((u) => fixMediaUrl(u) || u);
+              const price = Number(r.price) || 0;
+              return (
+                <View key={i} style={styles.card} testID={`detail-room-${i}`}>
+                  {photos.length ? (
+                    <Touch accessibilityRole="button" onPress={() => setZoom({ name: r.name, photos })}
+                      accessibilityLabel={t(photos.length === 1 ? 'bkSeeRoomPhoto1' : 'bkSeeRoomPhotos', { count: photos.length, room: r.name })}>
+                      <Image source={{ uri: photos[0] }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: c.soft }} />
+                      {photos.length > 1 ? (
+                        <View style={[styles.photoCount, { backgroundColor: c.inkStrong }]}>
+                          <AgText variant="tag" color={c.surface}>{photos.length}</AgText>
+                        </View>
+                      ) : null}
+                    </Touch>
+                  ) : (
+                    <Bed size={22} color={c.r} />
+                  )}
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Txt font="bodySemi" size={15} color={c.inkStrong}>{r.name}</Txt>
+                    {/* A room the host has let outside the app is shown, marked full (lib/roomFit.ts roomOpen). */}
+                    {!roomOpen(r) ? <Status testID="detail-room-full">{t('bkRoomFull')}</Status> : null}
+                    {sizeText ? <AgText variant="small" style={{ fontSize: 13, lineHeight: 18 }}>{sizeText}</AgText> : null}
+                  </View>
+                  {price > 0 ? (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Txt font="displayBlack" size={18} color={c.inkStrong}>₹{price.toLocaleString('en-IN')}</Txt>
+                      <Txt font="bodySemi" size={11} color={c.ink7}>{roomPerPerson(r) ? t('bkUnitPersonNight') : t('unitNight')}</Txt>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ) : null}
         {meals.length ? (
           <View>
-            <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginBottom: 10 }}>
-              {t('profileMeals').toUpperCase()}
-            </Txt>
+            {rooms.length ? (
+              <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.6} style={{ marginBottom: 10 }}>
+                {t('profileMeals').toUpperCase()}
+              </Txt>
+            ) : null}
             <PriceRows rows={meals} Icon={ForkKnife} fallbackUnit="meal" />
           </View>
         ) : null}
-        {homeDelivery ? (
-          <View style={styles.row}>
-            <MoonStars size={18} color={c.r} />
-            <Txt size={15} color={c.ink7}>
-              {t('profileHomeDeliveryOn')}
-            </Txt>
-          </View>
-        ) : null}
       </View>
+      <PhotoZoom photos={zoom?.photos ?? []} at={zoom ? 0 : null} title={zoom?.name ?? ''} onClose={() => setZoom(null)} />
     </DetailSection>
   );
 }
@@ -1322,8 +1370,8 @@ export function RecommendedDriversSection({ ids }: { ids: string[] }) {
   );
 }
 
-/** Shown in place of booking when a host has switched availability off. */
-export function UnavailableNotice() {
+/** Shown in place of booking when a host has switched availability off, or every room is full. */
+export function UnavailableNotice({ roomsFull }: { roomsFull?: boolean } = {}) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
@@ -1333,7 +1381,7 @@ export function UnavailableNotice() {
         {t('detailUnavailableTitle')}
       </Txt>
       <Txt size={14} lineHeight={20} color={c.ink7} style={{ marginTop: 4 }}>
-        {t('detailUnavailableBody')}
+        {roomsFull ? t('bkRoomsFullBody') : t('detailUnavailableBody')}
       </Txt>
     </View>
   );
@@ -1389,6 +1437,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     paddingVertical: 5,
   },
   photoBorder: { borderWidth: 1, borderColor: c.hairline },
+  photoCount: { position: 'absolute', right: -4, bottom: -4, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

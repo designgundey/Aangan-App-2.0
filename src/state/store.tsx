@@ -17,7 +17,8 @@ import { askToSwitch, SwitchAsked } from '@/ag/switchPrompt';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
-import { nextStepAfterCreate } from '@/lib/bookingApproval';
+import { stepAfterCreate, stepAfterSend } from '@/lib/bookingApproval';
+import { createBookingRequest, type BookingRequestDTO } from '@/api/bookingFlow';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { formatTripDates, nightsBetween } from '@/data/search';
 import { bookingAmount } from '@/lib/pricing';
@@ -683,6 +684,13 @@ export type BookingInput = {
   routeName?: string;
   /** A guide booking: which of the guide's services. */
   services?: string[];
+  /** A homestay booking: the host's room, by name (its price sets the total). */
+  roomName?: string;
+  /** A driver booking: where from, where to, the pickup time, and days on a day-rate route. */
+  pickupPlace?: string;
+  dropPlace?: string;
+  pickupTime?: string;
+  days?: number;
   /** Whether this rate confirms instantly or waits on the host. */
   instant?: boolean;
   /** Applied voucher id for checkout. */
@@ -700,8 +708,14 @@ type StoreValue = {
    * back already confirmed, with a code.
    */
   bookInstant: (input: BookingInput) => Booking;
-  /** Creates the booking on the backend (and settles it when instant). */
+  /**
+   * Creates the request on the backend, as the website does. With the pass it goes to the host at
+   * once; without it the server saves it unsent and this throws BookingFeeRequired, and the fee
+   * sheet sends it (then call finishSent). A team-run listing (no host to accept) is confirmed.
+   */
   bookViaApi: (input: BookingInput) => Promise<Booking>;
+  /** The fee sheet sent the request (POST /bookings/:id/send): record it, or confirm one no host has to accept. */
+  finishSent: (input: BookingInput, sent: BookingDTO) => Promise<Booking>;
   /** Replaces local bookings with the signed-in user's from the backend. */
   syncBookings: () => Promise<void>;
   /**
@@ -1119,86 +1133,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, []);
 
-  const bookViaApi = useCallback<StoreValue['bookViaApi']>(
-    async (input) => {
-      // A request waiting for the host: stored as pending, shown on Request sent and in My Trips.
-      const addRequest = (dto: BookingDTO): Booking => {
-        const request: Booking = {
-          ...input,
-          id: dto.id,
-          status: 'pending',
-          createdAt: Date.parse(dto.created_at) || Date.now(),
-          appliedDiscount: dto.applied_discount || undefined,
-        };
-        dispatch({ type: 'addBooking', payload: request });
-        return request;
-      };
-      const dto = await apiEndpoints.createBooking({
-        listing_id: input.subjectId,
-        listing_type: input.listingType ?? 'homestay',
-        check_in: input.checkIn,
-        check_out: input.checkOut,
-        guests: input.guests,
-        notes: input.message,
-        voucher_id: input.voucherId,
-        route_name: input.routeName,
-        services: input.services?.length ? input.services : undefined,
-      });
-      // The voucher is spent from here on, whatever checkout says next.
-      if (input.voucherId) {
-        const spent = input.voucherId;
-        dispatch({
-          type: 'setVouchers',
-          payload: stateRef.current.vouchers.filter((v) => v.id !== spent),
-        });
-      }
-
-      let status: BookingStatus = mapStatus(dto.status);
-      // Board: a driver, homestay or guide run by a real host waits for the host's yes. Nothing is
-      // confirmed or charged now; the guest confirms from Request sent / My Trips once accepted.
-      const awaitingHost = dto.awaiting_host === true;
-      if (nextStepAfterCreate(dto, input.instant) === 'checkout') {
-        // The server's answer decides the status. If checkout is refused (the dates went to
-        // someone else first, or the host is not taking bookings) it throws, and the booking is
-        // not reported as confirmed.
-        let confirmed: BookingDTO;
-        try {
-          confirmed = await apiEndpoints.checkoutBooking(dto.id);
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 0) {
-            // Timeout or no connection: the server may well have confirmed it. Cancelling now
-            // could undo a real booking, so reconcile instead and tell the guest where to look.
-            void syncBookings().catch(() => {});
-            throw new Error(
-              'We could not confirm whether this booking went through. Check My Trips before trying again.'
-            );
-          }
-          // No pass: the booking waits for the ₹1 fee or the pass (BookingFeeSheet), so keep it.
-          if (err instanceof ApiError && err.isFeeRequired) {
-            throw new apiEndpoints.BookingFeeRequired(dto.id, err.message);
-          }
-          // The server wants the host's yes first: keep it as a request, never cancel it.
-          if (err instanceof ApiError && err.isAwaitingHost) {
-            return addRequest(dto);
-          }
-          // The server answered and refused, so the row it created is still `pending_payment`
-          // and would sit there holding the dates. Release it; a 409 has already done so itself.
-          if (!(err instanceof ApiError && err.isConflict)) {
-            void apiEndpoints
-              .cancelBooking(dto.id)
-              .catch(() => {})
-              .finally(reloadVouchers);
-          } else {
-            // A refused checkout releases the booking, and the voucher with it.
-            reloadVouchers();
-          }
-          throw err;
+  /**
+   * Confirms a sent request that no host has to accept (a team-run listing), as the website's
+   * checkout after send. If checkout is refused (the dates went to someone else first, or the
+   * listing is not taking bookings) it throws, and the booking is not reported as confirmed.
+   */
+  const confirmSent = useCallback(
+    async (input: BookingInput, dto: BookingDTO): Promise<Booking> => {
+      let confirmed: BookingDTO;
+      try {
+        confirmed = await apiEndpoints.checkoutBooking(dto.id);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          // Timeout or no connection: the server may well have confirmed it. Cancelling now
+          // could undo a real booking, so reconcile instead and tell the guest where to look.
+          void syncBookings().catch(() => {});
+          throw new Error(
+            'We could not confirm whether this booking went through. Check My Trips before trying again.'
+          );
         }
-        status = mapStatus(confirmed.status);
+        // The server wants the host's yes first: keep it as a request, never cancel it.
+        if (err instanceof ApiError && err.isAwaitingHost) return recordRequest(input, dto);
+        // The server answered and refused, so the row it created would sit there holding the
+        // dates. Release it; a 409 has already done so itself.
+        if (!(err instanceof ApiError && err.isConflict)) {
+          void apiEndpoints
+            .cancelBooking(dto.id)
+            .catch(() => {})
+            .finally(reloadVouchers);
+        } else {
+          reloadVouchers();
+        }
+        throw err;
       }
-
-      if (awaitingHost) return addRequest(dto);
-
+      const status = mapStatus(confirmed.status);
       const booking: Booking = {
         ...input,
         id: dto.id,
@@ -1212,7 +1180,75 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'addBooking', payload: booking });
       return booking;
     },
+    // recordRequest is a plain function of dispatch, declared below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [syncBookings, reloadVouchers]
+  );
+
+  /** A sent request waiting for the host: stored as pending, shown on Request sent and in My Trips. */
+  function recordRequest(input: BookingInput, dto: BookingDTO): Booking {
+    const request: Booking = {
+      ...input,
+      id: dto.id,
+      status: 'pending',
+      awaitingHost: true,
+      amount: Number((dto as BookingRequestDTO).amount) > 0 ? Number((dto as BookingRequestDTO).amount) : input.amount,
+      createdAt: Date.parse(dto.created_at) || Date.now(),
+      appliedDiscount: dto.applied_discount || undefined,
+    };
+    dispatch({ type: 'addBooking', payload: request });
+    return request;
+  }
+
+  /** The voucher is spent once the request is out, whatever happens next. */
+  const spendVoucher = (input: BookingInput) => {
+    if (!input.voucherId) return;
+    const spent = input.voucherId;
+    dispatch({ type: 'setVouchers', payload: stateRef.current.vouchers.filter((v) => v.id !== spent) });
+  };
+
+  const bookViaApi = useCallback<StoreValue['bookViaApi']>(
+    async (input) => {
+      const res = await createBookingRequest({
+        listing_id: input.subjectId,
+        listing_type: input.listingType ?? 'homestay',
+        check_in: input.checkIn,
+        check_out: input.checkOut,
+        guests: input.guests,
+        notes: input.message,
+        voucher_id: input.voucherId,
+        route_name: input.routeName,
+        services: input.services?.length ? input.services : undefined,
+        room: input.roomName,
+        pickup_place: input.pickupPlace,
+        drop_place: input.dropPlace,
+        pickup_time: input.pickupTime,
+        days: input.days,
+      });
+      const dto = res.booking;
+      const step = stepAfterCreate(res);
+      // Without the pass the request is saved, not sent: the fee sheet offers ₹1 or the pass and
+      // sends it. Nothing is recorded yet (My Trips never lists an unsent request), and the voucher
+      // stays offered: sending again replaces this draft and gives its voucher back.
+      if (step === 'fee') throw new apiEndpoints.BookingFeeRequired(dto.id, '');
+      spendVoucher(input);
+      // Board: a driver, homestay or guide run by a real host waits for the host's yes; accepting
+      // it confirms it (no guest step since 2026-11-30).
+      if (step === 'request') return recordRequest(input, dto);
+      return confirmSent(input, dto);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [confirmSent]
+  );
+
+  const finishSent = useCallback<StoreValue['finishSent']>(
+    async (input, sent) => {
+      spendVoucher(input);
+      if (stepAfterSend(sent) === 'request') return recordRequest(input, sent);
+      return confirmSent(input, sent);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [confirmSent]
   );
 
   /** Pulls the saved-listing ids for the signed-in guest. Cheap enough to run on every resume. */
@@ -1922,6 +1958,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       requestBooking,
       bookInstant,
       bookViaApi,
+      finishSent,
       syncBookings,
       confirmBooking,
       declineBooking,
@@ -1967,6 +2004,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     requestBooking,
     bookInstant,
     bookViaApi,
+    finishSent,
     syncBookings,
     confirmBooking,
     declineBooking,

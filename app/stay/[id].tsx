@@ -36,7 +36,10 @@ import { hostFor, offersFor } from '@/lib/listingMeta';
 import { openDirections } from '@/lib/contact';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { photoKindsFrom } from '@/lib/photoGroups';
-import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
+import { guestsNightsLabel } from '@/lib/pricing';
+import { bookingTotal, roomsOf, type BookItem } from '@/lib/bookingForm';
+import { roomOpen, roomPerPerson } from '@/lib/roomFit';
+import { stayPrice } from '@/lib/stayPrice';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { radius, touch } from '@/theme';
@@ -130,17 +133,24 @@ export default function StayDetail() {
   const browsing = side === 'business' && !ownPreview;
   const ownerView = ownPreview && viewAs === 'owner';
 
-  // The host's price for the requested nights, settled with the host directly.
+  // The host's price for the requested nights, settled with the host directly: the first open
+  // room's night (as the booking screen opens on it), else the per-person rate (lib/bookingForm.ts).
   const guestCount = query.adults + query.children;
-  const hostTotal = homestayTotal(stay.pricePerNight, nights, guestCount);
+  const bookItem: BookItem = { type: 'homestay', price: stay.pricePerNight, extras: stay.extras as Record<string, any> };
+  const stayRooms = roomsOf(bookItem);
+  const firstRoom = stayRooms.find(roomOpen);
+  const hostTotal = bookingTotal(bookItem, { check_in: query.checkIn, check_out: query.checkOut, guests: guestCount, notes: '', room: firstRoom?.name });
   const stayFacts = guestsNightsLabel(guestCount, nights, {
     guest: t('guestOne'),
     guests: t('guests').toLowerCase(),
     night: t('night'),
     nights: t('nights'),
   });
+  // The price it leads with, the same as its card (lib/stayPrice.ts): the cheapest open room per room
+  // per night (per person when every room is), else the per-person rate.
+  const lead = stayPrice(bookItem);
   // A host who has not set a price yet. Booking it would reserve nights at ₹0.
-  const unpriced = stay.pricePerNight <= 0;
+  const unpriced = !lead;
   const goBook = () => {
     if (ownPreview) { toast.show('info', t('bgPreviewBook')); return; }
     if (browsing && askToSwitch('book')) return;
@@ -161,21 +171,24 @@ export default function StayDetail() {
   const stayImages = stay.images ?? [];
   const photos = [...new Set([stay.photo, ...stayImages].filter((u): u is string => !!u))];
   const verified = stay.providerVerified ?? stay.hostMeta === 'Verified provider';
-  const priceLabel = inr(stay.pricePerNight);
+  const priceLabel = lead ? inr(lead.price) : '';
+  const priceUnit = t(lead?.perRoom ? 'agPerRoomNight' : 'agPerHead');
   const ex = (stay.extras ?? {}) as Record<string, unknown>;
   // A host who switched availability off takes no bookings (the server refuses them too), nor
-  // does one whose free start is used up and not paid yet (server lib/hostGrace.ts).
-  const available = ex.available !== false && stay.bookingsPaused !== true;
+  // does one whose free start is used up and not paid yet (server lib/hostGrace.ts), nor a home
+  // whose every room the host marked full (let outside the app).
+  const roomsFull = stayRooms.length > 0 && !stayRooms.some(roomOpen);
+  const available = ex.available !== false && stay.bookingsPaused !== true && !roomsFull;
   const pricedRows = (v: unknown) =>
     Array.isArray(v)
       ? (v as { name?: string; price?: number; unit?: string }[])
           .filter((x) => x && x.name)
           .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
       : [];
-  const rooms = pricedRows(ex.rooms);
   const meals = pricedRows(ex.meals);
   const recommended = Array.isArray(ex.recommended_drivers) ? (ex.recommended_drivers as string[]) : [];
-  const price = unpriced ? undefined : { amount: priceLabel, unit: t('perHead') };
+  const price = unpriced ? undefined : { amount: priceLabel, unit: priceUnit };
+  const heroPrice = price && lead?.from ? { ...price, amount: `${t('agFrom')} ${priceLabel}` } : price;
 
   const share = () =>
     void Share.share({ title: stay.name, message: `${stay.name}\n${WEB_BASE}/listing/${encodeURIComponent(stay.id)}` });
@@ -203,7 +216,7 @@ export default function StayDetail() {
           title={stay.name}
           category={t('categoryHomestays')}
           location={stay.area}
-          price={price}
+          price={heroPrice}
           verified={verified}
           member={stay.providerMember === true}
           memberNo={stay.memberNo}
@@ -234,7 +247,7 @@ export default function StayDetail() {
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
           {/* Website order: the grouped gallery, then rooms and food. */}
           {stayImages.length ? <StayGallerySection images={stayImages} kinds={photoKindsFrom(ex.photo_kinds)} /> : null}
-          <RoomsFoodSection rooms={rooms} meals={meals} homeDelivery={ex.home_delivery === true && stay.bookingsPaused !== true} />
+          <RoomsFoodSection rooms={stayRooms} meals={meals} />
           {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
           {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
@@ -251,9 +264,9 @@ export default function StayDetail() {
           <DetailSection tone="white">
             <SectionHead
               label={t('detailReserveLabel')}
-              title={unpriced ? t('noPriceSet') : `${priceLabel}${t('perHead')}`}
+              title={unpriced ? t('noPriceSet') : `${lead?.from ? `${t('agFrom')} ` : ''}${priceLabel} ${priceUnit}`}
             />
-            {available ? null : <View style={{ marginTop: 32 }}><UnavailableNotice /></View>}
+            {available ? null : <View style={{ marginTop: 32 }}><UnavailableNotice roomsFull={roomsFull} /></View>}
             {available ? (
             <ActionCard>
               <View style={styles.fieldRow}>
@@ -276,8 +289,10 @@ export default function StayDetail() {
                 ) : (
                   <>
                     <View style={[styles.between, { marginTop: 12 }]}>
-                      <Txt size={14} color={c.inkStrong}>
-                        {priceLabel} × {guestCount} × {nights}
+                      <Txt size={14} color={c.inkStrong} style={{ flex: 1 }}>
+                        {firstRoom
+                          ? `${firstRoom.name} · ${inr(Number(firstRoom.price) || 0)}${roomPerPerson(firstRoom) ? ` ${t('bkPerPersonShort')}` : ''} × ${nights}`
+                          : `${inr(stay.pricePerNight)} × ${guestCount} × ${nights}`}
                       </Txt>
                       <Txt font="bodyBold" size={14} color={c.inkStrong}>
                         {inr(hostTotal)}
