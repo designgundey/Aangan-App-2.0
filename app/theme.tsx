@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -46,7 +47,9 @@ export default function ThemeScreen() {
   const { theme: mine, setTheme } = useAgTheme();
   const { state } = useStore();
   const isHost = !!state.provider?.id && state.user.role === 'provider';
-  const [side, setSide] = useState<For>('me');
+  // `?for=business` opens on the business side, as the website's /theme?for=business (Customise your page links here).
+  const params = useLocalSearchParams<{ for?: string }>();
+  const [side, setSide] = useState<For>(params.for === 'business' ? 'biz' : 'me');
   const forBiz = isHost && side === 'biz';
 
   // The business colour: what the server has, then what the host picks (shown at once, saved after).

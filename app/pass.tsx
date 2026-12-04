@@ -1,10 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, HandHeart } from 'phosphor-react-native';
-import React, { useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
-import { PassOffer, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { AgSheet, AgText, Button, FieldError, Icon, PageHead, useAg, useAgStyles, type Ag } from '@/ag';
+import { endMembership, getMembership, type MembershipDTO } from '@/api/account';
+import { formatPassExpiry, isSupportActive } from '@/api/support';
+import { Avatar, Body, PassOffer, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { Wordmark } from '@/components/Wordmark';
+import { hasRealName } from '@/lib/profile';
 import { rupees, usePassPrice } from '@/lib/prices';
 import { openLegal } from '@/lib/legal';
 import { useI18n } from '@/i18n';
@@ -43,6 +48,11 @@ export default function PassScreen() {
   const exempt =
     state.user.role === 'admin' || (state.user.role === 'provider' && state.user.providerPaid);
   const owned = state.passLifetime || exempt || state.hasPass;
+
+  // Opened on its own (Account -> Membership): a pass holder, or a host whose plan includes it,
+  // sees their membership card, as the website's /support does. Sent here on the way to something
+  // else (`next`), the screen below carries on to it.
+  if (usingApi && state.signedIn && owned && !next) return <MembershipScreen />;
 
   const onBuy = async () => {
     setError(null);
@@ -152,7 +162,135 @@ export default function PassScreen() {
   );
 }
 
+/** The website's MembershipScreen (pages/Support.tsx): the eyebrow, the title and the member card. */
+function MembershipScreen() {
+  const { t } = useI18n();
+  return (
+    <Screen>
+      <ScreenHeader />
+      <Body bottomPad={30} contentContainerStyle={{ gap: 16, paddingTop: 8 }}>
+        <View testID="membership-screen">
+          <PageHead eyebrow={t('agYourAccount')} title={t('agMembership')} />
+        </View>
+        <MemberCard />
+      </Body>
+    </Screen>
+  );
+}
+
+/**
+ * The website's MemberCard (components/Membership.tsx): the red card with the logo, Member (or
+ * "Included with your business plan"), face, name and member ID, and while the pass is active since
+ * / valid till / paid; then why it helps and End membership, confirmed in a sheet.
+ */
+function MemberCard() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const { t } = useI18n();
+  const { state, refreshUser } = useStore();
+  const user = state.user;
+  const [m, setM] = useState<MembershipDTO | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    getMembership().then((d) => { if (live) setM(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [user.supportExpiresAt]);
+
+  const active = isSupportActive(user);
+  const name = hasRealName(user.name) ? user.name : '';
+
+  const end = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await endMembership();
+      await refreshUser();
+      setAsking(false);
+    } catch (e) {
+      setErr((e as Error)?.message || t('axMemberError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <View style={styles.mcard} testID="membership-card">
+        <LinearGradient colors={[c.r, c.rPress]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 20 }]} />
+        <View style={styles.mtop}>
+          <Wordmark height={26} color={c.onR} />
+          <View style={styles.mtag}>
+            <Icon name="check" size={16} color={c.onR} />
+            <AgText variant="small" color={c.onR} style={{ fontFamily: 'NotoSans_500Medium', fontSize: 13, lineHeight: 16 }}>
+              {active ? t('axMemberVerified') : t('axMemberIncluded')}
+            </AgText>
+          </View>
+        </View>
+        <View style={styles.mwho}>
+          <View>
+            <Avatar uri={user.avatar} letter={name ? name.charAt(0).toUpperCase() : undefined} size={52} />
+            <View style={styles.vb}><Icon name="check" size={12} color={c.r} /></View>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AgText variant="lead" color={c.onR} numberOfLines={1} style={{ fontSize: 17 }}>{name || t('profileTraveller')}</AgText>
+            <AgText variant="small" color={c.onR} style={styles.msmall} testID="membership-id">{`${t('axMemberId')} ${m?.member_id || '…'}`}</AgText>
+          </View>
+        </View>
+        {active ? (
+          <View style={[styles.mfoot, { borderTopColor: c.blush2 }]}>
+            <View>
+              <AgText variant="small" color={c.onR} style={styles.msmall}>{t('axMemberSince')}</AgText>
+              <AgText variant="lead" color={c.onR}>{formatPassExpiry(m?.since) || '—'}</AgText>
+            </View>
+            <View>
+              <AgText variant="small" color={c.onR} style={styles.msmall}>{t('axMemberValidTill')}</AgText>
+              <AgText variant="lead" color={c.onR} testID="membership-until">{formatPassExpiry(user.supportExpiresAt) ?? ''}</AgText>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <AgText variant="small" color={c.onR} style={styles.msmall}>{t('axMemberPaid')}</AgText>
+              <AgText variant="lead" color={c.onR}>{m?.paid != null ? rupees(m.paid) : '—'}</AgText>
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {active ? (
+        <>
+          <AgText variant="small">{t('axMemberWhy2')}</AgText>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button go label={t('axMemberEnd')} onPress={() => { setErr(''); setAsking(true); }} testID="membership-end" />
+          </View>
+        </>
+      ) : null}
+
+      <AgSheet visible={asking} onClose={busy ? undefined : () => setAsking(false)} title={t('axMemberEndQ')} testID="membership-end-confirm"
+        footer={(
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button variant="stop" label={busy ? t('pgLoading') : t('axMemberEndYes')} disabled={busy} onPress={() => void end()} testID="membership-end-yes" />
+            <Button label={t('axMemberKeep')} disabled={busy} onPress={() => setAsking(false)} testID="membership-end-keep" />
+          </View>
+        )}>
+        <View style={{ gap: 8 }}>
+          <AgText variant="small">{t('axMemberEndS')}</AgText>
+          <FieldError>{err || null}</FieldError>
+        </View>
+      </AgSheet>
+    </>
+  );
+}
+
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  mcard: { gap: 16, padding: 18, borderRadius: 20, overflow: 'hidden' },
+  mtop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  mtag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.rPress, flexShrink: 1 },
+  mwho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vb: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.onR, borderWidth: 2, borderColor: c.r },
+  msmall: { fontSize: 13, lineHeight: 18, opacity: 0.8 },
+  mfoot: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, paddingTop: 12 },
   offer: { marginTop: 20, padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
   content: {
     paddingHorizontal: 16,

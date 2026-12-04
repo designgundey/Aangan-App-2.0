@@ -412,8 +412,9 @@ export default function CategoryScreen() {
     const q = new URLSearchParams();
     if (tripFrom) q.set('from', String(tripFrom));
     if (params.to) q.set('to', String(params.to));
+    if (params.in) q.set('in', String(params.in));
     return q.toString();
-  }, [tripFrom, params.to]);
+  }, [tripFrom, params.to, params.in]);
   const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
   const offbeatFirst = params.section === 'offbeat';
 

@@ -1,10 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CaretDown, CaretRight, CaretUp, Plus, WarningCircle } from 'phosphor-react-native';
+import { CaretDown, CaretRight, CaretUp, Check, Plus, WarningCircle } from 'phosphor-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { AgText, useAg, useAgStyles, type Ag } from '@/ag';
-import { listListings, myInviteCode, myProvider, saveBusinessProfile, uploadListingImage } from '@/api/endpoints';
+import { AgText, SeeAll, SelectField, useAg, useAgStyles, type Ag } from '@/ag';
+import { getAppStatus, listListings, myInviteCode, myProvider, saveBusinessProfile, setListingTaking, updateProfile, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { useNavClearance } from '@/components/useNavClearance';
@@ -12,6 +12,7 @@ import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { experienceOptions, languageOptions, last10, splitLangs } from '@/lib/myListings';
 import { pickImage, PickCancelled } from '@/media/pick';
 import { InviteHostCard } from '@/provider/InviteHostCard';
 import type { MissingItem } from '@/provider/listingApi';
@@ -44,6 +45,14 @@ const KIND_KEY: Record<string, StringKey> = {
   shop: 'roleShop',
 };
 
+/** The four languages' names, as the website shows them (hostProfile.lang_<name>). */
+const LANG_KEY: Record<string, StringKey> = {
+  english: 'mlLangEnglish',
+  hindi: 'mlLangHindi',
+  nepali: 'mlLangNepali',
+  bengali: 'mlLangBengali',
+};
+
 export default function BusinessProfile() {
   const ag = useAg();
   const { c } = ag;
@@ -53,7 +62,7 @@ export default function BusinessProfile() {
   const { t } = useI18n();
   const toast = useToast();
   const navClear = useNavClearance();
-  const { syncProvider } = useStore();
+  const { state, syncProvider, refreshUser } = useStore();
   const { listings: myListings, reload: reloadListings } = useMyListings();
 
   const [p, setP] = useState<ProviderDTO | null>(null);
@@ -68,6 +77,8 @@ export default function BusinessProfile() {
   const [avatar, setAvatar] = useState('');
   const [hostName, setHostName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  // An empty WhatsApp means "same as the phone" (the server and the public page read it so).
+  const [sameWhatsapp, setSameWhatsapp] = useState(true);
   const [available, setAvailable] = useState(true);
   const [languages, setLanguages] = useState('');
   const [experience, setExperience] = useState('');
@@ -80,6 +91,9 @@ export default function BusinessProfile() {
   const [drivers, setDrivers] = useState<ListingDTO[]>([]);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // TEMPORARY(legal-pause), as the website's useAppStatus(): home delivery shows only while the server's switch is on.
+  const [deliveryOn, setDeliveryOn] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
   const [aboutY, setAboutY] = useState(0);
@@ -90,9 +104,11 @@ export default function BusinessProfile() {
     setBusinessName(dto.business_name ?? '');
     setPhone(dto.contact_phone ?? '');
     setCover(dto.images?.[0] ?? '');
-    setAvatar(str(e.host_avatar));
+    // Businesses created before host_avatar existed use the account DP until it is saved here.
+    setAvatar(str(e.host_avatar) || state.user.avatar || '');
     setHostName(str(e.host_name));
     setWhatsapp(str(e.whatsapp));
+    setSameWhatsapp(!e.whatsapp || last10(e.whatsapp) === last10(dto.contact_phone));
     setAvailable(e.available !== false);
     setLanguages((Array.isArray(e.languages) ? e.languages : []).join(', '));
     setExperience(numStr(e.experience_years));
@@ -114,6 +130,8 @@ export default function BusinessProfile() {
       .catch((err: Error) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
     myInviteCode().then((c) => !cancelled && setInviteCode(c)).catch(() => {});
+    // If the status cannot be read, the paused feature stays hidden (the website's fallback).
+    getAppStatus().then((s) => !cancelled && setDeliveryOn(s?.home_delivery === true)).catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -186,6 +204,19 @@ export default function BusinessProfile() {
     scrollRef.current?.scrollTo({ y: Math.max(aboutY - 12, 0), animated: true });
   };
 
+  // Each listing's own Taking bookings switch, saved at once (the server checks only this one), as on the dashboard.
+  const setTaking = async (id: string, on: boolean) => {
+    setSwitching(id);
+    try {
+      await setListingTaking(id, on);
+      reloadListings();
+    } catch (err) {
+      setError((err as Error).message || t('mlCouldNotSave'));
+    } finally {
+      setSwitching(null);
+    }
+  };
+
   const upload = async (target: 'cover' | 'avatar') => {
     setUploading(target);
     try {
@@ -208,7 +239,7 @@ export default function BusinessProfile() {
     // Only what is the whole business's: a listing's offers and photos are saved on its own editor.
     const profile: Record<string, unknown> = {
       host_avatar: avatar,
-      whatsapp: whatsapp.trim(),
+      whatsapp: sameWhatsapp ? '' : whatsapp.trim(),
       languages: languages.split(',').map((s) => s.trim()).filter(Boolean),
       host_bio: bio,
       // The intro video and social links are no longer offered (as on the website): saving clears them.
@@ -233,6 +264,11 @@ export default function BusinessProfile() {
     if (cover && cover !== p.images?.[0]) body.cover_image = cover;
     try {
       const updated = await saveBusinessProfile(body);
+      // The public host site and account/profile UI share one DP; write both so neither can drift.
+      if (avatar !== (state.user.avatar ?? '')) {
+        await updateProfile({ avatar: avatar || null });
+        await refreshUser();
+      }
       setP((prev) => (prev ? { ...prev, ...updated } : updated));
       void syncProvider().catch(() => {});
       reloadListings();
@@ -306,9 +342,9 @@ export default function BusinessProfile() {
             </View>
           ) : null}
 
-          {/* Taking bookings is per listing (on each listing's editor). The business-wide switch shows
+          {/* Taking bookings is per listing (each row below). The business-wide switch shows
               only for a host who paused everything with it, so they can undo it. */}
-          {pausedAll || sells ? (
+          {pausedAll || (deliveryOn && sells) ? (
             <Card>
               {pausedAll ? (
                 <>
@@ -321,7 +357,8 @@ export default function BusinessProfile() {
                   />
                 </>
               ) : null}
-              {sells ? (
+              {/* TEMPORARY(legal-pause): hidden while delivery is paused; the saved setting is kept and returns with it. */}
+              {deliveryOn && sells ? (
                 <View style={pausedAll ? formStyles.divider : undefined}>
                   <ToggleRow
                     label={t(runs('cafe') ? 'hpHomeDelivery' : 'hpHomeDeliveryShop')}
@@ -342,7 +379,25 @@ export default function BusinessProfile() {
               <Field label={t('hpShopKind')} value={shopKind} onChange={setShopKind} placeholder={t('hpShopKindPh')} testID="profile-shop-kind" />
             ) : null}
             <Field label={t('hpPhone')} value={phone} onChange={setPhone} keyboard="phone-pad" />
-            <Field label={t('hpWhatsapp')} hint={t('hpWhatsappHint')} value={whatsapp} onChange={setWhatsapp} keyboard="phone-pad" />
+            {/* Usually the same number the host signed in with (the code came on WhatsApp): a tick, not a second entry. */}
+            <View style={{ gap: 8 }}>
+              <Label text={t('hpWhatsapp')} />
+              <Touch
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: sameWhatsapp }}
+                onPress={() => setSameWhatsapp((v) => !v)}
+                style={[formStyles.row, { gap: 10, minHeight: touch }]}
+                testID="profile-same-whatsapp"
+              >
+                <View style={[styles.tick, sameWhatsapp && styles.tickOn]}>
+                  {sameWhatsapp ? <Check size={14} color={c.onR} weight="bold" /> : null}
+                </View>
+                <Txt size={14} color={c.ink7}>{t('mlSameAsPhone')}</Txt>
+              </Touch>
+              {!sameWhatsapp ? (
+                <Field label={t('hpWhatsapp')} value={whatsapp} onChange={setWhatsapp} keyboard="phone-pad" placeholder="98765 43210" testID="profile-whatsapp" />
+              ) : null}
+            </View>
             <Label text={t('hpCover')} />
             <View style={[formStyles.row, { gap: 12 }]}>
               {cover ? (
@@ -375,8 +430,32 @@ export default function BusinessProfile() {
               {asksHostName ? (
                 <Field label={hostNameLabel} value={hostName} onChange={setHostName} testID="profile-host-name" />
               ) : null}
-              <Field label={t('hpLanguages')} hint={t('hpLanguagesHint')} value={languages} onChange={setLanguages} />
-              <Field label={t('hpExperience')} value={experience} onChange={setExperience} keyboard="number-pad" testID="profile-experience" />
+              {/* Tap to pick: the four languages the website speaks. One saved earlier outside them stays as a chip. */}
+              <View testID="profile-languages">
+                <Label text={t('hpLanguages')} />
+                <View style={{ marginTop: 8 }}>
+                  <Chips
+                    options={languageOptions(splitLangs(languages))}
+                    selected={splitLangs(languages)}
+                    onChange={(v) => setLanguages(v.join(', '))}
+                    label={(o) => (LANG_KEY[o.toLowerCase()] ? t(LANG_KEY[o.toLowerCase()]) : o)}
+                  />
+                </View>
+              </View>
+              <SelectField
+                label={t('hpExperience')}
+                value={experience}
+                onChange={(v) => setExperience(v)}
+                placeholder={t('mlChoose')}
+                options={[
+                  { value: '', label: t('mlChoose') },
+                  ...experienceOptions(experience).map((n) => ({
+                    value: String(n),
+                    label: n === 0 ? t('mlExpNew') : t(n === 1 ? 'mlExpOne' : 'mlExpN', { count: n }),
+                  })),
+                ]}
+                testID="profile-experience"
+              />
               {runs('guide') ? (
                 <>
                   <Field label={t('hpAge')} value={age} onChange={setAge} keyboard="number-pad" />
@@ -394,7 +473,15 @@ export default function BusinessProfile() {
           </View>
 
           {/* Every listing the business runs, of any kind, grouped by kind. */}
-          <Card title={t('hpListingsTitle')} note={t('hpListingsNote')} testID="profile-properties">
+          <Card testID="profile-properties">
+            <View>
+              <View style={[formStyles.row, { justifyContent: 'space-between', gap: 12 }]}>
+                <AgText variant="section" accessibilityRole="header" style={{ flexShrink: 1 }}>{t('hpListingsTitle')}</AgText>
+                {/* The fuller view: each listing's status, offers, photos and requests as cards. */}
+                <SeeAll label={t('mlSeeAll')} onPress={() => router.push('/provider/listings')} testID="profile-see-listings" />
+              </View>
+              <AgText variant="small" style={{ marginTop: 4 }}>{t('hpListingsNote')}</AgText>
+            </View>
             {listingGroups.map(([kind, group]) => (
               <View key={kind} style={{ gap: 8 }} testID={`profile-listings-${kind}`}>
                 {listingGroups.length > 1 ? <Label text={`${KIND_KEY[kind] ? t(KIND_KEY[kind]) : kind} · ${group.length}`} /> : null}
@@ -404,13 +491,13 @@ export default function BusinessProfile() {
                   const on = ex.available !== false;
                   const price = Number(l.price) || 0;
                   return (
+                    // The row opens the listing's editor; its Taking bookings switch sits beside it, not inside the link.
+                    <View key={l.id} style={styles.listing} testID="profile-listing">
                     <Touch
-                      key={l.id}
                       accessibilityRole="button"
                       accessibilityLabel={l.title}
                       onPress={() => openListing(l.id)}
-                      style={styles.listing}
-                      testID="profile-listing"
+                      style={styles.listingMain}
                     >
                       {l.image ? (
                         <Photo uri={fixMediaUrl(l.image)} label={l.title ?? ''} height={52} width={52} radius={12} />
@@ -430,13 +517,23 @@ export default function BusinessProfile() {
                       </View>
                       <CaretRight size={18} color={c.ink7} />
                     </Touch>
+                    <Switch
+                      value={on}
+                      disabled={switching === l.id}
+                      onValueChange={(v) => void setTaking(String(l.id), v)}
+                      accessibilityLabel={`${t('mlTaking')}: ${l.title ?? ''}`}
+                      trackColor={{ true: c.r, false: c.hairline }}
+                      thumbColor="#FFFFFF" // the switch knob stays white on the track, on or off
+                      testID={`profile-listing-taking-${l.id}`}
+                    />
+                    </View>
                   );
                 })}
               </View>
             ))}
             <Touch
               accessibilityRole="button"
-              onPress={() => router.push('/provider/listing-editor')}
+              onPress={() => router.push('/provider/setup?add=1' as never)}
               style={[formStyles.smallBtn, formStyles.row, { alignSelf: 'flex-start', gap: 6 }]}
               testID="profile-add-listing"
             >
@@ -491,5 +588,8 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   avatarEmpty: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.r, alignItems: 'center', justifyContent: 'center' },
   coverEmpty: { width: 128, height: 72, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: c.hairline, backgroundColor: c.surface },
   listing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: touch, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
+  listingMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: touch },
+  tick: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: c.outline, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  tickOn: { backgroundColor: c.r, borderColor: c.r },
   listingPic: { width: 52, height: 52, borderRadius: 12, backgroundColor: c.soft, borderWidth: 1, borderColor: c.hairline },
 });

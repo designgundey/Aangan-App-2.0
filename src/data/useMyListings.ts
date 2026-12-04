@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { isApiEnabled } from '@/api/client';
 import { providerBookings } from '@/api/endpoints';
-import type { ListingDTO } from '@/api/types';
+import type { ListingDTO, ProviderBookingDTO } from '@/api/types';
 import { useStore } from '@/state/store';
 
 /**
@@ -15,6 +15,8 @@ import { useStore } from '@/state/store';
  */
 export function useMyListings(): {
   listings: Partial<ListingDTO>[];
+  /** The bookings against these listings (My Listings counts each listing's new requests). */
+  bookings: ProviderBookingDTO[];
   loading: boolean;
   error: string | null;
   reload: () => void;
@@ -23,6 +25,7 @@ export function useMyListings(): {
   const enabled = isApiEnabled() && state.signedIn;
 
   const [listings, setListings] = useState<Partial<ListingDTO>[]>([]);
+  const [bookings, setBookings] = useState<ProviderBookingDTO[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -39,7 +42,11 @@ export function useMyListings(): {
     setError(null);
 
     providerBookings(controller.signal)
-      .then((res) => !cancelled && setListings(res.listings ?? []))
+      .then((res) => {
+        if (cancelled) return;
+        setListings(res.listings ?? []);
+        setBookings(res.items ?? []);
+      })
       .catch((err: Error) => {
         if (cancelled || controller.signal.aborted) return;
         setListings([]);
@@ -55,5 +62,5 @@ export function useMyListings(): {
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
-  return { listings, loading, error, reload };
+  return { listings, bookings, loading, error, reload };
 }

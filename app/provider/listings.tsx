@@ -1,33 +1,53 @@
-import { useRouter } from 'expo-router';
-import { ArrowSquareOut, MapPin, PencilSimple, Plus, Storefront, Trash } from 'phosphor-react-native';
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Switch, View } from 'react-native';
 
-import { Status, useAg, useAgStyles, type Ag } from '@/ag';
-import { deleteListing } from '@/api/endpoints';
-import {
-  Body,
-  Card,
-  hasListingPlans,
-  ListingMembershipCard,
-  MembershipCard,
-  Photo,
-  Screen,
-  ScreenHeader,
-  Touch,
-  Txt,
-  useToast,
-} from '@/components';
+import { AgText, Button, Chip, Chips, Icon, SeeAll, Status, useAg, useAgStyles, type Ag } from '@/ag';
+import { setListingTaking } from '@/api/endpoints';
+import { Body, Card, Photo, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
-import { ListingJourney } from '@/components/ListingJourney';
 import { useI18n } from '@/i18n';
+import type { StringKey } from '@/i18n';
+import { groupListings, isTaking, offerCount, photoCount, type TakingFilter } from '@/lib/myListings';
+import { photoGoalFor } from '@/lib/setupForm';
+import { BAND_ICON } from '@/provider/bookings/bookingStage';
 import { useStore } from '@/state/store';
-import { radius, touch } from '@/theme';
+
+/** Each kind's name, as the website's sign-up wizard names it (ob.wz.t_<kind>). */
+const KIND_KEY: Record<string, StringKey> = {
+  homestay: 'mlKindHomestay',
+  driver: 'mlKindDriver',
+  guide: 'mlKindGuide',
+  cafe: 'mlKindCafe',
+  shop: 'mlKindShop',
+};
+
+/** What each kind's offers are called on its card ("Rooms · 3"). */
+const OFFER_KEY: Record<string, StringKey> = {
+  homestay: 'mlOfferRooms',
+  cafe: 'mlOfferMenu',
+  shop: 'mlOfferGoods',
+  guide: 'mlOfferServices',
+  driver: 'mlOfferRoutes',
+};
+
+/** "Add another <kind>", the shortcut for another of the business's own kind. */
+const ADD_ANOTHER_KEY: Record<string, StringKey> = {
+  homestay: 'mlAddAnotherHomestay',
+  driver: 'mlAddAnotherDriver',
+  guide: 'mlAddAnotherGuide',
+  cafe: 'mlAddAnotherCafe',
+  shop: 'mlAddAnotherShop',
+};
 
 /**
- * P8 · MY LISTINGS — the provider's own inventory, editable from the phone. Same order and wording
- * as the website's My Listings: header with status and "Add New Listing", the membership card,
- * the three figures, then one card per listing with View, Edit and Delete.
+ * Account → My Listings, as the website's pages/MyListings.tsx: every listing the business runs, of
+ * any kind, as cards with what a host checks at a glance (status, price, what it offers, photos, new
+ * requests), grouped by kind and filterable by whether it is taking bookings. Each card has its own
+ * Taking bookings switch, saved at once. A card opens the listing's editor, where it is edited (on
+ * the website a listing is also deleted on its own page, not from this list). Memberships are per
+ * listing, on the dashboard's listing cards and each listing's editor, so none shows here. Adding
+ * goes through the sign-up wizard in its add mode.
  */
 export default function ProviderListings() {
   const router = useRouter();
@@ -36,33 +56,47 @@ export default function ProviderListings() {
   const { c } = useAg();
   const toast = useToast();
   const { state, usingApi } = useStore();
-  const { listings, loading, error, reload } = useMyListings();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { listings, bookings, loading, error, reload } = useMyListings();
+  const [filter, setFilter] = useState<TakingFilter>('all');
+  const [switching, setSwitching] = useState<string | null>(null);
   // Card width, for the 4:3 cover photo (the photo needs a height in points).
   const [cardW, setCardW] = useState(0);
 
-  const confirmDelete = (id: string, title: string) => {
-    // Deleting takes the listing's bookings with it server-side, so this asks rather than
-    // offering an undo it cannot honour.
-    Alert.alert(t('deleteListingTitle'), t('deleteListingBody', { title }), [
-      { text: t('cancel'), style: 'cancel' },
-      {
-        text: t('deleteListingConfirm'),
-        style: 'destructive',
-        onPress: async () => {
-          setBusyId(id);
-          try {
-            await deleteListing(id);
-            reload();
-            toast.success('Listing deleted');
-          } catch (err) {
-            toast.error((err as Error).message || t('deleteListingFailed'));
-          } finally {
-            setBusyId(null);
-          }
-        },
-      },
-    ]);
+  // Back from a listing's editor or the wizard: re-read, so a new or changed listing shows.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focused.current) {
+        focused.current = true;
+        return;
+      }
+      reload();
+    }, [reload])
+  );
+
+  const provider = state.provider;
+  const type = provider?.role ?? '';
+  const live = provider?.status === 'active';
+
+  // This business's own listings (a listing an admin made for the bare user carries no provider id).
+  const all = useMemo(
+    () => listings.filter((l) => l.id && (!provider?.id || !l.provider_id || l.provider_id === provider.id)),
+    [listings, provider?.id]
+  );
+  const groups = useMemo(() => groupListings(all, type, filter), [all, type, filter]);
+  const nOff = all.filter((l) => !isTaking(l)).length;
+
+  // The same switch as on the profile and the listing's editor: saved at once, the one the server checks.
+  const setTaking = async (id: string, on: boolean) => {
+    setSwitching(id);
+    try {
+      await setListingTaking(id, on);
+      reload();
+    } catch (err) {
+      toast.error((err as Error).message || t('mlCouldNotSave'));
+    } finally {
+      setSwitching(null);
+    }
   };
 
   if (!usingApi || !state.signedIn) {
@@ -80,68 +114,48 @@ export default function ProviderListings() {
     );
   }
 
-  const provider = state.provider;
-  // As the website: every listing counts as live once the business is active, none before.
-  const active = !!provider?.planActive;
-  const addNew = () => router.push('/provider/listing-editor');
-  const businessType = provider?.role ? provider.role.charAt(0).toUpperCase() + provider.role.slice(1) : '-';
+  const filters: [TakingFilter, string][] = [
+    ['all', `${t('mlFilterAll')} · ${all.length}`],
+    ['on', `${t('mlTaking')} · ${all.length - nOff}`],
+    ['off', `${t('mlPaused')} · ${nOff}`],
+  ];
 
   return (
     <Screen>
-      <Body bottomPad={28} contentContainerStyle={{ gap: 12, paddingTop: 14 }}>
-        <View>
-          {provider?.businessName ? (
-            <View style={styles.eyebrow}>
-              <Storefront size={13} color={c.fail} weight="bold" />
-              <Txt font="bodyBold" size={11} color={c.fail} letterSpacing={1.4} numberOfLines={1} style={{ flexShrink: 1 }}>
-                {provider.businessName.toUpperCase()}
-              </Txt>
-            </View>
+      <Body bottomPad={28} contentContainerStyle={{ gap: 16, paddingTop: 14 }}>
+        <View testID="my-listings">
+          <SeeAll label={t('mlBusinessProfile')} onPress={() => router.push('/provider/profile')} testID="to-business-profile" />
+          <AgText variant="pageTitle" accessibilityRole="header" style={{ marginTop: 6 }}>
+            {t('mlYourListings')} <AgText variant="pageTitle" color={c.inkMuted}>{String(all.length)}</AgText>
+          </AgText>
+          <AgText variant="small" style={{ marginTop: 6 }}>{t('mlListingsNote')}</AgText>
+        </View>
+
+        {/* The same two ways to add as on the profile: another of the business's own kind, or any kind. */}
+        <View style={styles.row}>
+          {type && ADD_ANOTHER_KEY[type] ? (
+            <Button
+              size="sm"
+              icon={type === 'driver' ? 'car' : 'home'}
+              label={t(ADD_ANOTHER_KEY[type])}
+              onPress={() => router.push(`/provider/setup?add=1&kind=${type}` as never)}
+              testID="add-another-cta"
+            />
           ) : null}
-          <Txt font="displayBlack" size={25} style={{ letterSpacing: -0.6, marginTop: 2 }}>
-            {t('listingsTitle')}
-          </Txt>
-          <Txt size={13} lineHeight={19} color={c.inkMuted} style={{ marginTop: 3 }}>
-            {t('listingsLead')}
-          </Txt>
+          <Button size="sm" icon="plus" label={t('mlAddListing')} onPress={() => router.push('/provider/setup?add=1' as never)} testID="add-listing-cta" />
+          <Button size="sm" variant="text" label={t('mlPostUpdate')} onPress={() => router.push('/feed' as never)} testID="post-update-cta" />
         </View>
 
-        <View style={styles.headActions}>
-          <Status tone={active ? 'ok' : 'pending'} testID="listings-status">
-            {active ? t('listingsStatusActive') : t('listingsStatusPending')}
-          </Status>
-          <Touch accessibilityRole="button" onPress={addNew} style={styles.addPill} testID="add-listing-cta">
-            <Plus size={14} color={c.onR} weight="bold" />
-            <Txt font="bodyBold" size={12} color={c.onR}>{t('addListing')}</Txt>
-          </Touch>
-          <Touch accessibilityRole="button" onPress={() => router.push('/feed' as never)} style={styles.outlinePill} testID="post-update-cta">
-            <PencilSimple size={13} color={c.inkStrong} weight="bold" />
-            <Txt font="bodyBold" size={12} color={c.inkStrong}>{t('listingsPostUpdate')}</Txt>
-          </Touch>
-        </View>
-
-        {/* One membership per listing (2026-11-25): each card below carries its own. The business-wide
-            card stays only for an older server that sends no per-listing plan. */}
-        {hasListingPlans(listings) ? null : <MembershipCard />}
-
-        <View style={styles.figures} testID="listings-figures">
-          <View style={[styles.figure, { backgroundColor: c.r }]}>
-            <Txt font="bodyBold" size={11} color={c.onR} letterSpacing={1.4}>{t('listingsTotal').toUpperCase()}</Txt>
-            <Txt font="displayBlack" size={26} color={c.onR} style={styles.figureValue}>{String(listings.length)}</Txt>
-          </View>
-          <View style={[styles.figure, { backgroundColor: c.r }]}>
-            <Txt font="bodyBold" size={11} color={c.onR} letterSpacing={1.4}>{t('listingsLive').toUpperCase()}</Txt>
-            <Txt font="displayBlack" size={26} color={c.onR} style={styles.figureValue}>{String(active ? listings.length : 0)}</Txt>
-          </View>
-          <View style={[styles.figure, styles.figureWide, { backgroundColor: c.rTint }]}>
-            <Txt font="bodyBold" size={11} color={c.rPress} letterSpacing={1.4}>{t('listingsType').toUpperCase()}</Txt>
-            <Txt font="displayBold" size={19} color={c.inkStrong} numberOfLines={1} style={styles.figureValue}>{businessType}</Txt>
-          </View>
-        </View>
-
-        {loading && listings.length === 0 ? (
-          <ActivityIndicator color={c.r} style={{ marginTop: 20 }} />
+        {/* Filter by Taking bookings, shown once there is something to tell apart. */}
+        {all.length > 1 ? (
+          <Chips>
+            {filters.map(([key, label]) => (
+              <Chip key={key} label={label} on={filter === key} onPress={() => setFilter(key)} testID={`listings-filter-${key}`} />
+            ))}
+          </Chips>
         ) : null}
+
+        {loading && listings.length === 0 ? <ActivityIndicator color={c.r} style={{ marginTop: 20 }} /> : null}
 
         {error ? (
           <Card style={styles.empty}>
@@ -151,68 +165,91 @@ export default function ProviderListings() {
           </Card>
         ) : null}
 
-        {!loading && !error && listings.length < 3 ? <ListingJourney count={listings.length} /> : null}
-
-        {!loading && !error && listings.length === 0 ? (
-          <View style={styles.emptyPanel} testID="listings-empty">
-            <Txt font="displayBold" size={17} color={c.inkStrong} center>{t('listingsEmptyTitle')}</Txt>
-            <Txt size={12.5} lineHeight={18} color={c.inkMuted} center style={{ marginTop: 4 }}>{t('listingsEmptyBody')}</Txt>
-            <Touch accessibilityRole="button" onPress={addNew} style={[styles.addPill, { alignSelf: 'center', marginTop: 16, paddingVertical: 10 }]}>
-              <Plus size={15} color={c.onR} weight="bold" />
-              <Txt font="bodyBold" size={12.5} color={c.onR}>{t('listingsAddFirst')}</Txt>
-            </Touch>
-          </View>
+        {!loading && !error && groups.length === 0 ? (
+          <AgText variant="small" testID="listings-empty">{t('mlNoListings')}</AgText>
         ) : null}
 
-        {listings.map((l) => (
-          <View key={l.id} style={styles.card} testID={`my-listing-card-${l.id}`}
-            onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w !== cardW) setCardW(w); }}>
-            <View style={styles.cover}>
-              {l.image && cardW ? (
-                <Photo uri={l.image} width="100%" height={Math.round((cardW * 3) / 4)} radius={0} label={l.title ?? ''} />
-              ) : (
-                <View style={styles.noPhoto}><Storefront size={32} color={c.inkMuted} /></View>
-              )}
-              {l.type ? (
-                <View style={styles.typeTag}>
-                  <Txt font="bodyBold" size={10} color={c.inkStrong} letterSpacing={0.6}>{l.type.toUpperCase()}</Txt>
+        {groups.map(([kind, group]) => (
+          <View key={kind} style={{ gap: 12 }} testID={`listings-group-${kind}`}>
+            <AgText variant="eyebrow">{`${KIND_KEY[kind] ? t(KIND_KEY[kind]) : kind} · ${group.length}`}</AgText>
+            {group.map((l) => {
+              const id = String(l.id);
+              const kindOf = String(l.type ?? '');
+              const on = isTaking(l);
+              const offers = offerCount(l);
+              const pics = photoCount(l);
+              const goal = photoGoalFor(kindOf);
+              const asks = bookings.filter((b) => b.listing_id === id && b.awaiting_host).length;
+              const price = Number(l.price) || 0;
+              const open = () => router.push(`/provider/listing-editor?id=${id}`);
+              return (
+                <View
+                  key={id}
+                  style={styles.card}
+                  testID={`my-listing-card-${id}`}
+                  onLayout={(e) => {
+                    const w = Math.round(e.nativeEvent.layout.width);
+                    if (w !== cardW) setCardW(w);
+                  }}
+                >
+                  <Touch accessibilityRole="button" accessibilityLabel={l.title ?? ''} onPress={open} style={styles.cover} testID={`listing-photo-${id}`}>
+                    {l.image && cardW ? (
+                      <Photo uri={l.image} width="100%" height={Math.round((cardW * 3) / 4)} radius={0} label={l.title ?? ''} />
+                    ) : (
+                      <View style={styles.noPhoto}>
+                        <Icon name={BAND_ICON[kindOf] ?? 'home'} size={32} color={c.inkMuted} />
+                      </View>
+                    )}
+                  </Touch>
+                  <View style={styles.cardBody}>
+                    <View style={styles.tag}>
+                      <Icon name={BAND_ICON[kindOf] ?? 'home'} size={14} color={c.r} />
+                      <AgText variant="tag" color={c.r}>{KIND_KEY[kindOf] ? t(KIND_KEY[kindOf]) : kindOf}</AgText>
+                    </View>
+                    <Txt font="displayBold" size={16} numberOfLines={2}>{l.title}</Txt>
+                    <AgText variant="small" numberOfLines={1}>
+                      {`${l.location ?? ''}${price > 0 ? ` · ${t('mlFrom')} ₹${price.toLocaleString('en-IN')}` : ''}`}
+                    </AgText>
+                    {/* What a host checks at a glance, one short line each. */}
+                    <View style={{ gap: 2 }}>
+                      <AgText variant="small">{`${OFFER_KEY[kindOf] ? t(OFFER_KEY[kindOf]) : ''} · ${offers}`}</AgText>
+                      <AgText variant="small" color={goal && pics < goal ? c.pending : undefined}>
+                        {`${t('mlPhotos')} · ${goal ? `${pics} / ${goal}` : pics}`}
+                      </AgText>
+                      {asks > 0 ? <AgText variant="small" color={c.r}>{`${t('mlNewRequests')} · ${asks}`}</AgText> : null}
+                    </View>
+                    <View style={styles.row}>
+                      <Status tone={!live ? 'pending' : on ? 'ok' : 'no'} testID={`listing-status-${id}`}>
+                        {!live ? t('mlPendingReview') : on ? t('mlLive') : t('mlPaused')}
+                      </Status>
+                    </View>
+                    <View style={[styles.row, { alignItems: 'center' }]}>
+                      <Button size="sm" go icon="person" label={t('mlEdit')} onPress={open} testID={`edit-listing-${id}`} />
+                      <Button
+                        size="sm"
+                        icon="globe"
+                        label={t('mlView')}
+                        onPress={() => router.push((kindOf === 'homestay' ? `/stay/${id}` : `/listing/${id}`) as never)}
+                        testID={`view-listing-${id}`}
+                      />
+                      {asks > 0 ? (
+                        <Button size="sm" icon="t_trip" label={t('mlBookings')} onPress={() => router.push('/(provider)/bookings' as never)} />
+                      ) : null}
+                      <View style={{ flexGrow: 1 }} />
+                      <Switch
+                        value={on}
+                        disabled={switching === id}
+                        onValueChange={(v) => void setTaking(id, v)}
+                        accessibilityLabel={`${t('mlTaking')}: ${l.title ?? ''}`}
+                        trackColor={{ true: c.r, false: c.hairline }}
+                        thumbColor="#FFFFFF" // the switch knob stays white on the track, on or off
+                        testID={`listing-taking-${id}`}
+                      />
+                    </View>
+                  </View>
                 </View>
-              ) : null}
-            </View>
-            <View style={styles.cardBody}>
-              <Txt font="displayBold" size={16} numberOfLines={1}>{l.title}</Txt>
-              <View style={styles.place}>
-                <MapPin size={11} color={c.r} weight="bold" />
-                <Txt size={12} color={c.inkMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{l.location}</Txt>
-              </View>
-              {l.price ? (
-                <Txt font="bodyBold" size={16} color={c.r} style={{ marginTop: 8 }}>
-                  ₹{l.price.toLocaleString('en-IN')} <Txt size={11} color={c.inkMuted}>{t('listingsStarting')}</Txt>
-                </Txt>
-              ) : null}
-              {l.plan ? (
-                <View style={{ marginTop: 10 }}>
-                  <ListingMembershipCard listing={l} onPaid={reload} />
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.cardActions}>
-              <Touch accessibilityRole="link" onPress={() => router.push((l.type === 'homestay' ? `/stay/${l.id}` : `/listing/${l.id}`) as never)}
-                style={styles.action} testID={`view-listing-${l.id}`}>
-                <Txt font="bodyBold" size={12} color={c.r}>{t('listingsView')}</Txt>
-                <ArrowSquareOut size={12} color={c.r} weight="bold" />
-              </Touch>
-              <Touch accessibilityRole="button" accessibilityLabel={t('editListing')}
-                onPress={() => router.push(`/provider/listing-editor?id=${l.id}`)} style={styles.action} testID={`edit-listing-${l.id}`}>
-                <PencilSimple size={12} color={c.ink7} weight="bold" />
-                <Txt font="bodyBold" size={12} color={c.ink7}>{t('listingsEdit')}</Txt>
-              </Touch>
-              <Touch accessibilityRole="button" accessibilityLabel={t('deleteListingConfirm')} disabled={busyId === l.id}
-                onPress={() => confirmDelete(l.id!, l.title ?? '')} style={styles.action} testID={`delete-listing-${l.id}`}>
-                {busyId === l.id ? <ActivityIndicator size="small" color={c.fail} /> : <Trash size={12} color={c.fail} weight="bold" />}
-                <Txt font="bodyBold" size={12} color={c.fail}>{t('deleteListingConfirm')}</Txt>
-              </Touch>
-            </View>
+              );
+            })}
           </View>
         ))}
       </Body>
@@ -221,22 +258,11 @@ export default function ProviderListings() {
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  addPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 8, borderRadius: radius.chip, backgroundColor: c.r, minHeight: touch },
-  outlinePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.chip, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, minHeight: touch },
-  figures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  figure: { flexGrow: 1, flexBasis: '45%', padding: 14, borderRadius: 16 },
-  figureWide: { flexBasis: '100%' },
-  figureValue: { marginTop: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   empty: { padding: 20, marginTop: 12 },
-  emptyPanel: { padding: 24, borderRadius: 24, backgroundColor: c.soft },
   card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, overflow: 'hidden' },
   cover: { width: '100%', aspectRatio: 4 / 3, backgroundColor: c.soft },
   noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  typeTag: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.chip, backgroundColor: c.surface },
-  cardBody: { padding: 16, paddingBottom: 8 },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  cardActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: c.warmline, marginHorizontal: 16, paddingVertical: 12 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, minHeight: touch },
+  cardBody: { padding: 16, gap: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

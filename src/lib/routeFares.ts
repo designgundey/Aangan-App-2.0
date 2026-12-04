@@ -76,6 +76,15 @@ export function routesCoverTrip(fares: RouteFare[], from: string, to: string): b
   return fares.some((f) => (!start || routeCoversPlace(f.route, start)) && (!end || routeCoversPlace(f.route, end)));
 }
 
+/** The driver's route that covers this trip (both ends when both are given), priced ones first. */
+export function routeForTrip(fares: RouteFare[], from: string, to: string): RouteFare | null {
+  const start = from.trim();
+  const end = to.trim();
+  if (!start && !end) return null;
+  const hits = fares.filter((f) => (!start || routeCoversPlace(f.route, start)) && (!end || routeCoversPlace(f.route, end)));
+  return hits.find((f) => f.price > 0) || hits[0] || null;
+}
+
 /**
  * Covers the trip, has listed no routes at all, or clearly does not cover it. Drivers with no
  * routes used to be hidden from trip search (5 of 8 live drivers, audit 2026-11-08); they are now

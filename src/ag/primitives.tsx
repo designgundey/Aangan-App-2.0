@@ -27,19 +27,36 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import { useI18n } from '@/i18n';
+import type { Script } from '@/theme';
 import { readableOn } from '@/lib/businessTheme';
 
 import { ICONS, type IconName } from './icons';
 import { Press } from './Press';
 import { useAg } from './ThemeProvider';
-import { textStyle, type TextRole } from './type';
+import { FONT, textStyle, type TextRole } from './type';
 
 /* ---------- text and icons ---------- */
 
-/** Text in one of the website's type roles (type.ts, `variant`). `color` overrides the role's colour. */
-export function AgText({ variant = 'body', color, style, ...rest }: TextProps & { variant?: TextRole; color?: string }) {
+/**
+ * Text in one of the website's type roles (type.ts, `variant`). `color` overrides the role's colour.
+ * In Hindi, Nepali or Bengali the face is the loaded Noto Sans Devanagari / Bengali (Noto Sans has
+ * no such glyphs): 600 takes the script's Bold cut, everything lighter its Medium; letter spacing is
+ * dropped, as it breaks the joined letters of those scripts.
+ */
+export function AgText({ variant = 'body', color, style, script: own, ...rest }: TextProps & {
+  variant?: TextRole; color?: string;
+  /** The text's own script when it is not the app language's (a language's name in its own letters). */
+  script?: Script;
+}) {
   const { c } = useAg();
-  return <Text {...rest} style={[textStyle(variant, c), color ? { color } : null, style]} />;
+  const appScript = useI18n().script;
+  const script = own ?? appScript;
+  const styles = [textStyle(variant, c), color ? { color } : null, style];
+  if (script === 'latin') return <Text {...rest} style={styles} />;
+  const flat = StyleSheet.flatten(styles);
+  const heavy = flat.fontFamily === FONT[600] || flat.fontWeight === '600' || flat.fontWeight === '700' || flat.fontWeight === 'bold';
+  const face = script === 'bengali' ? (heavy ? 'Bengali_700Bold' : 'Bengali_500Medium') : heavy ? 'Devanagari_700Bold' : 'Devanagari_500Medium';
+  return <Text {...rest} style={[flat, { fontFamily: face, fontWeight: undefined, letterSpacing: 0 }]} />;
 }
 
 /** One of the prototype's line icons (icons.ts), stroked in `color` (the ink by default). */
@@ -599,7 +616,8 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
   chipCount: { paddingHorizontal: 6, borderRadius: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { height: 56, paddingHorizontal: 20, borderRadius: 999 },
+  // Extra inset keeps typed text clear of the rounded edge, especially on Android.
+  input: { height: 56, paddingHorizontal: 24, borderRadius: 999 },
   textArea: { minHeight: 120, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, textAlignVertical: 'top' },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 18 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },

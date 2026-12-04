@@ -30,3 +30,20 @@ export function checkoutFailure(err: unknown): 'fee' | 'request' | 'unknown' | '
   if (err.isConflict) return 'released';
   return 'cancel';
 }
+
+/**
+ * Right after POST /bookings, as the website's useBookingFlow doBook:
+ *  - fee:      no pass, so the request is saved, not sent (`fee_due`): open the fee sheet (₹1 or
+ *              the pass), which sends it. Nothing reaches the host before that.
+ *  - request:  sent, and the host must accept it (homestays, drivers and guides with a host).
+ *  - checkout: sent, and no host has to accept it (a team-run listing): confirm it now.
+ */
+export function stepAfterCreate(res: { fee_due?: boolean; booking: Pick<BookingDTO, 'awaiting_host'> }): 'fee' | 'request' | 'checkout' {
+  if (res.fee_due === true) return 'fee';
+  return res.booking.awaiting_host === true ? 'request' : 'checkout';
+}
+
+/** After the fee sheet sent it (POST /bookings/:id/send), as the website's afterSent. */
+export function stepAfterSend(sent: Pick<BookingDTO, 'awaiting_host'>): 'request' | 'checkout' {
+  return sent.awaiting_host === true ? 'request' : 'checkout';
+}

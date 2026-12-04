@@ -51,6 +51,10 @@ export async function verifyOtp(input: {
   name?: string;
   /** Only ever honoured on the request that creates the account — see backend lib/referrals.ts. */
   referral_code?: string;
+  /** The side they sign in on (website Login `role`). */
+  role?: 'tourist' | 'provider';
+  /** They ticked I Agree (Terms, Privacy Policy, 18 or older); the server keeps the date once. */
+  consent?: boolean;
 }) {
   const res = await api.post<OtpVerifyResponse>('/api/auth/otp/verify', input);
   await setToken(res.token);
@@ -124,7 +128,8 @@ export async function appleSignIn(input: {
 /** Only `name`, `email`, `language`, `avatar` and `interests` are writable — the server ignores the rest. */
 export async function updateProfile(patch: {
   name?: string;
-  email?: string;
+  /** null removes it, as the website sends a cleared email. */
+  email?: string | null;
   language?: string;
   /** A public image URL, or null to remove the photo. */
   avatar?: string | null;
@@ -952,12 +957,6 @@ export async function sendHostFeedback(message: string): Promise<HostFeedbackDTO
 }
 
 /** Stores a base64 image and returns its public URL, for use as a listing's `image`. */
-/** The host's intro video (raw MP4, MOV or WebM, at most 25 MB). Returns its public URL. */
-export async function uploadIntroVideo(video: Blob, contentType: string): Promise<string> {
-  const res = await api.uploadRaw<{ url: string }>('/api/providers/me/intro-video', { body: video, contentType }, { auth: true });
-  return res.url;
-}
-
 export async function uploadListingImage(file: string, filename: string): Promise<string> {
   const res = await api.upload<{ url: string }>('/api/listings/upload', { file, filename }, {
     auth: true,
@@ -1280,9 +1279,15 @@ export function unblockUser(userId: string) {
 export const MAX_POST_LEN = 1000;
 export const MAX_POST_PHOTOS = 4;
 
+/** What a post is (the website's lib/posts.ts POST_KINDS; POST_KINDS in the backend's routes/posts.ts). */
+export const POST_KINDS = ['update', 'offer', 'event', 'photo'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+
 export type HostPostDTO = {
   id: string;
   body: string;
+  /** update (the default), offer, event or photo. */
+  kind?: PostKind;
   photos: string[];
   created_at: string;
   updated_at: string | null;
@@ -1362,16 +1367,54 @@ export function fetchMyPosts(signal?: AbortSignal) {
   return api.get<{ can_post: boolean; reason: CanPostReason; posts: HostPostDTO[] }>('/api/posts/me', { auth: true, signal });
 }
 
-export async function createPost(input: { body: string; photos: string[]; listing_id?: string | null }) {
+export async function createPost(input: { body: string; photos: string[]; listing_id?: string | null; kind?: PostKind }) {
   const res = await api.post<{ post: HostPostDTO }>('/api/posts', input, { auth: true });
   return res.post;
 }
 
-export async function updatePost(id: string, input: { body?: string; photos?: string[]; listing_id?: string | null }) {
+export async function updatePost(id: string, input: { body?: string; photos?: string[]; listing_id?: string | null; kind?: PostKind }) {
   const res = await api.patch<{ post: HostPostDTO }>(`/api/posts/${id}`, input, { auth: true });
   return res.post;
 }
 
 export function deletePost(id: string) {
   return api.delete<{ ok: boolean }>(`/api/posts/${id}`, { auth: true });
+}
+
+/** One post by id (a shared /feed?post=<id> link whose post is not on the first page). */
+export async function fetchPost(id: string, signal?: AbortSignal) {
+  const res = await api.get<{ post: HostPostDTO }>(`/api/posts/${encodeURIComponent(id)}`, { auth: true, signal });
+  return res.post;
+}
+
+/**
+ * One listing's own Taking bookings switch, saved at once (the one the server checks), as the
+ * website's My Listings and Business profile do: PATCH /listings/:id with the listing's extras and
+ * `available`. The server stores `extras` whole, so the listing's stored extras are read first from
+ * the host's own list (GET /bookings/provider, the list the website's switch reads them from).
+ */
+export async function setListingTaking(listingId: string, taking: boolean): Promise<ListingDTO> {
+  const inbox = await providerBookings();
+  const listing = (inbox.listings ?? []).find((l) => l.id === listingId);
+  if (!listing) throw new ApiError(404, 'Listing not found');
+  return updateListing(listingId, { extras: { ...((listing.extras ?? {}) as Record<string, unknown>), available: taking } });
+}
+
+/**
+ * "Taking bookings" for the whole business (website ProviderDashboard setBusinessTaking): the
+ * profile's `available`, which the server copies onto every listing.
+ */
+export async function setBusinessTaking(taking: boolean): Promise<ProviderDTO> {
+  const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', { profile: { available: taking } }, { auth: true });
+  return res.provider;
+}
+
+/** Hides one notification from the list for good (the server keeps it, hidden). */
+export function clearNotification(id: string) {
+  return api.post<{ ok: boolean }>(`/api/notifications/${id}/clear`, undefined, { auth: true });
+}
+
+/** Hides every notification in the list (website pages/Notifications.tsx Clear all). */
+export function clearAllNotifications() {
+  return api.post<{ ok: boolean }>('/api/notifications/clear-all', undefined, { auth: true });
 }

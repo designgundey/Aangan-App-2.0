@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAg, useAgStyles, type Ag } from '@/ag';
 import type { UserDTO } from '@/api/types';
+import { useI18n } from '@/i18n';
 import { hasRealName } from '@/lib/profile';
 import { radius, touch } from '@/theme';
 
@@ -65,12 +66,12 @@ function LoginDialog({
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   // One value drives the whole entrance: the backdrop fades in and the card grows from 92%.
   const shown = useRef(new Animated.Value(0)).current;
   const closing = useRef(false);
 
   const [phase, setPhase] = useState<LoginPhase | 'done'>('phone');
-  const [phone, setPhone] = useState('');
   const [user, setUser] = useState<UserDTO | null>(null);
 
   useEffect(() => {
@@ -97,14 +98,11 @@ function LoginDialog({
     return () => sub.remove();
   }, [close]);
 
+  // The website's step titles (pages/Login.tsx).
   const title =
-    phase === 'done' ? 'You are in' : phase === 'otp' ? 'Enter the WhatsApp code' : 'Log in or sign up';
+    phase === 'done' ? 'You are in' : phase === 'otp' ? t('lgCodeQ') : phase === 'details' ? t('lgDetailsH') : t('lgPhoneQ');
   const subtitle =
-    phase === 'done'
-      ? 'Signed in with your number'
-      : phase === 'otp'
-        ? `Sent to ${phone}`
-        : "No password. We'll send a code on WhatsApp.";
+    phase === 'done' ? 'Signed in with your number' : phase === 'details' ? t('lgDetailsS') : phase === 'otp' ? '' : t('lgLead');
   const firstName = user && hasRealName(user.name) ? user.name.trim().split(/\s+/)[0] : null;
 
   const scale = shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
@@ -135,9 +133,11 @@ function LoginDialog({
               <Txt font="displayBlack" size={22} color={c.inkStrong}>
                 {title}
               </Txt>
-              <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 2 }}>
-                {subtitle}
-              </Txt>
+              {subtitle ? (
+                <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 2 }}>
+                  {subtitle}
+                </Txt>
+              ) : null}
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={styles.closeBtn}>
               <X size={18} color={c.inkStrong} />
@@ -165,10 +165,8 @@ function LoginDialog({
               </View>
             ) : (
               <LoginForm
-                onPhaseChange={(next, number) => {
-                  setPhase(next);
-                  setPhone(number);
-                }}
+                showHead={false}
+                onPhaseChange={(next) => setPhase(next)}
                 onSignedIn={(signedIn, picked) => {
                   // A host's dashboard or sign-up has already opened behind the dialog.
                   if (picked === 'provider') {

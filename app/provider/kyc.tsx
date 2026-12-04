@@ -13,7 +13,7 @@ import {
   verifyLocation,
 } from '@/api/endpoints';
 import type { ChecklistItemDTO, KycDocDTO, ProviderProfileDTO } from '@/api/types';
-import { Body, Screen, ScreenHeader } from '@/components';
+import { Body, HostFeedbackCard, Screen, ScreenHeader } from '@/components';
 import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
 import { captureLivePosition } from '@/location/live';
 import { useI18n } from '@/i18n';
@@ -316,10 +316,13 @@ export default function ProviderKyc() {
       );
     }
     if (item.key === 'location') {
-      // An older server with no action: the map check is done by pasting a Google Maps link on Edit business.
+      // An older server with no action: each listing verifies its own place, on its Location card
+      // (the website's /provider/listings/:id#location).
+      const first = listings.find((l) => !!l.id)?.id;
+      if (!first) return null;
       return (
         <Button size="sm" icon="pin" go label={t('verifyLocationCta')}
-          onPress={() => router.push('/provider/edit' as never)} testID="kyc-verify-location" />
+          onPress={() => router.push(`/provider/listing-editor?id=${first}&section=location` as never)} testID="kyc-verify-location" />
       );
     }
     // A description, photos and prices are fixed on a listing: open the one that needs it.
@@ -534,6 +537,8 @@ export default function ProviderKyc() {
       <Body padded={false} contentContainerStyle={styles.page} testID="kyc-page">
         <PageHead title={t('kvDocsTitle', { count: thingsCount })} sub={t('kvDocsSub')} />
         {content}
+        {/* The website's Documents screen ends with the feedback form for the aangan team. */}
+        <HostFeedbackCard />
       </Body>
 
       <AgSheet visible={chooser !== null} onClose={() => setChooser(null)} title={chooser?.label} testID="kyc-capture-sheet">

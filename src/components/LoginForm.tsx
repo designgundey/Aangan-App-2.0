@@ -3,63 +3,51 @@ import * as AuthSession from 'expo-auth-session';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
-import { Compass, ShieldCheck, Storefront } from 'phosphor-react-native';
-import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, FieldError, Icon, PageHead, Press, Status, TextField, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { appleSignIn, googleSignIn, myProvider, sendWhatsAppOtp, verifyOtp } from '@/api/endpoints';
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
-import { useStore } from '@/state/store';
-import { radius } from '@/theme';
-
-import { PrimaryButton } from './ui';
-import { Slab, Txt } from './Txt';
 import { openLegal } from '@/lib/legal';
+import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
 import { getPendingInvite } from '@/provider/pendingInvite';
+import { useStore } from '@/state/store';
 
 WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
-const OTP_LENGTH = 6;
-// The store reviewer's fixed code (REVIEW_OTP on the server) is at least 10 digits, so the box
-// also takes a longer code. A 6-digit box made the reviewer sign-in impossible from the app.
-const REVIEW_CODE_MIN = 10;
-const REVIEW_CODE_MAX = 24;
-/** Matches the server's OTP_TTL_SECONDS default (backend/src/config.ts). The server decides. */
-const OTP_EXPIRY_SECONDS = 600;
+/** Seconds before "Resend code" opens, as on the website. */
 const RESEND_SECONDS = 30;
 
-export type LoginPhase = 'phone' | 'otp';
-
-/**
- * Sign in with a phone number and a WhatsApp code. One form behind both the home-screen popup
- * (LoginModal) and the full sign-in screen that gated screens send guests to, so the two cannot
- * drift apart.
- *
- * There is no mock path. Every code is checked by the server; a server that cannot send one is
- * an error the user sees, not a silent skip to the code step.
- *
- * The first step asks only for the number. The server says whether that number already has an
- * account, and only a new one is asked for a name, on the code step, since the server needs it
- * to create the account.
- */
+/** 1 the phone number, 2 the code, 3 a new account's name and referral code. */
+export type LoginPhase = 'phone' | 'otp' | 'details';
 export type LoginRole = 'tourist' | 'provider';
 
+/**
+ * Sign in as the website's (frontend/src/pages/Login.tsx), in three steps:
+ *   1. "Your phone number": the number, the I Agree box (Terms, Privacy Policy, 18 or older), and
+ *      Continue. Nothing goes out, no code and no Google or Apple prompt, until it is ticked.
+ *   2. "Enter the code": the code alone. An existing account signs in here.
+ *   3. "One last step": only for a new number, once the code is accepted (the server answers
+ *      `name_required` without using the code up): the name and an optional referral code.
+ * There is no Traveller / Host question: the side comes from where they came from (`initialRole`).
+ * One form behind both the home-screen dialog (LoginModal) and the sign-in screen.
+ */
 export function LoginForm({
   onSignedIn,
   onPhaseChange,
   initialRole = 'tourist',
+  showHead = true,
 }: {
-  /** `role` is the side picked above the number. A host's screen has already been opened. */
   onSignedIn: (user: UserDTO, role: LoginRole) => void;
-  /** Which card is picked at first (a "List your business" link opens it on Host). */
   initialRole?: LoginRole;
-  /** `display` is the number as shown to the user, dial code included, e.g. `+91 98832 41067`. */
+  /** `display` is the number with its dial code, e.g. `+919883241067`. */
   onPhaseChange?: (phase: LoginPhase, display: string) => void;
+  /** The dialog draws its own title; the screen shows the website's page heads. */
+  showHead?: boolean;
 }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
@@ -67,79 +55,57 @@ export function LoginForm({
   const { startSession, setMode } = useStore();
   const router = useRouter();
   const live = isApiEnabled();
-  // Board, Login flow: WhatsApp, then "As Traveller" or "As a Host" (the website's two cards).
-  const [role, setRole] = useState<LoginRole>(initialRole);
-
-  /**
-   * After any sign-in: Host opens the business side (the dashboard for a business that exists,
-   * the sign-up for one that does not); Traveller carries on where they were.
-   */
-  const finish = async (user: UserDTO) => {
-    await startSession(user);
-    if (role === 'provider') {
-      const business = await myProvider().catch(() => null);
-      if (business) {
-        setMode('provider');
-        router.replace('/(provider)/dashboard' as never);
-      } else {
-        router.replace('/provider/join' as never);
-      }
-    } else {
-      setMode('tourist');
-    }
-    onSignedIn(user, role);
-  };
+  const role = initialRole;
 
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
-  // India, Nepal, Bangladesh or Bhutan, as on the website's sign-in.
   const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
   const [pickingCountry, setPickingCountry] = useState(false);
   const [phone, setPhone] = useState('');
-  // Filled in when the host came from a shortcut link with an invite code.
-  const [invite, setInvite] = useState(() => getPendingInvite());
-  const [isNew, setIsNew] = useState(false);
-  const [name, setName] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [otp, setOtp] = useState('');
+  const [name, setName] = useState('');
+  // Filled in when the person came from an invite link with a code.
+  const [referral, setReferral] = useState(() => getPendingInvite());
+  const [mockOtp, setMockOtp] = useState('');
+  const [sentChannel, setSentChannel] = useState('');
   const [resendIn, setResendIn] = useState(0);
-  const [expiresIn, setExpiresIn] = useState(OTP_EXPIRY_SECONDS);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   // Sign in with Apple: required on iPhone because Google sign-in is offered (App Store 4.8).
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [appleBusy, setAppleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const otpRef = useRef<TextInput>(null);
 
   const e164 = otpPhone(phone, country);
-  const phoneValid = e164 !== null;
-  const expired = phase === 'otp' && expiresIn <= 0;
-  const nameValid = !isNew || name.trim().length > 0;
-  const codeComplete = otp.length === OTP_LENGTH || otp.length >= REVIEW_CODE_MIN;
-  const canVerify = codeComplete && phoneValid && nameValid && !expired && !busy;
 
   const setPhase = (next: LoginPhase) => {
     setPhaseState(next);
-    onPhaseChange?.(next, `${country.code} ${formatPhone(phone, country.digits)}`);
+    onPhaseChange?.(next, e164 ?? '');
   };
 
   useEffect(() => {
-    if (resendIn <= 0) return;
+    if (resendIn <= 0) return undefined;
     const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendIn]);
 
-  useEffect(() => {
-    if (phase !== 'otp' || expiresIn <= 0) return;
-    const timer = setTimeout(() => setExpiresIn((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [phase, expiresIn]);
+  /** A business goes on to its dashboard (or the sign-up); a traveller carries on where they were. */
+  const finish = async (user: UserDTO) => {
+    await startSession(user);
+    if (role === 'provider') {
+      const business = await myProvider().catch(() => null);
+      setMode('provider');
+      router.replace((business ? '/(provider)/dashboard' : '/provider/join') as never);
+    } else {
+      setMode('tourist');
+    }
+    onSignedIn(user, role);
+  };
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: GOOGLE_CLIENT_ID,
-      redirectUri: AuthSession.makeRedirectUri({
-        ...(Platform.OS !== 'web' ? { scheme: 'aangan' } : {}),
-      }),
+      redirectUri: AuthSession.makeRedirectUri({ ...(Platform.OS !== 'web' ? { scheme: 'aangan' } : {}) }),
       scopes: ['openid', 'profile', 'email'],
     },
     AuthSession.useAutoDiscovery('https://accounts.google.com'),
@@ -147,14 +113,11 @@ export function LoginForm({
 
   useEffect(() => {
     if (response?.type !== 'success' || !response.params.id_token) return;
-    const idToken = response.params.id_token;
     setGoogleBusy(true);
     setError(null);
-    googleSignIn(idToken)
-      .then(async (res) => {
-        await finish(res.user);
-      })
-      .catch((err) => setError((err as Error).message))
+    googleSignIn(response.params.id_token)
+      .then((res) => finish(res.user))
+      .catch((err) => setError((err as Error).message || t('lgGoogleFailed')))
       .finally(() => setGoogleBusy(false));
     // Only a new response should start a sign-in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,25 +125,26 @@ export function LoginForm({
 
   useEffect(() => {
     if (Platform.OS !== 'ios' || !live) return;
-    AppleAuthentication.isAvailableAsync()
-      .then(setAppleAvailable)
-      .catch(() => setAppleAvailable(false));
+    AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false));
   }, [live]);
 
+  const needAgree = () => {
+    if (agreed) return false;
+    setError(t('lgAgreeNeeded'));
+    return true;
+  };
+
   const signInWithApple = async () => {
-    if (appleBusy) return;
+    if (appleBusy || needAgree()) return;
     setAppleBusy(true);
     setError(null);
     try {
-      // Apple gets the hash of a one-time value and the server gets the value itself, so the
-      // token can only be used for this sign-in.
+      // Apple gets the hash of a one-time value and the server the value itself, so the token
+      // can only be used for this sign-in.
       const rawNonce = Crypto.randomUUID();
       const nonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
       const credential = await AppleAuthentication.signInAsync({
-        requestedScopes: [
-          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-          AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ],
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
         nonce,
       });
       if (!credential.identityToken) throw new Error('Apple did not return a sign-in token. Please try again.');
@@ -196,164 +160,127 @@ export function LoginForm({
   };
 
   const requestCode = async () => {
-    if (!e164 || busy || !live) return;
+    if (!e164 || busy || !live || needAgree()) return;
     setBusy(true);
     setError(null);
     try {
       const res = await sendWhatsAppOtp(e164);
-      setIsNew(!res.exists);
+      setMockOtp(res.mock_otp || '');
+      setSentChannel(res.channel || '');
       setOtp('');
       setResendIn(RESEND_SECONDS);
-      setExpiresIn(OTP_EXPIRY_SECONDS);
       setPhase('otp');
-      setTimeout(() => otpRef.current?.focus(), 250);
     } catch (err) {
-      setError(
-        err instanceof ApiError && (err.status === 0 || err.status >= 500)
-          ? t('whatsappDeliveryFailed')
-          : (err as Error).message,
-      );
+      setError((err as Error).message || t('lgSendFailed'));
     } finally {
       setBusy(false);
     }
   };
 
+  // Step 2: the code alone. A new number with the right code moves on to step 3.
   const verify = async () => {
-    if (!canVerify || !e164) return;
+    if (!e164 || busy || otp.length < 6) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await verifyOtp({ phone: e164, otp, role, consent: agreed });
+      await finish(res.user);
+    } catch (err) {
+      const nameRequired = err instanceof ApiError
+        && (err.code === 'name_required' || err.message === 'Name is required for registration');
+      if (nameRequired) setPhase('details');
+      else setError((err as Error).message || t('lgInvalidOtp'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Step 3: the new account's name and an optional referral code, with the code already accepted.
+  const createAccount = async () => {
+    if (!e164 || busy) return;
+    if (!name.trim()) { setError(t('lgBadName')); return; }
     setBusy(true);
     setError(null);
     try {
       const res = await verifyOtp({
-        phone: e164,
-        otp,
-        ...(isNew ? { name: name.trim() } : {}),
-        ...(invite.trim() ? { referral_code: invite.trim() } : {}),
+        phone: e164, otp, name: name.trim(), role, consent: agreed,
+        ...(referral.trim() ? { referral_code: referral.trim() } : {}),
       });
       await finish(res.user);
     } catch (err) {
-      setError((err as Error).message || 'That code did not work. Check it and try again.');
+      // The code ran out while the name was being typed: say so; "Send a new code" is below.
+      setError((err as Error).message || t('lgInvalidOtp'));
     } finally {
       setBusy(false);
     }
   };
 
-  const mmss = (sec: number) =>
-    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-
   if (!live) {
     return (
-      <View style={styles.notice}>
-        <Txt size={13} lineHeight={19} color={c.ink7}>
-          Signing in needs the aangan server, and this build is not connected to one.
-        </Txt>
-      </View>
+      <Box flat>
+        <AgText variant="small" color={c.ink7}>Signing in needs the aangan server, and this build is not connected to one.</AgText>
+      </Box>
     );
   }
 
+  const err = error ? <AgText variant="small" color={c.fail} accessibilityRole="alert" testID="login-error">{error}</AgText> : null;
+
   if (phase === 'phone') {
     return (
-      <View>
-        <View style={styles.roleRow} accessibilityRole="radiogroup">
-          {([
-            { key: 'tourist' as const, Icon: Compass, title: t('loginRoleTraveller'), body: t('loginRoleTravellerBody') },
-            { key: 'provider' as const, Icon: Storefront, title: t('loginRoleHost'), body: t('loginRoleHostBody') },
-          ]).map(({ key, Icon, title, body }) => {
-            const on = role === key;
-            return (
-              <Pressable key={key} onPress={() => setRole(key)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                accessibilityLabel={title} testID={`role-${key}`} style={[styles.roleCard, on && styles.roleCardOn]}>
-                <Icon size={22} color={on ? c.r : c.inkMuted} weight={on ? 'fill' : 'regular'} />
-                <Txt font="bodyBold" size={13.5} color={on ? c.r : c.inkStrong} style={{ marginTop: 6 }}>{title}</Txt>
-                <Txt size={11.5} lineHeight={15} color={c.inkMuted} style={{ marginTop: 2 }}>{body}</Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Slab size={9.5} color={c.inkMuted} style={{ marginTop: 16 }}>
-          {t('loginPhoneLabel').toUpperCase()}
-        </Slab>
-        <View style={[styles.phoneRow, { marginTop: 6 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Country code ${country.country} ${country.code}. Change`}
-            accessibilityState={{ expanded: pickingCountry }}
-            onPress={() => setPickingCountry((v) => !v)}
-            style={styles.dialCode}
-            testID="login-country"
-          >
-            <Txt font="bodyBold" size={15} color={c.inkStrong}>
-              {country.iso} {country.code} ▾
-            </Txt>
-          </Pressable>
-          <View style={styles.inputBox}>
-            <TextInput
-              value={phone}
-              onChangeText={(v) => setPhone(formatPhone(v, country.digits, country.code))}
-              onSubmitEditing={requestCode}
-              keyboardType="phone-pad"
-              textContentType="telephoneNumber"
-              autoComplete="tel"
-              placeholder="Mobile number"
-              placeholderTextColor={c.inkFaint}
-              accessibilityLabel="Mobile number"
-              style={styles.phoneInput}
-            />
+      <View style={styles.form} testID="login-step-1">
+        {showHead ? <PageHead title={t('lgPhoneQ')} sub={t('lgLead')} /> : null}
+        <View style={{ gap: 6 }}>
+          <AgText variant="label" color={c.inkStrong}>{t('lgPhoneLabel')}</AgText>
+          <View style={styles.phoneRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${t('lgCountryCode')} ${country.country} ${country.code}`}
+              accessibilityState={{ expanded: pickingCountry }} onPress={() => setPickingCountry((v) => !v)}
+              style={[styles.dial, { borderColor: c.outline, backgroundColor: c.surface }]} testID="login-country">
+              <AgText variant="body" color={c.inkStrong}>{country.iso} {country.code} ▾</AgText>
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TextField value={phone} onChangeText={(v) => setPhone(formatPhone(v, country.digits, country.code))}
+                onSubmitEditing={() => void requestCode()} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel"
+                placeholder={'0'.repeat(country.digits)} accessibilityLabel={t('lgPhoneLabel')} testID="login-phone" />
+            </View>
           </View>
+          {pickingCountry ? (
+            <View style={[styles.countryList, { borderColor: c.hairline, backgroundColor: c.surface }]} testID="login-country-list">
+              {OTP_COUNTRIES.map((opt) => (
+                <Pressable key={opt.iso} accessibilityRole="button" accessibilityState={{ selected: opt.iso === country.iso }}
+                  onPress={() => { setCountry(opt); setPhone(''); setPickingCountry(false); }}
+                  style={[styles.countryRow, opt.iso === country.iso && { backgroundColor: c.soft }]}>
+                  <AgText variant="body" color={c.inkStrong}>{opt.iso} {opt.code}</AgText>
+                  <AgText variant="small">{opt.country}</AgText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <AgText variant="small" style={{ fontSize: 12, lineHeight: 16 }} testID="login-phone-hint">{t('lgPhoneHint')}</AgText>
         </View>
 
-        {pickingCountry ? (
-          <View style={styles.countryList} testID="login-country-list">
-            {OTP_COUNTRIES.map((opt) => (
-              <Pressable
-                key={opt.iso}
-                accessibilityRole="button"
-                accessibilityState={{ selected: opt.iso === country.iso }}
-                onPress={() => {
-                  setCountry(opt);
-                  setPhone((v) => formatPhone(v, opt.digits, opt.code));
-                  setPickingCountry(false);
-                }}
-                style={[styles.countryRow, opt.iso === country.iso && styles.countryRowOn]}
-              >
-                <Txt size={14} color={c.inkStrong}>
-                  {opt.flag} {opt.country}
-                </Txt>
-                <Txt font="bodyBold" size={14} color={c.inkMuted}>
-                  {opt.code}
-                </Txt>
-              </Pressable>
-            ))}
+        {/* Consent, asked for plainly rather than assumed from "by continuing". */}
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => { setAgreed((v) => !v); setError(null); }}
+          style={styles.agree} testID="login-consent">
+          <View style={[styles.box, { borderColor: agreed ? c.r : c.outline, backgroundColor: agreed ? c.r : c.surface }]} testID="login-agree">
+            {agreed ? <Icon name="check" size={14} color={c.onR} /> : null}
           </View>
-        ) : null}
+          <AgText variant="small" color={c.ink7} style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>
+            <AgText variant="small" color={c.inkStrong} style={styles.b}>{t('lgAgree')}</AgText>{' '}
+            {t('lgAgreeTo')}{' '}
+            <AgText variant="small" color={c.ink7} style={styles.link} onPress={() => void openLegal('terms', 'Could not open the terms')}>{t('lgTerms')}</AgText>{' '}
+            {t('lgAnd')}{' '}
+            <AgText variant="small" color={c.ink7} style={styles.link} onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}>{t('lgPrivacy')}</AgText>.
+          </AgText>
+        </Pressable>
 
-        <Txt size={11.5} lineHeight={16} color={c.inkMuted} style={{ marginTop: 8 }}>
-          {t('loginPhoneHint')}
-        </Txt>
-
-        {error ? <ErrorText>{error}</ErrorText> : null}
-
-        <PrimaryButton
-          label={busy ? t('sending') : t('sendCode')}
-          onPress={requestCode}
-          disabled={!phoneValid || busy}
-          style={{ marginTop: 18 }}
-        />
-
+        <Button variant="primary" go label={busy ? t('agBkLoading') : t('lgContinue')} disabled={busy || !e164 || !agreed}
+          onPress={() => void requestCode()} style={styles.self} testID="login-send-otp" />
         {GOOGLE_CLIENT_ID ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void promptAsync()}
-            disabled={!request || googleBusy || busy}
-            style={({ pressed }) => [styles.googleBtn, pressed && { opacity: 0.7 }]}
-          >
-            <Txt font="bodySemi" size={14} color={c.inkStrong}>
-              {googleBusy ? t('verifying') : 'Continue with Google'}
-            </Txt>
-          </Pressable>
+          <Button icon="google" label={googleBusy ? t('agBkLoading') : t('lgGoogle')} disabled={!request || googleBusy || busy || !agreed}
+            onPress={() => { if (!needAgree()) void promptAsync(); }} style={styles.self} testID="login-google" />
         ) : null}
-
         {appleAvailable ? (
-          <View style={{ marginTop: 10, opacity: appleBusy || busy ? 0.6 : 1 }} pointerEvents={appleBusy || busy ? 'none' : 'auto'}>
+          <View style={{ opacity: appleBusy || busy || !agreed ? 0.6 : 1 }} pointerEvents={appleBusy || busy ? 'none' : 'auto'}>
             <AppleAuthentication.AppleAuthenticationButton
               buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
               buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
@@ -363,169 +290,66 @@ export function LoginForm({
             />
           </View>
         ) : null}
+        {err}
+      </View>
+    );
+  }
 
-        <Txt size={11.5} color={c.inkFaint} center style={{ marginTop: 14 }}>
-          {t('legal')}
-        </Txt>
+  if (phase === 'otp') {
+    return (
+      <View style={styles.form} testID="login-step-2">
+        {showHead ? <PageHead title={t('lgCodeQ')} /> : null}
+        {sentChannel ? (
+          <AgText variant="small" testID="login-sent-via">
+            {t(sentChannel === 'whatsapp' ? 'lgSentWhatsApp' : 'lgSentSms', { phone: e164 ?? '' })}
+          </AgText>
+        ) : null}
+        {mockOtp ? (
+          <Box flat style={{ gap: 4 }}>
+            <AgText variant="small" color={c.inkStrong}>
+              <AgText variant="small" color={c.inkStrong} style={styles.b}>{t('lgMockOtp')}</AgText> {mockOtp}
+            </AgText>
+            <AgText variant="small">{t('lgMockNote')}</AgText>
+          </Box>
+        ) : null}
+        {/* Up to 16 digits, not 6: the store reviewer signs in with a fixed longer code. */}
+        <TextField autoFocus label={t('lgOtpLabel')} value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 16))}
+          keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={16} placeholder="––––––"
+          onSubmitEditing={() => void verify()} style={{ letterSpacing: 4, fontSize: 18 }} testID="login-otp" />
+        <Button variant="primary" go label={busy ? t('agBkLoading') : t('lgVerify')} disabled={busy || otp.length < 6}
+          onPress={() => void verify()} style={styles.self} testID="login-verify" />
+        <View style={styles.resend} testID="login-resend">
+          <AgText variant="small">{t('lgResendPrompt')} </AgText>
+          {resendIn > 0 ? (
+            <AgText variant="small" style={{ fontVariant: ['tabular-nums'] }}>{t('lgResendIn', { seconds: resendIn })}</AgText>
+          ) : (
+            <Press accessibilityRole="button" onPress={() => void requestCode()} disabled={busy} testID="login-resend-btn">
+              <AgText variant="small" color={c.r} style={styles.b}>{t('lgResend')}</AgText>
+            </Press>
+          )}
+        </View>
+        <Button variant="text" label={t('lgChangeNumber')} onPress={() => { setPhase('phone'); setOtp(''); setError(null); }}
+          style={{ alignSelf: 'center' }} testID="login-change-number" />
+        {err}
       </View>
     );
   }
 
   return (
-    <View>
-      <Pressable
-        style={styles.otpRow}
-        onPress={() => otpRef.current?.focus()}
-        accessibilityRole="button"
-        accessibilityLabel={t('otpLabel', { count: OTP_LENGTH })}
-      >
-        {otp.length > OTP_LENGTH ? (
-          <View style={[styles.otpBox, styles.otpBoxFilled, styles.otpLong]}>
-            <Txt font="displayBlack" size={18} color={c.inkStrong} numberOfLines={1}>
-              {otp}
-            </Txt>
-          </View>
-        ) : (
-          Array.from({ length: OTP_LENGTH }).map((_, i) => (
-            <View key={i} style={[styles.otpBox, i < otp.length && styles.otpBoxFilled]}>
-              <Txt font="displayBlack" size={20} color={c.inkStrong}>
-                {otp[i] ?? ''}
-              </Txt>
-            </View>
-          ))
-        )}
-        <TextInput
-          ref={otpRef}
-          value={otp}
-          onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, REVIEW_CODE_MAX))}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete="sms-otp"
-          maxLength={REVIEW_CODE_MAX}
-          accessibilityLabel="One time code"
-          style={styles.hiddenInput}
-        />
-      </Pressable>
-
-      <View style={styles.timerRow}>
-        <Txt size={12} color={expired ? c.fail : c.inkMuted}>
-          {expired ? 'Code expired. Ask for a new one.' : `Code expires in ${mmss(expiresIn)}`}
-        </Txt>
-        {resendIn > 0 ? (
-          <Txt size={12} color={c.inkFaint}>
-            {t('otpResendIn')} {resendIn}s
-          </Txt>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={requestCode} disabled={busy} hitSlop={8}>
-            <Txt font="bodyBold" size={12} color={c.r}>
-              {t('otpResend')}
-            </Txt>
-          </Pressable>
-        )}
-      </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          setPhase('phone');
-          setOtp('');
-          setError(null);
-        }}
-        hitSlop={8}
-        style={{ marginTop: 10, alignSelf: 'flex-start' }}
-      >
-        <Txt font="bodySemi" size={12} color={c.r}>
-          ← {t('changeNumber')}
-        </Txt>
-      </Pressable>
-
-      {isNew ? (
-        <View style={[styles.inputBox, styles.inviteBox, { marginTop: 16 }]}>
-          <Slab size={9.5} color={c.inkMuted}>
-            {t('loginNameLabel').toUpperCase()}
-          </Slab>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-            textContentType="name"
-            autoComplete="name"
-            placeholder={t('loginNamePlaceholder')}
-            placeholderTextColor={c.inkFaint}
-            accessibilityLabel="Your name"
-            style={styles.inviteInput}
-          />
-        </View>
+    <View style={styles.form} testID="login-step-3">
+      {showHead ? <PageHead title={t('lgDetailsH')} sub={t('lgDetailsS')} /> : null}
+      <Status tone="ok" style={styles.self} testID="login-verified">{`✓ ${t('lgVerified')} · ${e164 ?? ''}`}</Status>
+      <TextField label={t('lgNameQ')} value={name} onChangeText={setName} autoCapitalize="words" textContentType="name" autoComplete="name"
+        maxLength={80} autoFocus testID="login-name" />
+      <TextField label={t('lgReferralLabel')} value={referral} onChangeText={(v) => setReferral(v.toUpperCase().slice(0, 20))}
+        autoCapitalize="characters" autoCorrect={false} autoComplete="off" placeholder="ANG26-XXXXXX" style={{ letterSpacing: 1 }} testID="login-referral" />
+      <Button variant="primary" go label={busy ? t('agBkLoading') : t('lgContinue')} disabled={busy || !name.trim()}
+        onPress={() => void createAccount()} style={styles.self} testID="login-create" />
+      {error ? (
+        <Button variant="text" label={t('lgNewCode')} disabled={busy} onPress={() => void requestCode()} style={{ alignSelf: 'center' }} testID="login-new-code" />
       ) : null}
-      {isNew ? (
-        <View style={[styles.inputBox, styles.inviteBox, { marginTop: 12 }]}>
-          <Slab size={9.5} color={c.inkMuted}>
-            {t('loginReferralLabel').toUpperCase()}
-          </Slab>
-          <TextInput
-            value={invite}
-            onChangeText={(v) => setInvite(v.toUpperCase())}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={12}
-            placeholder="ANG26-XXXXXX"
-            placeholderTextColor={c.inkFaint}
-            accessibilityLabel="Referral code"
-            style={styles.inviteInput}
-          />
-        </View>
-      ) : null}
-
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      {/* Above the terms, not under them: with the number keyboard open the button used to sit
-          half-hidden behind it, and the person had to know to scroll or dismiss the keyboard. */}
-      <PrimaryButton
-        label={busy ? t('verifying') : t('verifyContinue')}
-        onPress={verify}
-        disabled={!canVerify}
-        style={{ marginTop: 18 }}
-      />
-
-      {/* Shown in full, not folded away: agreeing happens on this tap. */}
-      <View style={styles.legal}>
-        <View style={styles.legalHead}>
-          <ShieldCheck size={16} color={c.r} />
-          <Txt font="bodyBold" size={12.5} color={c.inkStrong}>
-            Terms of Service and Privacy Policy
-          </Txt>
-        </View>
-        <Txt size={12} lineHeight={17} color={c.inkMuted} style={{ marginTop: 6 }}>
-          By verifying your number you agree to aangan's Terms of Service and Privacy Policy. We use
-          your number to sign you in and to put you in touch with hosts you book.
-        </Txt>
-        <View style={styles.legalLinks}>
-          <Pressable accessibilityRole="link" onPress={() => void openLegal('terms', 'Could not open the terms')}>
-            <Txt font="bodyBold" size={12} color={c.r} style={styles.link}>
-              Terms of Service ↗
-            </Txt>
-          </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
-          >
-            <Txt font="bodyBold" size={12} color={c.r} style={styles.link}>
-              Privacy Policy ↗
-            </Txt>
-          </Pressable>
-        </View>
-      </View>
-
+      <FieldError testID="login-error">{error}</FieldError>
     </View>
-  );
-}
-
-function ErrorText({ children }: { children: string }) {
-  const { c } = useAg();
-  return (
-    <Txt size={12.5} color={c.fail} style={{ marginTop: 10 }}>
-      {children}
-    </Txt>
   );
 }
 
@@ -544,99 +368,17 @@ export function formatPhone(raw: string, maxDigits = 10, dialCode?: string) {
   return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 }
 
-const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  roleRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  roleCard: { flex: 1, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.tile, padding: 12, backgroundColor: c.surface },
-  roleCardOn: { borderColor: c.r, backgroundColor: c.rTint },
-  notice: {
-    padding: 14,
-    borderRadius: radius.card,
-    backgroundColor: c.soft,
-  },
-  phoneRow: { flexDirection: 'row', gap: 10 },
-
-  countryList: { marginTop: 8, borderRadius: radius.input, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface, overflow: 'hidden' },
-  countryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 },
-  countryRowOn: { backgroundColor: c.soft },
-  dialCode: {
-    height: 52,
-    paddingHorizontal: 14,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    backgroundColor: c.page,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inputBox: {
-    flex: 1,
-    minHeight: 52,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    backgroundColor: c.page,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  phoneInput: {
-    fontFamily: 'NotoSans_600SemiBold',
-    fontSize: 16,
-    letterSpacing: 0.6,
-    color: c.inkStrong,
-    paddingVertical: 12,
-  },
-  inviteBox: { flex: 0, marginTop: 12, paddingVertical: 10, gap: 2 },
-  inviteInput: {
-    fontFamily: 'NotoSans_600SemiBold',
-    fontSize: 15,
-    letterSpacing: 1,
-    color: c.inkStrong,
-    padding: 0,
-    paddingVertical: 4,
-  },
-  // Apple's own button: a fixed height and full width, as its guidelines ask.
-  appleBtn: { width: '100%', height: 48 },
-  googleBtn: {
-    marginTop: 12,
-    height: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    backgroundColor: c.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  otpRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  otpBox: {
-    width: 46,
-    height: 54,
-    borderRadius: radius.card,
-    borderWidth: 1.5,
-    borderColor: c.hairline,
-    backgroundColor: c.page,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpBoxFilled: { borderColor: c.r, backgroundColor: c.surface },
-  otpLong: { flex: 1, width: undefined, paddingHorizontal: 12 },
-  hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-  timerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-
-  legal: {
-    marginTop: 16,
-    padding: 14,
-    borderRadius: radius.card,
-    backgroundColor: c.soft,
-    borderWidth: 1,
-    borderColor: c.warmline,
-  },
-  legalHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legalLinks: { flexDirection: 'row', gap: 18, marginTop: 10 },
+const makeStyles = (_: Ag) => StyleSheet.create({
+  form: { gap: 16 },
+  self: { alignSelf: 'flex-start' },
+  phoneRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  dial: { height: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  countryList: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  countryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, minHeight: 48 },
+  agree: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 44 },
+  box: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  b: { fontFamily: 'NotoSans_500Medium' },
   link: { textDecorationLine: 'underline' },
+  resend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
+  appleBtn: { width: '100%', height: 48 },
 });

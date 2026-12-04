@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, FieldError, Icon, IconButton, Press, Seg, SelectField, TextField, useAg } from '@/ag';
 import { useI18n, type StringKey } from '@/i18n';
@@ -113,11 +113,28 @@ function Stepper({ value, min, max, onChange, testID }: { value: number; min: nu
 /**
  * A homestay is priced by its rooms only: each room one price a night for the whole room or per
  * person, what it sleeps, its own photos, and (folded, optional) an extra mattress and what it has.
+ *
+ * The listing editor uses it too (the website's PricedEditor with `sleeps`), with `saved`: any
+ * room can be removed, each has its Taking bookings switch (off = let outside the app, shown as
+ * full), and `onUploading` holds Save while a room photo is on its way.
  */
-export function RoomsEditor({ rooms, onChange, pickPhoto }: { rooms: WizRoom[]; onChange: (next: (prev: WizRoom[]) => WizRoom[]) => void; pickPhoto: PhotoPicker }) {
+export function RoomsEditor({ rooms, onChange, pickPhoto, saved, onUploading }: {
+  rooms: WizRoom[];
+  onChange: (next: (prev: WizRoom[]) => WizRoom[]) => void;
+  pickPhoto: PhotoPicker;
+  saved?: boolean;
+  onUploading?: (uploading: boolean) => void;
+}) {
   const { t } = useI18n();
   // Rooms uploading photos right now: no room can be removed meanwhile, or a photo would land on the next one.
   const [uploading, setUploading] = useState(0);
+  const tell = useRef(onUploading);
+  tell.current = onUploading;
+  useEffect(() => {
+    tell.current?.(uploading > 0);
+  }, [uploading]);
+  // Leaving mid-upload must not leave Save held for good.
+  useEffect(() => () => tell.current?.(false), []);
   const setRoom = (k: number, patch: Partial<WizRoom>) => onChange((prev) => prev.map((r, j) => (j === k ? { ...r, ...patch } : r)));
   return (
     <>
@@ -126,7 +143,8 @@ export function RoomsEditor({ rooms, onChange, pickPhoto }: { rooms: WizRoom[]; 
           key={k}
           k={k}
           room={r}
-          removable={rooms.length > 1}
+          removable={saved || rooms.length > 1}
+          saved={saved}
           busy={uploading > 0}
           onRemove={() => onChange((prev) => prev.filter((_, j) => j !== k))}
           onSet={(patch) => setRoom(k, patch)}
@@ -142,15 +160,16 @@ export function RoomsEditor({ rooms, onChange, pickPhoto }: { rooms: WizRoom[]; 
   );
 }
 
-function RoomCard({ k, room: r, removable, busy, onRemove, onSet, onAddPhoto, onBusy, pickPhoto }: {
-  k: number; room: WizRoom; removable: boolean; busy: boolean; onRemove: () => void; onSet: (patch: Partial<WizRoom>) => void;
+function RoomCard({ k, room: r, removable, saved, busy, onRemove, onSet, onAddPhoto, onBusy, pickPhoto }: {
+  k: number; room: WizRoom; removable: boolean; saved?: boolean; busy: boolean; onRemove: () => void; onSet: (patch: Partial<WizRoom>) => void;
   onAddPhoto: (url: string) => void; onBusy: (b: boolean) => void; pickPhoto: PhotoPicker;
 }) {
   const { t } = useI18n();
   const { c } = useAg();
   const mattress = useMattress();
   const [open, setOpen] = useState(false);
-  const occ = Math.max(1, Math.floor(Number(r.occ)) || 0);
+  // A saved room that never said what it sleeps shows "not set" until the host picks a number.
+  const occ = Math.floor(Number(r.occ)) || 0;
   const extra = r.extra || 0;
   // What the optional part already says, shown on its closed line ("+1 on extra mattress · Double bed").
   const more = [extra ? mattress(extra) : '', ...roomSpecs(r).map((s) => t(specKey(s.kind, s.value)))].filter(Boolean);
@@ -185,6 +204,7 @@ function RoomCard({ k, room: r, removable, busy, onRemove, onSet, onAddPhoto, on
         <View style={{ flex: 1, minWidth: 0, gap: 6 }} accessibilityLabel={t('wzSleeps')}>
           <AgText variant="label">{t('wzSleeps')}</AgText>
           <Stepper value={occ} min={1} max={20} onChange={(n) => onSet({ occ: String(n) })} testID={`wz-room-occ-${k}`} />
+          {occ ? null : <AgText variant="small" color={c.fail}>{t('hxSleepsUnset')}</AgText>}
         </View>
       </View>
       {/* A room's own photos (up to 4): travellers tap a room to see them. */}
@@ -237,6 +257,23 @@ function RoomCard({ k, room: r, removable, busy, onRemove, onSet, onAddPhoto, on
           </View>
         ) : null}
       </View>
+      {/* A saved room let outside the app: switched off, it shows as full and cannot be booked. */}
+      {saved ? (
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <AgText variant="lead">{t('hpAvailableOn')}</AgText>
+            <AgText variant="small">{r.available === false ? t('hxRoomFullNote') : t('hxRoomOpenNote')}</AgText>
+          </View>
+          <Switch
+            value={r.available !== false}
+            onValueChange={(on) => onSet({ available: on ? undefined : false })}
+            accessibilityLabel={t('hpAvailableOn')}
+            trackColor={{ false: c.controlOff, true: c.r }}
+            thumbColor={c.surface}
+            testID={`wz-room-open-${k}`}
+          />
+        </View>
+      ) : null}
     </Box>
   );
 }

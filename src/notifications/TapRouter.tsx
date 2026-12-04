@@ -5,7 +5,7 @@ import { Linking } from 'react-native';
 import { useAudience } from '@/lib/audience';
 import { notificationTarget } from '@/lib/notificationLink';
 import { useStore } from '@/state/store';
-import { listenForTaps, type PushTapData } from './local';
+import { listenForArrivals, listenForTaps, type PushTapData } from './local';
 
 /**
  * Opens the right screen when a phone notification is tapped: the booking it is about, or the
@@ -23,6 +23,14 @@ export function NotificationTapRouter() {
   const [pending, setPending] = useState<PushTapData | null>(null);
 
   useEffect(() => listenForTaps((data) => setPending(data)), []);
+
+  // A notification arriving while the app is open refreshes the list and the bell's count, as the
+  // website's PushBridge does. Only for a signed-in person: the list is theirs.
+  const signedIn = state.signedIn;
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    return listenForArrivals(() => void syncNotifications().catch(() => {}));
+  }, [signedIn, syncNotifications]);
 
   useEffect(() => {
     if (!pending || !state.hydrated || pathname === '/') return;

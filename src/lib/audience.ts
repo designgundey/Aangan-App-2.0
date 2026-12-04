@@ -28,11 +28,12 @@ export function useAudience(): Audience {
 }
 
 /**
- * Screens only for travelling: saved places, trips, the ₹1 pass and the booking steps. Places to
+ * Screens only for travelling: saved places, trips, the ₹1 pass, the booking steps and the
+ * traveller dashboard (website /dashboard?s=tdash). Places to
  * look at (Home, Explore, the categories, a listing, planning) open on the business side too, as on
  * the website since 2026-11-27; there saving asks to switch (src/ag/chrome.tsx askToSwitch).
  */
-const TRAVELLER_ONLY = [/^\/book\//, /^\/saved$/, /^\/trips$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//];
+const TRAVELLER_ONLY = [/^\/book\//, /^\/saved$/, /^\/trips$/, /^\/pass$/, /^\/confirmed\//, /^\/request-sent\//, /^\/traveller-dashboard$/];
 
 export function isTravellerOnlyPath(pathname: string): boolean {
   return TRAVELLER_ONLY.some((re) => re.test(pathname));

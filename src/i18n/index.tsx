@@ -1,57 +1,77 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import type { Script } from '@/theme';
 
-import { LANGUAGE_META, LANGUAGES, STRINGS, type Lang, type StringKey } from './strings';
+import { LANGUAGE_META, LANGUAGES, type Lang, type StringKey } from './strings';
+import { isLang, translate, type TVars } from './translate';
 
-export { LANGUAGES, LANGUAGE_META };
-export type { Lang, StringKey };
+export { LANGUAGES, LANGUAGE_META, isLang };
+export type { Lang, StringKey, TVars };
 
-function rebrand(text: string): string {
-  return text
-    .replace(/1Darjeeling/gi, 'aangan')
-    .replace(/1 Darjeeling/gi, 'aangan')
-    .replace(/One Darjeeling/gi, 'aangan')
-    .replace(/1darjeeling\.in/gi, 'aanganerp.in');
-}
-
-/** Values substituted into `{placeholder}` slots in a string. */
-export type TVars = Record<string, string | number>;
+/**
+ * Where the chosen language is kept on the phone. A new key on purpose: the old `aangan.lang`
+ * may still hold a choice from the pickers removed in 2026, which nobody has seen since.
+ */
+const STORE_KEY = 'aangan.language';
 
 type I18nValue = {
   lang: Lang;
   script: Script;
-  /** Translate a key, substituting any `{name}` placeholders. */
+  /** Translate a key, substituting any `{name}` placeholders. Untranslated keys fall back to English. */
   t: (key: StringKey, vars?: TVars) => string;
+  /** Switch the whole app's language and remember it on this phone. */
+  setLang: (lang: Lang) => void;
   ready: boolean;
 };
-
-function interpolate(template: string, vars?: TVars): string {
-  if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? String(vars[name]) : match
-  );
-}
 
 const I18nContext = createContext<I18nValue | null>(null);
 
 /**
- * aangan is English-only. The language used to be restored from AsyncStorage
- * (`aangan.lang`); that read is gone on purpose, so a device that once chose
- * Hindi does not stay in Hindi now that there is no picker to change it back.
+ * The app's language, as the website's (frontend/src/i18n.ts): English by default; Bengali, Hindi
+ * or Nepali once picked on Account -> Language. The choice is kept on the phone and, when signed
+ * in, on the account (users.language; LanguageSync.tsx), so it follows the person. The phone's
+ * own language is not used: English stays the default unless the person picks another.
  */
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const value = useMemo<I18nValue>(() => {
-    const lang: Lang = 'en';
-    const table = STRINGS[lang];
-    return {
-      lang,
-      script: LANGUAGE_META[lang].script,
-      t: (key: StringKey, vars?: TVars) => rebrand(interpolate(table[key] ?? String(key), vars)),
-      ready: true,
+  const [lang, setLangState] = useState<Lang>('en');
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(STORE_KEY)
+      .then((saved) => {
+        if (live && isLang(saved)) setLangState(saved);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (live) setReady(true);
+      });
+    return () => {
+      live = false;
     };
   }, []);
 
+  const setLang = useCallback((next: Lang) => {
+    if (!isLang(next)) return;
+    setLangState(next);
+    AsyncStorage.setItem(STORE_KEY, next).catch(() => {});
+  }, []);
+
+  const value = useMemo<I18nValue>(
+    () => ({
+      lang,
+      script: LANGUAGE_META[lang].script,
+      t: (key: StringKey, vars?: TVars) => translate(lang, key, vars),
+      setLang,
+      ready,
+    }),
+    [lang, setLang, ready]
+  );
+
+  // The saved choice is read before the first screen draws, so a Hindi reader does not see a
+  // flash of English on every launch. AsyncStorage answers in milliseconds.
+  if (!ready) return null;
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

@@ -1,790 +1,740 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import {
-  BookingFeeSheet,
-  Body,
-  Card,
-  FilterPill,
-  PrimaryButton,
-  Screen,
-  ScreenHeader,
-  Slab,
-  Touch,
-  Txt,
-} from '@/components';
-import { Ticket } from 'phosphor-react-native';
+import { BookingFeeSheet, Body, Screen, ScreenHeader } from '@/components';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { ApiError } from '@/api/client';
-import { BookingFeeRequired, listingAvailability } from '@/api/endpoints';
+import { BookingFeeRequired } from '@/api/endpoints';
+import type { BookingDTO } from '@/api/types';
 import { useStay } from '@/data/useStays';
-import {
-  formatDateLong,
-  formatRange,
-  inr,
-  nightsBetween,
-  queryFromParams,
-} from '@/data/search';
+import { addDays, formatDateLong, formatRange, fromISODate, startOfDay, toISODate } from '@/data/search';
 import { useI18n } from '@/i18n';
-import { guestsNightsLabel, homestayTotal } from '@/lib/pricing';
-import { maxGuestsFor } from '@/lib/guestLimit';
-import { PaymentCancelled } from '@/payments/razorpay';
+import {
+  bookingSteps,
+  bookingTotal,
+  chosenRoom,
+  chosenRoute,
+  HOST_ASKED,
+  maxGuestsOf,
+  nightsOf,
+  RIDE_PLACES,
+  roomsOf,
+  routeEnds,
+  routeForSearch,
+  routesOf,
+  validateBooking,
+  type BookingErrors,
+  type BookingForm,
+  type BookItem,
+} from '@/lib/bookingForm';
+import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
 import { rupees, usePrice } from '@/lib/prices';
-import { useKeyboardOpen } from '@/components/useKeyboardOpen';
-import { useStore } from '@/state/store';
-import { radius, readingMax, useLayout } from '@/theme';
-import { useAgStyles, useAg, type Ag } from '@/ag';
+import { seasonKey, unitKey } from '@/components/listingDetail';
+import { useStore, type Booking, type BookingInput } from '@/state/store';
+import { readingMax } from '@/theme';
+import {
+  AgText,
+  Box,
+  Button,
+  Chip,
+  Chips,
+  FieldError,
+  Icon,
+  IconButton,
+  Option,
+  Press,
+  SelectField,
+  StepBar,
+  TextField,
+  useAg,
+  useAgStyles,
+  type Ag,
+} from '@/ag';
 
-/** REVIEW & BOOK — the checkout step between a rate and a confirmation. */
+const rs = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const today = () => toISODate(startOfDay(new Date()));
+const plusDays = (iso: string, n: number) => toISODate(addDays(fromISODate(iso), n));
+
+/** Pickup times every quarter hour, as the website's time field (step 900). */
+const TIMES = Array.from({ length: 96 }, (_, i) => {
+  const h = Math.floor(i / 4);
+  const m = (i % 4) * 15;
+  const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return { value, label };
+});
+
+/**
+ * The booking screen behind "Book now", as the website's BookingScreen (components/listing-detail/
+ * ReserveSection.tsx) with useBookingFlow: a step bar (guide only), the listing's name, then the
+ * screen. Stay: dates, room, people, total, a message and Book now, all on one screen. Ride: trip,
+ * from and to, date and pickup time, days on a day-rate trip, people and total. Guide: which day,
+ * then services, people and Book now. Without the pass, Book now saves the request and the fee
+ * sheet (₹1 or the pass) sends it.
+ */
 export default function BookScreen() {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
-  const keyboardOpen = useKeyboardOpen();
-  const params = useLocalSearchParams<{ stayId: string; rate?: string }>();
+  const params = useLocalSearchParams<{
+    stayId: string; in?: string; out?: string; adults?: string; children?: string; guests?: string;
+    from?: string; to?: string; room?: string; route?: string;
+  }>();
   const router = useRouter();
   const { t } = useI18n();
-  const { state, bookInstant, requestBooking, bookViaApi, usingApi, syncVouchers } = useStore();
-  const { isDesktop } = useLayout();
-
+  const { state, bookInstant, bookViaApi, finishSent, usingApi, syncVouchers } = useStore();
   const { stay, loading } = useStay(params.stayId);
-  const query = useMemo(() => queryFromParams(params), [params]);
-  const nights = nightsBetween(query.checkIn, query.checkOut);
+  const fee = usePrice('booking_commission');
 
-  const [message, setMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  // A booking made without the pass, waiting for the ₹1 fee or the pass (board: "Without pass").
-  const [feeFor, setFeeFor] = useState<string | null>(null);
-  const bookingFee = usePrice('booking_commission');
-  /** Set when the server says these nights went to someone else — the form can't be retried. */
-  const [datesGone, setDatesGone] = useState(false);
-  // These nights are held by this traveller's own earlier request: the way on is My Trips.
+  // The listing as the booking rules read it (lib/bookingForm.ts).
+  const item = useMemo<(BookItem & { id: string; type: string }) | null>(() => (stay ? {
+    id: stay.id,
+    type: stay.listingType ?? 'homestay',
+    price: stay.pricePerNight,
+    max_guests: stay.maxGuests,
+    extras: stay.extras as Record<string, any>,
+  } : null), [stay]);
+
+  // The opening form: the search's dates and people, and Find a ride's From and To (website initialForm).
+  const [form, setForm] = useState<BookingForm>(() => {
+    const checkIn = ISO.test(one(params.in)) ? one(params.in) : '';
+    const checkOut = ISO.test(one(params.out)) && one(params.out) > checkIn ? one(params.out) : '';
+    const people = Number(one(params.guests)) || (Number(one(params.adults)) || 0) + (Number(one(params.children)) || 0);
+    return {
+      check_in: checkIn,
+      check_out: checkIn ? checkOut : '',
+      guests: Math.max(1, people || 1),
+      notes: '',
+      ...(one(params.from) ? { pickup_place: one(params.from).slice(0, 120) } : {}),
+      ...(one(params.to) ? { drop_place: one(params.to).slice(0, 120) } : {}),
+      ...(one(params.room) ? { room: one(params.room) } : {}),
+      ...(one(params.route) ? { route: one(params.route) } : {}),
+    };
+  });
+  const [errors, setErrors] = useState<BookingErrors>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
   const [ownRequest, setOwnRequest] = useState(false);
-  const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
-  // A driver booking says which route (host dashboard km and places), as on the website.
-  const [routeName, setRouteName] = useState<string>('');
-  const [services, setServices] = useState<string[]>([]);
-  // A driver or guide request is for one day, so the host knows what they are accepting and a
-  // guide's seasons can be checked. Starts on the day the traveller searched for.
-  const [tripDate, setTripDate] = useState<string>(() => queryFromParams(params).checkIn);
-  const [pickingDate, setPickingDate] = useState(false);
+  const [step, setStep] = useState(1);
+  // The request saved without the pass, waiting for the ₹1 fee or the pass (BookingFeeSheet).
+  const [feeFor, setFeeFor] = useState<string | null>(null);
+  const pending = useRef<BookingInput | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [placeFocus, setPlaceFocus] = useState<'from' | 'to' | null>(null);
 
-  // Ask the server whether these nights are still free before the guest fills in the form, not
-  // after: the 409 on submit is the last line of defence, not the first. A failed check says
-  // nothing — the booking route still refuses a clash.
-  const stayId = stay?.id;
-  // A guide is booked like a driver: a request with people and notes, never overnight dates.
-  const stayIsDriver = stay?.listingType === 'driver' || stay?.listingType === 'guide';
+  const updateForm = (patch: Partial<BookingForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    // Editing a field clears its own complaint.
+    setErrors((e) => {
+      const next = { ...e };
+      Object.keys(patch).forEach((k) => delete next[k as keyof BookingErrors]);
+      if ('pickup_place' in patch || 'drop_place' in patch) delete next.route;
+      return next;
+    });
+  };
+
+  // Once the listing is in: open on tomorrow (one night for a stay), on the first open room, at 9 in
+  // the morning for a ride, and on the driver's route that covers Find a ride's trip.
+  const opened = useRef(false);
   useEffect(() => {
-    if (!usingApi || !stayId || stayIsDriver || nights <= 0) return;
-    const controller = new AbortController();
-    listingAvailability(stayId, query.checkIn, query.checkOut, controller.signal)
-      .then((ranges) => {
-        if (ranges.length === 0) return;
-        // The calendar does not say whose nights they are. If this traveller already asked for
-        // them, say so (the server answers already_requested too) rather than "someone else".
-        const mine = ranges.some((r) => r.mine) || state.bookings.some((b) =>
-          b.subjectId === stayId && b.status !== 'cancelled' && !!b.checkIn && !!b.checkOut &&
-          b.checkIn < query.checkOut && b.checkOut > query.checkIn);
-        if (mine) {
-          setSubmitError(t('bookAlreadyRequested'));
-          setOwnRequest(true);
-          return;
-        }
-        setSubmitError(t('bookDatesGoneBody'));
-        setDatesGone(true);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-    // `t` is stable per language; the dates and the stay are what decide whether to re-check.
+    if (!item || opened.current) return;
+    opened.current = true;
+    const patch: Partial<BookingForm> = {};
+    if (!form.check_in) {
+      const d = plusDays(today(), 1);
+      Object.assign(patch, item.type === 'homestay'
+        ? { check_in: d, check_out: form.check_out && form.check_out > d ? form.check_out : plusDays(d, 1) }
+        : { check_in: d });
+    } else if (item.type === 'homestay' && !form.check_out) {
+      patch.check_out = plusDays(form.check_in, 1);
+    }
+    const open = roomsOf(item).filter(roomOpen);
+    const kept = chosenRoom(item, form.room);
+    if (item.type === 'homestay' && open.length && (!kept || !roomOpen(kept))) {
+      patch.room = open[0].name;
+      const fits = roomFit(open[0]).max || 0;
+      if (fits > 0 && Number(form.guests) > fits) patch.guests = fits;
+    }
+    if (item.type === 'driver') {
+      if (!form.pickup_time) patch.pickup_time = '09:00';
+      if (!form.route) {
+        const hit = routeForSearch(item, one(params.from), one(params.to));
+        if (hit) patch.route = hit;
+      }
+    }
+    if (Object.keys(patch).length) setForm((f) => ({ ...f, ...patch }));
+    // Runs once, when the listing first arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usingApi, stayId, stayIsDriver, nights, query.checkIn, query.checkOut]);
+  }, [item]);
 
   /**
-   * This screen's own path, carried to /pass (and to login) so the guest lands back on the
-   * booking they were making rather than the home screen. Every search param is kept, not just
-   * the rate — dropping the dates would return them to an empty stay.
+   * This screen with what has been filled in so far, carried to login and to /pass so the
+   * traveller lands back on the booking they were making with their dates and choices.
    */
   const here = useMemo(() => {
     const qs = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (key === 'stayId' || value == null) return;
-      qs.set(key, Array.isArray(value) ? value[0] : String(value));
-    });
-    const suffix = qs.toString();
-    return `/book/${params.stayId}${suffix ? `?${suffix}` : ''}`;
-  }, [params]);
+    if (form.check_in) qs.set('in', form.check_in);
+    if (form.check_out) qs.set('out', form.check_out);
+    qs.set('guests', String(form.guests));
+    if (form.pickup_place) qs.set('from', form.pickup_place);
+    if (form.drop_place) qs.set('to', form.drop_place);
+    if (form.room) qs.set('room', form.room);
+    if (form.route) qs.set('route', form.route);
+    return `/book/${params.stayId}?${qs.toString()}`;
+  }, [form, params.stayId]);
 
-  // Declared before the early return below: a hook that only runs once the stay has loaded makes
-  // the second render call more hooks than the first, which React treats as a crash.
-  const selectedVoucher = useMemo(() => {
-    return state.vouchers.find((v) => v.id === selectedVoucherId);
-  }, [state.vouchers, selectedVoucherId]);
-
-  if (!stay) {
+  if (!stay || !item) {
     return (
       <Screen>
         <ScreenHeader title={t('reviewTitle')} />
         <View style={styles.centre}>
-          {loading ? (
-            <ActivityIndicator color={c.r} />
-          ) : (
-            <Txt size={13} color={c.inkMuted} center>
-              {t('stayUnavailableBody')}
-            </Txt>
-          )}
+          {loading ? <ActivityIndicator color={c.r} /> : <AgText variant="small" style={{ textAlign: 'center' }}>{t('stayUnavailableBody')}</AgText>}
         </View>
       </Screen>
     );
   }
 
-  // `useStay` is the app's generic listing adapter despite its historical name.
-  // A driver reaches this checkout route too, but is a journey booking: it has
-  // passengers and a fare, never rooms or overnight dates.
-  const isDriver = stay.listingType === 'driver' || stay.listingType === 'guide';
-  const isGuide = stay.listingType === 'guide';
+  const isStay = item.type === 'homestay';
+  const isDriver = item.type === 'driver';
+  const isGuide = item.type === 'guide';
+  const total = bookingSteps(item.type);
+  const last = step >= total;
+  const hasPass = state.hasPass;
+  const feeText = rupees(fee.total);
 
-  // What the host charges, for reference. The traveller settles it with them; booking itself is
-  // free, so this screen moves no money at all.
-  const hostTotal = isDriver
-    ? stay.pricePerNight
-    : homestayTotal(stay.pricePerNight, nights, query.adults + query.children);
+  const services = isGuide && Array.isArray(item.extras?.services)
+    ? (item.extras!.services as any[]).filter((s) => String(s?.name || '').trim()) : [];
+  const routes = isDriver ? routesOf(item) : [];
+  const rooms = isStay ? roomsOf(item) : [];
+  const room = isStay ? chosenRoom(item, form.room) : null;
+  const route = isDriver ? chosenRoute(item, form.route) : null;
+  const perDay = isDriver && route?.unit === 'day';
+  const days = Math.max(1, Number(form.days) || 1);
+  const nights = nightsOf(form);
+  const guests = Math.max(1, Number(form.guests) || 1);
+  const rate = Number(item.price) || 0;
+  const gross = bookingTotal(item, form);
+  const pct = form.voucher_pct || 0;
+  const off = Math.round((gross * pct) / 100);
+  const fit = roomFit(room);
+  const maxGuests = maxGuestsOf(item, form);
+  const extraGuests = isStay && room && fit.occ ? Math.max(0, Math.min(guests, maxGuests) - fit.occ) : 0;
+  const unitLabel = (u: string) => t(unitKey(u));
 
-  const discountAmount = selectedVoucher ? (hostTotal * selectedVoucher.discountPercentage) / 100 : 0;
-  const finalTotal = hostTotal - discountAmount;
-
-  // The website asks for dates, guests and a note — nothing else, because the account already
-  // says who is booking. The name/phone/email form that used to sit here was validated on
-  // every keystroke and then dropped on the floor: none of it was ever sent.
-  // The server refuses more people than the listing takes (lib/bookingRules.ts); say so here
-  // instead of letting the request fail.
-  const maxGuests = stay.maxGuests ?? maxGuestsFor({ type: stay.listingType, extras: stay.extras });
-  const tooManyGuests = query.adults + query.children > maxGuests;
-  const valid = (isDriver || nights > 0) && query.adults >= 1 && !tooManyGuests;
-
-  const submit = async () => {
-    setSubmitError(null);
-    if (!valid || submitting) return;
-
-    // No pass needed to ask. Without one, checkout offers the pass or the ₹1 fee (BookingFeeSheet).
-    // Booking against the server needs an account; the pass is bought against one too.
-    if (usingApi && !state.signedIn) {
-      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
-      return;
-    }
-
-    const shared = {
-      type: isDriver ? ('ride' as const) : ('stay' as const),
-      subjectId: stay.id,
-      title: stay.name,
-      // A ride has no dates or nights; only the stay's subtitle carries them.
-      subtitle: isDriver
-        ? `${query.adults} ${t('guests').toLowerCase()}`
-        : `${formatRange(query.checkIn, query.checkOut)} · ${nights} ${
-            nights === 1 ? t('night') : t('nights')
-          } · ${query.adults} ${t('guests').toLowerCase()}`,
-      providerName: stay.hostName,
-      providerFirstName: stay.hostFirstName,
-      // The host's own price for the stay, recorded for reference. It is not collected here.
-      amount: hostTotal,
-      room: isDriver ? undefined : stay.rooms,
-      guests: query.adults + query.children,
-      dates: isDriver ? undefined : formatRange(query.checkIn, query.checkOut),
-      message: message.trim() || undefined,
-      checkIn: isDriver ? tripDate : query.checkIn,
-      checkOut: isDriver ? undefined : query.checkOut,
-      nights: isDriver ? undefined : nights,
-      listingType: stay.listingType ?? 'homestay',
-      // Every booking is confirmed at checkout, the way the website does. There is no
-      // "instant" versus "on request" split: that belonged to a rate ladder, not to the model.
-      instant: true,
-      // An API request must not retain contact information while it is still pending. The
-      // confirmation screen resolves it after the server confirms the booking.
-      ...(usingApi
-        ? {}
-        : {
-            providerPhone: stay.providerPhone ?? null,
-            latitude: stay.latitude ?? null,
-            longitude: stay.longitude ?? null,
-          }),
-      voucherId: selectedVoucherId ?? undefined,
-      routeName: stay.listingType === 'driver' && routeName ? routeName : undefined,
-      services: stay.listingType === 'guide' && services.length ? services : undefined,
-    };
-
-    // With a backend configured the booking is created and settled server-side;
-    // otherwise it stays on the device, exactly as the prototype did.
-    if (usingApi) {
-      setSubmitting(true);
-      try {
-        const booking = await bookViaApi(shared);
-        router.replace(
-          booking.status === 'confirmed'
-            ? `/confirmed/${booking.id}`
-            : `/request-sent/${booking.id}`
-        );
-      } catch (err) {
-        // Checkout moves no money, so a cancelled payment sheet can only come from the pass
-        // purchase. Nothing was charged.
-        if (err instanceof BookingFeeRequired) {
-          setFeeFor(err.bookingId);
-        } else if (err instanceof PaymentCancelled) {
-          setSubmitError(t('paymentCancelled'));
-        } else if (err instanceof ApiError && err.isSupportRequired) {
-          // The guest cannot pay from here, so send them where they can — and bring them back.
-          router.push(`/pass?next=${encodeURIComponent(here)}`);
-        } else if (err instanceof ApiError && err.code === 'too_many_requests') {
-          // Too many requests waiting on hosts: the server says how to free a place.
-          setSubmitError((err as Error).message);
-        } else if (err instanceof ApiError && err.code === 'already_requested') {
-          // These nights are held by this traveller's own earlier request: point them to it.
-          setSubmitError(t('bookAlreadyRequested'));
-          setOwnRequest(true);
-        } else if (err instanceof ApiError && err.isConflict) {
-          // Someone else took these nights while this screen was open. Sending them back to the
-          // stay is the only useful move: the dates on this screen can no longer be booked.
-          setSubmitError(t('bookDatesGoneBody'));
-          setDatesGone(true);
-        } else if (err instanceof ApiError && err.isAuth) {
-          router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}`);
-        } else {
-          // A voucher the server no longer accepts would fail every retry; drop it so the guest
-          // can book without it, or pick another.
-          if (selectedVoucherId && /voucher/i.test((err as Error).message)) {
-            setSelectedVoucherId(null);
-            void syncVouchers().catch(() => {});
-          }
-          setSubmitError((err as Error).message);
-        }
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    // No backend configured — the bundled demo, which keeps the booking on the device.
-    const booking = bookInstant(shared);
-    router.replace(`/confirmed/${booking.id}`);
+  const resolveErrors = (): boolean => {
+    const found = validateBooking(item, form);
+    const next: BookingErrors = {};
+    (Object.keys(found) as (keyof BookingErrors)[]).forEach((k) => {
+      const v = found[k]!;
+      next[k] = typeof v === 'string' ? t(v) : t(v.key, { max: v.max });
+    });
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
-  // Says what is actually about to happen. It used to read "Pay ₹4,500 & book" against a
-  // Razorpay sheet; booking is free now, so the label just confirms.
-  // Board: drivers, homestays and guides wait for the host's yes, so the button asks rather than
-  // confirms (a team-curated listing still confirms at once and goes straight to the ticket).
-  const asksHost = ['homestay', 'driver', 'guide'].includes(stay.listingType ?? 'homestay');
-  const ctaLabel = `${asksHost ? t('requestToBook') : t('payFeeAndBook')} →`;
+  const pickRoom = (name: string) => {
+    const fits = roomFit(chosenRoom(item, name)).max || 0;
+    updateForm({ room: name, ...(fits > 0 && guests > fits ? { guests: fits } : {}) });
+  };
+  const pickRoute = (name: string) => {
+    const ends = routeEnds(name);
+    updateForm({
+      route: name || undefined,
+      // The route's own ends fill an empty From / To, so a plain route pick still says where.
+      ...(ends && !form.pickup_place?.trim() ? { pickup_place: ends[0] } : {}),
+      ...(ends && !form.drop_place?.trim() ? { drop_place: ends[1] } : {}),
+    });
+  };
 
-  /* ── Blocks ────────────────────────────────────────────────────────────── */
+  const goTo = (b: Booking) => router.replace((b.status === 'confirmed' ? `/confirmed/${b.id}` : `/request-sent/${b.id}`) as never);
 
-  const tripCard = (
-    <Card style={styles.block}>
-      <Slab size={10}>{isGuide ? t('yourGuide') : isDriver ? t('yourDriver') : t('yourStay')}</Slab>
-      <Txt font="displayBold" size={16} style={{ marginTop: 6 }}>
-        {stay.name}
-      </Txt>
-      <Txt size={12} color={c.inkMuted} style={{ marginTop: 2 }}>
-        {stay.area}
-      </Txt>
+  /** What the store records for this request (and what the fee sheet's send finishes). */
+  const inputFor = (): BookingInput => {
+    const pickupBits = [form.pickup_place, form.drop_place].filter(Boolean).join(' → ');
+    const people = `${guests} ${t('guests').toLowerCase()}`;
+    return {
+      type: isDriver ? 'ride' : 'stay',
+      subjectId: stay.id,
+      title: stay.name,
+      subtitle: isStay
+        ? `${formatRange(form.check_in, form.check_out)} · ${nights} ${nights === 1 ? t('night') : t('nights')} · ${people}`
+        : [pickupBits, form.check_in ? formatDateLong(form.check_in) : '', people].filter(Boolean).join(' · '),
+      providerName: stay.hostName,
+      providerFirstName: stay.hostFirstName,
+      // The host's own price, recorded for reference. It is paid to the host, never here.
+      amount: gross,
+      room: isStay ? room?.name ?? stay.rooms : undefined,
+      guests,
+      dates: isStay ? formatRange(form.check_in, form.check_out) : undefined,
+      message: form.notes.trim() || undefined,
+      checkIn: form.check_in || undefined,
+      checkOut: isStay ? form.check_out || undefined : undefined,
+      nights: isStay ? nights : undefined,
+      listingType: item.type,
+      instant: true,
+      // Contact details stay closed until the booking is confirmed (the confirmation resolves them).
+      ...(usingApi ? {} : { providerPhone: stay.providerPhone ?? null, latitude: stay.latitude ?? null, longitude: stay.longitude ?? null }),
+      voucherId: form.voucher_id,
+      routeName: isDriver && form.route ? form.route : undefined,
+      services: isGuide && form.services?.length ? form.services : undefined,
+      roomName: isStay && room ? room.name : undefined,
+      pickupPlace: isDriver && form.pickup_place?.trim() ? form.pickup_place.trim() : undefined,
+      dropPlace: isDriver && form.drop_place?.trim() ? form.drop_place.trim() : undefined,
+      pickupTime: isDriver && form.pickup_time ? form.pickup_time : undefined,
+      days: perDay ? days : undefined,
+    };
+  };
 
-      {isDriver ? (
-        <View style={styles.rideRow}>
-          <View style={{ flex: 1 }}>
-            <Slab size={9.5}>{isGuide ? t('guidedFor') : t('privateCab')}</Slab>
-            <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
-              {query.adults} {t('guests').toLowerCase()}
-            </Txt>
-          </View>
-          <Txt font="bodyBold" size={14} color={c.r}>
-            {inr(stay.pricePerNight)}
-            <Txt size={11} color={c.inkFaint}>
-              {isGuide ? ` ${t('detailOnwards')}` : t('perDay')}
-            </Txt>
-          </Txt>
-        </View>
-      ) : (
-      <View style={styles.dateRow}>
-        <View style={styles.dateCell}>
-          <Slab size={9.5}>{t('checkIn')}</Slab>
-          <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
-            {formatDateLong(query.checkIn)}
-          </Txt>
-          <Txt size={11} color={c.inkFaint}>
-            {t('checkInTime')}
-          </Txt>
-        </View>
-        <View style={styles.dateDivider} />
-        <View style={styles.dateCell}>
-          <Slab size={9.5}>{t('checkOut')}</Slab>
-          <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
-            {formatDateLong(query.checkOut)}
-          </Txt>
-          <Txt size={11} color={c.inkFaint}>
-            {t('checkOutTime')}
-          </Txt>
-        </View>
-      </View>
-      )}
+  const failed = (err: unknown) => {
+    if (err instanceof ApiError && err.code === 'already_requested') {
+      // These dates are held by this traveller's own earlier request: point them to it.
+      setMsg(t('bookAlreadyRequested'));
+      setOwnRequest(true);
+    } else if (err instanceof ApiError && err.isConflict && err.code !== 'too_many_requests') {
+      setMsg(err.message || t('bookDatesGoneBody'));
+    } else if (err instanceof ApiError && err.isAuth) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never);
+    } else {
+      // A voucher the server no longer accepts would fail every retry: drop it, as the website does.
+      if (form.voucher_id && /voucher/i.test((err as Error).message)) {
+        setForm((f) => ({ ...f, voucher_id: undefined, voucher_pct: undefined }));
+        void syncVouchers().catch(() => {});
+      }
+      setMsg((err as Error).message || t('bkFailed'));
+    }
+  };
 
-      {isDriver ? (
-        <View style={{ marginTop: 12 }} testID="book-trip-date">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View>
-              <Slab size={9.5}>Date</Slab>
-              <Txt font="bodyBold" size={13.5} style={{ marginTop: 3 }}>
-                {formatDateLong(tripDate)}
-              </Txt>
-            </View>
-            <Touch onPress={() => setPickingDate((v) => !v)} testID="book-trip-date-change">
-              <Txt font="bodyBold" size={12.5} color={c.r}>
-                {pickingDate ? 'Done' : 'Change'}
-              </Txt>
-            </Touch>
-          </View>
-          {pickingDate ? (
-            <View style={{ marginTop: 8 }}>
-              <DateRangePicker
-                checkIn={tripDate}
-                checkOut={tripDate}
-                months={1}
-                onChange={({ checkIn }) => {
-                  setTripDate(checkIn);
-                  setPickingDate(false);
-                }}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+  const doBook = async () => {
+    setMsg(null);
+    setOwnRequest(false);
+    // Checked before the login wall, so nobody signs in only to learn they needed dates (QA 2.4).
+    if (!resolveErrors()) return;
+    if (usingApi && !state.signedIn) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never);
+      return;
+    }
+    const input = inputFor();
+    if (!usingApi) {
+      // No backend configured: the bundled demo keeps the booking on the device.
+      goTo(bookInstant(input));
+      return;
+    }
+    setBusy(true);
+    try {
+      goTo(await bookViaApi(input));
+    } catch (err) {
+      // Without the pass the request is saved, not sent: the fee sheet offers ₹1 or the pass, and
+      // sends it. The form stays as it is, so closing the sheet loses nothing.
+      if (err instanceof BookingFeeRequired) {
+        pending.current = input;
+        setFeeFor(err.bookingId);
+      } else {
+        failed(err);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
-      {!isDriver ? <View style={styles.roomRow}>
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13}>
-            {stay.rooms}
-          </Txt>
-          <Txt size={11.5} color={c.inkMuted}>
-            {guestsNightsLabel(query.adults + query.children, nights, {
-              guest: t('guestOne'),
-              guests: t('guests').toLowerCase(),
-              night: t('night'),
-              nights: t('nights'),
-            })}
-          </Txt>
-        </View>
-        <Txt font="bodyBold" size={13}>
-          {inr(stay.pricePerNight)}
-          <Txt size={11} color={c.inkFaint}>
-            {t('perHead')}
-          </Txt>
-        </Txt>
-      </View> : null}
-    </Card>
-  );
+  /** The fee sheet sent the request: show "Request sent", or confirm one no host has to accept. */
+  const afterSent = async (sent: BookingDTO) => {
+    setFeeFor(null);
+    const input = pending.current ?? inputFor();
+    try {
+      goTo(await finishSent(input, sent));
+    } catch (err) {
+      failed(err);
+    }
+  };
 
-  const driverRoutes: { name: string; price?: number }[] = stay.listingType === 'driver' && Array.isArray((stay as any).extras?.routes)
-    ? ((stay as any).extras.routes as any[])
-      .map((r) => (typeof r === 'string' ? { name: r } : { name: String(r?.route || r?.name || ''), price: Number(r?.price) || undefined }))
-      .filter((r) => r.name)
-    : [];
+  const next = () => {
+    if (step === 1 && !resolveErrors()) return;
+    setPicking(false);
+    setStep((s) => s + 1);
+  };
 
-  // A guide booking asks for some of the guide's services (board: "Asking for given items").
-  const guideServices: { name: string; price?: number }[] = stay.listingType === 'guide' && Array.isArray((stay as any).extras?.services)
-    ? ((stay as any).extras.services as any[])
-      .map((s) => ({ name: String(s?.name || '').trim(), price: Number(s?.price) || undefined }))
-      .filter((s) => s.name)
-    : [];
+  /* ── Pieces ─────────────────────────────────────────────────────────────── */
 
-  const guestCard = (
-    <Card style={styles.block}>
-      {guideServices.length ? (
-        <View style={{ marginBottom: 12 }} testID="booking-services">
-          <Slab size={10}>{t('bookingServices')}</Slab>
-          <View style={styles.routeRow}>
-            {guideServices.map((s) => (
-              <FilterPill
-                key={s.name}
-                label={s.price ? `${s.name} · ₹${s.price.toLocaleString('en-IN')}` : s.name}
-                active={services.includes(s.name)}
-                activeBackground={c.r}
-                onPress={() => setServices((list) => (list.includes(s.name) ? list.filter((x) => x !== s.name) : [...list, s.name]))}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {driverRoutes.length ? (
-        <View style={{ marginBottom: 12 }} testID="booking-route">
-          <Slab size={10}>{t('bookingRoute')}</Slab>
-          <View style={styles.routeRow}>
-            {driverRoutes.map((r) => (
-              <FilterPill
-                key={r.name}
-                label={r.price ? `${r.name} · ₹${r.price.toLocaleString('en-IN')}` : r.name}
-                active={routeName === r.name}
-                activeBackground={c.r}
-                onPress={() => setRouteName(routeName === r.name ? '' : r.name)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      <Slab size={10}>{isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}</Slab>
-      <Field
-        // The Slab above is the section heading; repeating it on the field printed the label
-        // twice. Kept as the accessibility label only.
-        hideLabel
-        label={isGuide ? t('messageLabelGuide') : isDriver ? t('messageLabelDriver') : t('messageLabel')}
-        value={message}
-        onChange={setMessage}
-        placeholder={t('messagePlaceholder')}
-        multiline
-      />
-    </Card>
-  );
-
-  /**
-   * What 1 Darjeeling charges, and what it does not.
-   *
-   * The two-option "Pay now / Pay at stay" card that used to sit here quoted the full room
-   * total and sent nothing anywhere — `payMode` never left the screen. Underneath it, in every
-   * build, ran the line "Prototype build — no payment is actually taken", immediately above a
-   * live Razorpay sheet.
-   */
-  const payCard = (
-    <Card style={styles.block}>
-      <Slab size={10}>{t('paymentTitle')}</Slab>
-
-      <View style={styles.feeRow}>
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13}>
-            {t('platformFeeLabel')}
-          </Txt>
-          <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
-            {state.hasPass ? t('platformFeeNote') : t('platformFeeNoPass', { total: rupees(bookingFee.total) })}
-          </Txt>
-        </View>
-        <Txt font="displayBlack" size={20} color={c.r}>
-          {state.hasPass ? t('platformFeeFree') : rupees(bookingFee.total)}
-        </Txt>
-      </View>
-
-      <View style={styles.feeDivider} />
-
-      <View style={styles.feeRow}>
-        <View style={{ flex: 1 }}>
-          <Txt font="bodyBold" size={13}>
-            {t('paidToHostLabel')}
-          </Txt>
-          <Txt size={11.5} lineHeight={17} color={c.inkMuted} style={{ marginTop: 2 }}>
-            {isDriver ? t('paidToHostNoteGeneric') : t('paidToHostNote')}
-          </Txt>
-        </View>
-        <Txt font="bodyBold" size={15} color={c.ink7} style={discountAmount > 0 ? { textDecorationLine: 'line-through', color: c.inkMuted } : undefined}>
-          {inr(hostTotal)}
-        </Txt>
-      </View>
-      
-      {discountAmount > 0 && (
-        <View style={styles.feeRow}>
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13} color={c.r}>
-              {t('voucherDiscount')}
-            </Txt>
-            <Txt size={11.5} lineHeight={17} color={c.r} style={{ marginTop: 2 }}>
-              {t('voucherPercentOff', { pct: selectedVoucher?.discountPercentage ?? 0 })}
-            </Txt>
-          </View>
-          <Txt font="displayBold" size={16} color={c.r}>
-            - {inr(discountAmount)}
-          </Txt>
-        </View>
-      )}
-
-      {discountAmount > 0 && (
-        <View style={styles.feeRow}>
-          <View style={{ flex: 1 }}>
-            <Txt font="bodyBold" size={13}>
-              {t('voucherFinal')}
-            </Txt>
-          </View>
-          <Txt font="displayBlack" size={17} color={c.ink7}>
-            {inr(finalTotal)}
-          </Txt>
-        </View>
-      )}
-    </Card>
-  );
-
-  const voucherCard = state.vouchers.length > 0 ? (
-    <Card style={styles.block}>
-      <Slab size={10}>{t('voucherApply')}</Slab>
-      <View style={{ marginTop: 12, gap: 10 }}>
-        {state.vouchers.map((v) => {
-          const isSelected = selectedVoucherId === v.id;
-          return (
-            <Touch
-              key={v.id}
-              style={[styles.payOption, isSelected && styles.payOptionOn]}
-              onPress={() => setSelectedVoucherId(isSelected ? null : v.id)}
-            >
-              <View style={[styles.radio, isSelected && styles.radioOn]}>
-                {isSelected ? <View style={styles.radioDot} /> : null}
-              </View>
-              <Ticket size={24} color={isSelected ? c.r : c.rPress} />
-              <View style={{ flex: 1 }}>
-                <Txt font="bodyBold" size={13.5} color={isSelected ? c.r : c.ink7}>
-                  {t('voucherPercentOff', { pct: v.discountPercentage })}
-                </Txt>
-                <Txt size={12} color={c.inkMuted}>
-                  {t('voucherReferralReward')}
-                </Txt>
-              </View>
-            </Touch>
-          );
-        })}
-      </View>
-    </Card>
-  ) : null;
-
-  const policyCard = (
-    <Card style={styles.block}>
-      <Slab size={10}>{t('cancellationTitle')}</Slab>
-      <Txt size={12.5} color={c.ink7} style={{ marginTop: 8, lineHeight: 19 }}>
-        {t('policyDirect')}
-      </Txt>
-      <Txt size={11.5} color={c.inkFaint} style={{ marginTop: 6 }}>
-        {t('policyFeeNonRefundable')}
-      </Txt>
-    </Card>
-  );
-
-  const cta = (
-    <View>
-      <PrimaryButton
-        label={
-          ownRequest ? t('bookSeeTrips') : datesGone ? t('bookDatesGoneCta') : submitting ? t('booking') : ctaLabel
-        }
-        // Once the nights are gone, the only useful action is picking new ones — so the button
-        // stops being "book" and becomes the way back to the stay.
-        onPress={ownRequest ? () => router.replace('/trips' as never) : datesGone ? () => router.replace(`/stay/${stay.id}`) : submit}
-        disabled={submitting || (!datesGone && tooManyGuests)}
-        haptic="success"
-      />
-      {submitError || tooManyGuests ? (
-        <Txt size={11.5} color={c.fail} center style={{ marginTop: 8 }} testID="book-error">
-          {submitError ?? t('bookTooManyGuests', { max: maxGuests })}
-        </Txt>
-      ) : (
-        <Txt size={11} color={c.inkFaint} center style={{ marginTop: 8 }}>
-          {state.hasPass ? t('bookingTerms') : t('bookFeeHint')}
-        </Txt>
-      )}
+  const dateTile = (label: string, value: string, testID: string, error?: string) => (
+    <View style={{ flex: 1, gap: 6 }}>
+      <AgText variant="label">{label}</AgText>
+      <Press accessibilityRole="button" accessibilityLabel={`${label}: ${value ? formatDateLong(value) : '—'}`} onPress={() => setPicking((v) => !v)}
+        style={[styles.tile, { borderColor: error ? c.fail : picking ? c.r : c.outline }]} testID={testID}>
+        <Icon name="t_trip" size={18} color={c.r} />
+        <AgText variant="input" numberOfLines={1} style={{ flex: 1 }}>{value ? formatDateLong(value) : '—'}</AgText>
+      </Press>
     </View>
   );
 
-  /* ── Desktop: form left, sticky summary right ──────────────────────────── */
-
-  if (isDesktop) {
-    return (
-      <Screen>
-        <Body bottomPad={48} contentContainerStyle={{ paddingTop: 20 }}>
-          <ScreenHeader title={t('reviewTitle')} />
-          <View style={styles.split}>
-            <View style={styles.formCol}>
-              {tripCard}
-              {guestCard}
-              {policyCard}
-            </View>
-            <View style={styles.sumCol}>
-              {voucherCard}
-              {payCard}
-              <View style={{ marginTop: 14 }}>{cta}</View>
-            </View>
-          </View>
-        </Body>
-      <BookingFeeSheet
-        bookingId={feeFor}
-        onClose={() => {
-          // The request stays in My Trips, where it can be confirmed later.
-          setFeeFor(null);
-          router.replace('/trips' as never);
-        }}
-        onConfirmed={(b) => {
-          setFeeFor(null);
-          router.replace(`/confirmed/${b.id}`);
+  const picker = (range: boolean) => picking ? (
+    <View style={styles.picker}>
+      <DateRangePicker
+        checkIn={form.check_in || plusDays(today(), 1)}
+        checkOut={range ? form.check_out || plusDays(form.check_in || today(), 2) : form.check_in || plusDays(today(), 1)}
+        months={1}
+        onChange={({ checkIn, checkOut }) => {
+          if (range) updateForm({ check_in: checkIn, check_out: checkOut });
+          else {
+            updateForm({ check_in: checkIn });
+            setPicking(false);
+          }
         }}
       />
-      </Screen>
-    );
-  }
+      {range ? <Button variant="text" label={t('bkDone')} onPress={() => setPicking(false)} style={{ alignSelf: 'flex-end' }} /> : null}
+    </View>
+  ) : null;
 
-  /* ── Phone ─────────────────────────────────────────────────────────────── */
+  const people = (
+    <View style={{ gap: 6 }}>
+      <View style={[styles.sbrow, errors.guests ? { borderColor: c.fail } : null]} testID="booking-guests" accessibilityLabel={t('bkPeople')}>
+        <View style={styles.sblab}>
+          <Icon name="person" size={20} color={c.r} />
+          <AgText variant="lead" style={{ fontSize: 16 }}>{t('bkPeople')}</AgText>
+        </View>
+        <View style={styles.mstep}>
+          <IconButton small label={t('bkPeopleMinus')} icon={<AgText variant="lead">−</AgText>} disabled={guests <= 1}
+            onPress={() => updateForm({ guests: Math.max(1, Math.min(maxGuests, guests) - 1) })} testID="booking-guests-minus" />
+          <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 24, textAlign: 'center' }}>{Math.min(guests, maxGuests)}</AgText>
+          <IconButton small label={t('bkPeoplePlus')} icon="plus" disabled={guests >= maxGuests}
+            onPress={() => updateForm({ guests: Math.min(maxGuests, guests + 1) })} testID="booking-guests-plus" />
+        </View>
+      </View>
+      <FieldError testID="booking-error-guests">{errors.guests}</FieldError>
+    </View>
+  );
+
+  const line = (label: string, value: string, testID?: string) => (
+    <View style={styles.sumRow} testID={testID}>
+      <AgText variant="small" style={{ flex: 1 }}>{label}</AgText>
+      <AgText variant="small" color={c.inkStrong}>{value}</AgText>
+    </View>
+  );
+
+  const totalBox = (
+    <Box testID="booking-breakdown">
+      {/* A per-person room: say how the night adds up ("₹600 × 3 guests × 2 nights"). */}
+      {isStay && room && roomPerPerson(room) && nights > 0 && Number(room.price) > 0
+        ? line(
+          t(nights === 1 ? 'bkPerPersonLine1' : 'bkPerPersonLine', { price: rs(Number(room.price)), guests: Math.min(guests, maxGuests), count: nights }),
+          rs(Number(room.price) * Math.min(guests, maxGuests) * nights),
+          'booking-perperson-line',
+        ) : null}
+      {extraGuests > 0 && nights > 0
+        ? line(
+          t(extraGuests === 1 ? 'bkExtraMattressLine1' : 'bkExtraMattressLine', { count: extraGuests }),
+          fit.extraBedPrice > 0 ? `+${rs(extraGuests * fit.extraBedPrice * nights)}` : t('bkExtraFree'),
+          'booking-extra-line',
+        ) : null}
+      {pct > 0 && gross > 0 ? line(t('bkVoucherDiscount', { pct }), `−${rs(off)}`, 'booking-voucher-line') : null}
+      <View style={styles.sumRow}>
+        <AgText variant="lead" style={{ flex: 1 }}>{t('bkTotalHost')}</AgText>
+        <AgText variant="lead" color={c.r}>{gross > 0 ? rs(gross - off) : '—'}</AgText>
+      </View>
+      <AgText variant="small">{t('bkPayHost')}</AgText>
+    </Box>
+  );
+
+  const nextBtn = <Button variant="primary" go block label={t('bkNext')} onPress={next} testID="booking-next" />;
+
+  const steps = [
+    hasPass ? t('bkStepSendPass') : t('bkStepSendFee', { fee: feeText }),
+    t('bkStepHostRefund'),
+    t('bkStepConfirmFree'),
+    t('bkStepContact'),
+  ];
+
+  // The last screen ends here instead of with Next: a message for the host, vouchers, Book now
+  // (with the ₹1 fee when there is no pass), and what sending costs.
+  const bookPart = (
+    <>
+      <TextField label={t('bkNote')} value={form.notes} maxLength={200} onChangeText={(v) => updateForm({ notes: v })} testID="booking-notes" />
+
+      {state.vouchers.length > 0 ? (
+        <View style={{ gap: 8 }} testID="booking-vouchers">
+          <AgText variant="eyebrow">{t('voucherApply')}</AgText>
+          <Chips>
+            {state.vouchers.map((v) => {
+              const on = form.voucher_id === v.id;
+              return (
+                <Chip key={v.id} on={on} icon={on ? 'check' : undefined} testID={`booking-voucher-${v.id}`}
+                  label={`${t('voucherPercentOff', { pct: v.discountPercentage })} · ${t('voucherReferralReward')}`}
+                  onPress={() => updateForm({ voucher_id: on ? undefined : v.id, voucher_pct: on ? undefined : v.discountPercentage })} />
+              );
+            })}
+          </Chips>
+        </View>
+      ) : null}
+
+      {/* What sending costs and how to take it back. */}
+      <Box tone="blush" flat testID="booking-fee-line" style={{ gap: 10 }}>
+        <View style={styles.noteRow}>
+          <Icon name="badge" size={20} color={c.r} />
+          <View style={{ flex: 1 }}>
+            <AgText variant="small" color={c.inkStrong}>{hasPass ? t('bkSendPass') : t('bkSendFee', { fee: feeText })}</AgText>
+            {hasPass ? null : (
+              <Press accessibilityRole="link" onPress={() => router.push(`/pass?next=${encodeURIComponent(here)}` as never)} hitSlop={8}>
+                <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('bkSendFeePass')}</AgText>
+              </Press>
+            )}
+          </View>
+        </View>
+        <View style={styles.noteRow} testID="booking-cancel-note">
+          <Icon name="back" size={20} color={c.r} />
+          <View style={{ flex: 1 }}>
+            <AgText variant="small" color={c.inkStrong}>{t('bkCancelNote')}</AgText>
+            <Press accessibilityRole="link" onPress={() => router.push('/legal' as never)} hitSlop={8}>
+              <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('bkFeesRefunds')}</AgText>
+            </Press>
+          </View>
+        </View>
+      </Box>
+
+      <Button variant="primary" go block disabled={busy} onPress={() => void doBook()} testID="booking-submit"
+        label={busy ? t('agBkLoading') : hasPass ? t('bkBookNow') : `${t('bkBookNow')} · ${feeText}`} />
+      <FieldError testID="booking-msg">{msg}</FieldError>
+      {ownRequest ? <Button variant="text" label={t('bookSeeTrips')} onPress={() => router.replace('/trips' as never)} /> : null}
+      <FieldError>{errors.route || errors.check_in || errors.check_out || errors.guests || errors.room}</FieldError>
+
+      {HOST_ASKED.has(item.type) ? (
+        <Box tone="blush" flat testID="reserve-how-it-works">
+          <AgText variant="eyebrow">{t('bkNextSteps')}</AgText>
+          {steps.map((s, i) => (
+            <View key={i} style={styles.stepRow}>
+              <View style={[styles.stepNo, { backgroundColor: c.surface }]}>
+                <AgText variant="small" color={c.inkStrong} style={{ fontSize: 13 }}>{i + 1}</AgText>
+              </View>
+              <AgText variant="small" color={c.inkStrong} style={{ flex: 1, paddingTop: 3 }}>{s}</AgText>
+            </View>
+          ))}
+        </Box>
+      ) : null}
+    </>
+  );
+  const endPart = last ? bookPart : nextBtn;
+
+  const placeField = (which: 'from' | 'to') => {
+    const key = which === 'from' ? 'pickup_place' : 'drop_place';
+    const value = form[key] || '';
+    const typed = value.trim().toLowerCase();
+    const hints = placeFocus === which
+      ? RIDE_PLACES.filter((p) => p.toLowerCase() !== typed && (!typed || p.toLowerCase().includes(typed))).slice(0, 6)
+      : [];
+    return (
+      <View style={{ gap: 8 }}>
+        <TextField label={which === 'from' ? t('bkFrom') : t('bkTo')} value={value} maxLength={120} autoCorrect={false}
+          placeholder={t('bkFindPlace')} onChangeText={(v) => updateForm({ [key]: v })}
+          onFocus={() => setPlaceFocus(which)} onBlur={() => setPlaceFocus((f) => (f === which ? null : f))}
+          testID={which === 'from' ? 'booking-from' : 'booking-to'} />
+        {hints.length ? (
+          <Chips scroll>
+            {hints.map((p) => <Chip key={p} label={p} icon="pin" onPress={() => { updateForm({ [key]: p }); setPlaceFocus(null); }} />)}
+          </Chips>
+        ) : null}
+      </View>
+    );
+  };
+
+  const guideDays = [0, 1, 2].map((d) => plusDays(today(), d));
+  const seasons = Array.isArray(item.extras?.seasons) ? (item.extras!.seasons as string[]) : [];
 
   return (
     <Screen>
-      <ScreenHeader title={t('reviewTitle')} />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior="padding"
-      >
-        <Body bottomPad={20} max={readingMax} contentContainerStyle={{ gap: 12, paddingTop: 8 }}>
-          {tripCard}
-          {guestCard}
-          {voucherCard}
-          {payCard}
-          {policyCard}
+      <ScreenHeader title={t('reviewTitle')} onBack={step > 1 ? () => setStep((s) => s - 1) : undefined} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Body bottomPad={32} max={readingMax} contentContainerStyle={{ gap: 16, paddingTop: 8 }} testID="detail-reserve">
+          {total > 1 ? <StepBar total={total} at={step - 1} label={t('bkStepOf', { n: step, total })} /> : null}
+          <AgText variant="small">{stay.name}</AgText>
+
+          {/* ---------- stay: dates, room, people, total ---------- */}
+          {isStay && step === 1 ? (
+            <>
+              <AgText variant="pageTitle" accessibilityRole="header">{t('bkStayH')}</AgText>
+              <View style={styles.daterange}>
+                {dateTile(t('bkCheckIn'), form.check_in, 'booking-checkin', errors.check_in)}
+                <Icon name="arrowne" size={18} color={c.inkMuted} />
+                {dateTile(t('bkCheckOut'), form.check_out, 'booking-checkout', errors.check_out)}
+              </View>
+              <FieldError>{errors.check_in || errors.check_out}</FieldError>
+              {picker(true)}
+              {nights > 0 ? (
+                <AgText variant="small">
+                  {formatDateLong(form.check_in)} → {formatDateLong(form.check_out)} · {t(nights === 1 ? 'bkNights1' : 'bkNights', { count: nights })}
+                </AgText>
+              ) : null}
+              {rooms.length > 0 ? (
+                <View style={{ gap: 8 }} testID="booking-room">
+                  <AgText variant="label">{t('bkRoom')}</AgText>
+                  {rooms.map((r, i) => {
+                    const open = roomOpen(r);
+                    const f = roomFit(r);
+                    // Short, as the website writes it: price · people (+extra) · Full.
+                    const sub = [
+                      Number(r.price) > 0 ? `${rs(Number(r.price))}${roomPerPerson(r) ? ` ${t('bkPerPersonShort')}` : ''}` : '',
+                      Number(r.occ) > 0 ? `${t('bkPplMany', { count: Number(r.occ) })}${f.extraBeds > 0 ? ` (+${f.extraBeds})` : ''}` : '',
+                      open ? '' : t('bkRoomFull'),
+                    ].filter(Boolean).join(' · ');
+                    return (
+                      <Option key={i} title={r.name} sub={sub || undefined} on={open && room?.name === r.name}
+                        onPress={open ? () => pickRoom(r.name) : undefined} testID={`booking-room-${i}`} />
+                    );
+                  })}
+                  <FieldError>{errors.room}</FieldError>
+                </View>
+              ) : null}
+              {people}
+              {totalBox}
+              {endPart}
+            </>
+          ) : null}
+
+          {/* ---------- ride: trip, from and to, date and pickup time, days, people, total ---------- */}
+          {isDriver && step === 1 ? (
+            <>
+              <AgText variant="pageTitle" accessibilityRole="header">{t('bkRideH')}</AgText>
+              {routes.length > 0 ? (
+                <SelectField label={t('bkTrip')} value={form.route || ''} onChange={(v) => pickRoute(v)} testID="booking-route"
+                  placeholder={t('bkRoutePick')}
+                  options={[{ value: '', label: t('bkRoutePick') }, ...routes.map((r) => ({
+                    value: r.name,
+                    label: `${r.name}${r.price ? ` · ${rs(r.price)} ${unitLabel(r.unit)}` : ''}`,
+                  }))]} />
+              ) : null}
+              {placeField('from')}
+              {placeField('to')}
+              <FieldError testID="booking-error-route">{errors.route}</FieldError>
+              {(route?.price || rate) > 0 ? (
+                <View style={styles.noteRow} testID="booking-rate">
+                  <Icon name="car" size={16} color={c.r} />
+                  <AgText variant="small">
+                    {route
+                      ? `${route.unit === 'day' ? t('bkDayRate') : t('bkFare')} · ${rs(route.price || rate)} ${unitLabel(route.unit)}`
+                      : `${t('bkDayRate')} · ${rs(rate)} ${unitLabel('day')}`}
+                  </AgText>
+                </View>
+              ) : null}
+              <View style={styles.daterange}>
+                {dateTile(t('bkJourneyDate'), form.check_in, 'booking-date', errors.check_in)}
+                <View style={{ flex: 1 }}>
+                  <SelectField label={t('bkPickupTime')} value={form.pickup_time || ''} onChange={(v) => updateForm({ pickup_time: v || undefined })}
+                    options={TIMES} testID="booking-time" />
+                </View>
+              </View>
+              <FieldError testID="booking-error-date">{errors.check_in}</FieldError>
+              {picker(false)}
+              {perDay ? (
+                <>
+                  <View style={styles.sbrow} testID="booking-days">
+                    <View style={styles.sblab}>
+                      <Icon name="t_trip" size={20} color={c.r} />
+                      <AgText variant="lead" style={{ fontSize: 16 }}>{t('bkNDays')}</AgText>
+                    </View>
+                    <View style={styles.mstep}>
+                      <IconButton small label={t('bkDayMinus')} icon={<AgText variant="lead">−</AgText>} disabled={days <= 1}
+                        onPress={() => updateForm({ days: days - 1 })} />
+                      <AgText variant="lead" style={{ minWidth: 24, textAlign: 'center' }}>{days}</AgText>
+                      <IconButton small label={t('bkDayPlus')} icon="plus" disabled={days >= 30} onPress={() => updateForm({ days: days + 1 })} />
+                    </View>
+                  </View>
+                  {form.check_in && days > 1 ? (
+                    <AgText variant="small">{formatDateLong(form.check_in)} → {formatDateLong(plusDays(form.check_in, days - 1))}</AgText>
+                  ) : null}
+                </>
+              ) : null}
+              {people}
+              {totalBox}
+              {endPart}
+            </>
+          ) : null}
+
+          {/* ---------- guide: which day ---------- */}
+          {isGuide && step === 1 ? (
+            <>
+              <AgText variant="pageTitle" accessibilityRole="header">{t('bkWhen')}</AgText>
+              <Chips>
+                {guideDays.map((day, i) => (
+                  <Chip key={day} on={form.check_in === day} onPress={() => updateForm({ check_in: day })}
+                    label={i === 0 ? t('bkToday') : i === 1 ? t('bkTomorrow') : formatDateLong(day)} />
+                ))}
+              </Chips>
+              {dateTile(t('bkOtherDate'), form.check_in, 'booking-date', errors.check_in)}
+              {seasons.length ? (
+                <AgText variant="hint" testID="booking-guide-seasons">
+                  {t('bkGuideSeasons', { seasons: seasons.map((s) => (seasonKey(s) ? t(seasonKey(s)!) : s)).join(', ') })}
+                </AgText>
+              ) : null}
+              <FieldError testID="booking-error-date">{errors.check_in}</FieldError>
+              {picker(false)}
+              {nextBtn}
+            </>
+          ) : null}
+
+          {/* ---------- guide: services and people ---------- */}
+          {isGuide && step === 2 ? (
+            <>
+              <AgText variant="pageTitle" accessibilityRole="header">{services.length > 0 ? t('bkServices') : t('bkHowMany')}</AgText>
+              {services.length > 0 ? (
+                <View style={{ gap: 8 }} testID="booking-services">
+                  {services.map((s, i) => {
+                    const name = String(s.name).trim();
+                    const on = (form.services || []).includes(name);
+                    return (
+                      <Option key={i} multi on={on} title={name} testID={`booking-service-${i}`}
+                        sub={s.price ? `${rs(Number(s.price))} ${unitLabel(s.unit || 'day')}` : undefined}
+                        onPress={() => updateForm({ services: on ? (form.services || []).filter((x) => x !== name) : [...(form.services || []), name] })} />
+                    );
+                  })}
+                </View>
+              ) : null}
+              {people}
+              {totalBox}
+              {endPart}
+            </>
+          ) : null}
         </Body>
-        <View style={[styles.footer, keyboardOpen && styles.footerTyping]}>{cta}</View>
       </KeyboardAvoidingView>
+
       <BookingFeeSheet
         bookingId={feeFor}
-        onClose={() => {
-          // The request stays in My Trips, where it can be confirmed later.
-          setFeeFor(null);
-          router.replace('/trips' as never);
-        }}
-        onConfirmed={(b) => {
-          setFeeFor(null);
-          router.replace(`/confirmed/${b.id}`);
-        }}
+        // Closing it leaves the request unsent, on this screen, ready to send again (as the website).
+        onClose={() => setFeeFor(null)}
+        onConfirmed={(b) => void afterSent(b)}
       />
     </Screen>
   );
 }
 
-/* ── Small form pieces ─────────────────────────────────────────────────────── */
-
-function Field({
-  label,
-  hideLabel,
-  value,
-  onChange,
-  placeholder,
-  error,
-  multiline,
-  keyboardType,
-}: {
-  label: string;
-  /** The caller already renders a heading; keep `label` for screen readers only. */
-  hideLabel?: boolean;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  error?: string;
-  multiline?: boolean;
-  keyboardType?: 'phone-pad' | 'email-address';
-}) {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  return (
-    <View style={{ marginTop: 12 }}>
-      {hideLabel ? null : <Slab size={9.5}>{label}</Slab>}
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={c.inkFaint}
-        accessibilityLabel={label}
-        multiline={multiline}
-        keyboardType={keyboardType}
-        style={[styles.input, multiline && styles.inputMulti, !!error && styles.inputError]}
-      />
-      {error ? (
-        <Txt size={11} color={c.fail} style={{ marginTop: 4 }}>
-          {error}
-        </Txt>
-      ) : null}
-    </View>
-  );
-}
-
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  routeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  block: { paddingHorizontal: 16, paddingVertical: 15 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    marginTop: 13,
-    backgroundColor: c.soft,
-    borderRadius: radius.cardXs,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  dateCell: { flex: 1 },
-  rideRow: {
+  daterange: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  tile: {
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 13,
-    backgroundColor: c.soft,
-    borderRadius: radius.cardXs,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  dateDivider: { width: 1, backgroundColor: c.warmline, marginHorizontal: 12 },
-  roomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
-    paddingTop: 11,
-    borderTopWidth: 1,
-    borderTopColor: c.hairline,
-  },
-  input: {
-    fontFamily: 'NotoSans_500Medium',
-    fontSize: 14,
-    color: c.inkStrong,
-    marginTop: 5,
+    gap: 8,
+    paddingHorizontal: 16,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: c.hairline,
-    backgroundColor: c.page,
-    borderRadius: radius.tile,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    backgroundColor: c.surface,
   },
-  inputMulti: { minHeight: 66, textAlignVertical: 'top' },
-  inputError: { borderColor: c.fail },
-  payOption: {
+  picker: { padding: 12, borderRadius: 22, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
+  sbrow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    borderWidth: 1.5,
-    borderColor: c.hairline,
-    borderRadius: radius.cardXs,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: c.warmline,
+    backgroundColor: c.creme,
   },
-  payOptionOn: { borderColor: c.r, backgroundColor: c.soft },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: c.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: c.r },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.r },
-  feeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
-  feeDivider: { height: 1, backgroundColor: c.hairline, marginTop: 13 },
-  footer: {
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 28,
-    backgroundColor: c.surface,
-    borderTopWidth: 1,
-    borderTopColor: c.hairline,
-  },
-  footerTyping: { paddingBottom: 12 },
-  split: { flexDirection: 'row', gap: 30, alignItems: 'flex-start', marginTop: 10 },
-  formCol: { flex: 1, minWidth: 0, gap: 12 },
-  sumCol: { width: 340 },
+  sblab: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mstep: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

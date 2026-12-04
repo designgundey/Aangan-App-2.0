@@ -1,27 +1,23 @@
-import { Ticket } from 'phosphor-react-native';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { sendBooking } from '@/api/bookingFlow';
 import * as apiEndpoints from '@/api/endpoints';
 import type { BookingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { rupees, usePassPrice, usePrice } from '@/lib/prices';
-import { PassOffer } from './PassOffer';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { radius } from '@/theme';
+import { AgSheet, AgText, FieldError, Icon, Press, useAg, useAgStyles, type Ag } from '@/ag';
 
+import { PassOffer } from './PassOffer';
 import { PriceBreakup } from './PriceBreakup';
-import { Sheet } from './Sheet';
-import { Txt } from './Txt';
-import { Touch } from './ui';
-import { useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
- * The board's booking flow for a traveller without the aangan pass: take the pass (₹1 the first
- * year, then ₹12, GST included; every booking free) or pay the ₹1 convenience fee for this booking
- * (GST included). Either payment ends with the booking confirmed. Same as the website's
- * components/listing-detail/BookingFeeModal.tsx.
+ * A traveller without the aangan pass sends a request only after picking: take the pass (every
+ * request free for a year) or pay ₹1 for this one. Either payment ends with the request sent to
+ * the host (POST /bookings/{id}/send). Same as the website's
+ * components/listing-detail/BookingFeeModal.tsx. Closing it leaves the request unsent.
  */
 export function BookingFeeSheet({
   bookingId,
@@ -29,25 +25,25 @@ export function BookingFeeSheet({
   onClose,
 }: {
   bookingId: string | null;
+  /** The sent request (`awaiting_host` says whether the host must accept it). */
   onConfirmed: (booking: BookingDTO) => void;
   onClose: () => void;
 }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
-  const { state, buyPass, syncBookings } = useStore();
+  const { state, buyPass, refreshUser } = useStore();
   const pass = usePassPrice(state.user.supportExpiresAt);
   const firstPass = !state.user.supportExpiresAt;
   const fee = usePrice('booking_commission');
   const [busy, setBusy] = useState<'pass' | 'fee' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Paying the fee confirms the booking on the server; the pass makes checkout free. Checkout is
-  // idempotent, so after either one it returns the confirmed booking.
+  // Paying the fee sends the request on the server; with the pass, /send sends it free. /send is
+  // safe to repeat, so calling it after either one returns the sent request.
   const finish = async (id: string) => {
-    const booking = await apiEndpoints.checkoutBooking(id);
-    void syncBookings().catch(() => {});
-    onConfirmed(booking);
+    await refreshUser().catch(() => {});
+    onConfirmed(await sendBooking(id));
   };
 
   const pay = async (choice: 'pass' | 'fee') => {
@@ -61,95 +57,91 @@ export function BookingFeeSheet({
         try {
           await apiEndpoints.payBookingFee(bookingId, { name: state.user.name, contact: state.user.phone });
         } catch (err) {
-          // The money moved; the webhook settles it. Checkout below reads the result.
+          // The money moved; the webhook settles it. /send below reads the result.
           if (!(err instanceof apiEndpoints.PaymentUnconfirmed)) throw err;
         }
       }
       await finish(bookingId);
     } catch (err) {
-      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
+      await refreshUser().catch(() => {});
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message || t('bkFeeFailed'));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <Sheet visible={!!bookingId} onClose={onClose} title={t('feeTitle')}>
-      <Txt size={13} lineHeight={19} color={c.inkMuted}>
-        {t('feeBody')}
-      </Txt>
+    <AgSheet visible={!!bookingId} onClose={onClose} testID="booking-fee-modal">
+      <AgText variant="eyebrow">{t('bkFeeSendEyebrow')}</AgText>
+      <AgText variant="section" accessibilityRole="header" style={{ marginTop: 2, paddingRight: 44 }}>{t('bkFeeSendTitle')}</AgText>
+      <AgText variant="small" style={{ marginTop: 6 }}>{t('bkFeeSendBody')}</AgText>
 
-      <Touch
+      {/* Two ways to pay, each a tap that starts its payment (not a choice to confirm later). */}
+      <Press
         accessibilityRole="button"
         accessibilityLabel={`${t('feePassTitle')} ${rupees(pass.total)}`}
+        accessibilityState={{ disabled: !!busy }}
         disabled={!!busy}
         onPress={() => void pay('pass')}
         style={[styles.option, styles.optionMain]}
         testID="fee-take-pass"
       >
-        <View style={styles.optionTop}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            <Ticket size={20} color={c.r} />
-            <Txt font="bodyBold" size={15} color={c.inkStrong}>
-              {t('feePassTitle')}
-            </Txt>
+        <Icon name="badge" size={22} color={c.r} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.optionTop}>
+            <AgText variant="lead" style={{ flex: 1 }}>{t('feePassTitle')}</AgText>
+            <AgText variant="lead" color={c.r}>{rupees(pass.total)}</AgText>
           </View>
-          <Txt font="displayBlack" size={17} color={c.r}>
-            {rupees(pass.total)}
-          </Txt>
+          {busy === 'pass' ? (
+            <AgText variant="small">{t('agBkLoading')}</AgText>
+          ) : (
+            <PassOffer renewing={!firstPass} compact style={{ marginTop: 4 }} />
+          )}
         </View>
-        {busy === 'pass' ? (
-          <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 4 }}>
-            {t('passBuying')}
-          </Txt>
-        ) : (
-          <PassOffer renewing={!firstPass} compact style={{ marginTop: 8 }} />
-        )}
-      </Touch>
+      </Press>
 
-      <Touch
+      <Press
         accessibilityRole="button"
-        accessibilityLabel={`${t('feeOnceTitle')} ${rupees(fee.total)}`}
+        accessibilityLabel={`${t('bkFeeSendFeeTitle')} ${rupees(fee.total)}`}
+        accessibilityState={{ disabled: !!busy }}
         disabled={!!busy}
         onPress={() => void pay('fee')}
         style={styles.option}
         testID="fee-pay-once"
       >
-        <View style={styles.optionTop}>
-          <Txt font="bodyBold" size={15} color={c.inkStrong} style={{ flex: 1 }}>
-            {t('feeOnceTitle')}
-          </Txt>
-          <Txt font="displayBlack" size={17} color={c.inkStrong}>
-            {rupees(fee.total)} →
-          </Txt>
+        <Icon name="t_trip" size={22} color={c.r} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.optionTop}>
+            <AgText variant="lead" style={{ flex: 1 }}>{t('bkFeeSendFeeTitle')}</AgText>
+            <AgText variant="lead">{rupees(fee.total)}</AgText>
+            <Icon name="arrowne" size={16} color={c.r} />
+          </View>
+          <AgText variant="small">{busy === 'fee' ? t('agBkLoading') : t('bkFeeSendFeeBody')}</AgText>
+          <PriceBreakup breakup={fee} label={t('bkFeeRequestLabel')} style={{ marginTop: 8 }} />
         </View>
-        <Txt size={12.5} color={c.inkMuted} style={{ marginTop: 4 }}>
-          {busy === 'fee' ? t('passBuying') : t('feeOnceBody')}
-        </Txt>
-        <PriceBreakup breakup={fee} label={t('priceBookingFee')} style={{ marginTop: 10 }} />
-      </Touch>
+      </Press>
 
-      {error ? (
-        <Txt size={12.5} color={c.fail} style={{ marginTop: 10 }} testID="fee-error">
-          {error}
-        </Txt>
-      ) : null}
-      <Txt size={11.5} color={c.inkMuted} style={{ marginTop: 12 }}>
-        {t('feeNote')}
-      </Txt>
-    </Sheet>
+      <View style={{ marginTop: 10 }}>
+        <FieldError testID="fee-error">{error}</FieldError>
+      </View>
+      <AgText variant="small" style={{ marginTop: 10, fontSize: 13 }}>{t('bkFeeSendNote')}</AgText>
+    </AgSheet>
   );
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   option: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
     marginTop: 12,
-    padding: 14,
-    borderRadius: radius.card,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: c.hairline,
+    borderColor: c.outline,
     backgroundColor: c.surface,
   },
-  optionMain: { borderWidth: 2, borderColor: c.r, backgroundColor: c.soft },
-  optionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  optionMain: { borderColor: c.r, backgroundColor: c.rTint },
+  optionTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

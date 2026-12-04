@@ -34,7 +34,8 @@ const SCREENS: Record<string, string | ((ctx: LinkContext) => string)> = {
   profile: '/profile',
   host_dashboard: '/(provider)/dashboard',
   host_bookings: '/(provider)/bookings',
-  host_plan: '/provider/plan',
+  // The membership card on the dashboard, as the website (the old sign-up plan screen is gone).
+  host_plan: '/(provider)/dashboard',
 };
 
 export function notificationTarget(
@@ -49,6 +50,11 @@ export function notificationTarget(
 
   if (n.kind === 'announcement') return { type: 'route', path: '/notifications' };
 
+  // "Add photos to your listing": straight to that listing's editor (website noteTarget).
+  if (n.kind === 'listing_photos') {
+    return { type: 'route', path: n.refId ? `/provider/listing-editor?id=${encodeURIComponent(n.refId)}` : '/(provider)/dashboard' };
+  }
+
   // A guest's own bookings open their confirmation (which also shows a cancellation) or their
   // request page; anything else about a booking is the host's inbox.
   if (!n.refId || !n.kind?.startsWith('booking_')) return null;
@@ -60,4 +66,36 @@ export function notificationTarget(
   }
   // The host's inbox opens on that booking (website: /provider/dashboard?s=bookings&b=<id>).
   return { type: 'route', path: ctx.isHost ? `/(provider)/bookings?b=${encodeURIComponent(n.refId)}` : '/trips' };
+}
+/** A notice about a booking (or a cancel request on one), as the website's isBookingNote. */
+export const isBookingNote = (kind?: string | null) => !!kind && (kind.startsWith('booking_') || kind.startsWith('cancel_request'));
+
+export type NoteTone = 'ok' | 'pending' | 'fail';
+
+/**
+ * The colour of a notice's dot, by what happened (website lib/notificationLink.ts noteTone): green
+ * when a booking is on, orange while someone still has to answer, red when it ended. Else none.
+ */
+export function noteTone(kind?: string | null): NoteTone | null {
+  switch (kind) {
+    case 'booking_confirmed':
+    case 'booking_accepted':
+    case 'cancel_request_kept':
+    case 'cancel_request_withdrawn':
+      return 'ok';
+    case 'booking_request':
+    case 'booking_requested':
+    case 'booking_reminder':
+    case 'cancel_request':
+    case 'delivery_request':
+      return 'pending';
+    case 'booking_cancelled':
+    case 'booking_declined':
+    case 'booking_withdrawn':
+    case 'booking_expired':
+    case 'booking_no_show':
+      return 'fail';
+    default:
+      return null;
+  }
 }

@@ -37,23 +37,35 @@ export type SetupDraft = {
 };
 
 let draft: SetupDraft | null = null;
+/**
+ * Adding another listing to a business that is already live (/provider/setup?add=1) keeps its own
+ * draft, as the website keeps its add-mode draft under its own key: the first business's sign-up
+ * answers are never mixed into it.
+ */
+let addDraft: SetupDraft | null = null;
 /** I Agree, ticked on the type step (any business type). */
 let agreed = false;
 
-export function getSetupDraft(role: string): SetupDraft | null {
-  return draft && draft.role === role ? draft : null;
+export function getSetupDraft(role: string, add = false): SetupDraft | null {
+  const d = add ? addDraft : draft;
+  return d && d.role === role ? d : null;
 }
 
 /** The draft whatever its type: signing in can clear the local provider (no server row yet). */
-export function getAnySetupDraft(): SetupDraft | null {
-  return draft;
+export function getAnySetupDraft(add = false): SetupDraft | null {
+  return add ? addDraft : draft;
 }
 
-export function saveSetupDraft(next: SetupDraft) {
-  draft = next;
+export function saveSetupDraft(next: SetupDraft, add = false) {
+  if (add) addDraft = next;
+  else draft = next;
 }
 
-export function clearSetupDraft() {
+export function clearSetupDraft(add = false) {
+  if (add) {
+    addDraft = null;
+    return;
+  }
   draft = null;
   agreed = false;
 }

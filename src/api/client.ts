@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import { currentAttribution } from '@/lib/attribution';
+
 import type { ErrorDTO } from './types';
 
 /**
@@ -186,6 +188,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const token = await getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
+  // The campaign that brought this person (lib/attribution.ts), as the website sends it on every call.
+  const campaign = await currentAttribution();
+  if (campaign) headers['X-Aangan-Attribution'] = JSON.stringify(campaign);
 
   // Own timeout, chained to any caller-supplied signal so a screen unmounting
   // still aborts the request.
