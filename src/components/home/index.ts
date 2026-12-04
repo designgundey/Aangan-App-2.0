@@ -11,3 +11,6 @@ export type { FeedTab } from './FeedControls';
 export { ProviderBanner } from './ProviderBanner';
 export { PlanBanner } from './PlanBanner';
 export { HostFeedStrip } from './HostFeedStrip';
+export { HomeSearch } from './HomeSearch';
+export { HomeFilterPanel } from './HomeFilterPanel';
+export { SuggestPlace } from './SuggestPlace';

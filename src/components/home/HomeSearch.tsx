@@ -1,0 +1,158 @@
+import { router } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+
+import { AgText, Box, Chip, Chips, Icon, listingHref, MenuIcon, Press, SearchRow, useAg } from '@/ag';
+import { MicButton, useVoice, voiceAvailable } from '@/ag/searchVoice';
+import { isApiEnabled } from '@/api/client';
+import { listingsPage } from '@/api/discovery';
+import type { ListingDTO } from '@/api/types';
+import { useI18n } from '@/i18n';
+import { placeMatches } from '@/lib/discoveryFilters';
+
+import { HomeFilterPanel } from './HomeFilterPanel';
+
+/**
+ * Home's search (the website's components/BookingWidget.tsx): the red search row, and under it while
+ * the box is in use the popular places and the listings matching what is typed (GET
+ * /listings?q&limit=5), the voice search's "Listening…" line, and the filter panel the round button
+ * opens. Searching opens the results list across every kind; an empty search opens Homestays.
+ *
+ * The website's weather card for a known place is not in the app.
+ */
+export function HomeSearch() {
+  const { t } = useI18n();
+  const { c } = useAg();
+  const [q, setQ] = useState('');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [showSuggest, setShowSuggest] = useState(false);
+  const [matches, setMatches] = useState<ListingDTO[]>([]);
+  const [matching, setMatching] = useState(false);
+  const inputRef = useRef<TextInput>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+
+  const setMain = (v: string) => {
+    setQ(v);
+    setShowSuggest(true);
+  };
+
+  // Voice search: the words go into the box as they are heard, as the website's does.
+  const [canListen] = useState(voiceAvailable);
+  const voice = useVoice(setMain);
+  useEffect(() => {
+    if (voice.listening && voice.heard) setMain(voice.heard);
+  }, [voice.listening, voice.heard]);
+
+  useEffect(() => {
+    if (!showSuggest || !isApiEnabled()) return undefined;
+    const needle = q.trim();
+    if (needle.length < 2) {
+      setMatches([]);
+      setMatching(false);
+      return undefined;
+    }
+    setMatching(true);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      listingsPage({ q: needle, limit: 5 }, ctl.signal)
+        // A fallback (none of the words matched, so every listing of the kind they named came back)
+        // is not a match: the box says nothing matches instead.
+        .then((r) => setMatches(r.search?.fallback ? [] : r.items))
+        .catch(() => !ctl.signal.aborted && setMatches([]))
+        .finally(() => !ctl.signal.aborted && setMatching(false));
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [showSuggest, q]);
+
+  const places = placeMatches(q);
+
+  const submit = () => {
+    setPanelOpen(false);
+    setShowSuggest(false);
+    const where = q.trim();
+    router.push((where ? `/category/all?q=${encodeURIComponent(where)}` : '/category/homestay') as never);
+  };
+
+  const pickPlace = (name: string) => {
+    setQ(name);
+    setShowSuggest(false);
+  };
+
+  return (
+    <View style={{ gap: 12 }} testID="booking-widget">
+      <SearchRow
+        value={q}
+        onChange={setMain}
+        onSubmit={submit}
+        inputRef={inputRef}
+        onFocus={() => {
+          clearTimeout(blurTimer.current);
+          setShowSuggest(true);
+        }}
+        onBlur={() => {
+          blurTimer.current = setTimeout(() => setShowSuggest(false), 200);
+        }}
+        mic={canListen ? <MicButton voice={voice} light testID="booking-widget-voice" /> : null}
+        panelOpen={panelOpen}
+        onToggleFilters={() => {
+          setPanelOpen((v) => !v);
+          setShowSuggest(false);
+        }}
+      />
+
+      {voice.listening ? (
+        <AgText variant="small" accessibilityLiveRegion="polite" testID="booking-widget-listening">{t('dxListening')}</AgText>
+      ) : null}
+
+      {showSuggest ? (
+        <Box flat style={{ gap: 8 }} testID="booking-widget-pill-suggest">
+          {places.length ? (
+            <>
+              <AgText variant="eyebrow">{t('dxPopular')}</AgText>
+              <Chips>
+                {places.slice(0, 10).map((p) => (
+                  <Chip key={p} label={p} onPress={() => pickPlace(p)} testID={`booking-widget-pill-place-${p}`} />
+                ))}
+              </Chips>
+            </>
+          ) : null}
+
+          {matching || matches.length ? (
+            <View style={s.eyebrowRow}>
+              <AgText variant="eyebrow">{t('dxMatching')}</AgText>
+              {matching ? <ActivityIndicator size="small" color={c.r} /> : null}
+            </View>
+          ) : null}
+          {matches.map((m) => (
+            <Press key={m.id} accessibilityRole="link" accessibilityLabel={m.title} style={s.match}
+              onPress={() => {
+                setShowSuggest(false);
+                router.push(listingHref(m) as never);
+              }}
+              testID={`booking-widget-pill-listing-${m.id}`}>
+              <MenuIcon icon="search" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AgText variant="lead" numberOfLines={1}>{m.title}</AgText>
+                <AgText variant="small" numberOfLines={1}>{m.location}</AgText>
+              </View>
+              <Icon name="arrowne" size={16} color={c.r} />
+            </Press>
+          ))}
+
+          {!matching && !places.length && !matches.length ? <AgText variant="small">{t('dxNoMatches')}</AgText> : null}
+        </Box>
+      ) : null}
+
+      {panelOpen ? <HomeFilterPanel query={q} onDone={() => setPanelOpen(false)} /> : null}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  match: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6 },
+});
