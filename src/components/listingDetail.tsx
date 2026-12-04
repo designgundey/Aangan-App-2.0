@@ -40,7 +40,7 @@ import { Image, Linking, Modal, ScrollView, StyleSheet, useWindowDimensions, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg, useAgStyles, type Ag } from '@/ag';
-import { getListing } from '@/api/endpoints';
+import { getListing, listListings } from '@/api/endpoints';
 import type { ListingDTO, ReviewDTO } from '@/api/types';
 import { isApiEnabled } from '@/api/client';
 import { useI18n } from '@/i18n';
@@ -54,6 +54,7 @@ import { PrimaryButton, Touch } from './ui';
 import { useNavClearance } from './useNavClearance';
 import { IntroVideo, isVideoFile } from './IntroVideo';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { distanceTo, kmLabel, placeFor } from '@/lib/nearPlaces';
 import { groupPhotos } from '@/lib/photoGroups';
 import type { Room } from '@/lib/bookingForm';
 import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
@@ -1329,6 +1330,99 @@ export function PriceListSection({
 }
 
 /** The drivers a homestay recommends, each opening the driver's own page. */
+/** Within 40 km of the place, nearest first (the website's nearbyFor). */
+const NEAR_KM = 40;
+
+function useNearby(type: string, from: { lat: number; lng: number } | null) {
+  const [rows, setRows] = React.useState<{ item: ListingDTO; km: number; approx: boolean }[] | null>(null);
+  React.useEffect(() => {
+    if (!from) {
+      setRows([]);
+      return undefined;
+    }
+    let cancelled = false;
+    listListings({ type, limit: 60 })
+      .then((items) => {
+        const near = items
+          .filter((l) => l.extras?.available !== false)
+          .map((l) => ({ item: l, d: distanceTo(from, l) }))
+          .filter((r): r is { item: ListingDTO; d: { km: number; approx: boolean } } => !!r.d && r.d.km <= NEAR_KM)
+          .sort((a, b) => a.d.km - b.d.km)
+          .slice(0, 4)
+          .map((r) => ({ item: r.item, km: r.d.km, approx: r.d.approx }));
+        if (!cancelled) setRows(near);
+      })
+      .catch(() => {
+        if (!cancelled) setRows([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the pin
+  }, [type, from?.lat, from?.lng]);
+  return rows;
+}
+
+function NearRow({ type, label, title, from }: { type: string; label: string; title: string; from: { lat: number; lng: number } }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const { t } = useI18n();
+  const router = useRouter();
+  const rows = useNearby(type, from);
+  if (rows === null) return null;
+  return (
+    <DetailSection tone="white">
+      <SectionHead label={label} title={title} />
+      {rows.length ? (
+        <View style={{ gap: 12 }}>
+          {rows.map((r) => (
+            <Touch
+              key={r.item.id}
+              accessibilityRole="button"
+              onPress={() => router.push(`/listing/${r.item.id}` as never)}
+              style={styles.card}
+              testID={`detail-near-${type}-${r.item.id}`}
+            >
+              <Photo uri={r.item.image || undefined} label={r.item.title} height={56} width={56} radius={radius.input} />
+              <View style={{ flex: 1 }}>
+                <Txt font="bodyBold" size={15} color={c.inkStrong} numberOfLines={1}>
+                  {r.item.title}
+                </Txt>
+                <Txt size={13} color={c.ink7} numberOfLines={1}>
+                  {r.item.location} · {kmLabel({ km: r.km, approx: r.approx })}
+                </Txt>
+              </View>
+              <Icon name="arrowne" size={16} color={c.r} />
+            </Touch>
+          ))}
+        </View>
+      ) : (
+        <Txt size={13} color={c.ink7}>
+          {t('bkNothingNear')}
+        </Txt>
+      )}
+    </DetailSection>
+  );
+}
+
+/**
+ * A place to visit leads on to the rest of the trip: stays and drivers within 40 km of its pin
+ * (prototype nearbyFor: "Stay nearby", "Drivers nearby").
+ */
+export function NearbySection({ item }: { item: ListingDTO }) {
+  const { t } = useI18n();
+  const pin =
+    item.latitude != null && item.longitude != null
+      ? { lat: Number(item.latitude), lng: Number(item.longitude) }
+      : placeFor(`${item.title} ${item.location}`);
+  return (
+    <View style={{ gap: 12 }} testID="detail-getting-there">
+      {pin ? <NearRow type="homestay" label={t('bkStayNear')} title={t('bkStays')} from={pin} /> : null}
+      {pin ? <NearRow type="driver" label={t('bkRideNear')} title={t('bkCars')} from={pin} /> : null}
+    </View>
+  );
+}
+
 export function RecommendedDriversSection({ ids }: { ids: string[] }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
