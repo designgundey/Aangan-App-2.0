@@ -25,6 +25,7 @@ import {
   UnavailableNotice,
   HighlightsSection,
   LocationSection,
+  NearbySection,
   OffersSection,
   PhotosSection,
   ReviewsSection,
@@ -72,7 +73,8 @@ const CATEGORY: Record<string, StringKey> = {
 export default function ListingDetail() {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // A driver opened from Find a ride carries where from, where to and the day into booking.
+  const { id, from: rideFrom, to: rideTo, in: rideDay } = useLocalSearchParams<{ id: string; from?: string; to?: string; in?: string }>();
   const router = useRouter();
   const { t } = useI18n();
   const { state, toggleSaved } = useStore();
@@ -210,7 +212,13 @@ export default function ListingDetail() {
   const goBook = () => {
     if (ownPreview) { toast.show('info', t('bgPreviewBook')); return; }
     if (browsing && askToSwitch('book')) return;
-    router.push(`/book/${item.id}` as never);
+    // Find a ride's From, To and day go on to the booking screen, which picks the matching route.
+    const q = new URLSearchParams();
+    if (type === 'driver' && rideFrom && rideFrom !== 'categories') q.set('from', String(rideFrom));
+    if (type === 'driver' && rideTo) q.set('to', String(rideTo));
+    if (rideDay) q.set('in', String(rideDay));
+    const qs = q.toString();
+    router.push(`/book/${item.id}${qs ? `?${qs}` : ''}` as never);
   };
   const share = () =>
     void Share.share({ title: item.title, message: `${item.title}\n${WEB_BASE}/listing/${encodeURIComponent(item.id)}` });
@@ -332,6 +340,9 @@ export default function ListingDetail() {
               spotted={type === 'biodiversity' ? spotted : undefined}
             />
           ) : null}
+
+          {/* A place to visit leads on to stays and drivers near it, and to the guides. */}
+          {type === 'spot' || type === 'event' || type === 'biodiversity' ? <NearbySection item={item} /> : null}
 
           {/* Drivers are booked from the request screen, which takes the date and pickup. */}
           {reservable ? (
