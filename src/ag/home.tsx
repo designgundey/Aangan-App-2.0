@@ -213,56 +213,70 @@ function useTypewriter(words: string[], still: boolean): string {
 }
 
 /**
- * The red search row (the website's BookingWidget): search across every listing, and the round
- * Filters button beside it. Searching opens the results list (/category/all, the server's smart search).
+ * The red search row (the website's BookingWidget search row, prototype v7 home): a red 56 pill with
+ * the typed hint, then the round mic (only where the phone can listen, `mic`) and the round filter
+ * button. Drawn here; what it searches and the panel it opens live in components/home/HomeSearch.
  */
-export function SearchRow() {
+export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, panelOpen, onToggleFilters, inputRef }: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  mic?: React.ReactNode;
+  panelOpen?: boolean;
+  onToggleFilters: () => void;
+  inputRef?: React.Ref<TextInput>;
+}) {
   const { t } = useI18n();
   const { c } = useAg();
   const still = useReducedMotion();
-  const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
   const hint = useTypewriter(SEARCH_WORDS.map((k) => t(k)), still);
-  const submit = () => {
-    const term = q.trim();
-    router.push((term ? `/category/all?q=${encodeURIComponent(term)}` : '/category/all') as never);
-  };
   return (
     <View style={s.searchRow} testID="home-search">
       <View style={[s.search, { backgroundColor: c.r }]}>
-        <Press accessibilityRole="button" accessibilityLabel={t('agSearch')} onPress={submit} style={s.qbtn} testID="home-search-go">
+        <Press accessibilityRole="button" accessibilityLabel={t('agSearch')} onPress={onSubmit} style={s.qbtn} testID="home-search-go">
           <Icon name="search" size={22} color="#FFFFFF" />
         </Press>
         <View style={{ flex: 1, height: '100%', justifyContent: 'center' }}>
           <TextInput
-            value={q}
-            onChangeText={setQ}
-            onSubmitEditing={submit}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            ref={inputRef}
+            value={value}
+            onChangeText={onChange}
+            onSubmitEditing={onSubmit}
+            onFocus={() => {
+              setFocused(true);
+              onFocus?.();
+            }}
+            onBlur={() => {
+              setFocused(false);
+              onBlur?.();
+            }}
             returnKeyType="search"
-            accessibilityLabel={t('agSearch')}
-            placeholder={focused ? t('agSearchPh') : ''}
+            accessibilityLabel={t('dxDestination')}
+            placeholder={focused ? t('dxDestinationPh') : ''}
             placeholderTextColor="rgba(255,255,255,0.72)"
             selectionColor="#FFFFFF"
             style={s.qinput}
             testID="home-search-input"
           />
-          {!q && !focused ? (
+          {!value && !focused ? (
             <View pointerEvents="none" style={s.qph}>
               <AgText variant="input" color="rgba(255,255,255,0.62)" numberOfLines={1} style={{ letterSpacing: 0.5 }} testID="search-hint">{hint}</AgText>
               {still ? null : <View style={s.caret} />}
             </View>
           ) : null}
         </View>
-        {q ? (
-          <Press accessibilityRole="button" accessibilityLabel={t('agClear')} onPress={() => setQ('')} style={s.qclear}>
+        {value ? (
+          <Press accessibilityRole="button" accessibilityLabel={t('dxClearSearch')} onPress={() => onChange('')} style={s.qclear}>
             <Icon name="close" size={18} color="#FFFFFF" />
           </Press>
         ) : null}
       </View>
-      <Press accessibilityRole="button" accessibilityLabel={t('agFilters')} onPress={() => router.push('/category/all' as never)}
-        style={({ pressed }) => [s.round, { backgroundColor: pressed ? c.rPress : c.r }]} testID="home-filter">
+      {mic}
+      <Press accessibilityRole="button" accessibilityLabel={t('agFilters')} accessibilityState={{ expanded: !!panelOpen }} onPress={onToggleFilters}
+        style={({ pressed }) => [s.round, { backgroundColor: pressed || panelOpen ? c.rPress : c.r }]} testID="home-filter">
         <Icon name="filter" size={22} color="#FFFFFF" />
       </Press>
     </View>
