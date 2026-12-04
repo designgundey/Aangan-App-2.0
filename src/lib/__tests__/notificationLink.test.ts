@@ -6,10 +6,15 @@ const host: LinkContext = { bookings: [], isHost: true, businessSide: true };
 describe('notificationTarget', () => {
   it('opens the screen a team message was sent with', () => {
     expect(notificationTarget({ kind: 'announcement', link: 'feed' }, traveller)).toEqual({ type: 'route', path: '/feed' });
-    expect(notificationTarget({ kind: 'announcement', link: 'host_plan' }, host)).toEqual({ type: 'route', path: '/provider/plan' });
+    expect(notificationTarget({ kind: 'announcement', link: 'host_plan' }, host)).toEqual({ type: 'route', path: '/(provider)/dashboard' });
     expect(notificationTarget({ kind: 'announcement', link: 'home' }, traveller)).toEqual({ type: 'route', path: '/(tourist)/home' });
     expect(notificationTarget({ kind: 'announcement', link: 'home' }, host)).toEqual({ type: 'route', path: '/(provider)/dashboard' });
     expect(notificationTarget({ kind: 'announcement', link: 'https://aanganerp.in/events' }, traveller)).toEqual({ type: 'url', url: 'https://aanganerp.in/events' });
+  });
+
+  it('opens the listing a photos reminder is about', () => {
+    expect(notificationTarget({ kind: 'listing_photos', refId: 'l 1' }, host)).toEqual({ type: 'route', path: '/provider/listing-editor?id=l%201' });
+    expect(notificationTarget({ kind: 'listing_photos' }, host)).toEqual({ type: 'route', path: '/(provider)/dashboard' });
   });
 
   it('falls back to the Activity list for a team message with no or an unknown link', () => {

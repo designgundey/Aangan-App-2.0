@@ -316,10 +316,13 @@ export default function ProviderKyc() {
       );
     }
     if (item.key === 'location') {
-      // An older server with no action: the map check is done by pasting a Google Maps link on Edit business.
+      // An older server with no action: each listing verifies its own place, on its Location card
+      // (the website's /provider/listings/:id#location).
+      const first = listings.find((l) => !!l.id)?.id;
+      if (!first) return null;
       return (
         <Button size="sm" icon="pin" go label={t('verifyLocationCta')}
-          onPress={() => router.push('/provider/edit' as never)} testID="kyc-verify-location" />
+          onPress={() => router.push(`/provider/listing-editor?id=${first}&section=location` as never)} testID="kyc-verify-location" />
       );
     }
     // A description, photos and prices are fixed on a listing: open the one that needs it.

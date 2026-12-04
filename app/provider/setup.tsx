@@ -1,10 +1,11 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, FieldError, Icon, Press, TextField, useAg } from '@/ag';
 import { reverseGeocode, uploadListingImage } from '@/api/endpoints';
-import { Body, LocationCard, Screen, ScreenHeader } from '@/components';
+import { addListing, verifyAddedListingLocation } from '@/api/hostListings';
+import { Body, Screen, ScreenHeader } from '@/components';
 import type { ProviderRoleId } from '@/data/content';
 import { useI18n, type StringKey } from '@/i18n';
 import { costForTwo } from '@/lib/cafePrice';
@@ -17,7 +18,9 @@ import {
   isValidPhone,
   last10,
   listedItems,
+  inListingRegion,
   listedRooms,
+  locationCheckFor,
   MAX_PRICE,
   NAME_MAX,
   offerLabels,
@@ -39,9 +42,11 @@ import { clearOnboardingAreas, getOnboardingAreas, setOnboardingAreas } from '@/
 import { clearOnboardingLocationCheck, setOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
 import { clearOnboardingPhoto, hostedPhoto, isLocalPhoto } from '@/provider/onboardingPhoto';
 import { usePlacePicker } from '@/provider/form/PlaceField';
-import { HelpWhatsApp } from '@/provider/form/QuickFill';
+import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { clearSetupDraft, getAnySetupDraft, getSetupAgreed, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
-import { NextButton, TYPE_ICON, WizardFrame, WizChip } from '@/provider/form/Wizard';
+import { PinMap } from '@/provider/form/PinMap';
+import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
+import { NextButton, TYPE_ICON, WIZARD_TYPES, WizardFrame, WizChip } from '@/provider/form/Wizard';
 import { Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
 import { useStore } from '@/state/store';
 
@@ -85,19 +90,34 @@ const PROBLEM_KEY: Record<Exclude<StepProblem, ''>, StringKey> = {
  * this app run, so going back to the type screen or out to sign in loses nothing; photos picked
  * while signed out stay on the phone and go up at "Put my listing up".
  */
-export default function ProviderSetup() {
+export default function ProviderSetupRoute() {
+  // `add=1`: another listing for a business that is already live (the website's
+  // /provider/onboard?add=1), with `kind=` its type picked already (My listings' "Add another
+  // homestay", the website's type=…&step=1). `n` makes "Add another" on the done screen start afresh.
+  const params = useLocalSearchParams<{ add?: string; kind?: string; n?: string }>();
+  const add = params.add === '1';
+  const kind = (WIZARD_TYPES as string[]).includes(String(params.kind)) ? (params.kind as ProviderRoleId) : null;
+  return <ProviderSetup key={`${add ? 'add' : 'new'}:${kind ?? ''}:${params.n ?? ''}`} add={add} kind={kind} />;
+}
+
+function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | null }) {
   const router = useRouter();
   const { t } = useI18n();
   const { c } = useAg();
-  const { state, setProvider, registerProvider, activatePlan, setMode, usingApi } = useStore();
+  const { state, setProvider, registerProvider, activatePlan, setMode, syncProvider, usingApi } = useStore();
+  const { grace_bookings } = useHostSignupInfo();
 
   const provider = state.provider;
   // Signing in at the review can leave no local provider (a new host has no server row yet), but
   // the answers are still in the draft: rebuild the provider from it instead of starting over.
-  const [orphan] = useState(() => (state.provider ? null : getAnySetupDraft()));
-  const role = provider?.role ?? orphan?.role ?? 'homestay';
+  const [orphan] = useState(() => (state.provider || add ? null : getAnySetupDraft()));
+  // Adding a listing: its own type, picked on this screen's first question (or given by `kind`),
+  // never the business's own, which stays as it is.
+  const [addRole, setAddRole] = useState<ProviderRoleId | null>(() => kind ?? getAnySetupDraft(true)?.role ?? null);
+  const [addAgreed, setAddAgreed] = useState(false);
+  const role: ProviderRoleId = add ? addRole ?? 'homestay' : provider?.role ?? orphan?.role ?? 'homestay';
   useEffect(() => {
-    if (!state.provider && orphan) setProvider({ role: orphan.role, businessName: orphan.name, location: orphan.location, upi: '', planActive: false });
+    if (!add && !state.provider && orphan) setProvider({ role: orphan.role, businessName: orphan.name, location: orphan.location, upi: '', planActive: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orphan, state.provider]);
   const isDriver = role === 'driver';
@@ -108,11 +128,17 @@ export default function ProviderSetup() {
   const hasPlace = hasPlaceToVerify(role);
 
   // Read once: the answers given before (this app run), for this business type.
-  const [saved] = useState(() => getSetupDraft(role));
-  const [step, setStep] = useState<SetupStep | 'done'>(saved?.step && saved.step !== 'type' ? saved.step : 'place');
-  // A driver or guide lists under their own name; a homestay, cafe or shop under the business's.
+  const [saved] = useState(() => getSetupDraft(role, add));
+  const [step, setStep] = useState<SetupStep | 'done'>(() => {
+    // Adding: the type question first, unless the type came with the link (the website's step=1).
+    if (add) return kind ? (saved?.step && saved.step !== 'type' ? saved.step : 'place') : saved?.step ?? 'type';
+    return saved?.step && saved.step !== 'type' ? saved.step : 'place';
+  });
+  // A driver or guide lists under their own name; a homestay, cafe or shop under the business's
+  // (a new listing of a live business starts with no name, as on the website).
   const [name, setName] = useState(
-    saved?.name ?? (isPerson ? state.user.name.trim() || provider?.businessName || '' : provider?.businessName || '')
+    saved?.name ??
+      (isPerson ? state.user.name.trim() || (add ? '' : provider?.businessName) || '' : add ? '' : provider?.businessName || '')
   );
   const [phone, setPhone] = useState(saved?.phone ?? last10(state.user.phone));
   // A driver's or guide's day price, starting at the middle chip as on the website.
@@ -126,7 +152,7 @@ export default function ProviderSetup() {
   const [areas, setAreas] = useState<Area[]>(() => saved?.areas ?? getOnboardingAreas());
 
   // The place the host means: a label plus a pin on the map, shared with the listing editor.
-  const place = usePlacePicker(saved?.location ?? provider?.location ?? '', saved?.pin ?? null);
+  const place = usePlacePicker(saved?.location ?? (add ? '' : provider?.location ?? ''), saved?.pin ?? null);
   const location = place.location;
   const pin = place.pin;
 
@@ -204,16 +230,40 @@ export default function ProviderSetup() {
 
   // Keep the answers for this app run, until the listing is up.
   useEffect(() => {
-    if (step === 'done' || !provider) return;
-    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas });
-  }, [role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas, provider]);
+    if (step === 'done' || (add ? !addRole : !provider)) return;
+    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas }, add);
+  }, [role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas, provider, add, addRole]);
 
-  const i = step === 'done' ? steps.length : Math.max(1, steps.indexOf(step));
+  // Adding a listing asks its type here (step 0); a new business asked it on /provider/join.
+  const i = step === 'done' ? steps.length : Math.max(add ? 0 : 1, steps.indexOf(step));
+
+  /** A new type for the listing being added: its own price, first room, offers and name (the website's pickType). */
+  const pickType = (ty: ProviderRoleId) => {
+    setErr('');
+    if (ty === addRole) return;
+    const person = ty === 'driver' || ty === 'guide';
+    setAddRole(ty);
+    setPrice(defaultPrice(ty));
+    if (ty === 'homestay' && !rooms.length) setRooms([firstRoom(t('wzRStd'))]);
+    setOffers([]);
+    setName(person ? state.user.name.trim() : '');
+  };
 
   /** What the step still needs, in the website's words ('' when it is complete). */
   const problemAt = (s: SetupStep): string => {
-    const problem = stepProblem(s, { role, agreed: getSetupAgreed(), pin, name, phone, price, rooms, menu });
+    if (add && s === 'type' && !addRole) return t('hxPickOne');
+    const problem = stepProblem(s, { role, agreed: add ? addAgreed : getSetupAgreed(), pin, name, phone, price, rooms, menu });
     return problem ? t(PROBLEM_KEY[problem], { max: NAME_MAX }) : '';
+  };
+
+  /**
+   * The pin dragged or the map tapped: it moves there, outside India with the website's line, and
+   * its street name is looked up again (the website's movePin). A GPS reading stays as read.
+   */
+  const movePin = (latitude: number, longitude: number) => {
+    setErr(inListingRegion({ latitude, longitude }) ? '' : t('wzLocOutside'));
+    // An empty name asks the geocoder (the effect above) for the new spot's name.
+    place.reset('', { latitude, longitude, source: 'map' });
   };
 
   const goTo = (s: SetupStep | 'done', error = '') => {
@@ -244,14 +294,16 @@ export default function ProviderSetup() {
   const back = () => {
     if (busy) return;
     if (step === 'done') toDashboard();
+    // Adding a listing: back from its first question leaves for where the host came from.
+    else if (add && i <= 0) (router.canGoBack() ? router.back() : toDashboard());
     // A cold start (after sign-in, or a restored screen) has nothing behind it: go to the type screen.
-    else if (i <= 1) (router.canGoBack() ? router.back() : router.replace('/provider/join'));
+    else if (!add && i <= 1) (router.canGoBack() ? router.back() : router.replace('/provider/join'));
     else goTo(steps[i - 1]);
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (busy) return true;
-      if (step !== 'done' && i <= 1) return false;
+      if (step !== 'done' && i <= (add ? 0 : 1)) return false;
       back();
       return true;
     });
@@ -275,6 +327,10 @@ export default function ProviderSetup() {
 
   /** "Put my listing up": register on the free start with the website's onboarding body. */
   const submit = async () => {
+    if (add) {
+      await submitAdded();
+      return;
+    }
     if (busy || !provider) return;
     // Anything still missing sends the host to the question that asks it (I Agree: the type screen).
     for (const s of steps) {
@@ -371,10 +427,77 @@ export default function ProviderSetup() {
     }
   };
 
+  /**
+   * Another listing for a live business (the website's useHostWizard `adding`): POST /listings with
+   * the same answers, then that listing's own place check (it never takes another listing's pin).
+   * A place check that fails does not undo the listing: the done screen says so once.
+   */
+  const submitAdded = async () => {
+    if (busy || !addRole) return;
+    // The questions after the type (the type itself was answered to get here).
+    for (const s of steps) {
+      if (s === 'type') continue;
+      const problem = problemAt(s);
+      if (!problem) continue;
+      goTo(s, problem);
+      return;
+    }
+    if (!state.signedIn || !usingApi) {
+      router.push(`/(onboarding)/login?next=${encodeURIComponent('/provider/setup?add=1')}` as never);
+      return;
+    }
+    const label = location.trim() || t('wzLocPinned');
+    setBusy(true);
+    setErr('');
+    try {
+      const sentPhotos = (await Promise.all(photos.map(hostedPhoto))).filter(Boolean);
+      const sentMenu = await Promise.all(menu.map(async (m) => (m.photo && isLocalPhoto(m.photo) ? { ...m, photo: await hostedPhoto(m.photo) } : m)));
+      const sentRooms = await Promise.all(
+        rooms.map(async (r) => (r.photos?.length ? { ...r, photos: (await Promise.all(r.photos.map(hostedPhoto))).filter(Boolean) } : r))
+      );
+      setPhotos(sentPhotos);
+      setMenu(sentMenu);
+      setRooms(sentRooms);
+      const offerWords = offerLabels(role, offers, (k) => t(offerKey(k)));
+      const added = await addListing({
+        title: name.trim(),
+        type: role,
+        description: describeListing(t('wzDescribe', { what: t(TYPE_TITLE[role]), place: label, name: name.trim() }), offerWords),
+        location: label,
+        latitude: pin?.latitude,
+        longitude: pin?.longitude,
+        price: startingPrice(role, { price, rooms: sentRooms, menu: sentMenu }),
+        image: sentPhotos[0] || '',
+        extras: {
+          ...wizardExtras(
+            { role, name: name.trim(), phone, price, rooms: sentRooms, menu: sentMenu, photos: sentPhotos, offers, hostName: state.user.name.trim() || name.trim() },
+            { offer: (k) => t(offerKey(k)), dayRoute: t('wzDayRoute'), dayService: t('wzDayService'), roomN: (n) => t('wzRoomN', { n }) }
+          ),
+          // A driver's pickup areas go with the listing itself here (no store sign-up to carry them).
+          ...(isDriver && areas.length ? { areas } : {}),
+        },
+      });
+      const check = locationCheckFor(role, mapsUrl, gps);
+      if (check && added?.id) {
+        await verifyAddedListingLocation(added.id, check).catch((e: Error) => setLocationNote(e?.message || ''));
+      }
+      clearSetupDraft(true);
+      void syncProvider().catch(() => {});
+      setMode('provider');
+      goTo('done');
+    } catch (e) {
+      const detail = (e as Error).message || '';
+      setErr(detail);
+      setFixAt(/^(Business name|Name|Title)\b/.test(detail) ? 'name' : /^Location\b/.test(detail) ? 'place' : null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Reached without choosing a business type first (a restored or deep-linked screen): there is
   // no draft to save into, so send them back to pick one.
   if (!state.hydrated) return null;
-  if (!provider && step !== 'done' && !orphan) return <Redirect href="/provider/join" />;
+  if (!add && !provider && step !== 'done' && !orphan) return <Redirect href="/provider/join" />;
 
   const nextLabel = toReview ? t('wzBackReview') : t('wzNext');
   const cta = (
@@ -392,7 +515,35 @@ export default function ProviderSetup() {
   const phoneBad = phone.length === 10 && !isValidPhone(phone);
 
   let body: React.ReactNode = null;
-  if (step === 'place') {
+  if (step === 'type') {
+    // Adding a listing: what it is, and I Agree, as the website's TypeStep.
+    body = (
+      <WizardFrame
+        {...frame}
+        title={t('wzWhat')}
+        testID="wz-step-type"
+        sub={
+          <AgText variant="small">
+            {t('wzOneList')}
+            {'\n'}
+            <AgText variant="small" testID="wz-free-band">
+              {addRole === 'shop' ? t('wzFreeShop') : t('wzFreeBand', { count: grace_bookings })}
+            </AgText>
+          </AgText>
+        }
+        cta={cta}
+      >
+        <TypeTiles role={addRole} onPick={pickType} />
+        <ConsentCheck
+          checked={addAgreed}
+          onChange={(on) => {
+            setAddAgreed(on);
+            if (on) setErr('');
+          }}
+        />
+      </WizardFrame>
+    );
+  } else if (step === 'place') {
     body = (
       <WizardFrame {...frame} title={t('wzWhere')} sub={hasPlace ? t('wzWhereSubLink') : t('wzWhereSub')} cta={cta} testID="wz-step-place">
         {/* 1. The Google Maps link first: it sets the exact pin and confirms the place. */}
@@ -471,13 +622,25 @@ export default function ProviderSetup() {
         {/* 3. Check it: the picked place and its pin. */}
         {pin ? (
           <View style={{ gap: 8 }} testID="wz-place-picked">
-            <LocationCard latitude={pin.latitude} longitude={pin.longitude} label={location || t('wzPlaceName')} verified={pin.verified === true} />
+            <AgText variant="body" color={c.inkStrong} accessibilityLiveRegion="polite" testID="wz-place-where">
+              {location.trim() || t('hxLocNaming')}
+            </AgText>
+            <PinMap
+              latitude={pin.latitude}
+              longitude={pin.longitude}
+              accuracy={pin.source === 'gps' ? pin.accuracy : undefined}
+              label={location || t('wzPlaceName')}
+              verified={pin.verified === true}
+              onMove={movePin}
+            />
             <View style={styles.meta}>
-              {typeof pin.accuracy === 'number' ? (
+              {pin.source === 'gps' && typeof pin.accuracy === 'number' ? (
                 <AgText variant="small" color={pin.accuracy > 100 ? c.inkStrong : undefined}>
                   {pin.accuracy > 100 ? t('wzLocWeak', { m: Math.round(pin.accuracy) }) : t('wzLocAcc', { m: Math.round(pin.accuracy) })}
                 </AgText>
-              ) : null}
+              ) : (
+                <AgText variant="small">{t('hxLocDrag')}</AgText>
+              )}
               <AgText variant="small" testID="wz-place-ll" style={{ fontVariant: ['tabular-nums'] }}>
                 {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
               </AgText>
@@ -687,8 +850,9 @@ export default function ProviderSetup() {
             icon="plus"
             label={isDriver ? t('wzAddVeh') : t('wzAddProp')}
             onPress={() => {
+              // The wizard again, for another listing of this business (the website's /provider/onboard?add=1).
               setMode('provider');
-              router.replace('/provider/listing-editor');
+              router.replace(`/provider/setup?add=1&n=${Date.now()}` as never);
             }}
             style={styles.doneBtn}
             testID="wz-another"

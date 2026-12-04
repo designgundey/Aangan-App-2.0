@@ -34,7 +34,8 @@ const SCREENS: Record<string, string | ((ctx: LinkContext) => string)> = {
   profile: '/profile',
   host_dashboard: '/(provider)/dashboard',
   host_bookings: '/(provider)/bookings',
-  host_plan: '/provider/plan',
+  // The membership card on the dashboard, as the website (the old sign-up plan screen is gone).
+  host_plan: '/(provider)/dashboard',
 };
 
 export function notificationTarget(
@@ -48,6 +49,11 @@ export function notificationTarget(
   }
 
   if (n.kind === 'announcement') return { type: 'route', path: '/notifications' };
+
+  // "Add photos to your listing": straight to that listing's editor (website noteTarget).
+  if (n.kind === 'listing_photos') {
+    return { type: 'route', path: n.refId ? `/provider/listing-editor?id=${encodeURIComponent(n.refId)}` : '/(provider)/dashboard' };
+  }
 
   // A guest's own bookings open their confirmation (which also shows a cancellation) or their
   // request page; anything else about a booking is the host's inbox.
