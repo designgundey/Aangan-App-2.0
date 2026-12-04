@@ -67,7 +67,14 @@
                                  ],
                                  "expo-web-browser",
                                  "expo-video",
-                                 "expo-audio"
+                                 "expo-audio",
+                                 [
+                                     "expo-speech-recognition",
+                                     {
+                                         "microphonePermission":  "aangan listens only while you hold the mic, to turn what you say into a search.",
+                                         "speechRecognitionPermission":  "aangan turns what you say into a search."
+                                     }
+                                 ]
                              ],
                  "experiments":  {
                                      "typedRoutes":  true
