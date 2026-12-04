@@ -192,6 +192,9 @@ export type ProviderProfile = {
   /** The GST registration the plan was last invoiced to (GET /providers/me), to start the GST step filled in. */
   gstin?: string | null;
   gstLegalName?: string | null;
+  /** The host's own name and photo on the business (extras.host_name / host_avatar), for Account in Business mode. */
+  hostName?: string | null;
+  hostAvatar?: string | null;
 };
 
 export type User = {
@@ -407,6 +410,7 @@ type Action =
   | { type: 'notify'; payload: AppNotification }
   | { type: 'markAllRead' }
   | { type: 'markRead'; payload: string }
+  | { type: 'clearNotification'; payload: string }
   | { type: 'setNotifications'; payload: AppNotification[] }
   | { type: 'setSaved'; payload: string[] }
   | {
@@ -611,6 +615,9 @@ export function reducer(state: State, action: Action): State {
         ),
       };
 
+    case 'clearNotification':
+      return { ...state, notifications: state.notifications.filter((n) => n.id !== action.payload) };
+
     case 'setNotifications':
       return { ...state, notifications: action.payload };
 
@@ -776,6 +783,10 @@ type StoreValue = {
   setInterests: (ids: string[]) => void;
   markAllRead: () => void;
   markRead: (id: string) => void;
+  /** Hides one notification for good (website Notifications ✕). */
+  clearNotification: (id: string) => void;
+  /** Hides them all; rejects (and puts them back) if the server refused. */
+  clearAllNotifications: () => Promise<void>;
   /** Pulls the account's activity feed from the server. */
   syncNotifications: () => Promise<void>;
   /** Edits the host's business profile on the server, then re-reads it. */
@@ -1257,6 +1268,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearNotification = useCallback<StoreValue['clearNotification']>((id) => {
+    dispatch({ type: 'clearNotification', payload: id });
+    if (isApiEnabled() && stateRef.current.signedIn) {
+      void apiEndpoints.clearNotification(id).catch(() => {});
+    }
+  }, []);
+
+  const clearAllNotifications = useCallback<StoreValue['clearAllNotifications']>(async () => {
+    const before = stateRef.current.notifications;
+    dispatch({ type: 'setNotifications', payload: [] });
+    if (!isApiEnabled() || !stateRef.current.signedIn) return;
+    try {
+      await apiEndpoints.clearAllNotifications();
+    } catch (err) {
+      dispatch({ type: 'setNotifications', payload: before });
+      throw err;
+    }
+  }, []);
+
   const markRead = useCallback<StoreValue['markRead']>((id) => {
     dispatch({ type: 'markRead', payload: id });
     if (isApiEnabled() && stateRef.current.signedIn) {
@@ -1441,6 +1471,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         grace: dto.grace ?? null,
         gstin: dto.gstin ?? null,
         gstLegalName: dto.gst_legal_name ?? null,
+        hostName: typeof dto.extras?.host_name === 'string' ? dto.extras.host_name : null,
+        hostAvatar: typeof dto.extras?.host_avatar === 'string' ? dto.extras.host_avatar : null,
       },
     });
   }, []);
@@ -1919,6 +1951,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setInterests,
       markAllRead,
       markRead,
+      clearNotification,
+      clearAllNotifications,
       syncNotifications,
       updateProviderProfile,
       verifyLocation,
@@ -1954,6 +1988,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     completeProviderRegistration,
     renewProvider,
     markRead,
+    clearNotification,
+    clearAllNotifications,
     markAllRead,
     setInterests,
     syncNotifications,

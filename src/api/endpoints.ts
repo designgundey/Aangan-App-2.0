@@ -128,7 +128,8 @@ export async function appleSignIn(input: {
 /** Only `name`, `email`, `language`, `avatar` and `interests` are writable — the server ignores the rest. */
 export async function updateProfile(patch: {
   name?: string;
-  email?: string;
+  /** null removes it, as the website sends a cleared email. */
+  email?: string | null;
   language?: string;
   /** A public image URL, or null to remove the photo. */
   avatar?: string | null;
@@ -1412,4 +1413,14 @@ export async function setListingTaking(listingId: string, taking: boolean): Prom
 export async function setBusinessTaking(taking: boolean): Promise<ProviderDTO> {
   const res = await api.patch<{ provider: ProviderDTO }>('/api/providers/me', { profile: { available: taking } }, { auth: true });
   return res.provider;
+}
+
+/** Hides one notification from the list for good (the server keeps it, hidden). */
+export function clearNotification(id: string) {
+  return api.post<{ ok: boolean }>(`/api/notifications/${id}/clear`, undefined, { auth: true });
+}
+
+/** Hides every notification in the list (website pages/Notifications.tsx Clear all). */
+export function clearAllNotifications() {
+  return api.post<{ ok: boolean }>('/api/notifications/clear-all', undefined, { auth: true });
 }
