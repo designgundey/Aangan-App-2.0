@@ -35,7 +35,7 @@ let modulePromise: Promise<NotificationsModule | null> | null = null;
 let handlerSet = false;
 
 /** The module, or null wherever it cannot run. Resolved once and cached either way. */
-async function load(): Promise<NotificationsModule | null> {
+export async function load(): Promise<NotificationsModule | null> {
   if (IS_EXPO_GO) return null;
   if (!modulePromise) {
     modulePromise = import('expo-notifications')
@@ -96,6 +96,14 @@ async function canNotify(Notifications: NotificationsModule): Promise<boolean> {
 
 let cachedPushToken: string | null = null;
 
+/** The EAS project id push tokens are issued for; none in a build made without EAS. */
+export function easProjectId(): string | undefined {
+  return (
+    (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+    Constants.easConfig?.projectId
+  );
+}
+
 /**
  * This device's Expo push token, or null wherever one can't or shouldn't be had.
  *
@@ -107,9 +115,7 @@ export async function getPushToken({ requestPermission = false }: { requestPermi
     if (Platform.OS === 'web') return null;
     const Notifications = await load();
     if (!Notifications) return null;
-    const projectId =
-      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
-      Constants.easConfig?.projectId;
+    const projectId = easProjectId();
     if (!projectId) return null;
     let perms = await Notifications.getPermissionsAsync();
     if (!perms.granted && requestPermission) {
@@ -181,6 +187,32 @@ export function listenForTaps(onTap: (data: PushTapData) => void): () => void {
         void Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
       } catch {
         // No notifications in this runtime; the Activity list still works.
+      }
+    });
+  }
+  return () => {
+    stopped = true;
+    sub?.remove();
+  };
+}
+
+/**
+ * Calls `onArrive` when one of our notifications arrives while the app is open (the website's
+ * PushBridge 'aangan:push'), so the list and the bell's count catch up at once. Returns a
+ * function that stops listening. Does nothing on web and in Expo Go.
+ */
+export function listenForArrivals(onArrive: () => void): () => void {
+  let stopped = false;
+  let sub: { remove: () => void } | null = null;
+  if (Platform.OS !== 'web') {
+    void load().then((Notifications) => {
+      if (!Notifications || stopped) return;
+      try {
+        sub = Notifications.addNotificationReceivedListener(() => {
+          if (!stopped) onArrive();
+        });
+      } catch {
+        // No notifications in this runtime; the list refreshes when opened.
       }
     });
   }

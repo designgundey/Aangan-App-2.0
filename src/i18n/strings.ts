@@ -1,24 +1,27 @@
 /**
  * App chrome strings.
  *
- * aangan ships in English only. The Hindi, Bengali and Nepali tables the design
- * started with were removed along with the language pickers; the `t()` indirection
- * stays so copy lives in one place rather than scattered through the screens.
+ * English is the default and the source table. Bengali, Hindi and Nepali (bn.ts, hi.ts, ne.ts) are
+ * copied from the website's translations by scripts/sync-web-locales.js, only where the English
+ * text is identical to the website's; any key without a translation falls back to English at
+ * lookup (translate.ts), as the website's i18next `fallbackLng: 'en'` does.
  */
+import { bn } from './bn';
+import { hi } from './hi';
+import { ne } from './ne';
 
-export const LANGUAGES = ['en'] as const;
+/** The website's LANGUAGES (frontend/src/i18n.ts). */
+export const LANGUAGES = ['en', 'bn', 'hi', 'ne'] as const;
 export type Lang = (typeof LANGUAGES)[number];
 
 export const LANGUAGE_META: Record<
   Lang,
-  { name: string; nativeName: string; subtitle: string; script: 'latin' | 'devanagari' | 'bengali' }
+  { name: string; nativeName: string; script: 'latin' | 'devanagari' | 'bengali' }
 > = {
-  en: {
-    name: 'English',
-    nativeName: 'English',
-    subtitle: 'Continue in English',
-    script: 'latin',
-  },
+  en: { name: 'English', nativeName: 'English', script: 'latin' },
+  bn: { name: 'Bengali', nativeName: 'বাংলা', script: 'bengali' },
+  hi: { name: 'Hindi', nativeName: 'हिन्दी', script: 'devanagari' },
+  ne: { name: 'Nepali', nativeName: 'नेपाली', script: 'devanagari' },
 };
 
 const en = {
@@ -2847,6 +2850,30 @@ const en = {
   mlLangHindi: 'Hindi',
   mlLangNepali: 'Nepali',
   mlLangBengali: 'Bengali',
+  axLanguage: 'Language',
+  axPushOffH: 'Get notified on this phone',
+  axPushOnH: 'Notifications are on for this phone',
+  axPushUnsupportedH: 'Notifications are unavailable on this phone',
+  axPushDeniedH: 'Notifications are blocked',
+  axPushDeniedS: 'Allow notifications for aangan in your phone settings, then come back.',
+  axPushOpenSettings: 'Open settings',
+  axPushFailed: 'Could not turn them on. Try again.',
+  axPushOffFailed: 'Could not turn them off. Try again.',
+  axPhotoPending: 'Save details to keep your new photo everywhere.',
+  axSavePhoto: 'Save photo & details',
+  axMemberVerified: 'Member',
+  axMemberIncluded: 'Included with your business plan',
+  axMemberId: 'Member ID',
+  axMemberSince: 'Member since',
+  axMemberValidTill: 'Valid till',
+  axMemberPaid: 'Paid',
+  axMemberWhy2: 'Pay ₹1 a year to aangan and get a Member badge. Hosts and drivers see it on your booking requests, so they say yes faster.',
+  axMemberEnd: 'End membership',
+  axMemberEndQ: 'End your membership now?',
+  axMemberEndS: 'The Member badge goes at once and what you paid is not refunded. Getting the pass again costs the yearly price.',
+  axMemberEndYes: 'Yes, end it',
+  axMemberKeep: 'Keep it',
+  axMemberError: 'Payment could not be completed. Please try again.',
   // ── host dashboard, as the website's ProviderDashboard (locales/en.json host.*) ──
   hdGreetMorning: 'Good morning, {name}',
   hdGreetAfternoon: 'Good afternoon, {name}',
@@ -2961,4 +2988,5 @@ const en = {
 export type StringKey = keyof typeof en;
 type Table = Record<StringKey, string>;
 
-export const STRINGS: Record<Lang, Table> = { en };
+/** English is complete; the others hold only what the website has translated. */
+export const STRINGS: { en: Table } & Record<Exclude<Lang, 'en'>, Partial<Table>> = { en, bn, hi, ne };

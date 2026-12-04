@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Checks } from 'phosphor-react-native';
-import React, { useEffect } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { AgText, Box, Button, Icon, IconButton, MenuIcon, PageHead, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { Body, Screen, ScreenHeader, useToast } from '@/components';
@@ -10,12 +10,13 @@ import { useStore, type AppNotification } from '@/state/store';
 import { relativeTime } from '@/lib/relativeTime';
 import { isBookingNote, noteTone, notificationTarget } from '@/lib/notificationLink';
 import { useAudience } from '@/lib/audience';
+import { pushState, turnOffPush, turnOnPush, type PushState } from '@/notifications/push';
 
 /**
  * 13 · NOTIFICATIONS, as the website's pages/Notifications.tsx: Mark all read (only while something
  * is unread) and Clear all over the list; each notice with its icon, a dot (unread, or the booking's
  * outcome colour), an arrow when tapping opens something, and a ✕ to clear it. Signed out: the empty
- * box with Log in. The website's browser-push card is the phone's own notifications here.
+ * box with Log in. The website's browser-push card (PushCard) is this phone's push on/off here.
  */
 export default function NotificationsScreen() {
   const styles = useAgStyles(makeStyles);
@@ -75,6 +76,7 @@ export default function NotificationsScreen() {
           </Box>
         ) : (
           <>
+            <PushCard />
             {items.length ? (
               <View style={styles.actions}>
                 {unread ? (
@@ -132,6 +134,67 @@ export default function NotificationsScreen() {
   );
 }
 
+/**
+ * The website's PushCard, compact: one row with the bell, what push is doing on this phone and a
+ * switch. Turning it on asks the phone and registers it with the server; off removes it and is
+ * remembered, so signing in again does not quietly turn it back on (notifications/push.ts). When
+ * the phone blocks us, the row says how to allow it and opens the system settings.
+ */
+function PushCard() {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const { t } = useI18n();
+  const [state, setState] = useState<PushState>('unsupported');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<'on' | 'off' | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const read = () => void pushState().then((s) => { if (live) setState(s); }).catch(() => {});
+    read();
+    // Back from the system settings, the permission may have changed.
+    const sub = AppState.addEventListener('change', (next) => { if (next === 'active') read(); });
+    return () => { live = false; sub.remove(); };
+  }, []);
+
+  const run = async (which: 'on' | 'off') => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      setState(await (which === 'on' ? turnOnPush() : turnOffPush()));
+    } catch {
+      setFailed(which);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = failed === 'on' ? t('axPushFailed')
+    : failed === 'off' ? t('axPushOffFailed')
+    : { unsupported: t('axPushUnsupportedH'), off: t('axPushOffH'), on: t('axPushOnH'), denied: t('axPushDeniedH') }[state];
+  const canToggle = state === 'on' || state === 'off';
+
+  return (
+    <View style={[styles.push, { borderColor: c.warmline }]} testID="notes-push">
+      <View style={styles.pushRow}>
+        <MenuIcon icon="bell" />
+        <AgText variant="lead" style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 }} accessibilityLiveRegion="polite">{label}</AgText>
+        <Switch value={state === 'on'} disabled={busy || !canToggle} onValueChange={(v) => void run(v ? 'on' : 'off')}
+          accessibilityLabel={t('agNotifications')} testID="notes-push-toggle"
+          trackColor={{ true: c.r, false: c.hairline }} thumbColor={c.onR} />
+      </View>
+      {state === 'denied' ? (
+        <View style={styles.pushHelp}>
+          <AgText variant="small">{t('axPushDeniedS')}</AgText>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button size="sm" icon="arrowne" label={t('axPushOpenSettings')} onPress={() => void Linking.openSettings().catch(() => {})} testID="notes-push-settings" />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const makeStyles = (_ag: Ag) => StyleSheet.create({
   center: { textAlign: 'center' },
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 12, gap: 10 },
@@ -140,4 +203,7 @@ const makeStyles = (_ag: Ag) => StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 12, paddingRight: 4 },
   side: { width: 20, alignItems: 'center', gap: 8, paddingTop: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  push: { borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 8, gap: 8 },
+  pushRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pushHelp: { gap: 8, paddingLeft: 52, paddingBottom: 4 },
 });

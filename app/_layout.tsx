@@ -24,6 +24,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
 import { AgHeader, AgTabBar, SwitchPromptHost, ThemeProvider, useAg, useAgStyles, type Ag } from '@/ag';
 import { I18nProvider } from '@/i18n';
+import { LanguageSync } from '@/i18n/LanguageSync';
 import { initCrashReporting, reportError } from '@/lib/crashReporting';
 import { ScrollBusProvider } from '@/state/scrollContext';
 import { StoreProvider } from '@/state/store';
@@ -232,6 +233,7 @@ export default function RootLayout() {
                 <PhoneNav />
                 <UpdateGate />
                 <NotificationTapRouter />
+                <LanguageSync />
               </PageFrame>
               </LoginProvider>
               </ToastProvider>

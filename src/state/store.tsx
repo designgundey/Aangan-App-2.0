@@ -24,7 +24,8 @@ import { bookingAmount } from '@/lib/pricing';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import type { GstPayload } from '@/lib/gstin';
 import type { TripPlan } from '@/lib/tripPlanner';
-import { getPushToken, lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
+import { lastPushToken, notifyBookingConfirmed } from '@/notifications/local';
+import { registerPushIfWanted } from '@/notifications/push';
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -211,6 +212,8 @@ export type User = {
   email: string | null;
   /** Public URL of the profile photo, or null to fall back to the monogram. */
   avatar: string | null;
+  /** The account's language (users.language): applied at sign-in, as on the website. */
+  language?: string | null;
   interests: string[];
   onboarded: boolean;
   /** Mirrors the server's column. Drives `hasPass` whenever a backend is configured. */
@@ -491,6 +494,7 @@ export function reducer(state: State, action: Action): State {
           phone: dto.phone || state.user.phone,
           email: dto.email ?? null,
           avatar: fixMediaUrl(dto.avatar) ?? null,
+          language: dto.language ?? null,
           monogram: name.trim().charAt(0).toUpperCase() || 'A',
           role: dto.role ?? 'tourist',
           providerPaid: dto.providerPaid === true,
@@ -1849,11 +1853,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // The first sign-in is the only intentional permission prompt. Once allowed, the token is
     // saved server-side immediately; a guest does not have to wait for their first confirmation
     // before this phone becomes reachable for a remote booking update.
-    void getPushToken({ requestPermission: true })
-      .then((token) =>
-        token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
-      )
-      .catch(() => {});
+    // Not when the person turned notifications off on the Notifications screen (push.ts).
+    void registerPushIfWanted({ requestPermission: true }).catch(() => {});
   }, [state.signedIn]);
 
   useEffect(() => {
@@ -1871,11 +1872,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void syncNotifications().catch(() => {});
       // A token can appear after the person enables notifications in system settings. Do not ask
       // again here; this only re-registers a permission that already exists.
-      void getPushToken()
-        .then((token) =>
-          token ? apiEndpoints.registerPushToken(token, Platform.OS === 'ios' ? 'ios' : 'android') : null
-        )
-        .catch(() => {});
+      void registerPushIfWanted().catch(() => {});
     });
     return () => sub.remove();
   }, [state.signedIn, syncBookings, refreshUser, syncProvider, syncFavorites, syncReferrals, syncVouchers, syncNotifications]);
