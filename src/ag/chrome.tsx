@@ -40,7 +40,7 @@ export const DARK_MODE_SWITCH = true;
  * redesigned whose own top runs under the status bar: the listing
  * pages' photo heroes until Phase 3.
  */
-const OWN_TOP = [/^\/$/, /^\/login/, /^\/interests/, /^\/dev\//];
+const OWN_TOP = [/^\/$/, /^\/login/, /^\/dev\//];
 
 /** The tab roots: Log in shows on these when signed out (the website's TAB_ROOTS). */
 export const TAB_ROOTS = ['/home', '/feed', '/trips', '/saved', '/profile', '/bookings'];
@@ -144,9 +144,12 @@ export function AgTabBar() {
   const signedIn = state.signedIn;
   const waiting = useWaitingCount(host, signedIn ? state.user.id || state.user.phone : undefined);
 
+  // The account photo, or in Business mode the business's host photo when there is none (the
+  // website's BottomNav: user.avatar || (hostMode && host_avatar)).
+  const photo = state.user.avatar || (host ? state.provider?.hostAvatar : null) || null;
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const avatar = signedIn && !avatarFailed ? state.user.avatar : null;
-  useEffect(() => setAvatarFailed(false), [state.user.avatar]);
+  const avatar = signedIn && !avatarFailed ? photo : null;
+  useEffect(() => setAvatarFailed(false), [photo]);
 
   const on = (...prefixes: string[]) => prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const saved = signedIn ? state.savedIds.length : 0;
@@ -164,9 +167,8 @@ export function AgTabBar() {
     { key: 'saved', label: t('agTabSaved'), icon: 't_saved', go: '/saved', active: on('/saved'), badge: saved },
     {
       key: 'account', label: t('agTabAccount'), icon: 't_me', go: '/profile',
-      // A host's business pages open from Account, so it stays lit on them (exact '/listing' is the
-      // host's own listings tab; '/listing/:id' is a place page and lights nothing).
-      active: on('/profile', '/account', '/edit-profile', '/traveller-dashboard') || (host && (on('/dashboard', '/provider', '/chats') || pathname === '/listing')),
+      // A host's business pages open from Account, so it stays lit on them.
+      active: on('/profile', '/account', '/edit-profile', '/traveller-dashboard') || (host && on('/dashboard', '/provider')),
     },
   ];
 

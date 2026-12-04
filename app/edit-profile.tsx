@@ -52,6 +52,8 @@ export default function EditProfile() {
   const [diet, setDiet] = useState(travel.diet ?? '');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // A new photo is only on the account once the details are saved; say so until then (website c43c1e0).
+  const [photoPending, setPhotoPending] = useState(false);
   const [error, setError] = useState('');
   const [moreOpen, setMoreOpen] = useState(isSetup);
 
@@ -78,6 +80,7 @@ export default function EditProfile() {
     setFoods(tr.likedFoods ?? []);
     setTravellerType(tr.travellerType ?? '');
     setDiet(tr.diet ?? '');
+    setPhotoPending(false);
   }, [state.user]);
 
   const toggleIn = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -118,9 +121,11 @@ export default function EditProfile() {
         if (!loadable) throw new Error(t('acUploadFailed'));
         touched.current = true;
         setAvatar(url);
+        setPhotoPending(true);
       } else {
         touched.current = true;
         setAvatar(picked.dataUrl);
+        setPhotoPending(true);
       }
     } catch (err) {
       toast.error((err as Error)?.message || t('acUploadFailed'));
@@ -161,6 +166,7 @@ export default function EditProfile() {
         setUser({ name: name.trim(), email: email.trim() || null, avatar: avatar || null, interests });
       }
       toast.success(t('acSaved'));
+      setPhotoPending(false);
       leave();
     } catch (err) {
       setError((err as Error)?.message || t('acSaveFailed'));
@@ -215,6 +221,9 @@ export default function EditProfile() {
                 <AgText variant="boxTitle" numberOfLines={1}>{shownName || t('profileTraveller')}</AgText>
                 <Button variant="text" size="sm" icon="download" disabled={uploading} onPress={() => void pickPhoto()} testID="edit-photo"
                   label={uploading ? t('acUploading') : avatar ? t('acChangePhoto') : t('acAddPhoto')} />
+                {photoPending ? (
+                  <AgText variant="small" color={c.r} testID="edit-photo-pending">{t('axPhotoPending')}</AgText>
+                ) : null}
               </View>
             </View>
 
@@ -300,7 +309,7 @@ export default function EditProfile() {
 
             <FieldError testID="edit-error">{error}</FieldError>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button variant="primary" go label={saving ? t('savingListing') : t('acSaveDetails')} onPress={() => void save()}
+              <Button variant="primary" go label={saving ? t('savingListing') : photoPending ? t('axSavePhoto') : t('acSaveDetails')} onPress={() => void save()}
                 disabled={saving || uploading} testID="edit-save" />
               {isSetup ? <Button variant="text" label={t('skipForNow')} onPress={leave} testID="edit-skip" /> : null}
             </View>
