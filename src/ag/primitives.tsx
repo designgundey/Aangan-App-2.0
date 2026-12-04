@@ -616,7 +616,8 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
   chipCount: { paddingHorizontal: 6, borderRadius: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { height: 56, paddingHorizontal: 20, borderRadius: 999 },
+  // Extra inset keeps typed text clear of the rounded edge, especially on Android.
+  input: { height: 56, paddingHorizontal: 24, borderRadius: 999 },
   textArea: { minHeight: 120, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, textAlignVertical: 'top' },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 18 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },

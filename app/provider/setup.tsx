@@ -296,14 +296,18 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     if (step === 'done') toDashboard();
     // Adding a listing: back from its first question leaves for where the host came from.
     else if (add && i <= 0) (router.canGoBack() ? router.back() : toDashboard());
-    // A cold start (after sign-in, or a restored screen) has nothing behind it: go to the type screen.
-    else if (!add && i <= 1) (router.canGoBack() ? router.back() : router.replace('/provider/join'));
+    // Route explicitly so Android cannot pop more than one wizard screen on a repeated back event.
+    else if (!add && i <= 1) router.replace('/provider/join');
     else goTo(steps[i - 1]);
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (busy) return true;
-      if (step !== 'done' && i <= (add ? 0 : 1)) return false;
+      // Never hand the first location step to the native stack: it could jump away unexpectedly.
+      if (step !== 'done' && i <= (add ? 0 : 1)) {
+        back();
+        return true;
+      }
       back();
       return true;
     });
@@ -896,7 +900,7 @@ const styles = StyleSheet.create({
   or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   orLine: { flex: 1, height: 1 },
   locRow: { flexDirection: 'row', gap: 8 },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1 },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 15, padding: 0 },
   myLoc: { height: 52, minHeight: 52, paddingLeft: 16, paddingRight: 16, flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

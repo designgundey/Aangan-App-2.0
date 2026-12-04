@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, Chips, FieldError, PageHead, Press, TextField, useAg, useAgStyles, type Ag } from '@/ag';
-import { updateProfile, uploadListingImage } from '@/api/endpoints';
+import { saveBusinessProfile, updateProfile, uploadListingImage } from '@/api/endpoints';
 import { Avatar, Screen, ScreenHeader, useToast } from '@/components';
 import { BlockedPeople } from '@/components/BlockedPeople';
 import { DIETS, FOODS, GENDERS, PLACE_INTERESTS, TRAVELLER_TYPES, ageFromBirthYear } from '@/lib/travellerProfile';
@@ -159,8 +159,13 @@ export default function EditProfile() {
           traveller_type: travellerType || null,
           diet: diet || null,
         });
+        // The host website reads this dedicated business field. Keep it synchronized with the
+        // account DP instead of depending on a backend-side mirror.
+        if (saved?.role === 'provider' || state.provider) {
+          await saveBusinessProfile({ profile: { host_avatar: avatar || '' } });
+        }
         await refreshUser();
-        // A host's business photo follows the account photo on the server; reload it for Business mode.
+        // Reload the business copy used by the public host page and business-mode navigation.
         if (saved?.role === 'provider' || state.provider) await syncProvider().catch(() => {});
       } else {
         setUser({ name: name.trim(), email: email.trim() || null, avatar: avatar || null, interests });

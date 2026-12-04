@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { AgText, SeeAll, SelectField, useAg, useAgStyles, type Ag } from '@/ag';
-import { getAppStatus, listListings, myInviteCode, myProvider, saveBusinessProfile, setListingTaking, uploadListingImage } from '@/api/endpoints';
+import { getAppStatus, listListings, myInviteCode, myProvider, saveBusinessProfile, setListingTaking, updateProfile, uploadListingImage } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO } from '@/api/types';
 import { Photo, PrimaryButton, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
 import { useNavClearance } from '@/components/useNavClearance';
@@ -62,7 +62,7 @@ export default function BusinessProfile() {
   const { t } = useI18n();
   const toast = useToast();
   const navClear = useNavClearance();
-  const { syncProvider } = useStore();
+  const { state, syncProvider, refreshUser } = useStore();
   const { listings: myListings, reload: reloadListings } = useMyListings();
 
   const [p, setP] = useState<ProviderDTO | null>(null);
@@ -104,7 +104,8 @@ export default function BusinessProfile() {
     setBusinessName(dto.business_name ?? '');
     setPhone(dto.contact_phone ?? '');
     setCover(dto.images?.[0] ?? '');
-    setAvatar(str(e.host_avatar));
+    // Businesses created before host_avatar existed use the account DP until it is saved here.
+    setAvatar(str(e.host_avatar) || state.user.avatar || '');
     setHostName(str(e.host_name));
     setWhatsapp(str(e.whatsapp));
     setSameWhatsapp(!e.whatsapp || last10(e.whatsapp) === last10(dto.contact_phone));
@@ -263,6 +264,11 @@ export default function BusinessProfile() {
     if (cover && cover !== p.images?.[0]) body.cover_image = cover;
     try {
       const updated = await saveBusinessProfile(body);
+      // The public host site and account/profile UI share one DP; write both so neither can drift.
+      if (avatar !== (state.user.avatar ?? '')) {
+        await updateProfile({ avatar: avatar || null });
+        await refreshUser();
+      }
       setP((prev) => (prev ? { ...prev, ...updated } : updated));
       void syncProvider().catch(() => {});
       reloadListings();
