@@ -13,7 +13,6 @@ import {
   Icon,
   JoinCard,
   Press,
-  SearchRow,
   SeeAllLink,
   ShopCard,
   SpotCard,
@@ -23,7 +22,7 @@ import {
 import { isApiEnabled } from '@/api/client';
 import { listPromotions, type PromotionDTO } from '@/api/endpoints';
 import { Body, ConnectionBanner, Screen } from '@/components';
-import { RouteFareCard } from '@/components/home';
+import { HomeSearch, RouteFareCard } from '@/components/home';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { pickRail } from '@/lib/homeRail';
@@ -92,7 +91,7 @@ export default function HomeScreen() {
       >
         <ConnectionBanner />
         <Banners />
-        <SearchRow />
+        <HomeSearch />
         <HomeTiles testIDPrefix="home-tile-" />
         <JoinCard />
 
