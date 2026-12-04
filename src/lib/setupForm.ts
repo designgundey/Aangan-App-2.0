@@ -176,6 +176,8 @@ export type WizRoom = {
   food?: string;
   /** Up to MAX_ROOM_PHOTOS; the first is the cover. */
   photos?: string[];
+  /** A saved room the host let outside the app (shown as full); only the listing editor sets it. */
+  available?: boolean;
 };
 
 /** A café dish or a shop item. `unit` is a shop's (per kg, per pack...); a café's is always per plate. */
@@ -393,6 +395,104 @@ export function wizardExtras(
     default:
       return {};
   }
+}
+
+/* ── A listing's saved rooms (the listing editor) ────────────────────────── */
+
+/**
+ * A saved room (the server's shape) as the rooms editor holds it, as the website's listing page
+ * reads it (pages/ProviderListingEdit.tsx pricedRows): its price, per person or the whole room, what
+ * it sleeps (left unset when it never said), its extra mattress, what it has (only values from the
+ * lists), its photos (an older room's single `photo` becomes the first) and its Full switch.
+ */
+export function roomsFromSaved(rows: unknown): WizRoom[] {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object').map((raw) => {
+    const r = raw as Record<string, unknown>;
+    const fit = roomFit(r);
+    const price = Math.floor(Number(r.price)) || 0;
+    const photos = Array.isArray(r.photos) && r.photos.length
+      ? r.photos.map(String).filter(Boolean).slice(0, MAX_ROOM_PHOTOS)
+      : typeof r.photo === 'string' && r.photo ? [r.photo] : [];
+    const one = <T extends readonly string[]>(list: T, v: unknown) => ((list as readonly unknown[]).includes(v) ? (v as string) : undefined);
+    const room: WizRoom = {
+      name: String(r.name ?? ''),
+      price: price > 0 ? String(price) : '',
+      occ: fit.occ ? String(fit.occ) : '',
+      photos,
+    };
+    if (r.per_person === true) room.perPerson = true;
+    if (fit.extraBeds) {
+      room.extra = fit.extraBeds;
+      if (fit.extraBedPrice) room.extraPrice = String(fit.extraBedPrice);
+    }
+    const bed = one(ROOM_BEDS, r.bed);
+    const bath = one(ROOM_BATHS, r.bath);
+    const food = one(ROOM_FOODS, r.food);
+    if (bed) room.bed = bed;
+    if (bath) room.bath = bath;
+    if (food) room.food = food;
+    if (r.available === false) room.available = false;
+    return room;
+  });
+}
+
+/**
+ * The rooms as the server takes them from the listing editor (the website's pricedPayload): named
+ * rooms only, a night each, with what each sleeps and its extra mattress, its Full switch, per
+ * person, what it has and its whole photo list (an empty one clears it; the first is the cover).
+ */
+export function roomsPayload(rooms: WizRoom[]): (ListedRoom & { available?: false })[] {
+  return rooms.filter((r) => r.name.trim()).map((r) => {
+    const fit = roomFit({ occ: r.occ, extra_beds: r.extra, extra_bed_price: r.extraPrice });
+    const photos = (r.photos ?? []).filter(Boolean).slice(0, MAX_ROOM_PHOTOS);
+    return {
+      name: r.name.trim(),
+      price: Math.floor(Number(r.price)) || 0,
+      unit: 'night' as const,
+      ...(fit.occ ? { occ: fit.occ } : {}),
+      ...(fit.extraBeds ? { extra_beds: fit.extraBeds, ...(fit.extraBedPrice ? { extra_bed_price: fit.extraBedPrice } : {}) } : {}),
+      ...(r.available === false ? { available: false as const } : {}),
+      ...(r.perPerson ? { per_person: true as const } : {}),
+      ...(r.bed ? { bed: r.bed } : {}),
+      ...(r.bath ? { bath: r.bath } : {}),
+      ...(r.food ? { food: r.food } : {}),
+      photos,
+      ...(photos.length ? { photo: photos[0] } : {}),
+    };
+  });
+}
+
+/** A named room that does not say what it sleeps: the listing editor will not save it (the website's rooms_need_sleeps). */
+export function roomsNeedSleeps(rooms: WizRoom[]): boolean {
+  return rooms.some((r) => r.name.trim() && !roomFit({ occ: r.occ }).occ);
+}
+
+/** A new listing's place check: a Google Maps link and/or the phone's reading (POST /listings/:id/location/verify). */
+export type LocationCheck = {
+  maps_url?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  mocked?: boolean;
+};
+
+/**
+ * The wizard's place check as the server takes it, or null when there is nothing to check (no link
+ * and no reading, or a driver or guide, who have no place of their own). The website's
+ * useHostWizard `locationCheck`.
+ */
+export function locationCheckFor(
+  type: string,
+  mapsUrl: string,
+  gps: { latitude: number; longitude: number; accuracy: number; mocked?: boolean } | null
+): LocationCheck | null {
+  const link = (mapsUrl || '').trim();
+  if (!link && !gps) return null;
+  if (type !== 'homestay' && type !== 'cafe' && type !== 'shop') return null;
+  return {
+    ...(link ? { maps_url: link } : {}),
+    ...(gps ? { latitude: gps.latitude, longitude: gps.longitude, accuracy: gps.accuracy, ...(gps.mocked ? { mocked: true } : {}) } : {}),
+  };
 }
 
 /** The description the server needs; the wizard asks none (the website writes it from the answers). */

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { geocodeSearch } from '@/api/endpoints';
-import { LocationCard, Touch, Txt } from '@/components';
+import { Touch, Txt } from '@/components';
 import { useI18n } from '@/i18n';
 import { captureLivePosition } from '@/location/live';
 import { toPlaces, type Place } from '@/lib/places';
@@ -13,16 +13,18 @@ import { inListingRegion } from '@/lib/setupForm';
 import { radius, touch } from '@/theme';
 
 import { FormField } from './FormField';
+import { PinMap } from './PinMap';
 
 /**
  * Where a place is, as a point on the map. The typed text is only its label: without a pin a
  * listing has no map, no distance and no directions. A pin comes from a suggestion (`search`),
- * the phone's own position (`gps`), or what the listing already had (`saved`).
+ * the phone's own position (`gps`), a drag or tap on the pin map (`map`), or what the listing
+ * already had (`saved`).
  */
 export type Pin = {
   latitude: number;
   longitude: number;
-  source: 'search' | 'gps' | 'saved';
+  source: 'search' | 'gps' | 'map' | 'saved';
   label?: string;
   /** Confirmed with a Google Maps link. Lost as soon as the pin moves. */
   verified?: boolean;
@@ -123,6 +125,17 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
     }
   };
 
+  /**
+   * The pin dragged or the map tapped (PinMap): the pin moves there and keeps its label, as the
+   * website's movePin. Outside India it still moves, with the website's "outside" line, and the
+   * form refuses it until it is back. A moved pin is no longer a verified one, nor a GPS reading.
+   */
+  const moveTo = useCallback((latitude: number, longitude: number) => {
+    setError(inListingRegion({ latitude, longitude }) ? null : t('wzLocOutside'));
+    setPin((prev) => ({ latitude, longitude, source: 'map', label: prev?.label }));
+    setPlaces([]);
+  }, [t]);
+
   /** Adopts a saved listing once it has loaded. */
   const reset = useCallback((nextLocation: string, nextPin: Pin | null) => {
     setLocationText(nextLocation);
@@ -132,7 +145,7 @@ export function usePlacePicker(initialLocation = '', initialPin: Pin | null = nu
     setError(null);
   }, []);
 
-  return { location, pin, setPin, places, searching, searched, locating, error, onText, pick, useMine, reset };
+  return { location, pin, setPin, places, searching, searched, locating, error, onText, pick, useMine, moveTo, reset };
 }
 
 export type PlacePicker = ReturnType<typeof usePlacePicker>;
@@ -202,13 +215,20 @@ export function PlaceField({
                   : t('placeHint')}
       </Txt>
       {pin ? (
-        <LocationCard
-          latitude={pin.latitude}
-          longitude={pin.longitude}
-          label={location || label}
-          verified={pin.verified === true}
-          style={{ marginTop: 8 }}
-        />
+        <View style={{ marginTop: 8, gap: 6 }}>
+          <PinMap
+            latitude={pin.latitude}
+            longitude={pin.longitude}
+            accuracy={pin.source === 'gps' ? pin.accuracy : undefined}
+            label={location || label}
+            verified={pin.verified === true}
+            onMove={picker.moveTo}
+            testID="place-pin-map"
+          />
+          <Txt size={11.5} lineHeight={16} color={c.inkMuted} style={{ marginLeft: 4 }}>
+            {t('hxLocDrag')}
+          </Txt>
+        </View>
       ) : null}
     </>
   );

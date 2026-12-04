@@ -2940,6 +2940,19 @@ const en = {
   hdDashboardTitle: 'Provider dashboard',
   hdUnknownRouteOne: '{count} finished trip did not say the route, so it is not in the km.',
   hdUnknownRouteOther: '{count} finished trips did not say the route, so they are not in the km.',
+  // Host listings: adding another listing, the pin map, a room's sleeps and Full switch, Delete
+  // (website useHostWizard.ts, PinMap.tsx, PricedEditor.tsx, pages/ProviderListingEdit.tsx).
+  hxPickOne: 'Choose one to continue.',
+  hxLocDrag: 'Drag the pin or tap the map to mark your exact door.',
+  hxLocNaming: 'Finding the address…',
+  hxMapHint: 'Drag the pin or tap the map to set your exact location.',
+  hxSleepsUnset: 'Sleeps: not set',
+  hxRoomsNeedSleeps: 'Say how many people each room sleeps, then save.',
+  hxRoomOpenNote: 'Travellers can ask to book this room.',
+  hxRoomFullNote: 'Shown as full. Turn it back on when the room is free.',
+  hxDeleteListing: 'Delete',
+  hxDeleteConfirm: 'Delete this listing? This cannot be undone.',
+  hxDeleteFailed: 'Could not delete this listing.',
   // Account tab, Profile and Notifications (website pages/TouristDashboard.tsx, EditProfile.tsx,
   // components/SignOutButton.tsx, pages/Notifications.tsx).
   acTdash: 'Traveller dashboard',
