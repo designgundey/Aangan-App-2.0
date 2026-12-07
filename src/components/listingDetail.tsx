@@ -56,6 +56,7 @@ import { IntroVideo, isVideoFile } from './IntroVideo';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { distanceTo, kmLabel, placeFor } from '@/lib/nearPlaces';
 import { groupPhotos } from '@/lib/photoGroups';
+import { optionLabel } from '@/lib/optionLabel';
 import type { Room } from '@/lib/bookingForm';
 import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomSpecKeys } from '@/lib/roomFit';
 import { AudioGuide } from './AudioGuide';
@@ -630,7 +631,7 @@ export function RoutesSection({ routes }: { routes: Route[] }) {
           <View key={i} style={styles.card}>
             <Signpost size={22} color={c.r} />
             <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
-              {r.route}
+              {optionLabel(t, r.route)}
             </Txt>
             {r.price > 0 ? (
               <View style={{ alignItems: 'flex-end' }}>

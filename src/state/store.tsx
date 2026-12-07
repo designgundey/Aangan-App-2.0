@@ -1174,7 +1174,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         // The server wants the host's yes first: keep it as a request, never cancel it.
         if (outcome === 'request') return recordRequest(input, dto);
-        // No pass: the fee sheet offers the â‚¹1 fee or the pass (website useBookingFlow 402
+        // No pass: the fee sheet offers the ₹1 fee or the pass (website useBookingFlow 402
         // fee_required). The booking stays as it is.
         if (outcome === 'fee') throw new apiEndpoints.BookingFeeRequired(dto.id, (err as Error).message);
         // Any other refusal is shown as it is, as the website does: the booking is never cancelled
