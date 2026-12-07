@@ -117,7 +117,6 @@ export function PostActionBar({
         accessibilityState={{ selected: !!mine }}
         disabled={busy}
         onPress={() => void toggleLike()}
-        onLongPress={() => setPicking(true)}
         style={styles.barBtn}
         testID={`post-like-${post.id}`}
       >
