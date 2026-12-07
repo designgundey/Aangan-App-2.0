@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Smiley, Trash, X } from 'phosphor-react-native';
+import { ArrowUpRight, ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Smiley, Trash, X } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -34,8 +34,23 @@ import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { applyReaction, REACTIONS, topReactions, type ReactionKind } from '@/lib/reactions';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { ago } from '@/lib/timeAgo';
 import { useStore } from '@/state/store';
 import { radius, touch } from '@/theme';
+
+/** "5 min ago", "3 h ago", "2 d ago", then the date (the website's timeAgo). */
+export function useAgo() {
+  const { t } = useI18n();
+  return (iso: string) => {
+    const a = ago(iso);
+    if (a.unit === 'now') return t('feedJustNow');
+    if (a.unit === 'min') return t('feedMinAgo', { count: a.count });
+    if (a.unit === 'h') return t('feedHoursAgo', { count: a.count });
+    if (a.unit === 'd') return t('feedDaysAgo', { count: a.count });
+    if (a.unit !== 'date') return '';
+    return a.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+}
 
 /** The link that opens one post on the website's feed. */
 export const postLink = (id: string) => `${WEB_BASE}/feed?post=${encodeURIComponent(id)}`;
@@ -125,8 +140,12 @@ export function PostActionBar({
         ) : (
           <Heart size={21} weight={mine ? 'fill' : 'regular'} color={mine ? c.fail : c.inkStrong} />
         )}
-        {top.length > 1 ? <Txt size={13}>{top.join('')}</Txt> : null}
-        {engagement.like_count ? <Txt font="bodyBold" size={13}>{engagement.like_count}</Txt> : null}
+        {/* The word, as the website's button says it, then the top reactions and the count. */}
+        <Txt font="bodyBold" size={13} color={mine ? c.r : c.inkStrong}>
+          {t('feedLike')}
+          {top.length > 1 ? ` ${top.join('')}` : ''}
+          {engagement.like_count ? ` · ${engagement.like_count}` : ''}
+        </Txt>
       </Touch>
       <Touch
         accessibilityRole="button"
@@ -184,6 +203,13 @@ export function PostViewer({
   const [sending, setSending] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const photos = (post.photos ?? []).map((p) => fixMediaUrl(p) ?? p);
+  const when = useAgo();
+  // The listing the post is about (the website's ListingLink); opening it closes the post.
+  const openListing = () => {
+    if (!post.listing) return;
+    onClose();
+    router.push((post.listing.type === 'homestay' ? `/stay/${post.listing.id}` : `/listing/${post.listing.id}`) as never);
+  };
 
   useEffect(() => {
     let live = true;
@@ -247,7 +273,7 @@ export function PostViewer({
               {post.host.verified ? <SealCheck size={14} weight="fill" color={c.r} /> : null}
             </View>
             <Txt size={11} color={c.inkMuted} numberOfLines={1}>
-              {post.host.location}
+              {post.host.location} · {when(post.created_at)}
             </Txt>
           </View>
           <Touch accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close} testID="post-viewer-close">
@@ -262,6 +288,21 @@ export function PostViewer({
           {photos.map((src, i) => (
             <Photo key={src + i} uri={src} height={300} radius={radius.tile} style={{ marginTop: 10 }} label={t('feedPhotoAlt', { name: post.host.name })} />
           ))}
+
+          {post.listing ? (
+            <Touch accessibilityRole="link" accessibilityLabel={post.listing.title} onPress={openListing} style={styles.listing} testID={`post-viewer-listing-${post.id}`}>
+              <Photo uri={fixMediaUrl(post.listing.image) ?? ''} width={48} height={48} radius={12} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt size={10} color={c.inkFaint} style={{ letterSpacing: 0.8 }}>
+                  {t('feedAboutListing').toUpperCase()}
+                </Txt>
+                <Txt font="bodyBold" size={13} numberOfLines={1}>
+                  {post.listing.title}
+                </Txt>
+              </View>
+              <ArrowUpRight size={18} color={c.r} />
+            </Touch>
+          ) : null}
 
           <PostActionBar post={post} engagement={engagement} onEngagement={onEngagement} onComment={() => inputRef.current?.focus()} />
 
@@ -324,6 +365,17 @@ export function PostViewer({
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  listing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    padding: 10,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: c.warmline,
+    backgroundColor: c.surface,
+  },
   picker: {
     position: 'absolute',
     bottom: '100%',

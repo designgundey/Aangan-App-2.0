@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { type Ag, FONT, Icon, useAg, useAgStyles } from '@/ag';
 import type { HostPostDTO, PostEngagement } from '@/api/endpoints';
-import { PostActionBar, PostViewer } from '@/components/feed/PostActions';
+import { PostActionBar, PostViewer, useAgo } from '@/components/feed/PostActions';
 import { Avatar } from '@/components/Avatar';
 import { Card } from '@/components/ui';
 import { Photo } from '@/components/Photo';
@@ -14,7 +14,6 @@ import { Touch } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { ago } from '@/lib/timeAgo';
 import { radius } from '@/theme';
 
 /** The post's kind as its tag (website PostCard: update, offer, event, photo). */
@@ -32,18 +31,7 @@ const TYPE_LABEL: Record<string, StringKey> = {
   shop: 'feedTypeShop',
 };
 
-export function useAgo() {
-  const { t } = useI18n();
-  return (iso: string) => {
-    const a = ago(iso);
-    if (a.unit === 'now') return t('feedJustNow');
-    if (a.unit === 'min') return t('feedMinAgo', { count: a.count });
-    if (a.unit === 'h') return t('feedHoursAgo', { count: a.count });
-    if (a.unit === 'd') return t('feedDaysAgo', { count: a.count });
-    if (a.unit !== 'date') return '';
-    return a.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-}
+export { useAgo };
 
 /**
  * One post in the host feed (website components/feed/PostCard.tsx): the host's business (with a
