@@ -10,8 +10,8 @@ import { openLegal, type LegalDocId } from '@/lib/legal';
 /**
  * Policies: the website's /policies (pages/Policies.tsx), one page that lists every policy
  * document. Responsible tourism and Contact are screens in the app (app/responsible.tsx,
- * app/contact.tsx); the Privacy Policy, Terms, Refund Policy and the data-deletion page open the
- * canonical copy on aanganerp.in (src/lib/legal.ts), which is also what the stores link to.
+ * app/contact.tsx); the Privacy Policy, Terms, Refund Policy and the data-deletion page show the
+ * canonical copy from aanganerp.in inside the app (app/policy/[doc].tsx, src/lib/legal.ts).
  *
  * Grievance redressal lives inside the contact document, as the Consumer Protection
  * (E-Commerce) Rules require.
