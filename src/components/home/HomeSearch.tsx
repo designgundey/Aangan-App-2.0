@@ -9,6 +9,7 @@ import { listingsPage } from '@/api/discovery';
 import type { ListingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { placeMatches } from '@/lib/discoveryFilters';
+import { searchKey, searchResultOpened, useSearchLog, type SearchLogInput } from '@/lib/searchLog';
 
 import { HomeFilterPanel } from './HomeFilterPanel';
 
@@ -27,7 +28,11 @@ export function HomeSearch() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [showSuggest, setShowSuggest] = useState(false);
   const [matches, setMatches] = useState<ListingDTO[]>([]);
+  // What the last answer was for: its words, the server's count and whether it was a fallback.
+  const [answer, setAnswer] = useState<{ q: string; total: number; fallback: boolean } | null>(null);
   const [matching, setMatching] = useState(false);
+  // The words the last voice search heard, while they are still the search (for the search log).
+  const [voiceQuery, setVoiceQuery] = useState('');
   const inputRef = useRef<TextInput>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
@@ -39,7 +44,7 @@ export function HomeSearch() {
 
   // Voice search: the words go into the box as they are heard, as the website's does.
   const [canListen] = useState(voiceAvailable);
-  const voice = useVoice(setMain);
+  const voice = useVoice(setMain, (text) => setVoiceQuery(text ? text.trim() : ''));
   useEffect(() => {
     if (voice.listening && voice.heard) setMain(voice.heard);
   }, [voice.listening, voice.heard]);
@@ -58,7 +63,10 @@ export function HomeSearch() {
       listingsPage({ q: needle, limit: 5 }, ctl.signal)
         // A fallback (none of the words matched, so every listing of the kind they named came back)
         // is not a match: the box says nothing matches instead.
-        .then((r) => setMatches(r.search?.fallback ? [] : r.items))
+        .then((r) => {
+          setMatches(r.search?.fallback ? [] : r.items);
+          setAnswer({ q: needle, total: r.total ?? r.items.length, fallback: !!r.search?.fallback });
+        })
         .catch(() => !ctl.signal.aborted && setMatches([]))
         .finally(() => !ctl.signal.aborted && setMatching(false));
     }, 300);
@@ -69,6 +77,15 @@ export function HomeSearch() {
   }, [showSuggest, q]);
 
   const places = placeMatches(q);
+
+  // The search log (lib/searchLog.ts), as the website's search sheet sends it: a traveller's settled
+  // search and the result opened. Anonymous; see the Privacy Policy, 1.5.
+  const term = q.trim();
+  const logInput: SearchLogInput | null = showSuggest && answer && answer.q === term ? {
+    q: term, surface: 'sheet', source: voiceQuery && voiceQuery === term ? 'voice' : 'typed',
+    results: answer.fallback ? 0 : answer.total, fallback: answer.fallback,
+  } : null;
+  useSearchLog(logInput, !matching, matches.map((m) => String(m.id)));
 
   const submit = () => {
     setPanelOpen(false);
@@ -130,6 +147,7 @@ export function HomeSearch() {
           {matches.map((m) => (
             <Press key={m.id} accessibilityRole="link" accessibilityLabel={m.title} style={s.match}
               onPress={() => {
+                if (logInput) searchResultOpened(searchKey(logInput), logInput, String(m.id), matches.indexOf(m) + 1);
                 setShowSuggest(false);
                 router.push(listingHref(m) as never);
               }}
