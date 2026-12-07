@@ -31,7 +31,8 @@ const SCREENS: Record<string, string | ((ctx: LinkContext) => string)> = {
   trips: '/trips',
   saved: '/saved',
   pass: '/pass',
-  refer: '/refer',
+  // The website has no invite page: refer opens Account (website /dashboard), as there.
+  refer: '/profile',
   profile: '/profile',
   host_dashboard: '/(provider)/dashboard',
   host_bookings: '/(provider)/bookings',
