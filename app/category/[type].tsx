@@ -1,44 +1,61 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowRight, ArrowUpRight, MapPin, Mountains } from 'phosphor-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
-import { type Ag, AgText, Box, Button, Chip, Chips, Grid, ListRow, PageHead, SpotCard, StayCard, TextField, useAg, useAgStyles } from '@/ag';
+import { type Ag, AgText, Box, Button, Chip, Chips, Grid, Icon, ListRow, PageHead, SpotCard, StayCard, Status, TextField, useAg, useAgStyles } from '@/ag';
+import { MicButton, useVoice, voiceAvailable, VoicePanel } from '@/ag/searchVoice';
+import { isApiEnabled } from '@/api/client';
+import { appStatusOnce, listingsPage } from '@/api/discovery';
+import type { RideQuery, SearchInterpretation } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { Body, Photo, PrimaryButton, Screen, ScreenHeader, SecondaryButton, Txt } from '@/components';
-import { openLegal } from '@/lib/legal';
+import { Body, Screen, ScreenHeader } from '@/components';
 import {
   ALL_LOCATIONS,
   CategoryFilters,
-  emptyFilters,
-  hasActiveFilters,
-  type CategoryFilterState,
+  FGroup,
+  GridTileSkeleton,
+  ListRowSkeleton,
+  type SortOrder,
 } from '@/components/category';
-import { useListings } from '@/data/useListings';
-import { listListings } from '@/api/endpoints';
+import { SuggestPlace } from '@/components/home';
 import { useI18n, type StringKey } from '@/i18n';
-import { findMeRoughly } from '@/location/live';
+import {
+  addDays,
+  deliveryApplies,
+  filterListings,
+  formatDay,
+  formatRange,
+  GUEST_STEPS,
+  journeyDay,
+  KIND_LABEL,
+  kindCounts,
+  pageSizeFor,
+  plainMatch,
+  readTrip,
+  resolveType,
+  RIDE_PLACES,
+  searchable,
+  sortListings,
+  SORTS,
+  todayLocal,
+  typeMatches,
+} from '@/lib/discoveryFilters';
+import { rememberRidePoint } from '@/lib/lastRidePoint';
 import { distanceTo, kmLabel, placeFor, roadKm } from '@/lib/nearPlaces';
-import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
-import { gutter, radius, useLayout, touch } from '@/theme';
-import { isApiEnabled } from '@/api/client';
-import { searchListings, type RideQuery, type SearchInterpretation } from '@/api/endpoints';
-import { describeSearch } from '@/lib/searchText';
 import { normalizeRoutes, tripMatch, type TripMatch } from '@/lib/routeFares';
+import { useSearchLog } from '@/lib/searchLog';
+import { describeSearch } from '@/lib/searchText';
+import { findMeRoughly } from '@/location/live';
+import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
 
 /**
- * The site's category page (frontend/src/pages/Category.tsx) — one screen
- * behind all seven category tiles and the browse-all card.
- *
- * It replaces the app's separate Stays, Rides, Nature, Culture and Eat screens.
- * The site has no such split: every type is this page with a different `type`,
- * and Nature and Culture were app-only groupings with no counterpart at all.
- * Booking a driver is unaffected — that lives on the listing screen, which
- * treats drivers as bookable and already gates on the pass and on sign-in.
+ * The website's category page (frontend/src/pages/Category.tsx): one screen behind every category,
+ * the search across every kind (`all`) and Home's filter panel (`food`, `nature`). The filters live
+ * in the address (loc, max, cab, entry, kind, del, sort, near, within, guests), so a list opened from
+ * Home's panel or a shared link shows what was asked for.
  */
 
-/** Each category's title and the eyebrow over it, as the website's Category HEAD (and Home's tiles). */
+/** Each category's title and the eyebrow over it, as the website's HEAD (and Home's tiles). */
 const TITLE: Record<string, StringKey> = {
   homestay: 'agTileStays',
   spot: 'agTileSpots',
@@ -63,129 +80,44 @@ const EYEBROW: Record<string, StringKey> = {
 const STAY_TYPES = new Set(['homestay', 'driver', 'guide', 'cafe', 'shop']);
 const SPOT_TYPES = new Set(['spot', 'biodiversity']);
 const BOOKABLE = new Set(['homestay', 'driver', 'guide']);
+const MATCH_RANK: Record<string, number> = { covers: 0, serves: 1, unlisted: 2, other: 3 };
 
-/**
- * Drivers grouped by the kind of trip they offer, read from their listing tags. A driver can sit
- * in more than one group. A group with nobody in it is not offered.
- */
-const DRIVER_SERVICES: { key: string; label: string; match: string[] }[] = [
-  { key: 'sightseeing', label: 'Sightseeing', match: ['sightseeing', 'full-day', 'tour', 'local'] },
-  { key: 'transfer', label: 'Airport & station', match: ['transfer', 'airport', 'njp', 'station', 'bagdogra'] },
-  { key: 'long', label: 'Groups & long trips', match: ['group', 'long-distance', 'outstation', 'suv'] },
-];
+/** Where distances on the cards are measured from until the traveller turns on My location. */
+const TOWN = placeFor('darjeeling') as { lat: number; lng: number };
 
-function driverServes(item: ListingDTO, match: string[]): boolean {
-  const tags = (item.tags ?? []).map((tag) => tag.toLowerCase());
-  return match.some((m) => tags.includes(m));
-}
-
-/**
- * The offbeat section on the Spots page: quieter villages a day trip or a night away from town.
- * Tapping one searches every listing for that place, so it shows the stays, drivers and spots
- * there are rather than a page about the place.
- */
-const OFFBEAT_PLACES: { name: string; line: string; tag: string; image: string }[] = [
-  {
-    name: 'Lamahatta',
-    line: 'Pine forest park with a small lake at the top',
-    tag: 'Pine Forest',
-    image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80',
-  },
-  {
-    name: 'Takdah',
-    line: 'Old cantonment village with an orchid centre',
-    tag: 'Heritage Village',
-    image: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=800&q=80',
-  },
-  {
-    name: 'Sittong',
-    line: 'Orange orchards, best in the winter harvest',
-    tag: 'Orange Valley',
-    image: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=800&q=80',
-  },
-  {
-    name: 'Chatakpur',
-    line: 'Eco-village inside Senchal Wildlife Sanctuary',
-    tag: 'Eco Sanctuary',
-    image: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80',
-  },
-  {
-    name: 'Tinchuley',
-    line: 'Village viewpoints over the Teesta valley',
-    tag: 'Teesta Views',
-    image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80',
-  },
-  {
-    name: 'Mungpoo',
-    line: 'Cinchona plantations and the Tagore house',
-    tag: 'Cinchona & Tagore',
-    image: 'https://images.unsplash.com/photo-1584395631446-e41b0fc3f68d?w=800&q=80',
-  },
-  {
-    name: 'Lepchajagat',
-    line: 'Forest hamlet on the road to Sukhiapokhri',
-    tag: 'Quiet Hamlet',
-    image: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&q=80',
-  },
-];
-
-/** Categories a business can list itself in (the rest are curated by our team). */
-const HOST_TYPES = new Set<string>(['homestay', 'driver', 'guide', 'cafe', 'shop']);
+type Params = Record<string, string | undefined>;
+type Row = ListingDTO & { _km?: string };
+type Smart = { key: string; q: string; items: ListingDTO[]; search: (SearchInterpretation & { fallback?: boolean }) | null; next: number | null; total: number | null };
 
 export default function CategoryScreen() {
+  const params = useLocalSearchParams() as Params;
+  // A new category starts clean: filters from one page never carry into the next.
+  return <CategoryPage key={String(params.type ?? '')} params={params} />;
+}
+
+function CategoryPage({ params }: { params: Params }) {
   const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   const { t } = useI18n();
-  const { width } = useLayout();
-  const params = useLocalSearchParams<{
-    type: string;
-    q?: string;
-    dest?: string;
-    in?: string;
-    out?: string;
-    adults?: string;
-    children?: string;
-    rooms?: string;
-    from?: string;
-    to?: string;
-    cab?: string;
-    /** `offbeat` puts the Spots page's offbeat section first. */
-    section?: string;
-  }>();
+
   // The sheet tags its links `from=categories`, but `from` is also the driver search's start
   // point, so the tag is told apart by its value.
   const fromSheet = params.from === 'categories';
-  const tripFrom = fromSheet ? undefined : params.from;
+  const from = fromSheet ? '' : String(params.from ?? '');
+  const to = String(params.to ?? '');
+  const q = String(params.q ?? params.dest ?? '');
 
-  const type = String(params.type ?? 'all');
-  const isAll = type === 'all';
+  // Home's filter panel says 'food' (cafes and shops) and 'nature' (biodiversity); `all` is every kind.
+  const { type, apiType } = resolveType(params.type);
+  const keepType = useCallback((list: ListingDTO[]) => (type === 'food' ? list.filter((it) => typeMatches('food', String(it.type))) : list), [type]);
+  const pageSize = pageSizeFor(apiType);
+  const isRide = type === 'driver';
 
-  const [filters, setFilters] = useState<CategoryFilterState>(() => ({
-    ...emptyFilters,
-    // The hero widget and the fare card both arrive with something already
-    // asked for, so the screen opens showing it rather than ignoring it.
-    search: params.q ?? params.dest ?? '',
-    cab: params.cab ?? 'all',
-  }));
-  const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
-  const [service, setService] = useState('all');
-  // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
-  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [nearError, setNearError] = useState<string | null>(null);
-  const toggleNear = () => {
-    if (near) {
-      setNear(null);
-      setRadiusKm(null);
-      return;
-    }
-    setLocating(true);
-    setNearError(null);
-    findMeRoughly()
-      .then(setNear)
-      .catch((err: Error) => setNearError(err.message))
-      .finally(() => setLocating(false));
-  };
+  const trip = readTrip(params);
+  const today = todayLocal();
+  // Find a ride's day: only the drivers free that day (server: not switched off, no accepted or
+  // confirmed booking on it).
+  const availableOn = isRide ? journeyDay(trip.checkIn, today) : '';
 
   // Opened from the Categories sheet: going back returns to the sheet, by the header's arrow or
   // by Android's back gesture.
@@ -205,312 +137,476 @@ export default function CategoryScreen() {
     }, [fromSheet]),
   );
 
-  // Drivers: the trip, the place filter and Near me go to the server (lib/driverMatch.ts), which
-  // weighs every driver and sends how each fits (`trip_match`) and how far it works (`distance_km`).
-  const isRide = type === 'driver';
-  const ride: RideQuery | undefined = isRide ? {
-    from: tripFrom ? String(tripFrom) : undefined,
-    to: params.to ? String(params.to) : undefined,
-    place: filters.location !== ALL_LOCATIONS ? filters.location : undefined,
-    near,
-    within: radiusKm,
-  } : undefined;
-  const rideKey = JSON.stringify(ride ?? null);
-  const { items, loading } = useListings(isAll ? '' : type, { limit: 60, ride });
-
-  // Smart search (server lib/search.ts): intent, budget, local spellings and typos, best match
-  // first. Asked a moment after typing stops; until it answers, the plain match below shows.
-  const [smart, setSmart] = useState<{ q: string; items: ListingDTO[]; search: SearchInterpretation | null } | null>(null);
+  // TEMPORARY(legal-pause): home delivery can be switched off by the team (GET /app/status).
+  const [deliveryOn, setDeliveryOn] = useState(false);
   useEffect(() => {
-    const term = filters.search.trim();
-    if (!term || !isApiEnabled()) {
-      setSmart(null);
-      return;
+    if (!isApiEnabled()) return;
+    appStatusOnce().then((s) => setDeliveryOn(s?.home_delivery === true)).catch(() => {});
+  }, []);
+
+  /* ---------- filters, read from the address once ---------- */
+  const [searchQuery, setSearchQuery] = useState(q);
+  const [location, setLocation] = useState(() => params.loc || ALL_LOCATIONS);
+  const [sortOrder, setSortOrder] = useState<SortOrder>(() => (SORTS.has(String(params.sort)) ? params.sort : 'recommended') as SortOrder);
+  const [maxPrice, setMaxPrice] = useState<number | undefined>(() => Number(params.max) || undefined);
+  const [cab, setCab] = useState(() => params.cab || 'all');
+  const [entry, setEntry] = useState(() => params.entry || 'all');
+  const [kind, setKind] = useState(() => params.kind || '');
+  // Home delivery is for cafes and shops only, and only while the team has it on.
+  const [deliversOn, setDelivers] = useState(() => params.del === '1');
+  const delivers = deliversOn && deliveryApplies(type, deliveryOn);
+
+  // Board: "Filter > by proximity & by price". Where the traveller is, and how far they will go.
+  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
+  // The town Home handed over (?near=Ghum): distances are measured from it and it is named, not
+  // passed off as "My location". '' for the traveller's own position.
+  const [nearTown, setNearTown] = useState('');
+  const [radius, setRadius] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locErr, setLocErr] = useState('');
+  const locate = () => {
+    setLocErr('');
+    setNearTown('');
+    setLocating(true);
+    findMeRoughly()
+      .then(setNear)
+      .catch((err: Error) => setLocErr(err.message || t('dxNoLocation')))
+      .finally(() => setLocating(false));
+  };
+  const nearOff = () => { setNear(null); setNearTown(''); setRadius(null); };
+
+  // Filters handed over by Home's filter panel (?near=me|<place>&within=<km>): read once when the
+  // page opens; after that the filters drive the address, not the other way round.
+  useEffect(() => {
+    const nearParam = String(params.near || '');
+    if (nearParam === 'me') locate();
+    else if (nearParam) {
+      const at = placeFor(nearParam);
+      if (at) { setNear(at); setNearTown(nearParam); }
     }
-    const controller = new AbortController();
+    const within = Number(params.within) || 0;
+    if (nearParam && within > 0) setRadius(within);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the address in step with the filters, as the website does.
+  const firstSync = useRef(true);
+  useEffect(() => {
+    if (firstSync.current) { firstSync.current = false; return; }
+    router.setParams({
+      loc: location !== ALL_LOCATIONS ? location : undefined,
+      max: maxPrice ? String(maxPrice) : undefined,
+      cab: cab !== 'all' ? cab : undefined,
+      entry: entry !== 'all' ? entry : undefined,
+      kind: kind || undefined,
+      del: deliversOn ? '1' : undefined,
+      sort: sortOrder !== 'recommended' ? sortOrder : undefined,
+      near: near ? (nearTown || 'me') : undefined,
+      within: near && radius ? String(radius) : undefined,
+    } as never);
+  }, [location, maxPrice, cab, entry, kind, deliversOn, sortOrder, near, nearTown, radius]);
+
+  /* ---------- the list, a page at a time ---------- */
+  // Drivers: the trip, the place filter and My location go to the server (lib/driverMatch.ts),
+  // which weighs every driver and pages after.
+  const ride: RideQuery | undefined = isRide ? {
+    from: from || undefined,
+    to: to || undefined,
+    place: location !== ALL_LOCATIONS ? location : undefined,
+    near,
+    within: radius,
+  } : undefined;
+  const listKey = JSON.stringify([type, availableOn, ride ?? null]);
+  const listKeyRef = useRef(listKey);
+  listKeyRef.current = listKey;
+  const ask = { type: apiType, limit: pageSize, available_on: availableOn || undefined, ride };
+
+  // Home's Car & Driver section then starts from where this traveller rides (lib/lastRidePoint.ts).
+  useEffect(() => {
+    if (isRide) rememberRidePoint(near ?? placeFor(from) ?? placeFor(to));
+  }, [isRide, near, from, to]);
+
+  const [items, setItems] = useState<ListingDTO[]>([]);
+  const [loading, setLoading] = useState(isApiEnabled());
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreErr, setMoreErr] = useState('');
+  const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
+
+  useEffect(() => {
+    if (!isApiEnabled()) { setLoading(false); return undefined; }
+    const ctl = new AbortController();
+    setLoading(true);
+    setElsewhere([]);
+    setNextOffset(null);
+    listingsPage(ask, ctl.signal)
+      .then((r) => { setItems(keepType(r.items)); setNextOffset(r.next_offset); })
+      .catch(() => { if (!ctl.signal.aborted) setItems([]); })
+      .finally(() => { if (!ctl.signal.aborted) setLoading(false); });
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list by value
+  }, [listKey]);
+
+  /* ---------- the smart search ---------- */
+  // Server lib/searchIndex.ts: intent, budget, local spellings and typos, best match first. Asked
+  // once typing pauses; the last answer stays on screen (dimmed) while the next one loads.
+  const term = searchQuery.trim();
+  const sqEnabled = isApiEnabled() && searchable(term);
+  const sqKey = `${listKey}|${term}`;
+  const [smart, setSmart] = useState<Smart | null>(null);
+  const [failedKey, setFailedKey] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!sqEnabled) return undefined;
+    const ctl = new AbortController();
+    setFailedKey('');
     const timer = setTimeout(() => {
-      searchListings({ q: term, type: isAll ? undefined : type, ride, signal: controller.signal })
-        .then((r) => setSmart({ q: term, ...r }))
-        .catch(() => {});
+      listingsPage({ ...ask, q: term }, ctl.signal)
+        .then((r) => setSmart({ key: sqKey, q: term, items: keepType(r.items), search: r.search, next: r.next_offset, total: r.total }))
+        .catch(() => { if (!ctl.signal.aborted) setFailedKey(sqKey); });
     }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride search by value
-  }, [filters.search, isAll, type, rideKey]);
-  // Preserve the guest's original stay search when moving from results to a homestay. Without
-  // this, the detail screen regenerated default dates and appeared to ignore the calendar.
-  const staySearch = useMemo(() => {
-    const search = new URLSearchParams();
-    for (const key of ['dest', 'in', 'out', 'adults', 'children', 'rooms'] as const) {
-      const value = params[key];
-      if (typeof value === 'string' && value) search.set(key, value);
-    }
-    return search.toString();
-  }, [params]);
+    return () => { clearTimeout(timer); ctl.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sqKey, sqEnabled, retry]);
+  const fresh = !!smart && smart.key === sqKey;
+  const smartFailed = !!term && sqEnabled && failedKey === sqKey;
+  const smartPending = !!term && sqEnabled && !fresh && !smartFailed;
+  const showStale = smartPending && !!smart && smart.items.length > 0;
 
-  // Offbeat villages are spots an admin has tagged `offbeat`, so the rail changes without a
-  // release. The built-in list stands in until there is at least one such spot.
-  const offbeatPlaces = useMemo(() => {
-    if (type !== 'spot') return OFFBEAT_PLACES;
-    const fromServer = items
-      .filter((i) => (i.tags ?? []).some((tag) => tag.toLowerCase() === 'offbeat'))
-      .map((i) => ({
-        name: i.title,
-        line: (i.description || '').split('. ')[0].slice(0, 90),
-        tag: (i.tags ?? []).find((tag) => tag.toLowerCase() !== 'offbeat') ?? 'Offbeat',
-        image: i.image,
-      }));
-    return fromServer.length ? fromServer : OFFBEAT_PLACES;
-  }, [items, type]);
-
-  /**
-   * A driver search asks for a journey rather than a place. The site narrows on
-   * the route here rather than in the query, because a driver's routes live in
-   * `extras` and the API cannot filter on them.
-   */
-  const routeTrip = [tripFrom?.trim(), params.to?.trim()].filter(Boolean).join(' → ');
-  // The server's answer when it gave one; the routes read here otherwise (an older server).
+  /* ---------- what is shown ---------- */
+  // A driver's routes as the server matched them (trip_match), else as read here (an older server).
   const tripOf = (it: ListingDTO): string => it.trip_match
-    ?? ({ covers: 'covers', unlisted: 'unlisted', no: 'other' } as Record<TripMatch, string>)[tripMatch(normalizeRoutes(it.extras?.routes), String(tripFrom ?? ''), String(params.to ?? ''))];
-  const MATCH_RANK: Record<string, number> = { covers: 0, serves: 1, unlisted: 2, other: 3 };
+    ?? ({ covers: 'covers', unlisted: 'unlisted', no: 'other' } as Record<TripMatch, string>)[tripMatch(normalizeRoutes(it.extras?.routes), from, to)];
+  const routeTrip = [from.trim(), to.trim()].filter(Boolean).join(' → ');
   // Where a driver's distance is measured from: the traveller, else the pickup, else the place.
-  const rideRef = useMemo(() => near ?? placeFor(tripFrom) ?? placeFor(params.to) ?? placeFor(filters.location !== ALL_LOCATIONS ? filters.location : ''),
-    [near, tripFrom, params.to, filters.location]);
+  const rideRef = useMemo(() => near ?? placeFor(from) ?? placeFor(to) ?? placeFor(location !== ALL_LOCATIONS ? location : ''),
+    [near, from, to, location]);
 
-  const results = useMemo(() => {
-    let list = [...items];
+  // The kind chips on spots and nature, with how many of each (prototype layout.js).
+  const kinds = useMemo(() => (SPOT_TYPES.has(type) ? kindCounts(items) : []), [items, type]);
 
-    // Same rule as the website (src/lib/routeFares.ts): drivers whose routes cover the trip first,
-    // then every other driver under "may also do this trip" (sorted below), never an empty page.
-
-    const term = filters.search.trim();
-    const needle = term.toLowerCase();
-    if (term && smart?.q === term) {
-      // Server order is best match first (for drivers, grouped by how they fit the trip).
-      list = [...smart.items];
-    } else if (needle) {
-      list = list.filter(
-        (it) =>
-          it.title?.toLowerCase().includes(needle) ||
-          it.description?.toLowerCase().includes(needle) ||
-          it.location?.toLowerCase().includes(needle),
-      );
-    }
-
-    // Drivers: the server already kept only those who work at the place (base, areas or routes).
-    if (!isRide && filters.location !== ALL_LOCATIONS) {
-      const loc = filters.location.toLowerCase();
-      list = list.filter((it) => it.location?.toLowerCase().includes(loc));
-    }
-
-    if (filters.maxPrice !== undefined && filters.maxPrice > 0) {
-      list = list.filter((it) => it.price > 0 && it.price <= filters.maxPrice!);
-    }
-
-    if (filters.cab !== 'all') {
-      list = list.filter((it) => {
-        const hay = `${it.title ?? ''} ${JSON.stringify(it.extras ?? {})}`.toLowerCase();
-        if (filters.cab === 'hatchback') {
-          return ['dzire', 'hatchback', 'sedan'].some((k) => hay.includes(k));
-        }
-        return ['innova', 'bolero', 'suv'].some((k) => hay.includes(k));
+  const results = useMemo<Row[]>(() => {
+    let list: ListingDTO[] = term && sqEnabled && smart ? [...smart.items] : plainMatch(items, term);
+    list = filterListings(list, {
+      type, place: location !== ALL_LOCATIONS ? location : '', maxPrice, cab, entry, kind, delivers, guests: trip.guests,
+    });
+    let rows: Row[];
+    if (isRide) {
+      // Drivers: filtered and ordered by the server; its straight-line km becomes a road estimate.
+      rows = list.map((it) => {
+        const d = it.distance_km != null && rideRef
+          ? { km: roadKm(Number(it.distance_km), rideRef, placeFor(it.location)), approx: true }
+          : distanceTo(rideRef ?? TOWN, it);
+        return { ...it, _km: d ? kmLabel(d) : undefined };
       });
+    } else if (near) {
+      rows = list
+        .map((it) => ({ it, d: distanceTo(near, it) }))
+        .filter(({ d }) => radius === null || (d !== null && d.km <= radius))
+        .sort((a, b) => (a.d?.km ?? 1e9) - (b.d?.km ?? 1e9))
+        .map(({ it, d }) => ({ ...it, _km: d ? kmLabel(d) : undefined }));
+    } else {
+      // Always how far a place is: from town until My location is on.
+      rows = list.map((it) => { const d = distanceTo(TOWN, it); return { ...it, _km: d ? kmLabel(d) : undefined }; });
     }
-
-    if (filters.entry !== 'all') {
-      list = list.filter((it) => {
-        const fee = String(it.extras?.entry_fee ?? '').toLowerCase();
-        const free = it.price === 0 || fee.includes('free') || fee.includes('nil');
-        return filters.entry === 'free' ? free : !free;
-      });
-    }
-
-    if (filters.sort === 'price_asc') list.sort((a, b) => a.price - b.price);
-    else if (filters.sort === 'price_desc') list.sort((a, b) => b.price - a.price);
-    else if (filters.sort === 'name_asc') list.sort((a, b) => a.title.localeCompare(b.title));
-
-    if (type === 'driver' && service !== 'all') {
-      const group = DRIVER_SERVICES.find((g) => g.key === service);
-      if (group) list = list.filter((it) => driverServes(it, group.match));
-    }
-
+    rows = sortListings(rows, sortOrder);
     // A trip search lists the drivers who cover it first, then those who work at the pickup, then
     // the rest, each group in the chosen order.
-    if (isRide && (tripFrom || params.to)) {
-      list = list.map((it, i) => ({ it, i }))
+    if (isRide && routeTrip) {
+      rows = rows.map((it, i) => ({ it, i }))
         .sort((a, b) => (MATCH_RANK[tripOf(a.it)] ?? 3) - (MATCH_RANK[tripOf(b.it)] ?? 3) || a.i - b.i)
         .map(({ it }) => it);
     }
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, term, sqEnabled, smart, type, location, maxPrice, cab, entry, kind, delivers, trip.guests, isRide, near, radius, sortOrder, rideRef, routeTrip]);
 
-    // Drivers: filtered and ordered by the server; its straight-line km becomes a road estimate.
-    if (isRide && rideRef) {
-      list = list.map((it) => (it.distance_km != null
-        ? { ...it, location: `${kmLabel({ km: roadKm(Number(it.distance_km), rideRef, placeFor(it.location)), approx: true })} · ${it.location}` }
-        : it));
-    } else if (near) {
-    // Near me: nearest first, then only within the chosen km; the distance leads the place line.
-      list = list
-        // A map pin when there is one, otherwise the place the listing names (drivers, guides).
-        .map((it) => ({ it, d: distanceTo(near, it) }))
-        .filter(({ d }) => radiusKm === null || (d !== null && d.km <= radiusKm))
-        .sort((a, b) => (a.d?.km ?? 1e9) - (b.d?.km ?? 1e9))
-        .map(({ it, d }) => (d === null ? it : { ...it, location: `${kmLabel(d)} · ${it.location}` }));
+  const searching = !!(q || routeTrip || term);
+  // Any filter on: an empty list then means "nothing matches these filters", not "nothing here".
+  const filtering = location !== ALL_LOCATIONS || !!maxPrice || cab !== 'all' || entry !== 'all'
+    || !!kind || delivers || !!near || trip.guests > 1;
+  // None of the words matched, and the server listed every listing of the kind they named instead.
+  const noExact = !smartPending && !!term && !!smart?.search?.fallback && results.length > 0;
+  const otherKindKey = TITLE[smart?.search?.type || type] ?? 'agTileShops';
+  const otherKind = t(otherKindKey).toLocaleLowerCase();
+
+  // A type-scoped search that finds nothing is not the same answer as "there is nothing here".
+  const fallbackTerm = q || term || to.trim() || from.trim();
+  useEffect(() => {
+    if (loading || !searching || !type || results.length > 0 || !fallbackTerm || !isApiEnabled()) return undefined;
+    const ctl = new AbortController();
+    listingsPage({ q: fallbackTerm, limit: 12 }, ctl.signal)
+      .then((r) => setElsewhere(r.items.filter((it) => it.type !== type)))
+      .catch(() => { if (!ctl.signal.aborted) setElsewhere([]); });
+    return () => ctl.abort();
+  }, [loading, searching, type, results.length, fallbackTerm]);
+
+  /* ---------- Load more ---------- */
+  const fromSmart = !!term && fresh;
+  const moreFrom = fromSmart ? smart?.next ?? null : nextOffset;
+  const more = async () => {
+    if (moreFrom == null || loadingMore) return;
+    const key = listKeyRef.current;
+    const smartKey = sqKey;
+    setLoadingMore(true);
+    setMoreErr('');
+    try {
+      // `food` is kept here, not by the server, so a page can hold none of it: keep going (a few
+      // pages at most) until something new shows or the list ends.
+      let offset: number | null = moreFrom;
+      let page: ListingDTO[] = [];
+      for (let tries = 0; offset != null && page.length === 0 && tries < 5; tries += 1) {
+        const r = await listingsPage({ ...ask, ...(fromSmart ? { q: term } : {}), offset });
+        if (listKeyRef.current !== key) return;
+        page = keepType(r.items);
+        offset = r.next_offset;
+      }
+      const next = offset;
+      const append = (list: ListingDTO[]) => {
+        const have = new Set(list.map((it) => it.id));
+        return [...list, ...page.filter((it) => !have.has(it.id))];
+      };
+      if (fromSmart) setSmart((s) => (s && s.key === smartKey ? { ...s, items: append(s.items), next } : s));
+      else { setItems(append); setNextOffset(next); }
+    } catch {
+      setMoreErr(t('d3LoadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
     }
+  };
 
-    return list;
-  }, [items, type, tripFrom, params.to, filters, service, near, radiusKm, smart, rideRef]);
+  /* ---------- voice search ---------- */
+  // The words the last voice search heard, while they are still the search: an empty list then asks
+  // "did we hear you right?" and offers to speak again or type.
+  const [voiceQuery, setVoiceQuery] = useState('');
+  const voiceBefore = useRef('');
+  const inputRef = useRef<TextInput>(null);
+  const [canListen] = useState(voiceAvailable);
+  const onSearch = (v: string) => {
+    setSearchQuery(v);
+    if (voiceQuery && v.trim() !== voiceQuery) setVoiceQuery('');
+    if (!v.trim() && params.q) router.setParams({ q: undefined } as never);
+  };
+  const voice = useVoice(
+    onSearch,
+    // Cancelled (null): the search went back to what it was, and so does this.
+    (text) => setVoiceQuery(text === null ? voiceBefore.current : text.trim()),
+    () => { voiceBefore.current = voiceQuery; setVoiceQuery(''); },
+  );
+  const heardByVoice = !!voiceQuery && voiceQuery === term;
 
-  // Only the groups that have someone in them, counted before the service filter itself applies.
-  const services = useMemo(
-    () =>
-      type === 'driver'
-        ? DRIVER_SERVICES.map((g) => ({ ...g, count: items.filter((it) => driverServes(it, g.match)).length })).filter(
-            (g) => g.count > 0,
-          )
-        : [],
-    [items, type],
+  // The search log (lib/searchLog.ts): the typed or spoken words once their results have settled,
+  // and the result opened. Anonymous; see the Privacy Policy, 1.5.
+  useSearchLog(term ? {
+    q: term,
+    type: type || null,
+    surface: 'category',
+    source: heardByVoice ? 'voice' : 'typed',
+    results: noExact ? 0 : (fresh ? (smart?.total ?? results.length) : results.length),
+    fallback: !!smart?.search?.fallback,
+  } : null, !loading && !smartPending && !smartFailed && fresh, results.map((r) => String(r.id)));
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setLocation(ALL_LOCATIONS);
+    setSortOrder('recommended');
+    setMaxPrice(undefined);
+    setCab('all');
+    setEntry('all');
+    setKind('');
+    setDelivers(false);
+    nearOff();
+    router.setParams({ q: undefined, dest: undefined, guests: undefined, adults: undefined, children: undefined } as never);
+  };
+  const setGuests = (n: number) => router.setParams({ guests: n === 1 ? undefined : String(n), adults: undefined, children: undefined } as never);
+
+  /* ---------- where a card opens ---------- */
+  // The stay search goes with a homestay; a driver from a route search carries where from and to.
+  const staySearch = useMemo(() => {
+    const s = new URLSearchParams();
+    if (trip.checkIn) s.set('in', trip.checkIn);
+    if (trip.checkOut) s.set('out', trip.checkOut);
+    if (trip.guests > 1) s.set('adults', String(trip.guests));
+    if (params.rooms) s.set('rooms', String(params.rooms));
+    if (params.dest) s.set('dest', String(params.dest));
+    return s.toString();
+  }, [trip.checkIn, trip.checkOut, trip.guests, params.rooms, params.dest]);
+  const rideQuery = useMemo(() => {
+    const s = new URLSearchParams();
+    if (from) s.set('from', from);
+    if (to) s.set('to', to);
+    if (trip.checkIn) s.set('in', trip.checkIn);
+    return s.toString();
+  }, [from, to, trip.checkIn]);
+
+  const head = EYEBROW[type] ? { eyebrow: t(EYEBROW[type]), title: t(TITLE[type]) } : null;
+  const title = q && !head ? `“${q}”` : head ? head.title : t('d3Search');
+  const eyebrow = head ? head.eyebrow : t('d3Search');
+  const dateSummary = trip.checkIn && trip.checkOut
+    ? formatRange(trip.checkIn, trip.checkOut)
+    : trip.checkIn ? t('d3FromDate', { date: formatDay(trip.checkIn) })
+      : trip.checkOut ? t('d3UntilDate', { date: formatDay(trip.checkOut) }) : '';
+
+  // Across every kind (search) and festivals: one row per result, as the prototype lists them.
+  const asRows = !type || !(STAY_TYPES.has(type) || SPOT_TYPES.has(type));
+  const cardOf = (it: Row, i: number) => {
+    if (asRows || !(STAY_TYPES.has(String(it.type)) || SPOT_TYPES.has(String(it.type)))) {
+      return <ListRow key={it.id} it={it} alt={i % 2 === 1} query={staySearch} km={near ? it._km : undefined} testID={`grid-tile-${it.id}`} />;
+    }
+    if (SPOT_TYPES.has(String(it.type))) return <SpotCard it={it} testID={`grid-tile-${it.id}`} />;
+    return (
+      <StayCard it={it} alt={i % 2 === 1} selfie={it.type === 'driver'} km={it._km}
+        query={it.type === 'driver' ? rideQuery : staySearch}
+        ctaLabel={BOOKABLE.has(String(it.type)) ? t('agReserve') : t('agView')} testID={`grid-tile-${it.id}`} />
+    );
+  };
+  const resultsOf = (list: Row[]) => {
+    if (asRows) return <View style={{ gap: 10 }} testID="category-results">{list.map((it, i) => cardOf(it, i))}</View>;
+    // After the drivers who cover the trip, the ones who may also do it, under their own heading.
+    const groups = isRide && routeTrip
+      ? [list.filter((it) => tripOf(it) === 'covers'), list.filter((it) => tripOf(it) !== 'covers')]
+      : [list, []];
+    return (
+      <View testID="category-results">
+        {groups.map((group, g) => (group.length ? (
+          <View key={g} style={{ gap: 10, marginTop: g ? 16 : 0 }}>
+            {g ? (
+              <View testID="trip-unlisted-heading" style={{ gap: 2 }}>
+                <AgText variant="section">{t('tripUnlistedTitle')}</AgText>
+                <AgText variant="small">{t('tripUnlistedBody')}</AgText>
+              </View>
+            ) : null}
+            <Grid items={group} n={2} gap={12} render={(it: Row, i) => cardOf(it, i)} />
+          </View>
+        ) : null))}
+      </View>
+    );
+  };
+  const skeletons = asRows
+    ? <View style={{ gap: 10 }}>{[0, 1, 2, 3, 4].map((i) => <ListRowSkeleton key={i} />)}</View>
+    : <Grid items={[0, 1, 2, 3, 4, 5]} n={2} gap={12} render={() => <GridTileSkeleton />} />;
+
+  // Nothing matched what the mic heard: say what we heard, ask if it was right, offer to speak again or type.
+  const voiceNoMatch = (
+    <Box style={styles.empty} testID="voice-no-results">
+      <Icon name="mic" size={24} color={c.r} />
+      <AgText variant="body" color={c.inkStrong} style={styles.center}>{t('d3VoiceNone', { query: voiceQuery })}</AgText>
+      <AgText variant="small" style={styles.center}>{t('d3VoiceAsk')}</AgText>
+      <View style={styles.row}>
+        <Button icon="mic" label={t('d3VoiceAgain')} onPress={voice.start} testID="voice-again" />
+        <Button icon="search" label={t('d3VoiceType')} onPress={() => { setVoiceQuery(''); voice.clearError(); inputRef.current?.focus(); }} testID="voice-type" />
+      </View>
+      {type ? (
+        <Button go icon="search" label={t('agSearchAll')} onPress={() => router.push(`/category/all?q=${encodeURIComponent(voiceQuery)}` as never)} testID="search-all-categories" />
+      ) : null}
+    </Box>
   );
 
-  // A scoped search with no result should not pretend that the app has no
-  // answer at all. Match the site by offering a small set of results from the
-  // other categories, but only after the scoped result is known to be empty.
-  // This deliberately uses the API directly instead of a second `useListings`
-  // call so a normal category visit never starts an unnecessary all-listings
-  // request.
-  const fallbackTerm = (filters.search || params.to || tripFrom || '').trim();
-  useEffect(() => {
-    if (loading || isAll || results.length > 0 || !fallbackTerm) {
-      setElsewhere([]);
-      return;
-    }
+  const applied = [
+    location !== ALL_LOCATIONS && { k: 'loc', label: location, off: () => setLocation(ALL_LOCATIONS) },
+    !!near && { k: 'near', label: radius ? `${t('d3Within')} ${radius} km` : (nearTown || t('agMyLocation')), off: nearOff },
+    !!maxPrice && { k: 'max', label: `≤ ₹${maxPrice.toLocaleString('en-IN')}`, off: () => setMaxPrice(undefined) },
+    cab !== 'all' && { k: 'cab', label: cab === 'suv' ? t('filterSuv') : t('filterHatchback'), off: () => setCab('all') },
+    entry !== 'all' && { k: 'entry', label: entry === 'free' ? t('filterFreeEntry') : t('filterPaidEntry'), off: () => setEntry('all') },
+    !!kind && { k: 'kind', label: KIND_LABEL[kind] ? t(KIND_LABEL[kind]) : kind, off: () => setKind('') },
+    delivers && { k: 'del', label: t('d3Delivers'), off: () => setDelivers(false) },
+    trip.guests > 1 && { k: 'guests', label: t('widgetGuests', { count: trip.guests }), off: () => setGuests(1) },
+  ].filter(Boolean) as { k: string; label: string; off: () => void }[];
 
-    const controller = new AbortController();
-    let cancelled = false;
-
-    listListings({ q: fallbackTerm, limit: 12, signal: controller.signal })
-      .then((matches) => {
-        if (!cancelled) setElsewhere(matches.filter((item) => item.type !== type));
-      })
-      .catch(() => {
-        if (!cancelled) setElsewhere([]);
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [fallbackTerm, isAll, loading, results.length, type]);
-
-  const tileW = Math.floor((width - gutter * 2 - 12) / 2);
-  const { c } = useAg();
-  // Filters on (beyond the search words): an empty list then offers to clear them.
-  const filtering = hasActiveFilters({ ...filters, search: '' }) || !!near;
-  // A driver opened from a route search carries where from and where to, so booking starts filled.
-  const rideQuery = useMemo(() => {
-    const q = new URLSearchParams();
-    if (tripFrom) q.set('from', String(tripFrom));
-    if (params.to) q.set('to', String(params.to));
-    if (params.in) q.set('in', String(params.in));
-    return q.toString();
-  }, [tripFrom, params.to, params.in]);
-  const title = routeTrip || (isAll ? t('categoryAllListings') : t(TITLE[type] ?? 'navAllListings'));
-  const offbeatFirst = params.section === 'offbeat';
-
-  const offbeatCardW = Math.min(220, Math.max(190, Math.round((width - gutter * 2) * 0.65)));
-  const offbeatCardH = Math.round((offbeatCardW * 5) / 4);
-
-  const offbeat =
-    type === 'spot' ? (
-      <View style={styles.offbeat}>
-        <View style={styles.offbeatHead}>
-          <Txt font="displayBlack" size={18} color={c.inkStrong}>
-            Offbeat
-          </Txt>
-          <Txt size={12.5} color={c.ink7} style={{ marginTop: 2 }}>
-            Quieter villages a day trip or a night away from town
-          </Txt>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -gutter }}
-          contentContainerStyle={styles.offbeatRail}
-        >
-          {offbeatPlaces.map((place) => (
-            <Pressable
-              key={place.name}
-              accessibilityRole="button"
-              accessibilityLabel={`${place.name}: ${place.line}`}
-              onPress={() => router.push(`/category/all?q=${encodeURIComponent(place.name)}` as never)}
-              style={({ pressed }) => [
-                styles.offbeatCard,
-                { width: offbeatCardW, height: offbeatCardH },
-                pressed && styles.offbeatPressed,
-              ]}
-            >
-              <Photo uri={place.image} label={place.name} height={offbeatCardH} width="100%" />
-              <LinearGradient
-                colors={['rgba(0,0,0,0.4)', 'transparent', 'rgba(0,0,0,0.85)']}
-                style={StyleSheet.absoluteFill as never}
-              />
-              <View style={styles.offbeatTop}>
-                <View style={styles.offbeatPill}>
-                  <MapPin size={10} color="#FFFFFF" /* on the photo */ weight="fill" />
-                  <Txt font="bodyBold" size={9.5} color="#FFFFFF" /* on the photo */ style={{ letterSpacing: 0.8 }}>
-                    {place.tag.toUpperCase()}
-                  </Txt>
-                </View>
-                <View style={styles.offbeatArrowCircle}>
-                  <ArrowUpRight size={13} color="#FFFFFF" /* on the photo */ weight="bold" />
-                </View>
-              </View>
-              <View style={styles.offbeatCaption}>
-                <Txt font="displayBlack" size={17} lineHeight={21} color="#FFFFFF" /* on the photo */ numberOfLines={1}>
-                  {place.name}
-                </Txt>
-                <Txt size={11} lineHeight={15} color="rgba(255,255,255,0.88)" numberOfLines={2} style={{ marginTop: 2 }}>
-                  {place.line}
-                </Txt>
-                <View style={styles.offbeatExplorePill}>
-                  <Mountains size={12} color={c.r} weight="fill" />
-                  <Txt font="bodyBold" size={11.5} color={c.r}>
-                    {t('ctaExplore')}
-                  </Txt>
-                </View>
-              </View>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-    ) : null;
+  const countLine = loading || smartPending ? t('d3Loading') : t('categoryResults', { count: noExact ? 0 : results.length });
 
   return (
     <Screen>
       <ScreenHeader onBack={goBack} />
       <Body padded={false} contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, gap: 12 }}>
-        <PageHead eyebrow={isAll || routeTrip || !EYEBROW[type] ? t('agSearch') : t(EYEBROW[type])} title={title} />
-        {/* The website's order (Category.tsx): count, search and filters, Near me, then the list. */}
-        <AgText variant="small" accessibilityRole="text" testID="category-count">
-          {/* On Tourism spots the offbeat rail sits above the list, so say what the number counts. */}
-          {loading
-            ? t('categoryLoading')
-            : type === 'spot' && !filters.search.trim()
-              ? results.length === 1
-                ? t('categorySpotListed')
-                : t('categorySpotsListed', { count: results.length })
-              : t('categoryResults', { count: results.length })}
-        </AgText>
-        {smart?.search && smart.q === filters.search.trim() ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }} testID="search-understood">
-            {describeSearch(smart.search, isAll ? undefined : type).length ? (
+        <PageHead eyebrow={eyebrow} title={title} />
+
+        {dateSummary || trip.guests > 1 ? (
+          <View style={styles.row} testID="trip-summary">
+            {dateSummary ? <Status tone="info">{dateSummary}</Status> : null}
+            {trip.guests > 1 ? <Status tone="info">{t('widgetGuests', { count: trip.guests })}</Status> : null}
+          </View>
+        ) : null}
+
+        {isRide ? (
+          <>
+            <RideSearch
+              from={from}
+              to={to}
+              date={availableOn}
+              today={today}
+              onSearch={(f, tt, d) => router.setParams({ from: f, to: tt, check_in: d || undefined, in: undefined } as never)}
+              onClear={() => router.setParams({ from: undefined, to: undefined } as never)}
+            />
+            <AgText variant="section" accessibilityRole="header">{routeTrip ? t('agAllDrivers') : t('d3Drivers')}</AgText>
+            {availableOn ? <AgText variant="small" testID="ride-free-on">{t('d3RsFreeOn', { date: formatDay(availableOn) })}</AgText> : null}
+          </>
+        ) : null}
+
+        <CategoryFilters
+          type={type}
+          search={searchQuery}
+          onSearch={onSearch}
+          inputRef={inputRef}
+          mic={canListen ? <MicButton voice={voice} testID="category-voice" /> : null}
+          location={location}
+          onLocation={setLocation}
+          sort={sortOrder}
+          onSort={setSortOrder}
+          maxPrice={maxPrice}
+          onMaxPrice={setMaxPrice}
+          cab={cab}
+          onCab={setCab}
+          entry={entry}
+          onEntry={setEntry}
+          onReset={resetFilters}
+          totalCount={results.length}
+          extraActive={!!near || (type === 'homestay' && trip.guests > 1) || delivers || !!kind}
+          nearOn={!!near}
+          onNearOff={nearOff}
+          nearError={locErr}
+          nearSlot={(
+            <Chip
+              label={locating ? t('agFindingYou') : nearTown || t('agMyLocation')}
+              icon="locate"
+              on={!!near}
+              onPress={locating ? undefined : near ? nearOff : () => { setLocation(ALL_LOCATIONS); locate(); }}
+              testID="near-me-toggle"
+            />
+          )}
+        >
+          {near ? (
+            <FGroup legend={t('d3HowFar', { place: nearTown || t('dxYou') })} testID="near-me">
+              {[null, 5, 10, 25].map((km) => (
+                <Chip key={String(km)} label={km ? t('dxKm', { km }) : t('agAnyDistance')} on={radius === km}
+                  onPress={() => setRadius(km)} testID={`near-${km ?? 'any'}`} />
+              ))}
+            </FGroup>
+          ) : null}
+          {type === 'homestay' ? (
+            <FGroup legend={t('d3Guests')} testID="guest-filter">
+              {GUEST_STEPS.map((n) => (
+                <Chip key={n} label={n === 1 ? t('d3Any') : `${n}+`} on={n === 1 ? trip.guests <= 1 : trip.guests === n}
+                  onPress={() => setGuests(n)} testID={`guest-filter-${n}`} />
+              ))}
+            </FGroup>
+          ) : null}
+        </CategoryFilters>
+        <VoicePanel voice={voice} />
+
+        {smart?.search && fresh && describeSearch(smart.search, type || undefined).length + (smart.search.corrected ? 1 : 0) > 0 ? (
+          <View style={styles.row} testID="search-understood">
+            {describeSearch(smart.search, type || undefined).length ? (
               <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>
-                {describeSearch(smart.search, isAll ? undefined : type).join(' \u00b7 ')}
+                {describeSearch(smart.search, type || undefined).join(' · ')}
               </AgText>
             ) : null}
             {smart.search.corrected ? (
-              <Pressable onPress={() => setFilters((f) => ({ ...f, search: smart.search!.corrected as string }))} testID="search-did-you-mean">
+              <Pressable onPress={() => {
+                const text = smart.search!.corrected as string;
+                if (params.q) router.setParams({ q: text } as never);
+                setSearchQuery(text);
+              }} testID="search-did-you-mean">
                 <AgText variant="small">
                   {t('agDidYouMean')} <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{smart.search.corrected}</AgText>
                 </AgText>
@@ -519,145 +615,144 @@ export default function CategoryScreen() {
           </View>
         ) : null}
 
-        {type === 'driver' ? (
-          <RideSearch
-            from={tripFrom ? String(tripFrom) : ''}
-            to={params.to ? String(params.to) : ''}
-            onSearch={(f, to) => router.setParams({ from: f, to })}
-            onClear={() => router.setParams({ from: undefined, to: undefined })}
-          />
+        {kinds.length > 0 ? (
+          <View accessibilityLabel={t('d3Kind')} testID="kind-chips">
+            <Chips scroll>
+              {[{ k: '', n: items.length }, ...kinds].map(({ k, n }) => (
+                <Chip key={k || 'all'} label={k ? t(KIND_LABEL[k] ?? 'dxKpAttraction') : t('d3KAll')} count={n} on={kind === k}
+                  onPress={() => setKind(k)} testID={`kind-${k || 'all'}`} />
+              ))}
+            </Chips>
+          </View>
         ) : null}
 
-        <CategoryFilters type={type} value={filters} onChange={setFilters} />
-
-        <Chips scroll style={undefined}>
-          <Chip
-            label={locating ? t('agFindingYou') : t('agMyLocation')}
-            icon="locate"
-            on={!!near}
-            onPress={locating ? undefined : toggleNear}
-            testID="near-me-toggle"
-          />
-          {near
-            ? [null, 5, 10, 25].map((km) => (
-                <Chip key={String(km)} label={km ? t('agWithinKm', { km }) : t('agAnyDistance')} on={radiusKm === km}
-                  onPress={() => setRadiusKm(km)} testID={`near-${km ?? 'any'}`} />
-              ))
-            : null}
-        </Chips>
-        {nearError ? (
-          <AgText variant="error">{nearError}</AgText>
-        ) : null}
-
-        {offbeatFirst ? offbeat : null}
-
-        {/* App-only: the driver service tabs (no website equivalent). */}
-        {services.length > 0 ? (
+        {deliveryApplies(type, deliveryOn) ? (
           <Chips scroll>
-            {[{ key: 'all', label: t('agAllDrivers'), count: items.length }, ...services].map((g) => (
-              <Chip key={g.key} label={g.label} count={g.count} on={service === g.key} onPress={() => setService(g.key)} />
+            <Chip label={t('d3Delivers')} on={delivers} onPress={() => setDelivers((v) => !v)} testID="category-delivers" />
+          </Chips>
+        ) : null}
+
+        {filtering && applied.length ? (
+          <Chips scroll>
+            {applied.map((a) => (
+              <Chip key={a.k} label={a.label} on icon={<Icon name="close" size={12} color={c.onR} />} onPress={a.off} testID={`applied-${a.k}`} />
             ))}
           </Chips>
         ) : null}
 
+        {searching || filtering ? (
+          <AgText variant="small" accessibilityLiveRegion="polite" testID="category-count">{countLine}</AgText>
+        ) : null}
 
-        {!loading && results.length === 0 ? (
-          <>
-            <Box style={{ alignItems: 'center' }} testID="category-empty">
-              <AgText variant="body" color={c.inkStrong} style={{ textAlign: 'center' }}>
-                {filtering && !fallbackTerm ? t('agNoneFiltered') : fallbackTerm ? t('categoryNoneInCategory', { category: title, query: fallbackTerm }) : t('categoryEmpty')}
-              </AgText>
-              {filtering && !fallbackTerm ? (
-                <Button icon="close" label={t('agClearFilters')} onPress={() => setFilters(emptyFilters)} testID="category-clear-filters" />
-              ) : fallbackTerm && !isAll ? (
-                <Button go icon="search" label={t('agSearchAll')} onPress={() => router.push(`/category/all?q=${encodeURIComponent(fallbackTerm)}` as never)} testID="search-all-categories" />
-              ) : null}
-              {/* An empty category (no guides live yet, say) is not a dead end (website: Category.tsx). */}
-              {!fallbackTerm && !filtering ? (
-                <View style={{ gap: 8, alignSelf: 'stretch' }}>
-                  {HOST_TYPES.has(type) ? (
-                    <Button variant="primary" go block label={t('categoryEmptyList')} onPress={() => router.push('/provider/join')} testID="category-empty-list" />
-                  ) : null}
-                  <Button go block label={t('categoryEmptyAsk')} onPress={() => void openLegal('contact', t('legalOpenFailed'))} />
-                </View>
-              ) : null}
-            </Box>
+        {smartFailed ? (
+          <View style={styles.row} testID="search-failed">
+            <AgText variant="error" accessibilityRole="alert" style={{ flex: 1 }}>{t('d3SearchFailed')}</AgText>
+            <Button variant="text" label={t('dxRetry')} onPress={() => setRetry((n) => n + 1)} testID="search-retry" />
+          </View>
+        ) : showStale && !loading ? (
+          // The previous answer, while the one for the new words loads.
+          <View style={{ opacity: 0.6 }} accessibilityState={{ busy: true }} testID="search-stale">{resultsOf(results)}</View>
+        ) : loading || smartPending ? (
+          skeletons
+        ) : results.length === 0 ? (
+          <View style={{ gap: 16 }} testID="category-empty">
+            {!searching && filtering ? (
+              <Box style={styles.empty} testID="category-none-filtered">
+                <AgText variant="body" color={c.inkStrong} style={styles.center}>{t('agNoneFiltered')}</AgText>
+                <Button icon="close" label={t('agClearFilters')} onPress={resetFilters} testID="category-clear-filters" />
+              </Box>
+            ) : heardByVoice ? (
+              voiceNoMatch
+            ) : searching ? (
+              <Box style={styles.empty}>
+                <AgText variant="body" color={c.inkStrong} style={styles.center}>
+                  {type ? t('categoryNoneInCategory', { category: title, query: routeTrip || q || term }) : t('d3None')}
+                </AgText>
+                {type && (routeTrip || q || term) ? (
+                  <Button go icon="search" label={t('agSearchAll')} testID="search-all-categories"
+                    onPress={() => router.push(`/category/all?q=${encodeURIComponent(routeTrip || q || term)}` as never)} />
+                ) : null}
+              </Box>
+            ) : (
+              // "No listings here yet", and a way to list yourself.
+              <Box style={styles.empty}>
+                <AgText variant="body" color={c.inkStrong} style={styles.center}>{t('categoryEmpty')}</AgText>
+                <Button go label={t('d3ListMine')} onPress={() => router.push('/provider/join' as never)} testID="category-empty-list" />
+              </Box>
+            )}
 
             {elsewhere.length > 0 ? (
-              <View style={{ gap: 10, marginTop: 8 }} testID="results-elsewhere">
-                <AgText variant="section" accessibilityRole="header">{t('categoryFoundElsewhere', { count: elsewhere.length, query: fallbackTerm })}</AgText>
+              <View style={{ gap: 10 }} testID="results-elsewhere">
+                <AgText variant="section" accessibilityRole="header">{t('categoryFoundElsewhere', { count: elsewhere.length, query: routeTrip || q || term })}</AgText>
                 <AgText variant="small">{t('categoryFoundElsewhereNote')}</AgText>
                 {elsewhere.map((item, i) => <ListRow key={item.id} it={item} alt={i % 2 === 1} query={staySearch} testID={`grid-tile-${item.id}`} />)}
               </View>
             ) : null}
-          </>
-        ) : isAll || !(STAY_TYPES.has(type) || SPOT_TYPES.has(type)) ? (
-          <View style={{ gap: 10 }} testID="category-results">
-            {results.map((item: ListingDTO, i: number) => (
-              <ListRow key={item.id} it={item} alt={i % 2 === 1} query={staySearch} testID={`grid-tile-${item.id}`} />
-            ))}
           </View>
-        ) : SPOT_TYPES.has(type) ? (
-          <View testID="category-results">
-            <Grid items={results} n={2} gap={12} render={(item: ListingDTO) => <SpotCard it={item} testID={`grid-tile-${item.id}`} />} />
+        ) : noExact ? (
+          <View style={{ gap: 16 }} testID="search-no-exact">
+            {heardByVoice ? voiceNoMatch : (
+              <Box style={styles.empty}><AgText variant="body" color={c.inkStrong} style={styles.center}>{t('d3None')}</AgText></Box>
+            )}
+            <AgText variant="section" accessibilityRole="header">{t('d3NoExactOther', { kind: otherKind })}</AgText>
+            {resultsOf(results)}
           </View>
         ) : (
-          <View testID="category-results">
-            {/* Same as the website: after the drivers who cover the trip, the ones who have not listed
-                routes yet, under their own heading. */}
-            {(routeTrip && type === 'driver'
-              ? [results.filter((it) => tripOf(it) === 'covers'), results.filter((it) => tripOf(it) !== 'covers')]
-              : [results, []]
-            ).map((group, g) => (group.length ? (
-              <View key={g} style={{ gap: 10, marginTop: g ? 16 : 0 }}>
-                {g ? (
-                  <View testID="trip-unlisted-heading" style={{ gap: 2 }}>
-                    <AgText variant="section">{t('tripUnlistedTitle')}</AgText>
-                    <AgText variant="small">{t('tripUnlistedBody')}</AgText>
-                  </View>
-                ) : null}
-                <Grid items={group} n={2} gap={12} render={(item: ListingDTO, i) => (
-                  <StayCard it={item} alt={i % 2 === 1} selfie={type === 'driver'} query={type === 'driver' ? rideQuery : staySearch}
-                    ctaLabel={BOOKABLE.has(type) ? t('agReserve') : t('agView')} testID={`grid-tile-${item.id}`} />
-                )} />
-              </View>
-            ) : null))}
-          </View>
+          resultsOf(results)
         )}
 
-        {offbeatFirst ? null : offbeat}
+        {/* Also when the filters match nothing loaded so far: a later page may match. */}
+        {!loading && !smartPending && moreFrom != null && (results.length > 0 || filtering) ? (
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <Button label={t('d3LoadMore')} onPress={() => void more()} disabled={loadingMore} center
+              icon={loadingMore ? <ActivityIndicator size="small" color={c.r} /> : undefined} testID="category-more" />
+            {moreErr ? <AgText variant="error" accessibilityRole="alert">{moreErr}</AgText> : null}
+          </View>
+        ) : null}
+
+        {type === 'spot' ? <SuggestPlace /> : null}
       </Body>
     </Screen>
   );
 }
 
 /**
- * Find a ride (the website's RideSearch, prototype ridesearch.js): where from and where to; the list
- * then puts the drivers who cover that route first. The website's journey date is not in the app yet.
+ * Find a ride (the website's RideSearch, prototype ridesearch.js): where from, where to and the day;
+ * the list then puts the drivers who cover that route first, and only those free that day.
  */
-function RideSearch({ from, to, onSearch, onClear }: { from: string; to: string; onSearch: (from: string, to: string) => void; onClear: () => void }) {
+function RideSearch({ from, to, date, today, onSearch, onClear }: {
+  from: string; to: string; date: string; today: string;
+  onSearch: (from: string, to: string, date: string) => void; onClear: () => void;
+}) {
   const { t } = useI18n();
   const [f, setF] = useState(from);
   const [tt, setTt] = useState(to);
+  const [d, setD] = useState(date || today);
   const [err, setErr] = useState('');
-  useEffect(() => {
-    setF(from);
-    setTt(to);
-  }, [from, to]);
+  const [focus, setFocus] = useState<'' | 'from' | 'to'>('');
+  useEffect(() => { setF(from); setTt(to); }, [from, to]);
+  useEffect(() => { if (date) setD(date); }, [date]);
   const submit = () => {
-    if (!f.trim() || !tt.trim()) {
-      setErr(t('agRsNeed'));
-      return;
-    }
+    if (!f.trim() || !tt.trim()) { setErr(t('agRsNeed')); return; }
     setErr('');
-    onSearch(f.trim(), tt.trim());
+    setFocus('');
+    onSearch(f.trim(), tt.trim(), d && d >= today ? d : '');
   };
+  // The places offered as you type (the website's datalist); anything else can be typed too.
+  const typed = (focus === 'from' ? f : tt).trim().toLowerCase();
+  const offers = focus ? RIDE_PLACES.filter((p) => !typed || (p.toLowerCase().includes(typed) && p.toLowerCase() !== typed)).slice(0, 8) : [];
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   return (
     <Box tone="blush" testID="ride-search">
       <AgText variant="boxTitle" accessibilityRole="header">{t('agFindRide')}</AgText>
-      <AgText variant="small">{t('agRsSub')}</AgText>
-      <TextField label={t('agRsFrom')} value={f} onChangeText={setF} placeholder={t('agRsPlace')} returnKeyType="next" testID="ride-from" />
-      <TextField label={t('agRsTo')} value={tt} onChangeText={setTt} placeholder={t('agRsPlace')} returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
+      <AgText variant="small">{t('d3RsSub')}</AgText>
+      <TextField label={t('agRsFrom')} value={f} onChangeText={setF} onFocus={() => setFocus('from')} placeholder={t('agRsPlace')} returnKeyType="next" testID="ride-from" />
+      {focus === 'from' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setF(p); setFocus(''); }} />)}</Chips> : null}
+      <TextField label={t('agRsTo')} value={tt} onChangeText={setTt} onFocus={() => setFocus('to')} placeholder={t('agRsPlace')} returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
+      {focus === 'to' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setTt(p); setFocus(''); }} />)}</Chips> : null}
+      <FGroup legend={t('d3JourneyDate')} testID="ride-date">
+        {days.map((day) => <Chip key={day} label={formatDay(day)} on={d === day} onPress={() => setD(day)} testID={`ride-date-${day}`} />)}
+      </FGroup>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Button variant="primary" icon="search" label={t('agRsGo')} onPress={submit} testID="ride-go" />
         {from || to ? <Button variant="text" label={t('agClear')} onPress={onClear} testID="ride-clear" /> : null}
@@ -666,198 +761,8 @@ function RideSearch({ from, to, onSearch, onClear }: { from: string; to: string;
   );
 }
 
-/** A driver as a person: face, name, where they are based, what trips they do, and their rate. */
-function DriverCard({ item }: { item: ListingDTO }) {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  const { t } = useI18n();
-  const open = () => router.push(`/listing/${item.id}` as never);
-  // Titles read "Name - What they do"; split them so the name leads.
-  const [name, ...rest] = item.title.split(/\s+[-–—]\s+/);
-  const role = rest.join(' - ');
-  const tags = (item.tags ?? []).slice(0, 3);
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-      onPress={open}
-      testID={`driver-card-${item.id}`}
-      style={({ pressed }) => [styles.driver, pressed && { opacity: 0.9 }]}
-    >
-      <Photo uri={item.image} label={name} width={72} height={72} radius={36} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt font="displayBold" size={16} color={c.inkStrong} numberOfLines={1}>
-          {name}
-        </Txt>
-        {role ? (
-          <Txt size={12.5} color={c.ink7} numberOfLines={1} style={{ marginTop: 1 }}>
-            {role}
-          </Txt>
-        ) : null}
-        <View style={styles.driverPlace}>
-          <MapPin size={11} color={c.inkMuted} />
-          <Txt size={11.5} color={c.inkMuted} numberOfLines={1} style={{ flex: 1 }}>
-            {item.location}
-          </Txt>
-        </View>
-        {tags.length ? (
-          <View style={styles.driverTags}>
-            {tags.map((tag) => (
-              <View key={tag} style={styles.driverTag}>
-                <Txt size={10.5} color={c.r}>
-                  {tag.replace(/-/g, ' ')}
-                </Txt>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.driverSide}>
-        {item.price > 0 ? (
-          <Txt font="displayBlack" size={15} color={c.inkStrong}>
-            ₹{item.price.toLocaleString('en-IN')}
-            <Txt size={10.5} color={c.inkFaint}>
-              {t('perDay')}
-            </Txt>
-          </Txt>
-        ) : (
-          <Txt font="bodyBold" size={12} color={c.inkMuted}>
-            {t('priceOnRequest')}
-          </Txt>
-        )}
-        <View style={styles.driverGo}>
-          <ArrowRight size={14} color={c.onR} weight="bold" />
-        </View>
-        <Txt size={10.5} color={c.inkMuted}>
-          {t('viewDetails')}
-        </Txt>
-      </View>
-    </Pressable>
-  );
-}
-
-const makeStyles = ({ c }: Ag) => StyleSheet.create({
-  intro: {
-    backgroundColor: c.soft,
-    borderRadius: radius.card,
-    padding: 14,
-    marginBottom: 14,
-  },
-
-  services: { gap: 8, paddingHorizontal: gutter },
-  service: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    minHeight: touch,
-  },
-  serviceOn: { backgroundColor: 'rgba(44,94,59,0.12)', borderColor: 'rgba(44,94,59,0.35)' },
-  serviceOff: { backgroundColor: c.surface, borderColor: c.hairline },
-
-  driverList: { gap: 12, paddingTop: 18 },
-  driver: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 12,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    borderRadius: radius.card,
-  },
-  driverPlace: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 },
-  driverTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 7 },
-  driverTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: c.soft,
-  },
-  driverSide: { alignItems: 'flex-end', gap: 6 },
-  driverGo: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: c.r,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  offbeat: { paddingTop: 22, paddingBottom: 8 },
-  offbeatHead: { marginBottom: 12 },
-  offbeatRail: { gap: 12, paddingHorizontal: gutter, paddingBottom: 6 },
-  offbeatCard: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    backgroundColor: c.soft,
-    borderWidth: 1,
-    borderColor: c.hairline,
-  },
-  offbeatPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  offbeatTop: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 2,
-  },
-  offbeatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  offbeatArrowCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  offbeatCaption: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 12,
-    zIndex: 2,
-  },
-  offbeatExplorePill: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    backgroundColor: c.surface,
-  },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 18 },
-  empty: {
-    marginTop: 18,
-    padding: 32,
-    borderRadius: 16,
-    backgroundColor: c.soft,
-    borderWidth: 1,
-    borderColor: c.hairline,
-  },
-  elsewhere: { paddingTop: 28 },
+const makeStyles = (_: Ag) => StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  empty: { alignItems: 'center', gap: 10 },
+  center: { textAlign: 'center' },
 });

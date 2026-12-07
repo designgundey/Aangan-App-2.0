@@ -9,7 +9,7 @@ import { Avatar, Body, Screen } from '@/components';
 import { mix as mixColour } from '@/lib/businessTheme';
 import { isFreeHostType, rupees, useHostPlanPrice, usePassPrice } from '@/lib/prices';
 import { hasRealName } from '@/lib/profile';
-import { useI18n } from '@/i18n';
+import { LANGUAGE_META, useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 
 /** "+918012345678" -> "+91 8012345678", as the website writes a number. */
@@ -22,8 +22,9 @@ const shownPhone = (p?: string | null) => (p && /^\+91\d{10}$/.test(p) ? `+91 ${
  * Business mode the business is up top (host name and photo, Live / Pending review) and the menu
  * opens with the business dashboard, business profile and listings; the card switches back to
  * travelling. The traveller dashboard opens as its own screen (/traveller-dashboard); Log out,
- * Delete account and blocked people live on Profile (/edit-profile). Language is left out: the app
- * is English only. Notifications are the header bell; the policies are in the help card.
+ * Delete account and blocked people live on Profile (/edit-profile). Language opens its own screen
+ * (/language), as the website's /dashboard?s=language. Notifications are the header bell; the
+ * policies are in the help card.
  */
 export default function ProfileScreen() {
   const router = useRouter();
@@ -86,12 +87,12 @@ export default function ProfileScreen() {
 
 /**
  * The website's menu card, in its order: in Business mode the business dashboard, business profile
- * and listings first; then Profile, Theme colour (with its swatches), Traveller dashboard (traveller
+ * and listings first; then Profile, Theme colour (with its swatches), Language, Traveller dashboard (traveller
  * side only) and Membership (the pass, or the business plan in Business mode).
  */
 function AccountMenu({ signedIn, biz, live, passOn }: { signedIn: boolean; biz: boolean; live: boolean; passOn: boolean }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { c } = useAg();
   const { theme } = useAgTheme();
   const { state } = useStore();
@@ -135,6 +136,7 @@ function AccountMenu({ signedIn, biz, live, passOn }: { signedIn: boolean; biz: 
             ))}
           </View>
         )} />
+      <MenuRow icon="globe" title={t('axLanguage')} sub={LANGUAGE_META[lang].nativeName} right={arrow} onPress={go('/language')} testID="account-language" />
       {!biz ? (
         <MenuRow icon="t_trip" title={t('acTdash')} right={arrow} testID="account-traveller-dashboard"
           onPress={go(signedIn ? tdash : `/(onboarding)/login?next=${encodeURIComponent(tdash)}`)} />

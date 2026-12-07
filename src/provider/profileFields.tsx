@@ -9,6 +9,7 @@ import { unitKey } from '@/components/listingDetail';
 import { useI18n } from '@/i18n';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { PHOTO_KINDS, type PhotoKind } from '@/lib/photoGroups';
+import type { Row } from '@/lib/pricedRows';
 import { pickImage, PickCancelled } from '@/media/pick';
 import { AgText, useAg, useAgStyles, type Ag } from '@/ag';
 import { radius, touch } from '@/theme';
@@ -33,33 +34,8 @@ export const KIND_LABEL = {
   other: 'photoKindOther',
 } as const;
 
-/**
- * A priced row: a route, a room, food, a menu item, goods, a guide's service. `keep` carries what
- * this editor does not show (a room's `occ`, `extra_beds`, `extra_bed_price`, `available`) so a save
- * does not drop what the website set.
- */
-export type Row = { name: string; price: string; unit: string; photo?: string; keep?: Record<string, unknown> };
-
-const SHOWN = new Set(['name', 'route', 'price', 'unit', 'photo']);
-
-export const rowsFrom = (v: unknown, nameKey: string, unit: string): Row[] =>
-  (Array.isArray(v) ? v : []).map((r: any) => {
-    // Older listings saved routes as bare strings.
-    if (typeof r === 'string') return { name: r, price: '', unit };
-    const keep = Object.fromEntries(Object.entries(r ?? {}).filter(([k]) => !SHOWN.has(k)));
-    return {
-      name: String(r?.[nameKey] ?? r?.name ?? ''),
-      price: r?.price ? String(r.price) : '',
-      unit: r?.unit || unit,
-      ...(r?.photo ? { photo: String(r.photo) } : {}),
-      ...(Object.keys(keep).length ? { keep } : {}),
-    };
-  });
-
-export const rowsOut = (rows: Row[]) =>
-  rows
-    .filter((r) => r.name.trim())
-    .map((r) => ({ ...(r.keep ?? {}), name: r.name.trim(), price: Number(r.price) || 0, unit: r.unit, ...(r.photo ? { photo: r.photo } : {}) }));
+// A priced row and its way in and out live in lib/pricedRows.ts (unit-tested there).
+export { rowsFrom, rowsOut, type Row } from '@/lib/pricedRows';
 
 export const str = (v: unknown) => (typeof v === 'string' ? v : '');
 export const numStr = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
@@ -402,9 +378,12 @@ export function PhotoGallery({
   onKinds,
   goal,
   onError,
+  cover,
 }: {
   images: string[];
   onChange: (next: string[]) => void;
+  /** The first photo is the listing's cover: it is marked, and every other one offers "Make cover". */
+  cover?: boolean;
   /** Only for a homestay. */
   kinds?: Record<string, PhotoKind>;
   onKinds?: (next: Record<string, PhotoKind>) => void;
@@ -435,9 +414,11 @@ export function PhotoGallery({
   return (
     <View style={{ gap: 10 }} testID="listing-gallery">
       <Label text={`${t('hpPhotos')}${goal ? ` (${images.length}/${goal})` : ''}`} />
+      {cover ? <Txt size={12} lineHeight={17} color={c.ink7}>{t('h3FirstIsCover')}</Txt> : null}
       <View style={formStyles.gallery}>
         {images.map((uri, i) => (
           <View key={uri + i}>
+            <View>
             <Photo uri={fixMediaUrl(uri)} label={`${i + 1}`} height={84} width={84} radius={radius.input} />
             <Touch
               accessibilityRole="button"
@@ -450,6 +431,12 @@ export function PhotoGallery({
               {/* White on the dark scrim over the photo. */}
               <Trash size={14} color="#FFFFFF" />
             </Touch>
+            {cover && i === 0 ? (
+              <View style={formStyles.coverTag} testID="listing-gallery-cover">
+                {/* White on the dark scrim over the photo. */}
+                <Txt font="bodyBold" size={10} color="#FFFFFF">{t('wzRoomPhotoCover')}</Txt>
+              </View>
+            ) : null}
             {labelled ? (
               <Touch
                 accessibilityRole="button"
@@ -465,6 +452,18 @@ export function PhotoGallery({
                 <Txt font="bodyBold" size={10} color="#FFFFFF" numberOfLines={1}>
                   {kinds![uri] ? t(KIND_LABEL[kinds![uri]]) : t('photoKindPick')} ▾
                 </Txt>
+              </Touch>
+            ) : null}
+            </View>
+            {cover && i > 0 ? (
+              <Touch
+                accessibilityRole="button"
+                accessibilityLabel={`${t('h3MakeCover')} ${i + 1}`}
+                onPress={() => onChange([images[i], ...images.filter((_, j) => j !== i)])}
+                style={formStyles.makeCover}
+                testID={`listing-gallery-make-cover-${i}`}
+              >
+                <Txt font="bodyBold" size={12} color={c.r}>{t('h3MakeCover')}</Txt>
               </Touch>
             ) : null}
           </View>
@@ -544,6 +543,8 @@ export const makeFormStyles = ({ c }: Ag) => StyleSheet.create({
   chipOn: { borderColor: c.r, backgroundColor: c.r },
   smallBtn: { paddingHorizontal: 18, minHeight: touch, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
   gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  coverTag: { position: 'absolute', top: 4, left: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(11,10,8,0.7)' },
+  makeCover: { marginTop: 4, minHeight: touch, width: 84, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
   removePhoto: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,10,8,0.7)', alignItems: 'center', justifyContent: 'center' },
   addPhoto: { width: 84, height: 84, borderRadius: radius.input, borderWidth: 1, borderStyle: 'dashed', borderColor: c.hairline, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   rowCard: { padding: 10, borderRadius: 18, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.cremeHi },

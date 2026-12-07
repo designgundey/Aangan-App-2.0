@@ -89,6 +89,8 @@ export type Stay = {
   memberNo?: string | null;
   /** This listing's free start is used up and unpaid: new bookings are refused (server lib/listingPlan.ts). */
   bookingsPaused?: boolean;
+  /** Only the host sees it yet (server not_live): the page shows "Not live yet". */
+  notLive?: boolean;
 };
 
 export const STAYS: Stay[] = [

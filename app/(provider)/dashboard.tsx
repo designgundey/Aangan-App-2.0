@@ -5,7 +5,7 @@ import { Copy } from 'phosphor-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, Switch, View } from 'react-native';
 
-import { AgSheet, AgText, Box, Button, Chip, Chips, Icon, MenuIcon, PageHead, Press, SecHead, Status, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
+import { AgScope, AgSheet, AgText, Box, Button, Chip, Chips, Icon, MenuIcon, PageHead, Press, SecHead, Status, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
 import { myProvider, providerProfile, providerStats, setBusinessTaking, setListingTaking, type ProviderStatsDTO } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO, ProviderProfileDTO } from '@/api/types';
 import { ApprovalNotice, Body, DeliveryRequestsPanel, HostPassLine, HostReviewsCard, ListingMembershipCard, Photo, Screen, useToast } from '@/components';
@@ -81,7 +81,21 @@ export default function ProviderDashboard() {
   return <Dashboard />;
 }
 
+/**
+ * The dashboard in the business's own colour (profile.theme, picked on Theme colour), as the website
+ * wraps ProviderDashboard in themeVars(provider.theme). The page reports the colour once it has read
+ * the business; until then it is the person's own.
+ */
 function Dashboard() {
+  const [theme, setTheme] = useState<string | null>(null);
+  return (
+    <AgScope themeKey={theme}>
+      <DashboardPage onTheme={setTheme} />
+    </AgScope>
+  );
+}
+
+function DashboardPage({ onTheme }: { onTheme: (theme: string | null) => void }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
@@ -135,6 +149,9 @@ function Dashboard() {
   const businessName = me?.business_name || provider.businessName;
   const location = me?.location ?? provider.location ?? '';
   const hostName = typeof me?.extras?.host_name === 'string' ? me.extras.host_name : '';
+  // GET /providers/me sends the business colour as 	heme (from profile.theme).
+  const theme = (me as { theme?: unknown } | null)?.theme ?? me?.extras?.theme;
+  useEffect(() => onTheme(typeof theme === 'string' && theme ? theme : null), [theme, onTheme]);
 
   // Overview, as the website counts it: new requests, upcoming, completed, earned.
   const bookings = state.providerRequests;

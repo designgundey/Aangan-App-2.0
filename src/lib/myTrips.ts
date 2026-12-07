@@ -81,3 +81,21 @@ export function guestStatus(b: MyBookingDTO, past: boolean): { key: StringKey; t
   if (b.status === 'cancelled') return { key: 'mtStCancelled', tone: 'no' };
   return { key: 'mtStPending', tone: 'pending' };
 }
+
+/**
+ * How the traveller cancels, by status (website TripCard cancelMode): a confirmed booking can only
+ * be asked to cancel (POST /bookings/:id/cancel-request, the host accepts or keeps it); an accepted
+ * one not yet confirmed is cancelled at once; a request the host has not said yes to is withdrawn.
+ * Both direct kinds go to PATCH /bookings/:id/cancel with the reason.
+ */
+export type GuestCancelMode = 'guest_request' | 'guest_cancel' | 'guest_withdraw';
+export function guestCancelMode(status: string): GuestCancelMode {
+  if (status === 'confirmed') return 'guest_request';
+  if (status === 'accepted') return 'guest_cancel';
+  return 'guest_withdraw';
+}
+
+/** The cancel button shows on a live booking still ahead with no cancel request out (website canCancel). */
+export function canGuestCancel(b: { status: string; cancelRequested?: boolean }, past: boolean): boolean {
+  return b.status !== 'cancelled' && b.status !== 'declined' && !past && !b.cancelRequested;
+}

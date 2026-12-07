@@ -9,19 +9,22 @@ import { getListing, listFavorites } from '@/api/endpoints';
 import { fetchMyPlans, type TripPlan } from '@/api/plans';
 import type { ListingDTO } from '@/api/types';
 import { Body, Screen, ScreenHeader } from '@/components';
+import { GridTile } from '@/components/category';
 import { PlanCard } from '@/components/plans/PlanCard';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { distanceTo, kmLabel, placeFor } from '@/lib/nearPlaces';
 import { useStore } from '@/state/store';
+import { gutter, useLayout } from '@/theme';
 
 /** The order of the saved groups: places to see, stays, rides, guides, food, shops, events. */
 const TYPE_ORDER = ['spot', 'biodiversity', 'homestay', 'driver', 'guide', 'cafe', 'shop', 'event'];
 const STAY_TYPES = new Set(['homestay', 'driver', 'guide', 'cafe', 'shop']);
+const SPOT_TYPES = new Set(['spot', 'biodiversity']);
 const BOOKABLE = new Set(['homestay', 'driver', 'guide']);
 const TYPE_LABEL: Record<string, StringKey> = {
   spot: 'svTSpots', biodiversity: 'agNatureTitle', homestay: 'agTileStays', driver: 'agTileCars', guide: 'agTileGuides',
-  cafe: 'agTileFood', shop: 'agTileShops', event: 'agFestivals',
+  cafe: 'agCafesTitle', shop: 'agTileShops', event: 'agFestivals',
 };
 /** Stay cards measure from town, as the category lists do. */
 const TOWN = placeFor('darjeeling');
@@ -37,6 +40,8 @@ export default function SavedScreen() {
   const { t } = useI18n();
   const { c } = useAg();
   const { state } = useStore();
+  const { width } = useLayout();
+  const tileW = Math.floor((width - gutter * 2 - 12) / 2);
   const shared = (useLocalSearchParams<{ plan?: string }>().plan || '').trim();
 
   const [items, setItems] = useState<ListingDTO[]>([]);
@@ -134,7 +139,7 @@ export default function SavedScreen() {
           </Chips>
         ) : null}
 
-        {!loading && list.length > 0 && !shared ? (
+        {!loading && list.length > 0 ? (
           <View style={styles.btns}>
             <Button size="sm" go icon="t_trip" label={t('plPlanTrip')} onPress={() => router.push('/plan' as never)} testID="build-itinerary-cta" />
             <Button size="sm" icon="share" label={t('svPlanCta')} onPress={() => setShareOpen(true)} testID="plan-trip-cta" />
@@ -167,7 +172,9 @@ export default function SavedScreen() {
                 }
                 return (
                   <View>
-                    <SpotCard it={it} testID={`saved-card-${it.id}`} />
+                    {SPOT_TYPES.has(String(it.type))
+                      ? <SpotCard it={it} testID={`saved-card-${it.id}`} />
+                      : <GridTile item={it} width={tileW} />}
                     {!shared ? <View style={styles.heart}><SaveHeart id={it.id} onPhoto testID={`saved-heart-${it.id}`} /></View> : null}
                   </View>
                 );
