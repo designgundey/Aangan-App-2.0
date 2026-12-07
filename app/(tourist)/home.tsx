@@ -22,10 +22,12 @@ import {
 import { isApiEnabled } from '@/api/client';
 import { listPromotions, type PromotionDTO } from '@/api/endpoints';
 import { Body, ConnectionBanner, Screen } from '@/components';
-import { HomeSearch, RouteFareCard } from '@/components/home';
+import { SpotTileSkeleton, StayTileSkeleton } from '@/components/category';
+import { HomeSearch, RouteFareCard, SuggestPlace } from '@/components/home';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { pickRail } from '@/lib/homeRail';
+import { lastRidePoint } from '@/lib/lastRidePoint';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useScrollBus } from '@/state/scrollContext';
 
@@ -33,9 +35,8 @@ import { useScrollBus } from '@/state/scrollContext';
  * Home, as the website's frontend/src/pages/Discover.tsx (Aangan 2.0): the photo carousel, the red
  * search row, six category cards, List your Business, then one section per kind of listing under a
  * wavy rule, and List your Business and the six cards again at the end. Home is the same on both
- * sides; a host's dashboard opens from Account (2026-11-27).
- *
- * The website's "Suggest a place" form is not in the app yet.
+ * sides; a host's dashboard opens from Account (2026-11-27). Suggest a place sits under Offbeat Places.
+ * Car & Driver starts from where this traveller last looked for a ride (lib/lastRidePoint.ts).
  */
 
 /** How many of each kind a section shows (the website's PER). */
@@ -43,8 +44,10 @@ const PER = { spot: 4, homestay: 5, guide: 9, driver: 4, cafe: 9, shop: 9, biodi
 /** Hosts' own listings: a longer page, so a business approved in the last two weeks gets a place (lib/homeRail.ts). */
 const HOST_PAGE = 60;
 
-function useRail(type: keyof typeof PER, host: boolean) {
-  const { items, loading } = useListings(type, { limit: host ? HOST_PAGE : PER[type] });
+type Point = { lat: number; lng: number };
+
+function useRail(type: keyof typeof PER, host: boolean, near?: Point | null) {
+  const { items, loading } = useListings(type, { limit: host ? HOST_PAGE : PER[type], ride: near ? { near } : undefined });
   return useMemo(() => {
     if (!host) return { items: items.slice(0, PER[type]), fresh: new Set<string>(), loading };
     const picked = pickRail(items, PER[type]);
@@ -62,12 +65,17 @@ export default function HomeScreen() {
   const spots = useRail('spot', false);
   const stays = useRail('homestay', true);
   const guides = useRail('guide', true);
-  const drivers = useRail('driver', true);
+  // Drivers nearest where this traveller last looked for a ride, best first; else the best anywhere.
+  const [ridePoint, setRidePoint] = useState<Point | null>(null);
+  useEffect(() => {
+    lastRidePoint().then(setRidePoint).catch(() => {});
+  }, []);
+  const drivers = useRail('driver', true, ridePoint);
   const cafes = useRail('cafe', true);
   const shops = useRail('shop', true);
   const nature = useRail('biodiversity', false);
   const events = useRail('event', false);
-  const loading = spots.loading && stays.loading;
+  const loading = spots.loading || stays.loading;
 
   const [deals, setDeals] = useState<PromotionDTO[]>([]);
   useEffect(() => {
@@ -101,15 +109,23 @@ export default function HomeScreen() {
           </HomeSection>
         ) : null}
 
-        {loading || spots.items.length ? (
+        {loading ? <AgText variant="small" accessibilityLiveRegion="polite">{t('d3Loading')}</AgText> : null}
+
+        {spots.loading || spots.items.length ? (
           <HomeSection eyebrow={t('homeMustVisit')} title={t('agTileSpots')} action={see('/category/spot')}>
-            <Grid items={spots.items} n={2} gap={12} render={(it) => <SpotCard it={it} testID={`spot-tile-${it.id}`} />} />
+            {spots.loading && !spots.items.length ? (
+              <Grid items={[0, 1, 2, 3]} n={2} gap={12} render={() => <SpotTileSkeleton />} />
+            ) : (
+              <Grid items={spots.items} n={2} gap={12} render={(it) => <SpotCard it={it} testID={`spot-tile-${it.id}`} />} />
+            )}
+            <SuggestPlace />
           </HomeSection>
         ) : null}
 
         {stays.loading || stays.items.length ? (
           <HomeSection tone="band" eyebrow={t('homeStayLocal')} title={t('agTileStays')} action={see('/category/homestay')}>
             <View style={{ gap: 12 }}>
+              {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} />) : null}
               {stays.items.map((h, i) => (
                 <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaBookNow')} testID={`stay-tile-${h.id}`} />
               ))}
