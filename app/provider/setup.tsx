@@ -10,6 +10,7 @@ import type { ProviderRoleId } from '@/data/content';
 import { useI18n, type StringKey } from '@/i18n';
 import { costForTwo } from '@/lib/cafePrice';
 import { nearestAreaLabel } from '@/lib/hostQuickFill';
+import { setLoginPrefill } from '@/lib/loginPrefill';
 import {
   capPrice,
   defaultPrice,
@@ -358,7 +359,9 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
       return;
     }
     if (!state.signedIn) {
-      // The answers wait in setupDraft; signing in comes straight back to this review.
+      // The answers wait in setupDraft; signing in comes straight back to this review. The sign-in
+      // screen fills in the WhatsApp number given here and keeps I Agree ticked (website useHostWizard).
+      setLoginPrefill({ phone: isValidPhone(phone) ? phone : undefined, agreed: getSetupAgreed() });
       router.push(`/(onboarding)/login?next=${encodeURIComponent('/provider/setup')}` as never);
       return;
     }
@@ -447,6 +450,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
       return;
     }
     if (!state.signedIn || !usingApi) {
+      setLoginPrefill({ phone: isValidPhone(phone) ? phone : undefined, agreed: addAgreed });
       router.push(`/(onboarding)/login?next=${encodeURIComponent('/provider/setup?add=1')}` as never);
       return;
     }
