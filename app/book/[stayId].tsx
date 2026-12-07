@@ -29,6 +29,7 @@ import {
   type BookItem,
 } from '@/lib/bookingForm';
 import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
+import { openLegal } from '@/lib/legal';
 import { rupees, usePrice } from '@/lib/prices';
 import { seasonKey, unitKey } from '@/components/listingDetail';
 import { useStore, type Booking, type BookingInput } from '@/state/store';
@@ -490,7 +491,7 @@ export default function BookScreen() {
           <Icon name="back" size={20} color={c.r} />
           <View style={{ flex: 1 }}>
             <AgText variant="small" color={c.inkStrong}>{t('bkCancelNote')}</AgText>
-            <Press accessibilityRole="link" onPress={() => router.push('/legal' as never)} hitSlop={8}>
+            <Press accessibilityRole="link" onPress={() => void openLegal('refunds', t('legalOpenFailed'))} hitSlop={8}>
               <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('bkFeesRefunds')}</AgText>
             </Press>
           </View>

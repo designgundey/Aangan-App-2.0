@@ -5,17 +5,15 @@ import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/api/client';
 import { getListing } from '@/api/endpoints';
 import type { ListingDTO } from '@/api/types';
-import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt, useToast } from '@/components';
+import { ListingHostLinks, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
-  ActionCard,
   BestTimeSection,
   ContactSection,
   DetailBody,
   DetailHero,
   DetailPage,
-  DetailSection,
   DriverSection,
   GuideSection,
   ServicesSection,
@@ -24,13 +22,15 @@ import {
   RecommendedDriversSection,
   UnavailableNotice,
   HighlightsSection,
+  NotLiveNotice,
+  PhotoCredit,
+  TicketBox,
   LocationSection,
   NearbySection,
   OffersSection,
   PhotosSection,
   ReviewsSection,
   RoutesSection,
-  SectionHead,
   StickyDirections,
   StickyPriceCard,
   VisitInfoSection,
@@ -40,6 +40,7 @@ import { inr } from '@/data/search';
 import { useReviews } from '@/data/useReviews';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
+import { cafeForTwo } from '@/lib/cafePrice';
 import { addToCalendar, eventDateOf } from '@/lib/calendar';
 import { callProvider, canContact, openDirections, whatsappProvider } from '@/lib/contact';
 import { useAudience } from '@/lib/audience';
@@ -49,7 +50,7 @@ import { fixMediaUrl } from '@/lib/mediaUrl';
 import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
+import { AgText, askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
 
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
@@ -187,7 +188,10 @@ export default function ListingDetail() {
   // "Tenzing - Local Taxi Driver": the headings want the person, not the role.
   const driverName = (item.title || '').split(/\s+[-–]\s+/)[0].trim();
   const unit = type === 'driver' ? t('perDay') : ` ${t('detailOnwards')}`;
-  const price = item.price > 0 ? { amount: inr(item.price), unit } : undefined;
+  // A cafe: a meal for two from its whole menu, not its cheapest dish (website lib/cafePrice.ts).
+  const forTwo = cafeForTwo(item);
+  const price = forTwo > 0 ? { amount: inr(forTwo), unit: ` ${t('agForTwo')}` } : item.price > 0 ? { amount: inr(item.price), unit } : undefined;
+  const photoCredit = isSpot ? text(extras.photo_credit) : '';
   const driverChips = [
     text(extras.car_model) || text(extras.vehicle),
     text(extras.vehicle_type),
@@ -239,6 +243,7 @@ export default function ListingDetail() {
       <DetailPage sticky={sticky}>
         {browsing ? <BusinessBrowseNote /> : null}
         {ownPreview ? <OwnListingPreview viewAs={viewAs} onChange={setViewAs} /> : null}
+        {item.not_live ? <NotLiveNotice /> : null}
         <DetailHero
           photos={photos}
           title={item.title}
@@ -258,6 +263,14 @@ export default function ListingDetail() {
         />
 
         <DetailBody>
+          {photoCredit ? <PhotoCredit credit={photoCredit} source={text(extras.photo_source)} /> : null}
+          {/* Places to visit: the entry ticket box (website TicketBox). */}
+          {isSpot || type === 'biodiversity' ? (
+            <TicketBox price={Number(item.price) || 0} entryFee={spot.entryFee && !(Number(item.price) > 0) ? spot.entryFee : undefined} />
+          ) : null}
+          {/* The website's lines under the price: unavailable, or what sending a request costs. */}
+          {reservable && !available ? <View style={{ marginHorizontal: 16 }}><UnavailableNotice /></View> : null}
+          {bookable ? <AgText variant="small" style={{ marginHorizontal: 16 }}>{`${t('b3AskFee')} ${t('b3NumLater')}`}</AgText> : null}
           {/* "See the host's page" and home delivery first, as on the website. */}
           {ownerView ? null : (
             <ListingHostLinks listingId={item.id} place={item.title} type={type} hostPagePath={item.host_page_path} extras={extras} />
@@ -343,28 +356,6 @@ export default function ListingDetail() {
 
           {/* A place to visit leads on to stays and drivers near it, and to the guides. */}
           {type === 'spot' || type === 'event' || type === 'biodiversity' ? <NearbySection item={item} /> : null}
-
-          {/* Drivers are booked from the request screen, which takes the date and pickup. */}
-          {reservable ? (
-            <DetailSection tone="white">
-              <SectionHead
-                label={t('detailReserveLabel')}
-                title={price ? `${price.amount}${price.unit}` : t(behaviour.ctaKey)}
-              />
-              <ActionCard>
-                {available ? (
-                  <>
-                    <Txt size={14} lineHeight={21} color={c.ink7}>
-                      {isGuide ? t('detailGuideReserveNote') : t('detailDriverReserveNote')}
-                    </Txt>
-                    <PrimaryButton label={t(behaviour.ctaKey)} arrow onPress={goBook} style={{ marginTop: 16 }} />
-                  </>
-                ) : (
-                  <UnavailableNotice />
-                )}
-              </ActionCard>
-            </DetailSection>
-          ) : null}
 
           {contactable ? (
             <ContactSection

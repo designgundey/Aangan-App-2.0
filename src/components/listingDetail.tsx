@@ -1491,6 +1491,65 @@ export function UnavailableNotice({ roomsFull }: { roomsFull?: boolean } = {}) {
   );
 }
 
+/** The website's "Not live yet" box (ListingDetail.tsx): only the host sees a listing that is not public yet. */
+export function NotLiveNotice() {
+  const { t } = useI18n();
+  return (
+    <View style={{ marginHorizontal: 16 }}>
+      <Box flat style={{ gap: 8, paddingVertical: 12 }} testID="listing-not-live">
+        <Status style={{ alignSelf: 'flex-start' }}>{t('b3NotLiveTag')}</Status>
+        <AgText variant="small">{t('b3NotLiveBody')}</AgText>
+      </Box>
+    </View>
+  );
+}
+
+/** A tourist spot's Wikimedia photo credit (CC BY / BY-SA asks for the author), linked to its source. */
+export function PhotoCredit({ credit, source }: { credit: string; source?: string }) {
+  const { c } = useAg();
+  const { t } = useI18n();
+  const link = source && /^https?:\/\//i.test(source) ? source : '';
+  return (
+    <View style={{ marginHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 }} testID="detail-photo-credit">
+      <AgText variant="small">{t('b3PhotoCredit')}:</AgText>
+      {link ? (
+        <Touch accessibilityRole="link" onPress={() => void Linking.openURL(link).catch(() => {})} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }}>{credit}</AgText>
+          <Icon name="arrowne" size={14} color={c.r} />
+        </Touch>
+      ) : (
+        <AgText variant="small">{credit}</AgText>
+      )}
+    </View>
+  );
+}
+
+/** The entry ticket box of a place to visit (website sections.tsx TicketBox, prototype .tktbox). */
+export function TicketBox({ price, entryFee }: { price: number; entryFee?: string }) {
+  const { c } = useAg();
+  const { t } = useI18n();
+  const paid = price > 0 || !!entryFee;
+  const head = price > 0
+    ? `${t('agStickTicket')} ₹${price.toLocaleString('en-IN')} ${t('unitPerson')}`
+    : entryFee ? `${t('agStickTicket')}: ${entryFee}` : t('agFreeEntry');
+  return (
+    <View style={{ marginHorizontal: 16 }} testID="detail-fact-entry_fee">
+      <Box style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft }}>
+            <Icon name="t_trip" size={22} color={c.r} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AgText variant="lead">{head}</AgText>
+            <AgText variant="small">{paid ? t('b3TktGate') : t('b3TktFree')}</AgText>
+          </View>
+        </View>
+        <AgText variant="small">{t('b3NoBookSpot')}</AgText>
+      </Box>
+    </View>
+  );
+}
+
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   revPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   revPhoto: { width: 80, height: 80, borderRadius: 12, overflow: 'hidden', backgroundColor: c.soft },

@@ -1,17 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Receipt } from 'phosphor-react-native';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 
-import { BusinessModeNotice, ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Touch, Txt, useToast } from '@/components';
+import { ListingHostLinks, PrimaryButton, ReportSheet, ReviewSheet, Screen, ScreenHeader, Txt, useToast } from '@/components';
 import type { ReportTarget } from '@/components';
 import {
   AboutSection,
-  ActionCard,
   DetailBody,
   DetailHero,
+  NotLiveNotice,
   DetailPage,
-  DetailSection,
   HostSection,
   LocationSection,
   RecommendedDriversSection,
@@ -20,14 +18,13 @@ import {
   OffersSection,
   PhotosSection,
   ReviewsSection,
-  SectionHead,
   StayGallerySection,
   StickyPriceCard,
 } from '@/components/listingDetail';
 import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
-import { formatDateLong, inr, nightsBetween, toSearchParams, queryFromParams } from '@/data/search';
+import { inr, toSearchParams, queryFromParams } from '@/data/search';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useAudience } from '@/lib/audience';
@@ -36,14 +33,12 @@ import { hostFor, offersFor } from '@/lib/listingMeta';
 import { openDirections } from '@/lib/contact';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { photoKindsFrom } from '@/lib/photoGroups';
-import { guestsNightsLabel } from '@/lib/pricing';
-import { bookingTotal, roomsOf, type BookItem } from '@/lib/bookingForm';
-import { roomOpen, roomPerPerson } from '@/lib/roomFit';
+import { roomsOf, type BookItem } from '@/lib/bookingForm';
+import { roomOpen } from '@/lib/roomFit';
 import { stayPrice } from '@/lib/stayPrice';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
-import { radius, touch } from '@/theme';
-import { askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
+import { AgText, askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
 
 /**
  * 02 · HOMESTAY DETAIL — the website's listing page for a homestay (frontend/src/pages/
@@ -70,7 +65,6 @@ export default function StayDetail() {
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
-  const nights = nightsBetween(query.checkIn, query.checkOut);
   const datesTaken = useDatesTaken(
     stay?.id,
     query.checkIn,
@@ -133,19 +127,8 @@ export default function StayDetail() {
   const browsing = side === 'business' && !ownPreview;
   const ownerView = ownPreview && viewAs === 'owner';
 
-  // The host's price for the requested nights, settled with the host directly: the first open
-  // room's night (as the booking screen opens on it), else the per-person rate (lib/bookingForm.ts).
-  const guestCount = query.adults + query.children;
   const bookItem: BookItem = { type: 'homestay', price: stay.pricePerNight, extras: stay.extras as Record<string, any> };
   const stayRooms = roomsOf(bookItem);
-  const firstRoom = stayRooms.find(roomOpen);
-  const hostTotal = bookingTotal(bookItem, { check_in: query.checkIn, check_out: query.checkOut, guests: guestCount, notes: '', room: firstRoom?.name });
-  const stayFacts = guestsNightsLabel(guestCount, nights, {
-    guest: t('guestOne'),
-    guests: t('guests').toLowerCase(),
-    night: t('night'),
-    nights: t('nights'),
-  });
   // The price it leads with, the same as its card (lib/stayPrice.ts): the cheapest open room per room
   // per night (per person when every room is), else the per-person rate.
   const lead = stayPrice(bookItem);
@@ -211,6 +194,7 @@ export default function StayDetail() {
       >
         {browsing ? <BusinessBrowseNote /> : null}
         {ownPreview ? <OwnListingPreview viewAs={viewAs} onChange={setViewAs} /> : null}
+        {stay.notLive ? <NotLiveNotice /> : null}
         <DetailHero
           photos={photos}
           title={stay.name}
@@ -233,6 +217,12 @@ export default function StayDetail() {
         />
 
         <DetailBody>
+          {/* The website's lines under the price: unavailable, or what sending a request costs. */}
+          {ownerView ? null : !available ? (
+            <View style={{ marginHorizontal: 16 }}><UnavailableNotice roomsFull={roomsFull} /></View>
+          ) : (
+            <AgText variant="small" style={{ marginHorizontal: 16 }}>{`${t('b3AskFee')} ${t('b3NumLater')}`}</AgText>
+          )}
           {/* "See the host's page" and home delivery first, as on the website. */}
           {ownerView ? null : (
             <ListingHostLinks listingId={stay.id} place={stay.name} type="homestay" hostPagePath={stay.hostPagePath} extras={ex} />
@@ -258,76 +248,6 @@ export default function StayDetail() {
               verified={stay.locationVerified}
             />
           ) : null}
-
-          {/* ── Reserve ───────────────────────────────────────────────────── */}
-          {ownerView ? null : (
-          <DetailSection tone="white">
-            <SectionHead
-              label={t('detailReserveLabel')}
-              title={unpriced ? t('noPriceSet') : `${lead?.from ? `${t('agFrom')} ` : ''}${priceLabel} ${priceUnit}`}
-            />
-            {available ? null : <View style={{ marginTop: 32 }}><UnavailableNotice roomsFull={roomsFull} /></View>}
-            {available ? (
-            <ActionCard>
-              <View style={styles.fieldRow}>
-                <Field label={t('detailCheckIn')} value={formatDateLong(query.checkIn)} onPress={goBook} />
-                <Field label={t('detailCheckOut')} value={formatDateLong(query.checkOut)} onPress={goBook} />
-              </View>
-              <Field label={t('detailGuests')} value={String(guestCount)} onPress={goBook} style={{ marginTop: 16 }} />
-
-              <View style={styles.priceBox}>
-                <View style={styles.row}>
-                  <Receipt size={14} color={c.ink7} />
-                  <Txt font="bodyBold" size={11} color={c.ink7} letterSpacing={1.4}>
-                    {t('detailPriceDetails')}
-                  </Txt>
-                </View>
-                {unpriced ? (
-                  <Txt size={14} color={c.inkStrong} style={{ marginTop: 12 }}>
-                    {t('askHostPrice')}
-                  </Txt>
-                ) : (
-                  <>
-                    <View style={[styles.between, { marginTop: 12 }]}>
-                      <Txt size={14} color={c.inkStrong} style={{ flex: 1 }}>
-                        {firstRoom
-                          ? `${firstRoom.name} · ${inr(Number(firstRoom.price) || 0)}${roomPerPerson(firstRoom) ? ` ${t('bkPerPersonShort')}` : ''} × ${nights}`
-                          : `${inr(stay.pricePerNight)} × ${guestCount} × ${nights}`}
-                      </Txt>
-                      <Txt font="bodyBold" size={14} color={c.inkStrong}>
-                        {inr(hostTotal)}
-                      </Txt>
-                    </View>
-                    <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 4 }}>
-                      {stayFacts} · {t('paidToHostNote')}
-                    </Txt>
-                  </>
-                )}
-                {datesTaken ? (
-                  <Txt font="bodyBold" size={12} color={c.fail} style={{ marginTop: 8 }}>
-                    {t('datesTakenShort')}
-                  </Txt>
-                ) : null}
-                <View style={styles.divider} />
-                <Txt font="bodyBold" size={14} color={c.r}>
-                  {t('detailFree')}
-                </Txt>
-                <Touch accessibilityRole="link" onPress={() => router.push('/legal' as never)} style={{ marginTop: 2, alignSelf: 'flex-start', minHeight: touch, justifyContent: 'center' }}>
-                  <Txt font="bodySemi" size={12} color={c.r} style={{ textDecorationLine: 'underline' }}>
-                    {t('detailFeesLink')}
-                  </Txt>
-                </Touch>
-              </View>
-
-              <PrimaryButton label={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')} arrow onPress={goBook} disabled={unpriced} style={{ marginTop: 16 }} />
-              {/* Contact and the exact pin unlock only once a booking is confirmed. */}
-              <Txt size={12} lineHeight={18} color={c.ink7} center style={{ marginTop: 12 }}>
-                {t('bookingPrivacyBody')}
-              </Txt>
-            </ActionCard>
-            ) : null}
-          </DetailSection>
-          )}
 
 
           <ReviewsSection
@@ -365,44 +285,6 @@ export default function StayDetail() {
   );
 }
 
-function Field({ label, value, onPress, style }: { label: string; value: string; onPress: () => void; style?: object }) {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  return (
-    <View style={[{ flex: 1 }, style]}>
-      <Txt font="bodySemi" size={12} color={c.inkStrong} style={{ marginBottom: 6 }}>
-        {label}
-      </Txt>
-      <Touch accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={styles.field}>
-        <Txt size={14} color={c.inkStrong} numberOfLines={1}>
-          {value}
-        </Txt>
-      </Touch>
-    </View>
-  );
-}
-
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  fieldRow: { flexDirection: 'row', gap: 12 },
-  field: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    borderRadius: radius.input,
-  },
-  priceBox: {
-    marginTop: 20,
-    padding: 16,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.hairline,
-    borderRadius: radius.card,
-  },
-  divider: { height: 1, backgroundColor: c.hairline, marginVertical: 14 },
 });

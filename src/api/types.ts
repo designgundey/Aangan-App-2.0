@@ -56,6 +56,8 @@ export type ListingDTO = {
   distance_km?: number | null;
   /** This listing's free start is used up and unpaid: the page is up, new bookings are refused. */
   bookings_paused?: boolean;
+  /** Only the host sees this listing: not public yet (plan or documents pending). */
+  not_live?: boolean;
   /**
    * The provider's public contact line, present on GET /api/listings/:id and null when no
    * provider row matches. This is what the whole product turns on: 1 Darjeeling introduces a
