@@ -204,3 +204,109 @@ export const RIDE_PLACES = ['Darjeeling', 'Ghum', 'Tiger Hill', 'Kurseong', 'Mir
 
 /** The town hubs of the category filter's "Pick a town". */
 export const REGION_HUBS = ['Darjeeling', 'Ghum', 'Kurseong', 'Kalimpong', 'Mirik', 'Siliguri', 'Bagdogra', 'Sittong', 'Lamahatta', 'Takdah', 'Lepchajagat'];
+
+/* ---------- the category list's filters, applied (website Category.tsx results) ---------- */
+
+type Listing = {
+  id?: unknown; type?: string; title?: string | null; location?: string | null; price?: unknown;
+  tags?: unknown; max_guests?: unknown; extras?: Record<string, unknown> | null;
+};
+
+export type ListFilters = {
+  /** A town from "Pick a town" ('' = anywhere). Drivers are narrowed by the server instead. */
+  place?: string;
+  maxPrice?: number;
+  cab?: string;
+  entry?: string;
+  kind?: string;
+  delivers?: boolean;
+  /** Homestays that cannot take the whole group are left out. */
+  guests?: number;
+  type?: string;
+};
+
+/** The listings that pass the filters, in the order given. */
+export function filterListings<T extends Listing>(list: T[], f: ListFilters): T[] {
+  let out = list;
+  if (f.place && f.type !== 'driver') out = out.filter((it) => atPlace(it.location, f.place!));
+  if (f.maxPrice && f.maxPrice > 0) out = out.filter((it) => !!Number(it.price) && Number(it.price) <= f.maxPrice!);
+  if (f.cab && f.cab !== 'all') {
+    const words = CAB_WORDS[f.cab] || [];
+    out = out.filter((it) => {
+      const hay = `${it.title || ''} ${JSON.stringify(it.extras || {})}`.toLowerCase();
+      return !words.length || words.some((w) => hay.includes(w));
+    });
+  }
+  if (f.entry === 'free') out = out.filter((it) => freeEntry(it));
+  else if (f.entry === 'paid') out = out.filter((it) => !freeEntry(it));
+  if (f.kind) out = out.filter((it) => kindOf(it) === f.kind);
+  if (f.delivers) out = out.filter((it) => delivers(it));
+  if (f.type === 'homestay' && (f.guests || 1) > 1) out = out.filter((it) => fitsGuests(it, f.guests!));
+  return out;
+}
+
+/**
+ * The chosen order (stable). A listing with no price goes last whichever way price is sorted;
+ * 'recommended' keeps the server's order.
+ */
+export function sortListings<T extends Listing>(list: T[], sort: string): T[] {
+  const priced = (it: T, none: number) => Number(it.price) || none;
+  const out = [...list];
+  if (sort === 'price_asc') out.sort((a, b) => priced(a, Infinity) - priced(b, Infinity));
+  else if (sort === 'price_desc') out.sort((a, b) => priced(b, -1) - priced(a, -1));
+  else if (sort === 'name_asc') out.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+  return out;
+}
+
+/** The words typed, matched on the name, description and place (before the smart search answers). */
+export function plainMatch<T extends Listing & { description?: string | null }>(list: T[], term: string): T[] {
+  const s = term.trim().toLowerCase();
+  if (!s) return list;
+  return list.filter((it) => [it.title, it.description, it.location].some((v) => String(v || '').toLowerCase().includes(s)));
+}
+
+/** One Latin letter is too little to ask the smart search about. */
+export const searchable = (term: string) => !!term.trim() && !/^[a-z]$/i.test(term.trim());
+
+/* ---------- the trip in the address ---------- */
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Today on this phone, as YYYY-MM-DD. */
+export function todayLocal(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+/** `date` moved by `n` days (YYYY-MM-DD), '' when it is not a date. */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = String(date || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "20 Aug" (the website's formatDay in English); the raw value when it is not a date. */
+export function formatDay(date: string): string {
+  const [y, m, d] = String(date || '').split('-').map(Number);
+  if (!y || !m || !d) return date || '';
+  return `${d} ${MONTHS[m - 1]}`;
+}
+/** "20 – 22 Aug" in one month, "28 Aug – 2 Sep" across two; '' unless both ends are set. */
+export function formatRange(checkIn: string, checkOut: string): string {
+  const a = String(checkIn || '').split('-').map(Number);
+  const b = String(checkOut || '').split('-').map(Number);
+  if (a.length !== 3 || b.length !== 3 || !a[2] || !b[2]) return '';
+  return a[1] === b[1] && a[0] === b[0] ? `${a[2]} – ${b[2]} ${MONTHS[b[1] - 1]}` : `${formatDay(checkIn)} – ${formatDay(checkOut)}`;
+}
+
+/**
+ * The trip a list was opened with: the website's check_in / check_out / guests, or the app's stay
+ * widget's in / out / adults + children.
+ */
+export function readTrip(p: Record<string, unknown>): { checkIn: string; checkOut: string; guests: number } {
+  const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+  const people = (Number(p.adults) || 0) + (Number(p.children) || 0);
+  return {
+    checkIn: day(p.check_in) || day(p.in),
+    checkOut: day(p.check_out) || day(p.out),
+    guests: p.guests ? readGuests(p.guests) : readGuests(people || 1),
+  };
+}

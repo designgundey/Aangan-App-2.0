@@ -18,8 +18,10 @@ import { useAg } from './ThemeProvider';
  * .ag-category-searchrow: a white search pill (accent ring when focused) and round buttons beside it.
  * `actions` are the round buttons (RoundAction).
  */
-export function SearchPill({ value, onChange, onSubmit, placeholder, actions, testID }: {
+export function SearchPill({ value, onChange, onSubmit, placeholder, actions, testID, inputRef }: {
   value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string; actions?: React.ReactNode; testID?: string;
+  /** To put the cursor in the box from outside (voice search's "Type instead"). */
+  inputRef?: React.Ref<TextInput>;
 }) {
   const { t } = useI18n();
   const { c } = useAg();
@@ -29,6 +31,7 @@ export function SearchPill({ value, onChange, onSubmit, placeholder, actions, te
       <View style={[s.pill, { borderColor: focused ? c.r : c.outline, backgroundColor: c.surface, boxShadow: focused ? `0 0 0 2px ${c.rTint}` : undefined }]}>
         <Icon name="search" size={24} color={c.r} />
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
