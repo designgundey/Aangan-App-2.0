@@ -304,31 +304,44 @@ export function FieldError({ children, testID }: { children?: string | null; tes
 function useInputLook(error?: string | null) {
   const { c } = useAg();
   const [focused, setFocused] = useState(false);
-  const style: TextStyle = {
-    ...textStyle('input', c),
+  const text = textStyle('input', c);
+  // The border, fill and focus ring. Text fields draw these on a View around the TextInput, never on
+  // the TextInput: on Android, changing a TextInput's border or shadow swaps its background, which
+  // drops its padding, so typed text ran into the rounded edge after the field had been focused.
+  const frame: ViewStyle = {
     borderWidth: 1,
     borderColor: error ? c.fail : focused ? c.r : c.outline,
     backgroundColor: c.surface,
     // The website's 2px tint ring around a focused field.
     boxShadow: focused ? `0 0 0 2px ${c.rTint}` : undefined,
   };
-  return { style, setFocused, placeholder: c.inkFaint };
+  const style = { ...text, ...frame } as TextStyle;
+  return { style, text, frame, setFocused, placeholder: c.inkFaint };
+}
+
+/** Splits a caller's field style: its border colour goes on the frame, the rest on the text. */
+function splitFieldStyle(style?: StyleProp<TextStyle>) {
+  const { borderColor, ...text } = StyleSheet.flatten(style) ?? {};
+  return { frame: borderColor ? { borderColor } : null, text };
 }
 
 /** .ag-in in its field: a 56 high pill input with label, hint and error. */
 export function TextField({ label, hint, error, testID, style, ...rest }: Shell & Omit<TextInputProps, 'style'> & { style?: StyleProp<TextStyle> }) {
   const look = useInputLook(error);
+  const own = splitFieldStyle(style);
   return (
     <FieldShell label={label} hint={hint} error={error}>
-      <TextInput
-        {...rest}
-        accessibilityLabel={rest.accessibilityLabel ?? label}
-        placeholderTextColor={look.placeholder}
-        onFocus={(e) => { look.setFocused(true); rest.onFocus?.(e); }}
-        onBlur={(e) => { look.setFocused(false); rest.onBlur?.(e); }}
-        testID={testID}
-        style={[look.style, s.input, style]}
-      />
+      <View style={[look.frame, s.inputFrame, own.frame]}>
+        <TextInput
+          {...rest}
+          accessibilityLabel={rest.accessibilityLabel ?? label}
+          placeholderTextColor={look.placeholder}
+          onFocus={(e) => { look.setFocused(true); rest.onFocus?.(e); }}
+          onBlur={(e) => { look.setFocused(false); rest.onBlur?.(e); }}
+          testID={testID}
+          style={[look.text, s.inputText, own.text]}
+        />
+      </View>
     </FieldShell>
   );
 }
@@ -336,18 +349,21 @@ export function TextField({ label, hint, error, testID, style, ...rest }: Shell 
 /** textarea.ag-in: 120 high at least, 18 corners. */
 export function TextArea({ label, hint, error, testID, style, ...rest }: Shell & Omit<TextInputProps, 'style'> & { style?: StyleProp<TextStyle> }) {
   const look = useInputLook(error);
+  const own = splitFieldStyle(style);
   return (
     <FieldShell label={label} hint={hint} error={error}>
-      <TextInput
-        multiline
-        {...rest}
-        accessibilityLabel={rest.accessibilityLabel ?? label}
-        placeholderTextColor={look.placeholder}
-        onFocus={(e) => { look.setFocused(true); rest.onFocus?.(e); }}
-        onBlur={(e) => { look.setFocused(false); rest.onBlur?.(e); }}
-        testID={testID}
-        style={[look.style, s.textArea, style]}
-      />
+      <View style={[look.frame, s.textArea, own.frame]}>
+        <TextInput
+          multiline
+          {...rest}
+          accessibilityLabel={rest.accessibilityLabel ?? label}
+          placeholderTextColor={look.placeholder}
+          onFocus={(e) => { look.setFocused(true); rest.onFocus?.(e); }}
+          onBlur={(e) => { look.setFocused(false); rest.onBlur?.(e); }}
+          testID={testID}
+          style={[look.text, s.textAreaText, own.text]}
+        />
+      </View>
     </FieldShell>
   );
 }
@@ -618,7 +634,12 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // Extra inset keeps typed text clear of the rounded edge, especially on Android.
   input: { height: 56, paddingHorizontal: 24, borderRadius: 999 },
-  textArea: { minHeight: 120, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, textAlignVertical: 'top' },
+  // A text field: the frame View, and the TextInput that fills it and owns the inset (vertical 0
+  // clears Android's own padding; the single line still centres in the 54 inside the border).
+  inputFrame: { height: 56, borderRadius: 999 },
+  inputText: { flex: 1, paddingHorizontal: 24, paddingVertical: 0 },
+  textArea: { minHeight: 120, borderRadius: 18 },
+  textAreaText: { flexGrow: 1, minHeight: 118, paddingHorizontal: 18, paddingVertical: 14, textAlignVertical: 'top' },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 18 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },
   box: { gap: 12, padding: 16, borderRadius: 22, borderWidth: 1, overflow: 'visible' },
