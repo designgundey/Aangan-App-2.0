@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AgText, Button, IconButton, Seg, TextField, useAgStyles, type Ag } from '@/ag';
 import { useI18n } from '@/i18n';
+import { optionLabel } from '@/lib/optionLabel';
 import type { RouteFare } from '@/lib/routeFares';
 import { capPrice } from '@/lib/setupForm';
 
@@ -28,7 +29,7 @@ export function RouteListEditor({ routes, onChange, emptyNote }: { routes: Route
     <View style={{ gap: 8 }} testID="route-list">
       {routes.map((r, i) => (
         <View key={`${r.route}-${i}`} style={styles.listRow}>
-          <AgText variant="body" style={{ flex: 1, minWidth: 0 }}>{r.route}</AgText>
+          <AgText variant="body" style={{ flex: 1, minWidth: 0 }}>{optionLabel(t, r.route)}</AgText>
           {r.price > 0 ? <AgText variant="small">{`₹${r.price} ${t(r.unit === 'day' ? 'unitDay' : 'unitTrip')}`}</AgText> : null}
           <IconButton small icon="close" label={t('h3RemoveRoute', { route: r.route })} onPress={() => onChange(routes.filter((_, j) => j !== i))} />
         </View>
@@ -62,7 +63,7 @@ export function RouteFareTable({ routes, onChange, emptyNote }: { routes: RouteF
     <View style={{ gap: 10 }} testID="route-fares">
       {routes.map((r, i) => (
         <View key={`${r.route}-${i}`} style={styles.fareRow}>
-          <AgText variant="label">{r.route}</AgText>
+          <AgText variant="label">{optionLabel(t, r.route)}</AgText>
           <View style={styles.pair}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <TextField
