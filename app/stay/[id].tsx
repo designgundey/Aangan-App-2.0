@@ -356,6 +356,8 @@ export default function StayDetail() {
         visible={reviewOpen}
         onClose={() => setReviewOpen(false)}
         onPosted={reloadReviews}
+        existing={reviews.find((r) => r.user_id === state.user.id) ?? null}
+        onRemoved={reloadReviews}
         onNeedsPass={() => router.push(`/pass?next=${encodeURIComponent(here)}` as never)}
         onNeedsAccount={() => router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never)}
       />

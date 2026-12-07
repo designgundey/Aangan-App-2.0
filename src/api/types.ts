@@ -378,6 +378,8 @@ export type ReviewDTO = {
   author_name: string | null;
   created_at: string;
   updated_at: string | null;
+  /** Photo URLs attached to the review (up to MAX_REVIEW_PHOTOS). */
+  photos?: string[] | null;
 };
 
 /** The aggregate that comes back alongside the rows. */

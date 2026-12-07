@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import { postReview, suggestionForAangan } from '@/api/endpoints';
+import { deleteReview, MAX_REVIEW_PHOTOS, postReview, suggestionForAangan, uploadListingImage } from '@/api/endpoints';
+import type { ReviewDTO } from '@/api/types';
+import { PickCancelled, pickImages } from '@/media/pick';
 import { useI18n } from '@/i18n';
 import { radius } from '@/theme';
 
 import { Sheet } from './Sheet';
 import { Slab, Txt } from './Txt';
 import { PrimaryButton, SecondaryButton, Touch } from './ui';
-import { useAgStyles, useAg, type Ag } from '@/ag';
+import { Button, IconButton, useAgStyles, useAg, type Ag } from '@/ag';
 
 /**
  * Leaving a review.
@@ -32,6 +34,8 @@ export function ReviewSheet({
   onNeedsPass,
   onNeedsAccount,
   bookingId,
+  existing,
+  onRemoved,
 }: {
   listingId: string;
   listingTitle: string;
@@ -42,6 +46,9 @@ export function ReviewSheet({
   onNeedsAccount?: () => void;
   /** After a finished trip: also ask for a suggestion for aangan, tied to this booking. */
   bookingId?: string;
+  /** The reader's own review of this place: the sheet edits it and offers Remove (website). */
+  existing?: ReviewDTO | null;
+  onRemoved?: () => void;
 }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
@@ -49,6 +56,8 @@ export function ReviewSheet({
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [suggestion, setSuggestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,16 +65,70 @@ export function ReviewSheet({
   const reset = () => {
     setRating(0);
     setComment('');
+    setPhotos([]);
     setSuggestion('');
     setError(null);
   };
 
-  const submit = async () => {
-    if (rating < 1 || busy) return;
+  // Opening on the reader's own review starts from it, as the website's form does.
+  useEffect(() => {
+    if (!visible || !existing) return;
+    setRating(existing.rating);
+    setComment(existing.comment ?? '');
+    setPhotos(existing.photos ?? []);
+    setError(null);
+  }, [visible, existing]);
+
+  /** Attach photos, up to MAX_REVIEW_PHOTOS (website handlePhotoUpload). */
+  const addPhotos = async () => {
+    if (uploading) return;
+    const remaining = MAX_REVIEW_PHOTOS - photos.length;
+    if (remaining <= 0) {
+      setError(t('b3RevPhotoLimit', { count: MAX_REVIEW_PHOTOS }));
+      return;
+    }
+    let picked: Awaited<ReturnType<typeof pickImages>>;
+    try {
+      picked = await pickImages(remaining);
+    } catch (e) {
+      if (!(e instanceof PickCancelled)) setError(t('b3RevUploadFailed'));
+      return;
+    }
+    setUploading(true);
+    setError(picked.skipped);
+    try {
+      const urls: string[] = [];
+      for (const f of picked.files.slice(0, remaining)) urls.push(await uploadListingImage(f.dataUrl, f.filename));
+      setPhotos((prev) => [...prev, ...urls].slice(0, MAX_REVIEW_PHOTOS));
+    } catch (e) {
+      setError(e instanceof ApiError && e.message ? e.message : t('b3RevUploadFailed'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!existing || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await postReview({ listing_id: listingId, rating, comment: comment.trim() || undefined });
+      await deleteReview(existing.id);
+      reset();
+      onClose();
+      onRemoved?.();
+    } catch (e) {
+      setError((e as Error)?.message || t('b3RevRemoveFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (rating < 1 || busy || uploading) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await postReview({ listing_id: listingId, rating, comment: comment.trim() || undefined, photos });
       if (bookingId && suggestion.trim().length >= 5) {
         await suggestionForAangan(suggestion.trim(), bookingId).catch(() => {});
       }
@@ -92,13 +155,13 @@ export function ReviewSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={t('writeReview')}
+      title={existing ? t('b3RevUpdateTitle') : t('writeReview')}
       footer={
         <View style={styles.footer}>
           <SecondaryButton label={t('cancel')} onPress={onClose} style={{ flex: 1 }} />
           <PrimaryButton
-            label={busy ? t('postingReview') : t('postReview')}
-            disabled={rating < 1 || busy}
+            label={busy ? t('postingReview') : existing ? t('b3RevUpdateCta') : t('postReview')}
+            disabled={rating < 1 || busy || uploading}
             onPress={() => void submit()}
             style={{ flex: 1.3 }}
             haptic="success"
@@ -146,6 +209,30 @@ export function ReviewSheet({
           {comment.length}/{MAX_COMMENT}
         </Txt>
 
+        <View style={styles.photos}>
+          {photos.map((p, idx) => (
+            <View key={p} style={styles.photo}>
+              <Image source={{ uri: p }} style={StyleSheet.absoluteFill} accessibilityLabel={t('b3RevAttachment')} />
+              <View style={styles.photoX}>
+                <IconButton icon="x" small label={t('b3RevRemove')} onPress={() => setPhotos(photos.filter((_, i) => i !== idx))} />
+              </View>
+            </View>
+          ))}
+          {photos.length < MAX_REVIEW_PHOTOS ? (
+            <Button variant="tonal" size="sm" disabled={uploading || busy} testID="review-add-photo"
+              icon={uploading ? <ActivityIndicator size="small" color={c.r} /> : 'download'}
+              label={t('b3RevAddPhoto')} onPress={() => void addPhotos()} />
+          ) : null}
+        </View>
+
+        {existing ? (
+          <View style={styles.mine}>
+            <Txt size={12} color={c.ink7} style={{ flex: 1 }}>{t('b3RevEditing')}</Txt>
+            <Button variant="stop" size="sm" icon="close" label={t('b3RevRemove')} disabled={busy}
+              onPress={() => void remove()} testID="review-delete" />
+          </View>
+        ) : null}
+
         {bookingId ? (
           <>
             <Slab size={10} style={{ marginTop: 14 }}>
@@ -176,6 +263,10 @@ export function ReviewSheet({
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10 },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 },
+  photo: { width: 64, height: 64, borderRadius: 12, overflow: 'hidden', backgroundColor: c.soft },
+  photoX: { position: 'absolute', top: 2, right: 2 },
+  mine: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   stars: { flexDirection: 'row', gap: 4, marginTop: 6 },
   // 48 square: a star is a target, not a glyph.
   star: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

@@ -847,7 +847,7 @@ export function ReviewsSection({
       ) : (
       <ActionCard>
         <Txt font="displayBold" size={18} color={c.inkStrong}>
-          {t('writeReview')}
+          {reviews.some((r) => r.user_id === myUserId) ? t('b3RevUpdateTitle') : t('writeReview')}
         </Txt>
         <Touch accessibilityRole="button" accessibilityLabel={t('writeReview')} onPress={onWrite}>
           <View style={[styles.row, { marginTop: 14 }]}>
@@ -861,7 +861,7 @@ export function ReviewsSection({
             </Txt>
           </View>
         </Touch>
-        <PrimaryButton label={t('detailPostReview')} onPress={onWrite} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
+        <PrimaryButton label={reviews.some((r) => r.user_id === myUserId) ? t('b3RevUpdateCta') : t('detailPostReview')} onPress={onWrite} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
       </ActionCard>
       )}
 
@@ -908,6 +908,16 @@ export function ReviewsSection({
                 <Txt size={14} lineHeight={21} color={c.inkStrong} style={{ marginTop: 12 }}>
                   {r.comment}
                 </Txt>
+              ) : null}
+              {r.photos && r.photos.length > 0 ? (
+                <View style={styles.revPhotos} testID={`review-photos-${r.id}`}>
+                  {r.photos.map((p, idx) => (
+                    <Touch key={idx} accessibilityRole="imagebutton" accessibilityLabel={t('b3RevAttachment')}
+                      onPress={() => void Linking.openURL(fixMediaUrl(p) || p).catch(() => {})} style={styles.revPhoto}>
+                      <Image source={{ uri: fixMediaUrl(p) || p }} style={StyleSheet.absoluteFill} />
+                    </Touch>
+                  ))}
+                </View>
               ) : null}
             </View>
           );
@@ -1482,6 +1492,8 @@ export function UnavailableNotice({ roomsFull }: { roomsFull?: boolean } = {}) {
 }
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
+  revPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  revPhoto: { width: 80, height: 80, borderRadius: 12, overflow: 'hidden', backgroundColor: c.soft },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   factPill: {
     flexDirection: 'row',

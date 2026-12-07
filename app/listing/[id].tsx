@@ -408,6 +408,8 @@ export default function ListingDetail() {
         visible={reviewOpen}
         onClose={() => setReviewOpen(false)}
         onPosted={reloadReviews}
+        existing={reviews.find((r) => r.user_id === state.user.id) ?? null}
+        onRemoved={reloadReviews}
         onNeedsPass={() => router.push('/pass')}
         onNeedsAccount={() => router.push('/(onboarding)/login')}
       />
