@@ -32,6 +32,7 @@ import type { StringKey } from '@/i18n/strings';
 import { hostGate, type HostGate } from '@/lib/hostGate';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { photoKindsFrom, type PhotoKind } from '@/lib/photoGroups';
+import { normalizeRoutes, type RouteFare } from '@/lib/routeFares';
 import {
   listingEditMissing,
   listingMissing,
@@ -54,7 +55,9 @@ import { RoomsEditor } from '@/provider/form/WizardSteps';
 import { VerifyProgress } from '@/provider/kyc/VerifyProgress';
 import { saveListingProfile } from '@/provider/listingApi';
 import { hasPlaceToVerify, type ListingLocation, type LocationStamp } from '@/provider/listingLocation';
+import { LicenceUpload } from '@/provider/LicenceUpload';
 import { OwnersCard } from '@/provider/OwnersCard';
+import { RouteFareTable, RouteListEditor } from '@/provider/RouteEditor';
 import {
   AmenityPicker,
   Card as FormCard,
@@ -136,7 +139,7 @@ type Own = {
   guideTypes: string[];
   seasons: string[];
   seats: string;
-  routes: Row[];
+  routes: RouteFare[];
   areas: Area[];
   vehicleNumber: string;
   licenseNumber: string;
@@ -168,7 +171,8 @@ function ownFrom(type: string, e: Record<string, any>, business: Record<string, 
     guideTypes: list(own('guide_types')),
     seasons: list(own('seasons')),
     seats: numStr(e.seats),
-    routes: rowsFrom(e.routes, 'route', 'trip'),
+    // Older listings saved routes as bare strings: made rows, as the route editor needs.
+    routes: normalizeRoutes(e.routes),
     areas: areasFrom(e.areas),
     vehicleNumber: str(own('vehicle_number')),
     licenseNumber: str(own('license_number')),
@@ -388,7 +392,7 @@ export default function ListingEditor() {
       Object.assign(profile, { services: rowsOut(o.services), guide_types: o.guideTypes, seasons: o.seasons });
     } else if (type === 'driver') {
       Object.assign(profile, {
-        routes: rowsOut(o.routes).map(({ name, ...r }) => ({ ...r, route: name })),
+        routes: o.routes,
         areas: o.areas,
         vehicle_number: o.vehicleNumber.trim(),
         license_number: o.licenseNumber.trim(),
@@ -674,7 +678,7 @@ export default function ListingEditor() {
                 ) : null}
 
                 {type === 'driver' ? (
-                  <FormCard title={t('hpRoutes')} testID="listing-driver">
+                  <FormCard title={t('h3RoutesCovered')} note={t('h3RoutesNote')} testID="listing-driver">
                     {/* A pick, not typing: the server takes 1-30 (lib/hostProfile.ts). */}
                     <SelectField
                       label={t('hpSeats')}
@@ -684,7 +688,9 @@ export default function ListingEditor() {
                       onChange={(seats) => setOwn({ seats })}
                       testID="profile-seats"
                     />
-                    <RowsEditor rows={own.routes} onChange={(routes) => setOwn({ routes })} units={['trip', 'day']} placeholder={t('hpRoutePh')} addLabel={t('hpAddRoute')} testID="profile-routes" />
+                    <RouteListEditor routes={own.routes} onChange={(routes) => setOwn({ routes })} emptyNote={t('h3RoutesEmptyList')} />
+                    <Label text={t('hpRoutes')} />
+                    <RouteFareTable routes={own.routes} onChange={(routes) => setOwn({ routes })} emptyNote={t('h3RoutesEmpty')} />
                     <Label text={t('areasTitle')} />
                     <Txt size={12} lineHeight={17} color={c.ink7}>{t('areasSub', { place: place.location || title })}</Txt>
                     <AreasPicker
@@ -721,9 +727,7 @@ export default function ListingEditor() {
                   <FormCard title={t('hpVehicle')} testID="listing-vehicle">
                     <Field label={t('hpVehicleNumber')} value={own.vehicleNumber} onChange={(vehicleNumber) => setOwn({ vehicleNumber: vehicleNumber.toUpperCase() })} placeholder="WB 74 A 1234" testID="listing-vehicle-number" />
                     <Field label={t('hpLicenseNumber')} value={own.licenseNumber} onChange={(licenseNumber) => setOwn({ licenseNumber })} testID="listing-license-number" />
-                    <View style={{ alignSelf: 'flex-start' }}>
-                      <SmallButton label={t('leOpenVerification')} onPress={() => router.push('/provider/kyc')} testID="listing-licence-upload" />
-                    </View>
+                    <LicenceUpload />
                     <Txt size={12} lineHeight={17} color={c.ink7}>{t('hpVehicleDocsNote')}</Txt>
                   </FormCard>
                 </View>
