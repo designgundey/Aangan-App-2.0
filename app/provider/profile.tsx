@@ -75,6 +75,8 @@ export default function BusinessProfile() {
   const [phone, setPhone] = useState('');
   const [cover, setCover] = useState('');
   const [avatar, setAvatar] = useState('');
+  // A photo picked or removed but not saved yet: the page says Save puts it everywhere (website 2026-12-03).
+  const [photoPending, setPhotoPending] = useState(false);
   const [hostName, setHostName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   // An empty WhatsApp means "same as the phone" (the server and the public page read it so).
@@ -223,7 +225,10 @@ export default function BusinessProfile() {
       const file = await pickImage(target === 'cover' ? { aspect: [16, 9] } : { aspect: [1, 1] });
       const url = await uploadListingImage(file.dataUrl, file.filename);
       if (target === 'cover') setCover(url);
-      else setAvatar(url);
+      else {
+        setAvatar(url);
+        setPhotoPending(true);
+      }
     } catch (err) {
       if (!(err instanceof PickCancelled)) toast.error((err as Error).message);
     } finally {
@@ -272,6 +277,7 @@ export default function BusinessProfile() {
       setP((prev) => (prev ? { ...prev, ...updated } : updated));
       void syncProvider().catch(() => {});
       reloadListings();
+      setPhotoPending(false);
       toast.success(t('hpSaved'));
     } catch (err) {
       setError((err as Error).message);
@@ -426,7 +432,22 @@ export default function BusinessProfile() {
                   label={uploading === 'avatar' ? '…' : runs('homestay') ? t('hpOwnerPhoto') : t('hpYourPhoto')}
                   onPress={() => void upload('avatar')}
                 />
+                {avatar ? (
+                  <SmallButton
+                    label={t('hpRemovePhoto')}
+                    onPress={() => {
+                      setAvatar('');
+                      setPhotoPending(true);
+                    }}
+                    testID="profile-photo-remove"
+                  />
+                ) : null}
               </View>
+              {photoPending ? (
+                <Txt size={13} lineHeight={19} color={c.r} testID="profile-photo-pending">
+                  {t('h3PhotoPending')}
+                </Txt>
+              ) : null}
               {asksHostName ? (
                 <Field label={hostNameLabel} value={hostName} onChange={setHostName} testID="profile-host-name" />
               ) : null}
@@ -569,7 +590,7 @@ export default function BusinessProfile() {
               {error}
             </Txt>
           ) : null}
-          <PrimaryButton label={saving ? '…' : t('hpSave')} arrow onPress={() => void save()} disabled={saving || !p || !!uploading} />
+          <PrimaryButton label={saving ? '…' : photoPending ? t('h3SavePhoto') : t('hpSave')} arrow onPress={() => void save()} disabled={saving || !p || !!uploading} />
           <Touch accessibilityRole="link" onPress={() => router.back()} style={{ alignSelf: 'center', padding: 8 }}>
             <Txt font="bodyBold" size={13} color={c.r} style={{ textDecorationLine: 'underline' }}>
               {t('businessGateDashboard')}

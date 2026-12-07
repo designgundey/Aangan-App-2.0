@@ -539,6 +539,28 @@ export function listingMissing(input: ListingInput): ListingMissingKey[] {
 }
 
 /**
+ * What an existing listing needs before the listing editor saves it, as the website's
+ * (pages/ProviderListingEdit.tsx save): a name, a place and a description. No pin (the place is
+ * confirmed on its own Location card) and no typed price (a priced offer sets it).
+ */
+export function listingEditMissing(input: Pick<ListingInput, 'name' | 'location' | 'description'>): ListingMissingKey[] {
+  const missing: ListingMissingKey[] = [];
+  if (!input.name.trim()) missing.push('setupMissingName');
+  if (!input.location.trim()) missing.push('setupMissingLocation');
+  if (!input.description.trim()) missing.push('setupMissingDescription');
+  return missing;
+}
+
+/**
+ * The listing's "from" price when the editor saves, as the website's: the cheapest priced offer
+ * (rooms, menu, goods, services, or a driver's routes), else the host's own price.
+ */
+export function listingSavePrice(offerPrices: number[], own: number): number {
+  const priced = offerPrices.filter((n) => Number.isFinite(n) && n > 0);
+  return priced.length ? Math.min(...priced) : own;
+}
+
+/**
  * The host sign-up's questions, one per screen, in the website's order (useHostWizard stepsFor):
  * the business type, where it is, the name and number, what you give and the photos, then the
  * price (rooms for a homestay) or the menu (a cafe) / goods (a shop), a driver's pickup areas, and
