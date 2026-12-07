@@ -137,6 +137,7 @@ export function listingToStay(dto: ListingDTO): Stay {
     providerVerified: dto.provider_verified,
     hostPagePath: dto.host_page_path ?? null,
     bookingsPaused: dto.bookings_paused === true,
+    notLive: dto.not_live === true,
     providerMember: dto.provider_member === true,
     memberNo: dto.member_no ?? null,
   };

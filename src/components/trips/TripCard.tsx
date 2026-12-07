@@ -11,7 +11,7 @@ import { ShareStoryButton } from '@/components/AfterTrip';
 import { ReviewSheet } from '@/components/ReviewSheet';
 import { formatTripDates } from '@/data/search';
 import { useI18n, type StringKey } from '@/i18n';
-import { guestCancelledTitle, guestJourney, guestStatus, isLate, isPast } from '@/lib/myTrips';
+import { canGuestCancel, guestCancelMode, guestCancelledTitle, guestJourney, guestStatus, isLate, isPast } from '@/lib/myTrips';
 import { niceTime, reasonLine } from '@/provider/bookings/bookingStage';
 import { HostCancelSheet, type CancelMode } from '@/provider/bookings/HostCancelSheet';
 
@@ -60,8 +60,8 @@ export function TripCard({ booking: b, onChanged }: { booking: MyBookingDTO; onC
   const steps = guestJourney(b, past);
   const stage = steps.map((x) => x.done).lastIndexOf(true);
   const cxTitle = cancelled ? guestCancelledTitle(b) : null;
-  const canCancel = !cancelled && !past && !b.cancel_request;
-  const cancelMode: CancelMode = confirmed ? 'guest_request' : b.status === 'accepted' ? 'guest_cancel' : 'guest_withdraw';
+  const canCancel = canGuestCancel({ status: b.status, cancelRequested: !!b.cancel_request }, past);
+  const cancelMode: CancelMode = guestCancelMode(b.status);
   const contact = confirmed && !past ? b.host_contact : null;
   const amount = b.amount ?? b.amount_due;
   const dates = b.check_in ? formatTripDates(b.check_in, b.check_out) : '';

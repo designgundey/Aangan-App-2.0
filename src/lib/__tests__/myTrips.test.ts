@@ -1,5 +1,5 @@
 import type { MyBookingDTO } from '@/api/types';
-import { guestCancelledTitle, guestJourney, guestStatus, isCompleted, isLate, tileBuckets } from '@/lib/myTrips';
+import { canGuestCancel, guestCancelledTitle, guestCancelMode, guestJourney, guestStatus, isCompleted, isLate, tileBuckets } from '@/lib/myTrips';
 
 const NOW = new Date('2026-12-03T00:00:00');
 const bk = (o: Partial<MyBookingDTO>): MyBookingDTO => ({
@@ -53,5 +53,22 @@ describe('My trip rules (website TripStats / TripCard)', () => {
     expect(guestStatus(bk({ status: 'pending_payment', awaiting_host: true }), false).key).toBe('mtStAwaiting');
     expect(guestStatus(bk({ status: 'confirmed' }), true)).toEqual({ key: 'mtCompleted', tone: 'ok' });
     expect(guestStatus(bk({ status: 'accepted' }), false).tone).toBe('info');
+  });
+});
+
+describe('traveller cancel rule (website TripCard cancelMode / canCancel)', () => {
+  it('a confirmed booking can only be asked to cancel; accepted cancels at once; a request is withdrawn', () => {
+    expect(guestCancelMode('confirmed')).toBe('guest_request');
+    expect(guestCancelMode('accepted')).toBe('guest_cancel');
+    expect(guestCancelMode('pending_payment')).toBe('guest_withdraw');
+    expect(guestCancelMode('pending')).toBe('guest_withdraw');
+  });
+  it('shows the cancel button only on a live booking ahead with no cancel request out', () => {
+    expect(canGuestCancel({ status: 'confirmed' }, false)).toBe(true);
+    expect(canGuestCancel({ status: 'confirmed', cancelRequested: true }, false)).toBe(false);
+    expect(canGuestCancel({ status: 'confirmed' }, true)).toBe(false);
+    expect(canGuestCancel({ status: 'cancelled' }, false)).toBe(false);
+    expect(canGuestCancel({ status: 'declined' }, false)).toBe(false);
+    expect(canGuestCancel({ status: 'accepted' }, false)).toBe(true);
   });
 });

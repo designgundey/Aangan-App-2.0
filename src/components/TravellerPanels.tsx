@@ -1,9 +1,13 @@
-import { ChatCircleText, Coffee, House, Medal, Sparkle, Star, Storefront, Suitcase } from 'phosphor-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
+import { ChatCircleText, Coffee, Copy, Heart, House, Medal, Sparkle, Star, Storefront, Suitcase, Users } from 'phosphor-react-native';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, TextInput, View } from 'react-native';
 
-import { useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, Icon, IconButton, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { api, isApiEnabled } from '@/api/client';
+import { getReferrals } from '@/api/endpoints';
+import { WEB_BASE } from '@/lib/legal';
 import { useI18n } from '@/i18n';
 import { useStore } from '@/state/store';
 import { radius, touch } from '@/theme';
@@ -25,6 +29,8 @@ type Dashboard = {
   points: number;
   awards: { id: string; earned: boolean; progress: number; goal: number }[];
   totals: { trips: number; homestays: number; cafes: number; shops: number };
+  referrals?: { joined: number };
+  profile?: { complete: boolean; missing: string[] };
   points_rules?: Parameters<typeof travellerPointsRows>[0];
   points_breakdown?: Parameters<typeof travellerPointsRows>[1];
 };
@@ -47,7 +53,9 @@ export function TravellerPanels() {
   const { t } = useI18n();
   const toast = useToast();
   const { state } = useStore();
+  const router = useRouter();
   const [data, setData] = useState<Dashboard | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -60,6 +68,7 @@ export function TravellerPanels() {
       .get<Dashboard>('/api/users/me/dashboard', { auth: true })
       .then((d) => on && setData(d))
       .catch(() => {});
+    getReferrals().then((r) => on && setCode(r.code)).catch(() => {});
     return () => {
       on = false;
     };
@@ -85,14 +94,32 @@ export function TravellerPanels() {
     }
   };
 
+  // The website's six figures: the four totals, Saved (opens Saved) and Friends joined.
   const totals = data
     ? [
         { label: t('totalTrips'), value: data.totals.trips, Icon: Suitcase },
         { label: t('totalHomestays'), value: data.totals.homestays, Icon: House },
         { label: t('totalCafes'), value: data.totals.cafes, Icon: Coffee },
         { label: t('totalShops'), value: data.totals.shops, Icon: Storefront },
+        { label: t('b3Saved'), value: state.savedIds.length, Icon: Heart, go: '/saved', testID: 'dashboard-saved' },
+        { label: t('b3FriendsJoined'), value: data.referrals?.joined ?? 0, Icon: Users },
       ]
     : [];
+
+  // Opens sign-in with the code filled in (the website's Login reads ?ref=).
+  const inviteLink = `${WEB_BASE}/login?ref=${encodeURIComponent(code || '')}`;
+  const shareInvite = async () => {
+    if (!code) return;
+    try {
+      await Share.share({ message: t('b3ShareText', { code, link: inviteLink }) });
+    } catch {
+      /* closed */
+    }
+  };
+  const copyCode = () => {
+    if (!code) return;
+    void Clipboard.setStringAsync(code).then(() => toast.success(t('b3CodeCopied'))).catch(() => {});
+  };
 
   return (
     <View style={{ gap: 12, marginTop: 12 }} testID="traveller-panels">
@@ -100,6 +127,18 @@ export function TravellerPanels() {
         <ActivityIndicator color={c.r} style={{ marginVertical: 12 }} />
       ) : (
         <>
+          {data.profile && !data.profile.complete ? (
+            <Press accessibilityRole="link" onPress={() => router.push('/edit-profile' as never)} testID="panel-finish-profile">
+              <Box tone="blush" flat style={styles.nudge}>
+                <View style={styles.micon}><Icon name="person" size={20} color={c.r} /></View>
+                <AgText variant="body" color={c.inkStrong} style={{ flex: 1 }}>
+                  <AgText variant="body" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('b3FinishProfile')}</AgText>
+                  {` ${t('b3FinishProfileRest', { left: data.profile.missing.length })}`}
+                </AgText>
+                <Icon name="arrowne" size={18} color={c.r} />
+              </Box>
+            </Press>
+          ) : null}
           <View style={styles.points} testID="panel-points">
             <View style={styles.row}>
               <Sparkle size={14} color={c.rPress} />
@@ -120,18 +159,42 @@ export function TravellerPanels() {
           </View>
 
           <View style={styles.totals} testID="panel-totals">
-            {totals.map(({ label, value, Icon }) => (
-              <Card key={label} style={styles.total}>
-                <Icon size={17} color={c.r} />
-                <Txt font="displayBlack" size={22} style={{ marginTop: 4 }}>
-                  {value}
-                </Txt>
-                <Txt size={11} color={c.inkMuted} numberOfLines={1}>
-                  {label}
-                </Txt>
-              </Card>
-            ))}
+            {totals.map(({ label, value, Icon: Glyph, go, testID }) => {
+              const card = (
+                <Card key={label} style={go ? styles.totalIn : styles.total} testID={go ? undefined : testID}>
+                  <Glyph size={17} color={c.r} />
+                  <Txt font="displayBlack" size={22} style={{ marginTop: 4 }}>
+                    {value}
+                  </Txt>
+                  <Txt size={11} color={c.inkMuted} numberOfLines={1}>
+                    {label}
+                  </Txt>
+                </Card>
+              );
+              return go ? (
+                <Press key={label} accessibilityRole="link" accessibilityLabel={label} style={styles.total} onPress={() => router.push(go as never)} testID={testID}>
+                  {card}
+                </Press>
+              ) : card;
+            })}
           </View>
+
+          <Button go label={t('bkSeeTrips')} onPress={() => router.push('/trips' as never)} style={{ alignSelf: 'flex-start' }} testID="dashboard-my-trips" />
+
+          {/* Invite a friend, with the referral code (website panel-referrals). */}
+          <Box style={{ gap: 10 }} testID="panel-referrals">
+            <AgText variant="body">{t('b3ShareFriend')}</AgText>
+            {code ? (
+              <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
+                <View style={styles.code}><AgText variant="lead" selectable>{code}</AgText></View>
+                <AgText variant="small" style={{ flex: 1 }}>{t('b3Joined', { n: data.referrals?.joined ?? 0 })}</AgText>
+                <IconButton small icon={<Copy size={16} color={c.inkStrong} />} label={t('b3CopyCode')} onPress={copyCode} testID="panel-copy-code" />
+              </View>
+            ) : null}
+            <View style={{ alignSelf: 'flex-start' }}>
+              <IconButton icon="share" tint label={t('b3Invite')} disabled={!code} onPress={() => void shareInvite()} testID="panel-share-invite" />
+            </View>
+          </Box>
 
           <Card style={styles.box} testID="panel-awards">
             <View style={[styles.row, { justifyContent: 'space-between' }]}>
@@ -222,9 +285,13 @@ export function TravellerPanels() {
 
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  micon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  code: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.soft },
   points: { backgroundColor: c.blush, borderRadius: radius.card, padding: 16 },
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   total: { width: '47%', flexGrow: 1, padding: 12 },
+  totalIn: { padding: 12 },
   box: { padding: 14 },
   awards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   award: {

@@ -35,7 +35,6 @@ export { PassOffer } from './PassOffer';
 export { BookingFeeSheet } from './BookingFeeSheet';
 export { FilterPanel, priceBandLabel } from './FilterPanel';
 export { StayCard } from './StayCard';
-export { CancelBookingSheet } from './CancelBookingSheet';
 export { ConnectionBanner } from './ConnectionBanner';
 export { ContactActions } from './ContactActions';
 export type { ContactActionsProps } from './ContactActions';

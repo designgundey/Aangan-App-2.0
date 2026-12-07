@@ -1,13 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, HandHeart } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AgSheet, AgText, Button, FieldError, Icon, PageHead, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgSheet, AgText, Box, Button, FieldError, Icon, PageHead, useAg, useAgStyles, type Ag } from '@/ag';
 import { endMembership, getMembership, type MembershipDTO } from '@/api/account';
 import { formatPassExpiry, isSupportActive } from '@/api/support';
-import { Avatar, Body, PassOffer, PriceBreakup, PrimaryButton, Screen, ScreenHeader, Touch, Txt } from '@/components';
+import { Avatar, Body, Screen, ScreenHeader, Touch, Txt } from '@/components';
 import { Wordmark } from '@/components/Wordmark';
 import { hasRealName } from '@/lib/profile';
 import { rupees, usePassPrice } from '@/lib/prices';
@@ -15,27 +14,34 @@ import { openLegal } from '@/lib/legal';
 import { useI18n } from '@/i18n';
 import { PaymentCancelled } from '@/payments/razorpay';
 import { useStore } from '@/state/store';
-import { useNavClearance } from '@/components/useNavClearance';
-import { formMax, radius, touch } from '@/theme';
+import { touch } from '@/theme';
 
 /**
- * 08 · TOURIST PASS — the website's /support "invitation": what the pass costs and what it does,
- * the price lines, "Take the pass", and the way out to pay ₹1 per booking instead.
+ * The website's /support (pages/Support.tsx): Membership with the pass card, "Take the pass", and
+ * Not now. The user is re-read on arrival, so a pass the payment webhook settled while the guest
+ * was away is picked up; with the pass active and somewhere to go (`next`) it carries straight on;
+ * opened on its own it shows the membership card. Just paid: the "payment done" card (amount,
+ * valid till) first, then Continue (or See my membership).
  */
 export default function PassScreen() {
-  const styles = useAgStyles(makeStyles);
-  const { c } = useAg();
-  const navClear = useNavClearance();
   const router = useRouter();
   const { t } = useI18n();
-  const { state, buyPass, usingApi } = useStore();
+  const { state, buyPass, usingApi, refreshUser } = useStore();
   // Where to send the guest once the pass is theirs. Set when a screen bounced them here
   // because the server refused an action for want of the fee.
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What was just paid, shown on the "payment done" card before anything else (null: not yet).
+  const [paid, setPaid] = useState<number | null>(null);
   const price = usePassPrice(state.user.supportExpiresAt);
-  const firstPass = !state.user.supportExpiresAt;
+
+  // A year settled by the webhook while the guest was away must show here on arrival, or the pay
+  // button stays live and invites a second charge (website Support.tsx refresh on mount).
+  useEffect(() => {
+    if (usingApi && state.signedIn) void refreshUser().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const leave = () => {
     if (next) router.replace(next as never);
@@ -44,21 +50,43 @@ export default function PassScreen() {
   };
 
   // Nothing to buy for someone exempt (an admin, or a host whose registration settled) or whose
-  // pass is active, bought or from a referral (website: no purchase while active).
+  // pass is active (website needsSupport).
   const exempt =
     state.user.role === 'admin' || (state.user.role === 'provider' && state.user.providerPaid);
   const owned = state.passLifetime || exempt || state.hasPass;
 
+  // Pass already active and sent here on the way to something else: carry straight on.
+  const forward = owned && !!next && paid === null && (!usingApi || state.signedIn);
+  useEffect(() => {
+    if (forward) router.replace(next as never);
+  }, [forward, next, router]);
+
+  if (paid !== null && state.signedIn) {
+    const until = formatPassExpiry(state.user.supportExpiresAt);
+    return (
+      <Screen>
+        <ScreenHeader />
+        <Body bottomPad={30} contentContainerStyle={{ paddingTop: 8 }}>
+          <PaymentDoneCard
+            title={t('b3PaidTitle')}
+            body={until ? t('b3PaidBody', { total: rupees(paid), until }) : t('b3PaidBodyNoDate', { total: rupees(paid) })}
+            note={t('b3PaidNote')}
+          >
+            <Button variant="primary" go label={next ? t('b3PaidContinue') : t('b3PaidCard')} testID="payment-done-next"
+              onPress={() => (next ? router.replace(next as never) : setPaid(null))} />
+          </PaymentDoneCard>
+        </Body>
+      </Screen>
+    );
+  }
+
   // Opened on its own (Account -> Membership): a pass holder, or a host whose plan includes it,
-  // sees their membership card, as the website's /support does. Sent here on the way to something
-  // else (`next`), the screen below carries on to it.
+  // sees their membership card.
   if (usingApi && state.signedIn && owned && !next) return <MembershipScreen />;
+  if (forward) return <Screen><ScreenHeader /></Screen>;
 
   const onBuy = async () => {
     setError(null);
-    // Buying is a real payment against the backend, so it can fail — and until it settles the
-    // server refuses bookings. Staying on this screen with the reason beats returning to a
-    // booking that will be rejected again.
     if (usingApi && !state.signedIn) {
       // Come back to this screen after signing in, still carrying wherever the guest was headed.
       const back = next ? `/pass?next=${encodeURIComponent(next as string)}` : '/pass';
@@ -67,11 +95,14 @@ export default function PassScreen() {
     }
     setBusy(true);
     try {
+      const total = price.total;
       await buyPass();
-      leave();
+      setPaid(total);
     } catch (err) {
-      // Dismissing the checkout sheet is a decision, not a fault — say nothing.
-      if (!(err instanceof PaymentCancelled)) setError((err as Error).message);
+      // Dismissing the checkout sheet is a decision, not a fault: say nothing. Re-read the user
+      // either way, in case the payment went through after all.
+      void refreshUser().catch(() => {});
+      if (!(err instanceof PaymentCancelled)) setError((err as Error).message || t('b3PayError'));
     } finally {
       setBusy(false);
     }
@@ -80,85 +111,74 @@ export default function PassScreen() {
   return (
     <Screen>
       <ScreenHeader />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: navClear + 24 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.panel} testID="support-screen">
-          <View style={styles.icon}>
-            <HandHeart size={26} color={c.onR} weight="bold" />
-          </View>
-          <Txt font="bodyBold" size={11.5} color={c.r} letterSpacing={1.6} center style={{ marginTop: 16 }}>
-            {t('passEyebrow').toUpperCase()}
-          </Txt>
-          <Txt font="displayBlack" size={26} lineHeight={31} color={c.inkStrong} center style={{ marginTop: 4, letterSpacing: -0.5 }}>
-            {t('passInviteTitle')}
-          </Txt>
-
-          {/* The price is for someone deciding; a pass holder (the website never shows them this
-              page) sees only that their pass is active. */}
-          {owned ? (
-            <Txt font="bodySemi" size={14} lineHeight={20} color={c.inkStrong} style={{ marginTop: 20 }}>
-              {t('passAmountLine')}
-            </Txt>
-          ) : (
-            <>
-              <PassOffer renewing={!firstPass} style={styles.offer} />
-              <Txt size={12} lineHeight={17} color={c.ink7} style={{ marginTop: 14 }}>
-                {t('passInviteBody')}
-              </Txt>
-              <PriceBreakup
-                breakup={price}
-                label={firstPass ? t('pricePassFirstYear') : t('pricePass')}
-                style={{ marginTop: 10 }}
-              />
-            </>
-          )}
-
-          <PrimaryButton
-            label={owned ? t('passActiveCta') : busy ? t('passBuying') : t('passTakeCta', { total: rupees(price.total) })}
-            haptic="success"
-            disabled={owned || busy}
-            onPress={onBuy}
-            style={{ marginTop: 24 }}
-          />
-          <View style={styles.reassure}>
-            <Check size={11} color={c.ink7} weight="bold" />
-            <Txt size={11.5} color={c.ink7}>
-              {!owned
-                ? t('passReassurance')
-                : state.hasPass && state.passUntil && !state.passLifetime
-                  ? t('passLimitedBody', { date: state.passUntil })
-                  : t('passActiveBody')}
-            </Txt>
-          </View>
-
-          {error ? (
-            <Txt size={13} lineHeight={18} color={c.fail} center style={{ marginTop: 14 }} testID="support-error">
-              {error}
-            </Txt>
-          ) : null}
-
-          {owned ? null : (
-            <Touch accessibilityRole="button" onPress={leave} style={{ marginTop: 12, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }} testID="support-skip">
-              <Txt size={12.5} color={c.ink7} style={styles.underline}>
-                {t('passSkip')}
-              </Txt>
-            </Touch>
-          )}
-
-          <Touch
-            accessibilityRole="link"
-            onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
-            style={{ marginTop: 10, alignSelf: 'center', minHeight: touch, justifyContent: 'center' }}
-          >
-            <Txt size={12} color={c.ink7} style={styles.underline}>
-              {t('passPrivacy')}
-            </Txt>
-          </Touch>
+      <Body bottomPad={30} contentContainerStyle={{ gap: 16, paddingTop: 8 }}>
+        <View testID="support-screen">
+          <PageHead eyebrow={t('agYourAccount')} title={t('agMembership')} />
         </View>
-      </ScrollView>
+        <PassJoinCard>
+          <Button variant="primary" go block disabled={busy} onPress={() => void onBuy()} testID="support-pay"
+            label={busy ? t('pgLoading') : t('passTakeCta', { total: rupees(price.total) })} />
+          {error ? <FieldError testID="support-error">{error}</FieldError> : null}
+          <Button variant="text" center label={t('agNotNow')} onPress={leave} testID="support-skip" style={{ alignSelf: 'center' }} />
+        </PassJoinCard>
+        <Touch
+          accessibilityRole="link"
+          onPress={() => void openLegal('privacy', 'Could not open the privacy policy')}
+          style={{ alignSelf: 'center', minHeight: touch, justifyContent: 'center' }}
+        >
+          <Txt size={12} style={{ textDecorationLine: 'underline' }}>{t('passPrivacy')}</Txt>
+        </Touch>
+      </Body>
     </Screen>
+  );
+}
+
+/** The website's PassJoinCard (components/Membership.tsx): Membership, Member, what it gives. */
+function PassJoinCard({ children }: { children: React.ReactNode }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  const { t } = useI18n();
+  const checks = [t('b3PassVt1'), t('b3PassVt2'), t('b3PassVt3'), t('b3PassGst')];
+  return (
+    <Box style={{ gap: 12 }} testID="pass-offer">
+      <View style={styles.ptop}>
+        <View style={styles.pbadge}><Icon name="badge" size={22} color={c.onR} /></View>
+        <View style={{ flex: 1 }}>
+          <AgText variant="eyebrow">{t('agMembership')}</AgText>
+          <AgText variant="section">{t('b3PassMember')}</AgText>
+        </View>
+      </View>
+      <AgText variant="small">{t('b3PassOffer')}</AgText>
+      <View style={{ gap: 6 }}>
+        {checks.map((x) => (
+          <View key={x} style={styles.pcheck}>
+            <Icon name="check" size={16} color={c.r} />
+            <AgText variant="small" style={{ flex: 1 }}>{x}</AgText>
+          </View>
+        ))}
+      </View>
+      {children}
+    </Box>
+  );
+}
+
+/** The website's PaymentDoneCard: the blush card with the tick, title, body, the paid line and the button. */
+function PaymentDoneCard({ title, body, note, children }: { title: string; body: string; note: string; children: React.ReactNode }) {
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
+  return (
+    <Box tone="blush" style={styles.done} testID="support-paid">
+      <View style={styles.big} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name="check" size={30} color={c.onR} />
+      </View>
+      <AgText variant="pageTitle" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{title}</AgText>
+      <AgText variant="body" style={{ textAlign: 'center' }}>{body}</AgText>
+      <View style={styles.paid} testID="payment-done-note">
+        <Icon name="check" size={14} color={c.ok} />
+        <AgText variant="small" color={c.ok}>{note}</AgText>
+      </View>
+      {children}
+    </Box>
   );
 }
 
@@ -291,30 +311,10 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   vb: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.onR, borderWidth: 2, borderColor: c.r },
   msmall: { fontSize: 13, lineHeight: 18, opacity: 0.8 },
   mfoot: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, paddingTop: 12 },
-  offer: { marginTop: 20, padding: 18, borderRadius: radius.card, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.surface },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    width: '100%',
-    maxWidth: formMax,
-    alignSelf: 'center',
-  },
-  panel: {
-    padding: 24,
-    borderRadius: radius.hero,
-    backgroundColor: c.soft,
-    borderWidth: 1,
-    borderColor: c.hairline,
-  },
-  icon: {
-    alignSelf: 'center',
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: c.r,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reassure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 12 },
-  underline: { textDecorationLine: 'underline' },
+  ptop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pbadge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.r },
+  pcheck: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  done: { alignItems: 'center', gap: 12, paddingVertical: 28 },
+  big: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: c.r },
+  paid: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.okBg },
 });

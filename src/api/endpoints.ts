@@ -1002,10 +1002,15 @@ export async function postReview(input: {
   listing_id: string;
   rating: number;
   comment?: string;
+  /** Photo URLs, already uploaded (website ReviewsSection). */
+  photos?: string[];
 }): Promise<ReviewDTO> {
   const res = await api.post<{ review: ReviewDTO }>('/api/reviews', input, { auth: true });
   return res.review;
 }
+
+/** Matches MAX_REVIEW_PHOTOS in backend/src/routes/reviews.ts (website ReviewsSection). */
+export const MAX_REVIEW_PHOTOS = 6;
 
 export function deleteReview(id: string) {
   return api.delete<{ ok: boolean }>(`/api/reviews/${id}`, { auth: true });
