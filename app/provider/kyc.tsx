@@ -1,35 +1,28 @@
-import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AgSheet, AgText, Box, Button, FieldError, Icon, PageHead, Press, Status, TextField, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgSheet, AgText, Box, Button, FieldError, PageHead, Press, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError } from '@/api/client';
 import {
   deleteKycDocument,
   providerProfile,
   uploadKycDocument,
   uploadKycVideo,
-  verifyLiveLocation,
-  verifyLocation,
 } from '@/api/endpoints';
 import type { ChecklistItemDTO, KycDocDTO, ProviderProfileDTO } from '@/api/types';
 import { Body, HostFeedbackCard, Screen, ScreenHeader } from '@/components';
 import { PickCancelled, pickDocument, pickImage, pickVideo, type CaptureSource } from '@/media/pick';
-import { captureLivePosition } from '@/location/live';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n';
 import { DocThumb, localKind, PctBar, ReviewBanner, type LocalFile } from '@/provider/kyc/parts';
-import { FIX_SECTION, fixListingId, isFixPart } from '@/provider/kyc/fixTarget';
-import { useMyListings } from '@/data/useMyListings';
 import { useStore } from '@/state/store';
 
 /**
  * P10 · VERIFICATION — the documents screen, laid out like the website's Documents view
  * (ProviderDashboard `view === 'documents'` → KycSection): a page head saying how many things are
  * needed, then the "Verification (KYC)" box with the review banner and one row per document
- * (thumbnail, state, Upload / Replace, Remove). On the website the listing checklist moved to each
- * listing's page; the app keeps it here, below the documents, drawn like the website's
- * "Getting the Documents verified badge" box.
+ * (thumbnail, state, Upload / Replace, Remove). The listing checklist ("Getting the Verified tick")
+ * is on each listing's editor, as on the website (provider/kyc/VerifyProgress.tsx).
  *
  * Which documents are required depends on the business type, and that matrix lives server-side
  * (KYC_REQUIREMENTS). The checklist is therefore read from /providers/me/profile rather than
@@ -92,15 +85,15 @@ export default function ProviderKyc() {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
-  const router = useRouter();
   const { state, usingApi } = useStore();
+  // The website stacks each row's actions under the document at 560px and below.
+  const narrow = useWindowDimensions().width <= 560;
 
   const [profile, setProfile] = useState<ProviderProfileDTO | null>(null);
   const [loading, setLoading] = useState(usingApi && state.signedIn);
   const [loadError, setLoadError] = useState<{ status?: number; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyDoc, setBusyDoc] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
   const [chooser, setChooser] = useState<{ docType: string; label: string; kind: CaptureKind } | null>(null);
   // The file each document was last given from this phone, for its thumbnail.
   const [local, setLocal] = useState<Record<string, LocalFile>>({});
@@ -108,12 +101,6 @@ export default function ProviderKyc() {
   localRef.current = local;
   // Per document: how much of the upload has gone (0 to 100), for its bar (the website's KycSection).
   const [progress, setProgress] = useState<Record<string, number>>({});
-  // The inline Google Maps link for a place with no listing yet (the website's LocationCheck).
-  const [mapsUrl, setMapsUrl] = useState('');
-  const [mapsError, setMapsError] = useState<string | null>(null);
-  const [checkingMaps, setCheckingMaps] = useState(false);
-  // The listings, so a checklist item's fix opens the right one in the listing editor.
-  const { listings } = useMyListings();
 
   const load = useCallback(async () => {
     setProfile(await providerProfile());
@@ -218,41 +205,6 @@ export default function ProviderKyc() {
     }
   };
 
-  /** The Google Maps link check for a place with no listing yet (POST /providers/me/location/verify). */
-  const checkMapsLink = async () => {
-    setMapsError(null);
-    setCheckingMaps(true);
-    try {
-      await verifyLocation(mapsUrl.trim());
-      await load();
-    } catch (err) {
-      setMapsError((err as Error).message);
-    } finally {
-      setCheckingMaps(false);
-    }
-  };
-
-  /**
-   * The live location check for a café or shop: one fresh GPS reading, taken now, sent as it is. It
-   * has to be pressed from inside the premises, which is the whole point of doing it live.
-   */
-  const captureLocation = async () => {
-    setError(null);
-    setCapturing(true);
-    try {
-      const reading = await captureLivePosition();
-      if (reading.mocked) {
-        throw new Error('Your phone is using a mock location. Turn it off and try again.');
-      }
-      await verifyLiveLocation(reading);
-      await load();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setCapturing(false);
-    }
-  };
-
   const remove = async (docType: string) => {
     if (busyDoc) return;
     setBusyDoc(docType);
@@ -272,89 +224,11 @@ export default function ProviderKyc() {
     }
   };
 
-  /** Where a listing item is fixed: the map check has its own ways, the rest live in the listing editor. */
-  const fixFor = (item: ChecklistItemDTO): React.ReactNode => {
-    if (item.key === 'location' && item.listing_id) {
-      // Since 2026-11-26 each listing verifies its own place: open that listing's Location card.
-      return (
-        <View style={{ gap: 6 }}>
-          <AgText variant="small">{t('lvIntro')}</AgText>
-          <Button size="sm" icon="pin" go label={t('lvVerify')}
-            onPress={() => router.push(`/provider/listing-editor?id=${item.listing_id}&section=location` as never)}
-            testID="kyc-fix-location" />
-        </View>
-      );
-    }
-    if (item.key === 'location' && item.action === 'live_capture') {
-      return (
-        <View style={styles.locCheck} testID="location-check-live_capture">
-          <AgText variant="small">{t('kvLiveHelp')}</AgText>
-          <Button size="sm" icon="pin" label={capturing ? t('kvLocationChecking') : t('kvLiveCapture')}
-            disabled={capturing} onPress={() => void captureLocation()} testID="kyc-capture-location" />
-        </View>
-      );
-    }
-    if (item.key === 'location' && item.action === 'maps_link') {
-      // No listing to open yet: paste the Google Maps link right here, as on the website.
-      return (
-        <View style={styles.locCheck} testID="location-check-maps_link">
-          <TextField
-            hint={t('kvMapsLinkHelp')}
-            accessibilityLabel={t('kvMapsLinkHelp')}
-            value={mapsUrl}
-            onChangeText={setMapsUrl}
-            placeholder="https://maps.app.goo.gl/..."
-            keyboardType="url"
-            autoCapitalize="none"
-            autoCorrect={false}
-            testID="location-maps-url"
-          />
-          <Button size="sm" icon="pin" label={checkingMaps ? t('kvLocationChecking') : t('kvMapsLinkVerify')}
-            disabled={checkingMaps || !mapsUrl.trim()} onPress={() => void checkMapsLink()} testID="location-check-run" />
-          <FieldError testID="location-check-error">{mapsError}</FieldError>
-        </View>
-      );
-    }
-    if (item.key === 'location') {
-      // An older server with no action: each listing verifies its own place, on its Location card
-      // (the website's /provider/listings/:id#location).
-      const first = listings.find((l) => !!l.id)?.id;
-      if (!first) return null;
-      return (
-        <Button size="sm" icon="pin" go label={t('verifyLocationCta')}
-          onPress={() => router.push(`/provider/listing-editor?id=${first}&section=location` as never)} testID="kyc-verify-location" />
-      );
-    }
-    // A description, photos and prices are fixed on a listing: open the one that needs it.
-    if (isFixPart(item.key) && !item.action) {
-      const part = item.key;
-      const target = fixListingId(part, listings);
-      if (target) {
-        return (
-          <Press
-            accessibilityRole="link"
-            onPress={() => router.push(`/provider/listing-editor?id=${target}&section=${FIX_SECTION[part]}` as never)}
-            style={styles.fixLink}
-            testID={`kyc-fix-${part}`}
-          >
-            <AgText variant="buttonSmall" color={c.r}>{t(`kvFix_${part}`)}</AgText>
-            <Icon name="arrowne" size={14} color={c.r} />
-          </Press>
-        );
-      }
-    }
-    return <AgText variant="small">{t('fixInListing')}</AgText>;
-  };
-
   // ── what the page shows ──
   const kycRows = profile?.checklist.filter((row) => row.kind === 'kyc') ?? [];
   const docsByType = new Map<string, KycDocDTO>((profile?.documents ?? []).map((d) => [d.doc_type, d]));
-  // Required documents first (the website's list), then the optional ones the app also takes,
-  // then anything stored that the checklist no longer names.
-  const items: DocItem[] = [
-    ...kycRows.filter((row) => row.required),
-    ...kycRows.filter((row) => !row.required),
-  ].map((row) => ({
+  // Only the documents that are needed, as the website lists them (KycSection kycItems).
+  const items: DocItem[] = kycRows.filter((row) => row.required).map((row) => ({
     key: row.key,
     label: row.label,
     required: row.required,
@@ -362,20 +236,8 @@ export default function ProviderKyc() {
     video: row.media === 'video',
     doc: docsByType.get(row.key),
   }));
-  for (const doc of profile?.documents ?? []) {
-    if (items.some((i) => i.key === doc.doc_type)) continue;
-    items.push({
-      key: doc.doc_type,
-      label: docLabel(doc.doc_type),
-      required: false,
-      state: doc.status === 'approved' ? 'done' : doc.status === 'rejected' ? 'rejected' : 'in_review',
-      video: false,
-      doc,
-    });
-  }
-  const required = items.filter((i) => i.required);
+  const required = items;
   const allDone = required.length > 0 && required.every((i) => i.state === 'done');
-  const profileRows = profile?.checklist.filter((row) => row.kind === 'profile') ?? [];
   // Before the list loads, count what this type is asked for: homestays and drivers send 3 papers,
   // guides, cafés and shops 2 (the website's fallback, backend lib/kycRequirements).
   const businessType = profile?.business_type ?? state.provider?.role;
@@ -416,9 +278,11 @@ export default function ProviderKyc() {
           <FieldError testID="kyc-error">{error}</FieldError>
           {/* What the upload takes, before a host picks a file (the server's own limits). */}
           <AgText variant="small" testID="kyc-docs-help">{t('kvHelp')}</AgText>
-          <ReviewBanner status={profile.verification?.status} allDone={allDone} />
+          {/* The banner sits in its own row, apart from the document list (website .ag-kyc-review). */}
+          <View style={styles.review}>
+            <ReviewBanner status={profile.verification?.status} allDone={allDone} />
+          </View>
           <View testID="kyc-docs">
-            {items.length === 0 ? <AgText variant="small">{t('kycAllDone')}</AgText> : null}
             {items.map((item, index) => {
               const meta = STATE_META[item.state];
               const busy = busyDoc === item.key;
@@ -434,15 +298,12 @@ export default function ProviderKyc() {
                   : t('kvReplaceA11y', { label: item.label });
               return (
                 <View key={item.key} style={[styles.docRow, index === 0 && styles.docRowFirst]} testID={`kyc-doc-${item.key}`}>
-                  <View style={styles.docTop}>
+                  <View style={[styles.docTop, narrow && styles.docTopNarrow]}>
                     <View style={styles.who}>
                       <DocThumb doc={item.doc} local={local[item.key]} video={item.video}
                         verified={item.state === 'done'} label={item.label} />
                       <View style={styles.whoText}>
-                        <AgText variant="body" style={styles.docName}>
-                          {item.label}
-                          {item.required ? null : <AgText variant="small">{`  ${t('optionalDoc')}`}</AgText>}
-                        </AgText>
+                        <AgText variant="body" style={styles.docName}>{item.label}</AgText>
                         {/* While it uploads the button says so; otherwise where the check is. */}
                         {busy ? null : (
                           <Status tone={meta.tone} testID={`kyc-doc-state-${item.key}`}>
@@ -455,7 +316,7 @@ export default function ProviderKyc() {
                         ) : null}
                       </View>
                     </View>
-                    <View style={styles.acts}>
+                    <View style={[styles.acts, narrow && styles.actsNarrow]}>
                       {/* Sent and waiting on the team: a Submitted tag, Replace stays as a quiet link. */}
                       {submitted ? (
                         <Status tone="info" testID={`kyc-doc-submitted-${item.key}`}>{`✓ ${t('kvSubmitted')}`}</Status>
@@ -500,33 +361,6 @@ export default function ProviderKyc() {
             })}
           </View>
         </Box>
-
-        {/* The app keeps the listing checklist here (the website shows it on each listing's page). */}
-        {profileRows.length > 0 ? (
-          <Box testID="kyc-completion">
-            <AgText variant="boxTitle" accessibilityRole="header">{t('kvVerifyProgress')}</AgText>
-            <PctBar pct={profile.completion_percent} label={t('kvVerifyProgress')} />
-            <AgText variant="small">{t('kvCompleteListing')}</AgText>
-            <View style={{ gap: 6 }}>
-              {profileRows.map((item) => {
-                const done = item.state === 'done';
-                return (
-                  <View key={`${item.kind}:${item.key}`} style={styles.dotRow} testID={`kyc-check-${item.key}`}>
-                    <View style={[styles.dot, done && styles.dotDone]}>
-                      {done ? <Icon name="check" size={13} color={c.ok} /> : <AgText variant="tag" color={c.r}>•</AgText>}
-                    </View>
-                    <View style={styles.whoText}>
-                      <AgText variant="body" style={[styles.dotLabel, done && styles.dotLabelDone]}>{item.label}</AgText>
-                      {done ? null : fixFor(item)}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </Box>
-        ) : null}
-
-        <AgText variant="hint">{t('kycPrivacyNote')}</AgText>
       </>
     );
   }
@@ -577,30 +411,20 @@ export default function ProviderKyc() {
   );
 }
 
-/** `driving_license` → "Driving license". The server sends labels for checklist rows but not
- *  for stored documents, so this is the fallback for those. */
-function docLabel(docType: string): string {
-  return docType.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
-}
-
 const makeStyles = ({ c }: Ag) => StyleSheet.create({
   page: { gap: 16, paddingTop: 4, paddingBottom: 28, paddingHorizontal: 16 },
-  // .ag-host-docrow
-  docRow: { gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.warmline },
+  // .ag-kyc-review: the banner in its own row above the list.
+  review: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 32 },
+  // .ag-host-docrow: 14px rows split by a warm line; the first has none above it.
+  docRow: { gap: 8, paddingVertical: 14, borderTopWidth: 1, borderTopColor: c.warmline },
   docRowFirst: { borderTopWidth: 0, paddingTop: 0 },
-  docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
+  docTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  // Phones under 560 wide: the actions go under the document, in a row (website host.css).
+  docTopNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, minWidth: 0 },
   whoText: { flex: 1, minWidth: 0, gap: 4 },
   docName: { fontSize: 16, lineHeight: 24, color: c.inkStrong },
-  acts: { flexShrink: 0, alignItems: 'flex-end', gap: 6 },
+  acts: { flexShrink: 0, minWidth: 148, alignItems: 'flex-end', gap: 6 },
+  actsNarrow: { minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   removeBtn: { minHeight: 44, paddingHorizontal: 6, justifyContent: 'center' },
-  // .ag-host-dots
-  dotRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  dot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rTint },
-  dotDone: { backgroundColor: c.okBg },
-  dotLabel: { fontSize: 16, lineHeight: 24, color: c.ink7 },
-  dotLabelDone: { color: c.inkMuted, textDecorationLine: 'line-through' },
-  // The website's LocationCheck panel and .ag-host-fix link.
-  locCheck: { gap: 8, marginTop: 4, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
-  fixLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, minHeight: 44 },
 });
