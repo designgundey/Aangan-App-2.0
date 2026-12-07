@@ -4,8 +4,8 @@ import { openLegal, type LegalDocId } from '@/lib/legal';
 
 /**
  * A website link on the About / FAQ / Policies pages and their footer, opened the app's way: the
- * pages the app has as screens open here; the policy documents that stay canonical on the website
- * (privacy, terms, refunds, data deletion) open in the browser.
+ * pages the app has as screens open here; the policy documents (privacy, terms, refunds, data
+ * deletion) open the website's page inside the app (app/policy/[doc].tsx).
  */
 const APP_ROUTES: Record<string, string> = {
   '/about': '/about',
@@ -23,11 +23,6 @@ const WEB_DOCS: Record<string, LegalDocId> = {
   '/refunds': 'refunds',
   '/delete-account': 'delete-account',
 };
-
-/** Whether a web path opens in the browser rather than in the app. */
-export function opensOnWeb(to: string): boolean {
-  return to in WEB_DOCS;
-}
 
 export function openWebPath(to: string, failureMessage: string): void {
   const doc = WEB_DOCS[to];

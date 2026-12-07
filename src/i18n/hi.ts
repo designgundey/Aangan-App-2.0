@@ -1805,6 +1805,14 @@ export const hi: Partial<Record<StringKey, string>> = {
   acClearAll: "सब हटाएँ",
   acUnread: "बिना पढ़ी",
   acStep2of2: "चरण 2 / 2",
+  axLanguage: "भाषा",
+  a3HostSearchTitle: "अपने व्यवसाय में खोजें",
+  a3HostSearchPh: "मेहमान, बुकिंग, लिस्टिंग या तारीख",
+  a3HostSearchHint: "मेहमान के नाम, लिस्टिंग या तारीख से बुकिंग, नाम से लिस्टिंग, या कोई सूचना खोजें।",
+  a3HostSearchNone: "आपकी बुकिंग, लिस्टिंग या सूचनाओं में “{query}” से कुछ मेल नहीं खाता।",
+  a3SearchMore: "+{count} और। कम करने के लिए एक शब्द जोड़ें।",
+  a3SearchFailed: "अभी खोज नहीं हो पाई। अपना कनेक्शन जाँचें।",
+  a3RecentSearches: "हाल की खोजें",
 };
 
 export default hi;

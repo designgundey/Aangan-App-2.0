@@ -12,6 +12,7 @@ import { appleSignIn, googleSignIn, myProvider, sendWhatsAppOtp, verifyOtp } fro
 import type { UserDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
 import { openLegal } from '@/lib/legal';
+import { clearLoginPrefill, readLoginPrefill } from '@/lib/loginPrefill';
 import { OTP_COUNTRIES, otpPhone, type OtpCountry } from '@/lib/phoneRegions';
 import { getPendingInvite } from '@/provider/pendingInvite';
 import { useStore } from '@/state/store';
@@ -60,8 +61,11 @@ export function LoginForm({
   const [phase, setPhaseState] = useState<LoginPhase>('phone');
   const [country, setCountry] = useState<OtpCountry>(OTP_COUNTRIES[0]);
   const [pickingCountry, setPickingCountry] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [agreed, setAgreed] = useState(false);
+  // The host sign-up hands over the WhatsApp number it asked for and whether I Agree was ticked
+  // there (website Login.tsx readLoginPrefill), so the host does not type it twice. Still editable.
+  const [prefill] = useState(readLoginPrefill);
+  const [phone, setPhone] = useState(() => prefill.phone || '');
+  const [agreed, setAgreed] = useState(() => !!prefill.agreed);
   const [otp, setOtp] = useState('');
   const [name, setName] = useState('');
   // Filled in when the person came from an invite link with a code.
@@ -91,6 +95,7 @@ export function LoginForm({
 
   /** A business goes on to its dashboard (or the sign-up); a traveller carries on where they were. */
   const finish = async (user: UserDTO) => {
+    clearLoginPrefill();
     await startSession(user);
     if (role === 'provider') {
       const business = await myProvider().catch(() => null);

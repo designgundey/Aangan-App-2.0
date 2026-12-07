@@ -76,7 +76,9 @@ export function AgHeader() {
           <Status tone="info" style={{ alignSelf: 'center' }}>{t('agBeta')}</Status>
         </Press>
         <View style={s.actions}>
-          <IconButton label={t('agSearch')} icon="search" onPress={() => router.navigate('/explore' as never)} testID="header-search" />
+          {/* Business mode searches the business's own bookings, listings and notifications (website SearchSheet). */}
+          <IconButton label={t('agSearch')} icon="search" testID="header-search"
+            onPress={() => router.navigate((state.mode === 'provider' && state.provider ? '/host-search' : '/explore') as never)} />
           {DARK_MODE_SWITCH ? (
             <IconButton label={t('agDarkMode')} icon={mode === 'dark' ? 'sun' : 'moon'} on={false}
               onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} testID="header-mode" />
