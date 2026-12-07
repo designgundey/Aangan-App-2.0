@@ -17,7 +17,8 @@ import { askToSwitch, SwitchAsked } from '@/ag/switchPrompt';
 import * as apiEndpoints from '@/api/endpoints';
 import { formatPassExpiry, hasPassFor, isLifetimePass } from '@/api/support';
 import type { BookingDTO, UserDTO } from '@/api/types';
-import { stepAfterCreate, stepAfterSend } from '@/lib/bookingApproval';
+import { checkoutFailure, stepAfterCreate, stepAfterSend } from '@/lib/bookingApproval';
+import { guestCancelMode } from '@/lib/myTrips';
 import { createBookingRequest, type BookingRequestDTO } from '@/api/bookingFlow';
 import { SEED_HOST_REQUESTS, type ProviderRoleId } from '@/data/content';
 import { formatTripDates, nightsBetween } from '@/data/search';
@@ -106,6 +107,8 @@ export type Booking = {
   /** Board, after completion: finished trips ask for a review, then a trip story. */
   completed?: boolean;
   reviewed?: boolean;
+  /** The traveller asked the host to cancel this confirmed booking; the host has not answered yet. */
+  cancelRequested?: boolean;
   /** Host inbox: the host-side details the website's booking card reads (server detailFields). */
   host?: HostBookingDetails;
 };
@@ -411,6 +414,7 @@ type Action =
   | { type: 'addBooking'; payload: Booking }
   | { type: 'setBookingStatus'; payload: { id: string; status: BookingStatus; code?: string } }
   | { type: 'cancelBooking'; payload: { id: string } }
+  | { type: 'setCancelRequested'; payload: { id: string } }
   | { type: 'notify'; payload: AppNotification }
   | { type: 'markAllRead' }
   | { type: 'markRead'; payload: string }
@@ -593,6 +597,12 @@ export function reducer(state: State, action: Action): State {
         ),
       };
 
+    case 'setCancelRequested':
+      return {
+        ...state,
+        bookings: state.bookings.map((b) => (b.id === action.payload.id ? { ...b, cancelRequested: true } : b)),
+      };
+
     case 'cancelBooking':
       return {
         ...state,
@@ -729,8 +739,12 @@ type StoreValue = {
   confirmBooking: (id: string) => Promise<void>;
   /** Declines a request. Resolves only after the server has released it. */
   declineBooking: (id: string) => Promise<void>;
-  /** Cancels the booking. Rejects if the server refused, so the sheet can say why. */
-  cancelBooking: (id: string) => Promise<void>;
+  /**
+   * The traveller cancels with a reason, by the website's rule (lib/myTrips guestCancelMode): a
+   * confirmed booking sends the host a cancel request ('requested'); an accepted one or a request
+   * the host has not answered is cancelled at once ('cancelled'). Rejects if the server refused.
+   */
+  cancelBooking: (id: string, reason: string, note: string) => Promise<'cancelled' | 'requested'>;
   /**
    * Buys the ₹1 lifetime pass against the backend, then adopts the server's answer. Rejects if
    * the payment could not be taken, so the caller can show why rather than claiming success.
@@ -1106,6 +1120,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         services: dto.services ?? [],
         completed: dto.completed ?? false,
         reviewed: dto.reviewed ?? false,
+        cancelRequested: !!(dto as { cancel_request?: unknown }).cancel_request,
       };
     });
 
@@ -1148,7 +1163,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         confirmed = await apiEndpoints.checkoutBooking(dto.id);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 0) {
+        const outcome = checkoutFailure(err);
+        if (outcome === 'unknown') {
           // Timeout or no connection: the server may well have confirmed it. Cancelling now
           // could undo a real booking, so reconcile instead and tell the guest where to look.
           void syncBookings().catch(() => {});
@@ -1157,17 +1173,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           );
         }
         // The server wants the host's yes first: keep it as a request, never cancel it.
-        if (err instanceof ApiError && err.isAwaitingHost) return recordRequest(input, dto);
-        // The server answered and refused, so the row it created would sit there holding the
-        // dates. Release it; a 409 has already done so itself.
-        if (!(err instanceof ApiError && err.isConflict)) {
-          void apiEndpoints
-            .cancelBooking(dto.id)
-            .catch(() => {})
-            .finally(reloadVouchers);
-        } else {
-          reloadVouchers();
-        }
+        if (outcome === 'request') return recordRequest(input, dto);
+        // No pass: the fee sheet offers the â‚¹1 fee or the pass (website useBookingFlow 402
+        // fee_required). The booking stays as it is.
+        if (outcome === 'fee') throw new apiEndpoints.BookingFeeRequired(dto.id, (err as Error).message);
+        // Any other refusal is shown as it is, as the website does: the booking is never cancelled
+        // from here (a 409 has already released it server-side).
+        reloadVouchers();
         throw err;
       }
       const status = mapStatus(confirmed.status);
@@ -1824,7 +1836,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const cancelBooking = useCallback<StoreValue['cancelBooking']>(
-    async (id) => {
+    async (id, reason, note) => {
       const timer = timers.current[id];
       if (timer) {
         clearTimeout(timer);
@@ -1836,10 +1848,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // behind a message quoting a refund figure to two decimal places — for money the platform
       // never held. Bookings are free and the room is settled with the host, so a cancellation
       // here is a message to the host, not a reversal of a payment we took.
-      if (isApiEnabled() && booking && !id.startsWith('b-')) {
-        await apiEndpoints.cancelBooking(id);
+      const live = isApiEnabled() && booking && !id.startsWith('b-');
+      // A confirmed booking is never cancelled outright: the host is asked, and accepts or keeps it.
+      if (booking && guestCancelMode(booking.status) === 'guest_request') {
+        if (live) await apiEndpoints.askToCancel(id, reason, note);
+        dispatch({ type: 'setCancelRequested', payload: { id } });
+        return 'requested';
+      }
+      if (live) {
+        await apiEndpoints.guestCancelBooking(id, reason, note);
         // A voucher spent on a booking that was never confirmed comes back.
-        if (booking.voucherId) reloadVouchers();
+        if (booking?.voucherId) reloadVouchers();
       }
 
       dispatch({ type: 'cancelBooking', payload: { id } });
@@ -1849,6 +1868,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         title: 'Booking cancelled',
         body: 'The host has been told. Anything you agreed to pay them directly is between you.',
       });
+      return 'cancelled';
     },
     [notify, reloadVouchers]
   );

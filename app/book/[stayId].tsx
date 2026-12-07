@@ -345,7 +345,13 @@ export default function BookScreen() {
     try {
       goTo(await finishSent(input, sent));
     } catch (err) {
-      failed(err);
+      // Checkout answered 402 fee_required: offer the fee sheet again, never cancel (website).
+      if (err instanceof BookingFeeRequired) {
+        pending.current = input;
+        setFeeFor(err.bookingId);
+      } else {
+        failed(err);
+      }
     }
   };
 

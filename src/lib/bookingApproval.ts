@@ -20,15 +20,16 @@ export function nextStepAfterCreate(dto: Pick<BookingDTO, 'awaiting_host'>, inst
  *  - request: the host has not accepted yet (keep it as a request, never cancel)
  *  - unknown: no answer reached us, the server may have confirmed it (reconcile, keep it)
  *  - released:the server refused and already released it (409)
- *  - cancel:  the server refused; release the row so it does not hold the dates
+ *  - fail:    any other refusal; show it and keep the booking. Like the website (useBookingFlow),
+ *             the app never cancels a booking because checkout failed.
  */
-export function checkoutFailure(err: unknown): 'fee' | 'request' | 'unknown' | 'released' | 'cancel' {
-  if (!(err instanceof ApiError)) return 'cancel';
+export function checkoutFailure(err: unknown): 'fee' | 'request' | 'unknown' | 'released' | 'fail' {
+  if (!(err instanceof ApiError)) return 'fail';
   if (err.status === 0) return 'unknown';
   if (err.isFeeRequired) return 'fee';
   if (err.isAwaitingHost) return 'request';
   if (err.isConflict) return 'released';
-  return 'cancel';
+  return 'fail';
 }
 
 /**

@@ -3099,6 +3099,18 @@ const en = {
   bkFindDriverHere: 'Find a driver to here',
   bkFindGuide: 'Find a guide',
   bkRoomsFullBody: 'Every room here is taken right now. Save it and check back later.',
+  /* ---------- Booking parity (sync3/booking): confirmation, pass, reviews, listing, dashboard ---------- */
+  b3BookingGone: 'That booking is no longer available.',
+  b3TripLocked: 'Trip locked in',
+  b3BookingNote: 'Your {type} at {title} is confirmed. The host has been notified.',
+  b3Guest1: '{count} guest',
+  b3GuestN: '{count} guests',
+  b3BookingId: 'Booking ID',
+  b3YourHost: 'Your host',
+  b3CallHost: 'Call host',
+  b3ViewBookings: 'View my bookings',
+  b3ExploreSpots: 'Explore Spots',
+  b3FindDrivers: 'Find Drivers',
   /* ---------- Discovery: home search, filters, voice search, Suggest a place ---------- */
   dxDestination: 'Destination',
   dxDestinationPh: 'Darjeeling, Ghum, Tiger Hill…',
