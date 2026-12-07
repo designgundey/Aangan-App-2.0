@@ -115,7 +115,7 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
   return (
     <Press accessibilityRole="button" accessibilityLabel={t('agSave')} accessibilityState={{ selected: on }} onPress={press} testID={testID} hitSlop={2}
       style={[s.heart, { borderColor: on ? c.r : c.outline, backgroundColor: onPhoto ? 'rgba(255,255,255,0.92)' : c.surface }]}>
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.r : 'none'} stroke={on ? c.r : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.r : 'none'} stroke={on ? c.r : onPhoto ? '#111111' /* the white chip on a photo stays white in dark mode */ : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <Path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
       </Svg>
     </Press>
@@ -157,7 +157,7 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }:
         {km ? (
           <View style={s.distb}>
             <Icon name="pin" size={13} color={c.r} />
-            <AgText variant="tag" color={c.inkStrong} style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{km}</AgText>
+            <AgText variant="tag" color="#111111" /* the pill stays white in dark mode, so its ink stays dark */ style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{km}</AgText>
           </View>
         ) : null}
         {selfie ? (
