@@ -2874,6 +2874,16 @@ const en = {
   axMemberEndYes: 'Yes, end it',
   axMemberKeep: 'Keep it',
   axMemberError: 'Payment could not be completed. Please try again.',
+  // ── account sync 3: in-app policies, business search ──
+  a3PolicyFailed: 'Could not load this page. Check your connection.',
+  a3OpenInBrowser: 'Open in browser',
+  a3HostSearchTitle: 'Search your business',
+  a3HostSearchPh: 'Guest, booking, listing or date',
+  a3HostSearchHint: 'Find a booking by the guest’s name, the listing or the date, a listing by its name, or a notification.',
+  a3HostSearchNone: 'Nothing in your bookings, listings or notifications matches “{query}”.',
+  a3SearchMore: '+{count} more. Add a word to narrow it.',
+  a3SearchFailed: 'Could not search right now. Check your connection.',
+  a3RecentSearches: 'Recent searches',
   // ── host dashboard, as the website's ProviderDashboard (locales/en.json host.*) ──
   hdGreetMorning: 'Good morning, {name}',
   hdGreetAfternoon: 'Good afternoon, {name}',

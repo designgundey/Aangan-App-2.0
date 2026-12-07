@@ -1805,6 +1805,14 @@ export const bn: Partial<Record<StringKey, string>> = {
   acClearAll: "সব মুছুন",
   acUnread: "পড়া হয়নি",
   acStep2of2: "ধাপ 2 / 2",
+  axLanguage: "ভাষা",
+  a3HostSearchTitle: "আপনার ব্যবসায় খুঁজুন",
+  a3HostSearchPh: "অতিথি, বুকিং, লিস্টিং বা তারিখ",
+  a3HostSearchHint: "অতিথির নাম, লিস্টিং বা তারিখ দিয়ে বুকিং, নাম দিয়ে লিস্টিং, বা কোনও নোটিফিকেশন খুঁজুন।",
+  a3HostSearchNone: "আপনার বুকিং, লিস্টিং বা নোটিফিকেশনে “{query}”-এর সঙ্গে কিছু মেলেনি।",
+  a3SearchMore: "+আরও {count}টি। কমাতে একটা শব্দ যোগ করুন।",
+  a3SearchFailed: "এখন খোঁজা গেল না। আপনার সংযোগ দেখুন।",
+  a3RecentSearches: "সাম্প্রতিক খোঁজ",
 };
 
 export default bn;

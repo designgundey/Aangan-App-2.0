@@ -1799,6 +1799,14 @@ export const ne: Partial<Record<StringKey, string>> = {
   acClearAll: "सबै हटाउनुहोस्",
   acUnread: "नपढिएको",
   acStep2of2: "चरण 2 मध्ये 2",
+  axLanguage: "भाषा",
+  a3HostSearchTitle: "आफ्नो व्यवसायमा खोज्नुहोस्",
+  a3HostSearchPh: "पाहुना, बुकिङ, लिस्टिङ वा मिति",
+  a3HostSearchHint: "पाहुनाको नाम, लिस्टिङ वा मितिबाट बुकिङ, नामबाट लिस्टिङ, वा सूचना खोज्नुहोस्।",
+  a3HostSearchNone: "तपाईंको बुकिङ, लिस्टिङ वा सूचनामा “{query}” सँग केही मिलेन।",
+  a3SearchMore: "+{count} थप। साँघुरो पार्न एउटा शब्द थप्नुहोस्।",
+  a3SearchFailed: "अहिले खोज्न सकिएन। आफ्नो जडान जाँच्नुहोस्।",
+  a3RecentSearches: "हालका खोजहरू",
 };
 
 export default ne;
