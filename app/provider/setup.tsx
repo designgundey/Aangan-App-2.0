@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, FieldError, Icon, Press, TextField, useAg } from '@/ag';
+import { ApiError } from '@/api/client';
 import { reverseGeocode, uploadListingImage } from '@/api/endpoints';
 import { addListing, verifyAddedListingLocation } from '@/api/hostListings';
 import { Body, Screen, ScreenHeader } from '@/components';
@@ -160,7 +161,11 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   // An optional Google Maps link, which also moves the pin there, and the phone's own reading when
   // the host used their location, kept as read (with its accuracy) even if the pin moves after.
   const [mapsUrl, setMapsUrl] = useState(saved?.mapsUrl ?? '');
-  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'bad'>('');
+  // 'near': the link only named the place, so its pin is close by, not on the door ('notfound': not
+  // even that). Such a link never confirms the place, so it is not sent at "Put my listing up".
+  const [linkState, setLinkState] = useState<'' | 'reading' | 'ok' | 'near' | 'bad' | 'notfound' | 'outside'>('');
+  const [mapsApprox, setMapsApprox] = useState(saved?.mapsApprox ?? false);
+  const verifiableLink = mapsApprox ? '' : mapsUrl;
   const [gps, setGps] = useState<PhoneFix | null>(saved?.gps ?? null);
 
   const [err, setErr] = useState('');
@@ -199,6 +204,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     const link = mapsUrl.trim();
     if (!hasPlace || link.length < 8) {
       setLinkState('');
+      setMapsApprox(false);
       return;
     }
     setLinkState('reading');
@@ -209,10 +215,13 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
           if (controller.signal.aborted) return;
           const label = place.location.trim() ? place.location : (nearestAreaLabel(p.latitude, p.longitude) ?? '');
           place.reset(label, { latitude: p.latitude, longitude: p.longitude, source: 'saved', label });
-          setLinkState('ok');
+          setMapsApprox(p.approximate === true);
+          setLinkState(p.approximate ? 'near' : 'ok');
         })
-        .catch(() => {
-          if (!controller.signal.aborted) setLinkState('bad');
+        .catch((e: unknown) => {
+          if (controller.signal.aborted) return;
+          const code = e instanceof ApiError ? e.code : undefined;
+          setLinkState(code === 'name_not_found' ? 'notfound' : code === 'outside' ? 'outside' : 'bad');
         });
     }, 600);
     return () => {
@@ -232,8 +241,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   // Keep the answers for this app run, until the listing is up.
   useEffect(() => {
     if (step === 'done' || (add ? !addRole : !provider)) return;
-    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas }, add);
-  }, [role, step, name, phone, location, pin, mapsUrl, gps, price, rooms, menu, offers, photos, areas, provider, add, addRole]);
+    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas }, add);
+  }, [role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas, provider, add, addRole]);
 
   // Adding a listing asks its type here (step 0); a new business asked it on /provider/join.
   const i = step === 'done' ? steps.length : Math.max(add ? 0 : 1, steps.indexOf(step));
@@ -348,7 +357,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     const label = location.trim() || t('wzLocPinned');
     setProvider({ ...provider, businessName: name.trim(), location: label });
     setOnboardingAreas(isDriver ? areas : []);
-    setOnboardingLocationCheck(hasPlace ? { mapsUrl, fix: gps } : null);
+    setOnboardingLocationCheck(hasPlace ? { mapsUrl: verifiableLink, fix: gps } : null);
 
     if (!usingApi) {
       // Demo path — no server to register against.
@@ -485,7 +494,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
           ...(isDriver && areas.length ? { areas } : {}),
         },
       });
-      const check = locationCheckFor(role, mapsUrl, gps);
+      const check = locationCheckFor(role, verifiableLink, gps);
       if (check && added?.id) {
         await verifyAddedListingLocation(added.id, check).catch((e: Error) => setLocationNote(e?.message || ''));
       }
@@ -553,39 +562,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'place') {
     body = (
-      <WizardFrame {...frame} title={t('wzWhere')} sub={hasPlace ? t('wzWhereSubLink') : t('wzWhereSub')} cta={cta} testID="wz-step-place">
-        {/* 1. The Google Maps link first: it sets the exact pin and confirms the place. */}
-        {hasPlace ? (
-          <>
-            <View style={{ gap: 6 }}>
-              <View style={styles.labelRow}>
-                <AgText variant="label">{t('wzLinkLabel')}</AgText>
-                <View style={[styles.rec, { backgroundColor: c.rTint }]}>
-                  <AgText variant="tag" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{t('wzLinkTag')}</AgText>
-                </View>
-              </View>
-              <TextField
-                value={mapsUrl}
-                onChangeText={setMapsUrl}
-                placeholder="https://maps.app.goo.gl/..."
-                keyboardType="url"
-                autoCapitalize="none"
-                autoCorrect={false}
-                accessibilityLabel={t('wzLinkLabel')}
-                hint={linkState === 'reading' ? t('lvWzLinkReading') : linkState === 'ok' ? t('lvWzLinkOk') : t('wzLinkHow')}
-                error={linkState === 'bad' ? t('lvWzLinkBad') : undefined}
-                style={{ borderColor: linkState === 'bad' ? c.fail : c.blush2 }}
-                testID="wz-maps-link"
-              />
-            </View>
-            <View style={styles.or} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
-              <AgText variant="meta">{t('wzOrFind')}</AgText>
-              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
-            </View>
-          </>
-        ) : null}
-        {/* 2. Find it: search and My location side by side, matches right under the search. */}
+      <WizardFrame {...frame} title={t('wzWhere')} sub={hasPlace ? t('wzWhereSubFind') : t('wzWhereSub')} cta={cta} testID="wz-step-place">
+        {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
           <View style={styles.locRow}>
             <View style={[styles.search, { borderColor: c.hairline, backgroundColor: c.surface }]}>
@@ -627,6 +605,53 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
             </View>
           ) : null}
         </View>
+        {/* 2. Or the Google Maps link: it sets the pin, and confirms the place when it carries one. */}
+        {hasPlace ? (
+          <>
+            <View style={styles.or} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
+              <AgText variant="meta">{t('wzOrLink')}</AgText>
+              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
+            </View>
+            <View style={{ gap: 6 }}>
+              <View style={styles.labelRow}>
+                <AgText variant="label">{t('wzLinkLabel')}</AgText>
+                <View style={[styles.rec, { backgroundColor: c.rTint }]}>
+                  <AgText variant="tag" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{t('wzLinkTag')}</AgText>
+                </View>
+              </View>
+              <TextField
+                value={mapsUrl}
+                onChangeText={setMapsUrl}
+                placeholder="https://maps.app.goo.gl/..."
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={t('wzLinkLabel')}
+                hint={
+                  linkState === 'reading'
+                    ? t('lvWzLinkReading')
+                    : linkState === 'ok'
+                      ? t('lvWzLinkOk')
+                      : linkState === 'near'
+                        ? t('lvWzLinkNear')
+                        : t('wzLinkHow')
+                }
+                error={
+                  linkState === 'notfound'
+                    ? t('lvWzLinkNotFound')
+                    : linkState === 'outside'
+                      ? t('wzLocOutside')
+                      : linkState === 'bad'
+                        ? t('lvWzLinkBad')
+                        : undefined
+                }
+                style={{ borderColor: linkState === 'bad' || linkState === 'notfound' || linkState === 'outside' ? c.fail : c.blush2 }}
+                testID="wz-maps-link"
+              />
+            </View>
+          </>
+        ) : null}
         {/* 3. Check it: the picked place and its pin. */}
         {pin ? (
           <View style={{ gap: 8 }} testID="wz-place-picked">
