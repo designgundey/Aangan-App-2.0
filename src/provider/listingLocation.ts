@@ -63,12 +63,19 @@ export async function verifyListingPlace(
   return res.location;
 }
 
-/** Reads a pasted Google Maps link into a pin (GET /api/geocode/maps-link). Verifies nothing. */
-export async function readMapsLink(
-  url: string,
-  signal?: AbortSignal
-): Promise<{ latitude: number; longitude: number; maps_url: string }> {
-  return api.get<{ latitude: number; longitude: number; maps_url: string }>(
+/**
+ * What GET /api/geocode/maps-link answers. `approximate`: the link only named the place (iPhone
+ * and share.google links carry no pin), so it was found by name near there; the host drags it onto
+ * their door, and such a link does not confirm the place.
+ */
+export type MapsLinkPin = { latitude: number; longitude: number; maps_url: string; approximate?: boolean };
+
+/**
+ * Reads a pasted Google Maps link into a pin. Verifies nothing. A link it cannot use throws an
+ * ApiError whose `code` says why: 'name_not_found', 'outside', or another code (unreadable).
+ */
+export async function readMapsLink(url: string, signal?: AbortSignal): Promise<MapsLinkPin> {
+  return api.get<MapsLinkPin>(
     `/api/geocode/maps-link?url=${encodeURIComponent(url)}`,
     { signal }
   );

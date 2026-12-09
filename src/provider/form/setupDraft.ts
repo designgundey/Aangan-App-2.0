@@ -21,6 +21,8 @@ export type SetupDraft = {
   location: string;
   pin: Pin | null;
   mapsUrl: string;
+  /** The link only placed the pin near the place: it is not sent to confirm the place. */
+  mapsApprox?: boolean;
   gps: PhoneFix | null;
   /** A driver's or guide's day price. */
   price: string;
