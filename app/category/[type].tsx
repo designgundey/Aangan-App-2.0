@@ -763,35 +763,29 @@ function RideSearch({ from, to, date, today, people, onSearch, onClear }: {
   const offers = focus ? RIDE_PLACES.filter((p) => !typed || (p.toLowerCase().includes(typed) && p.toLowerCase() !== typed)).slice(0, 8) : [];
 
   return (
-    // Just the trip: From, To, then Date and Persons side by side, and Search.
+    // Just the trip: From, To, the date, persons, and Search, one pill each.
     <Box tone="blush" testID="ride-search">
-      <TextField label={t('agRsFrom')} value={f} onChangeText={setF} onFocus={() => setFocus('from')} placeholder={t('agRsPlace')} returnKeyType="next" testID="ride-from" />
+      {/* One pill each, its name inside: From, To, the journey date, persons, then Search. */}
+      <TextField value={f} onChangeText={setF} onFocus={() => setFocus('from')} placeholder={t('agRsFrom')} accessibilityLabel={t('agRsFrom')}
+        returnKeyType="next" testID="ride-from" />
       {focus === 'from' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setF(p); setFocus(''); }} />)}</Chips> : null}
-      <TextField label={t('agRsTo')} value={tt} onChangeText={setTt} onFocus={() => setFocus('to')} placeholder={t('agRsPlace')} returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
+      <TextField value={tt} onChangeText={setTt} onFocus={() => setFocus('to')} placeholder={t('agRsTo')} accessibilityLabel={t('agRsTo')}
+        returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
       {focus === 'to' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setTt(p); setFocus(''); }} />)}</Chips> : null}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ flex: 1.4, minWidth: 0 }}>
-          {/* The day, as the booking's check-in: a pill that opens the calendar. */}
-          <View style={{ gap: 6 }}>
-            <AgText variant="label">{t('d3JourneyDate')}</AgText>
-            <Press accessibilityRole="button" accessibilityLabel={`${t('d3JourneyDate')}: ${formatDay(d)}`} onPress={() => setPicking((v) => !v)}
-              style={[styles.dateTile, { borderColor: picking ? c.r : c.outline, backgroundColor: c.surface }]} testID="ride-date">
-              <Icon name="t_trip" size={18} color={c.r} />
-              <AgText variant="input" numberOfLines={1} style={{ flex: 1 }}>{formatDay(d)}</AgText>
-            </Press>
-          </View>
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <SelectField label={t('rsPersons')} value={String(n)} onChange={(v) => v && setN(Number(v))}
-            options={PEOPLE.map((p) => ({ value: String(p), label: p === PEOPLE[PEOPLE.length - 1] ? `${p}+` : String(p) }))} testID="ride-people" />
-        </View>
-      </View>
+      <Press accessibilityRole="button" accessibilityLabel={`${t('d3JourneyDate')}: ${formatDay(d)}`} onPress={() => setPicking((v) => !v)}
+        style={[styles.dateTile, { borderColor: picking ? c.r : c.outline, backgroundColor: c.surface }]} testID="ride-date">
+        <Icon name="t_trip" size={18} color={c.r} />
+        <AgText variant="input" color={c.inkMuted} numberOfLines={1} style={{ flex: 1 }}>{t('d3JourneyDate')}</AgText>
+        <AgText variant="input" numberOfLines={1}>{formatDay(d)}</AgText>
+      </Press>
       {picking ? (
         <View style={[styles.datePicker, { borderColor: c.warmline, backgroundColor: c.surface }]} testID="ride-date-picker">
           <DateRangePicker checkIn={d} checkOut={d} months={1} single
             onChange={({ checkIn }) => { if (checkIn >= today) setD(checkIn); setPicking(false); }} />
         </View>
       ) : null}
+      <SelectField value={String(n)} onChange={(v) => v && setN(Number(v))} placeholder={t('rsPersons')}
+        options={PEOPLE.map((p) => ({ value: String(p), label: `${t('rsPersons')}: ${p === PEOPLE[PEOPLE.length - 1] ? `${p}+` : p}` }))} testID="ride-people" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Button variant="primary" icon="search" label={t('agRsGo')} onPress={submit} testID="ride-go" />
         {from || to ? <Button variant="text" label={t('agClear')} onPress={onClear} testID="ride-clear" /> : null}
