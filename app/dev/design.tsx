@@ -51,7 +51,7 @@ export default function DesignGallery() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
-      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.page} />
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, paddingHorizontal: 16, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <IconButton label="Back" icon="back" small onPress={() => router.back()} />

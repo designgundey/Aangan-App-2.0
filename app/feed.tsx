@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -65,7 +66,7 @@ export default function FeedScreen() {
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [editing, setEditing] = useState<HostPostDTO | null>(null);
   const [composing, setComposing] = useState(false);
-  const bodyRef = useRef<ScrollView>(null);
+  const bodyRef = useRef<ScrollViewInstance>(null);
 
   const params = useLocalSearchParams<{ post?: string; compose?: string; edit?: string }>();
   // A shared link (/feed?post=<id>) opens that post on arrival.

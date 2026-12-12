@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -282,7 +283,7 @@ export default function PlanTrip() {
     fetchPlanRights().then((r) => { if (live) setCanPost(!!r.can_post); }).catch(() => { if (live) setCanPost(true); });
     return () => { live = false; };
   }, [user?.id, user?.supportExpiresAt]);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const days = useMemo(() => fitDays(d.days, d.nights), [d.days, d.nights]);

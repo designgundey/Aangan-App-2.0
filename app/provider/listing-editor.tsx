@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -230,7 +231,7 @@ export default function ListingEditor() {
   const [stamp, setStamp] = useState<LocationStamp | null>(null);
   // Bumped after a save or a place check, so the Verified-tick checklist reads the new state.
   const [checkVersion, setCheckVersion] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // Where each part starts in the scroll, so a link (or a checklist "fix") can open it.
   const partY = useRef<Record<string, number>>({});
   const scrolledToSection = useRef(false);

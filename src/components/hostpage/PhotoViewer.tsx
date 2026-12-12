@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { X } from 'phosphor-react-native/src/icons/X';
 import React from 'react';
 import { Image, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -16,7 +17,7 @@ export function PhotoViewer({ photos, index, caption, onClose, testID }: {
   const { t } = useI18n();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const pager = React.useRef<ScrollView>(null);
+  const pager = React.useRef<ScrollViewInstance>(null);
   return (
     <Modal visible={index != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Black photo scrim and white controls, the same in both modes. */}

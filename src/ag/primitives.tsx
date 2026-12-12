@@ -55,7 +55,7 @@ export function AgText({ variant = 'body', color, style, script: own, ...rest }:
   const script = own ?? appScript;
   const styles = [textStyle(variant, c), color ? { color } : null, style];
   if (script === 'latin') return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={styles} />;
-  const flat = StyleSheet.flatten(styles);
+  const flat: TextStyle = StyleSheet.flatten(styles) ?? {};
   const heavy = flat.fontFamily === FONT[600] || flat.fontWeight === '600' || flat.fontWeight === '700' || flat.fontWeight === 'bold';
   const face = script === 'bengali' ? (heavy ? 'Bengali_700Bold' : 'Bengali_500Medium') : heavy ? 'Devanagari_700Bold' : 'Devanagari_500Medium';
   return (

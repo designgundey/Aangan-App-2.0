@@ -60,7 +60,7 @@ export function Txt({
 
   if (script !== 'latin') {
     // A line height given through `style` wins over `resolved`, so it is checked after merging.
-    const flat = StyleSheet.flatten([resolved, style]);
+    const flat: TextStyle = StyleSheet.flatten([resolved, style]) ?? {};
     if (flat.lineHeight) {
       return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[flat, { lineHeight: indicLineHeight(flat.fontSize, flat.lineHeight) }]} />;
     }

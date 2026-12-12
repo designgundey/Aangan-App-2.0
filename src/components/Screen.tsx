@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAg, useAgHeaderShown, type AgColours } from '@/ag';
@@ -78,7 +78,7 @@ export function Container({
  * viewports the content column is centred and capped rather than stretched.
  */
 export const Body = React.forwardRef<
-  ScrollView,
+  ScrollViewInstance,
   ScrollViewProps & { padded?: boolean; bottomPad?: number; max?: number }
 >(function Body(
   { children, style, contentContainerStyle, padded = true, bottomPad = 24, max = contentMax, ...rest },

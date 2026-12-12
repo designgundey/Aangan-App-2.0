@@ -1,3 +1,4 @@
+import type { TextInputInstance } from 'react-native';
 import React, { useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -28,7 +29,7 @@ export type CategoryFiltersProps = {
   type: string;
   search: string;
   onSearch: (v: string) => void;
-  inputRef?: React.Ref<TextInput>;
+  inputRef?: React.Ref<TextInputInstance>;
   /** The round mic (MicButton), when this phone can listen. */
   mic?: React.ReactNode;
   location: string;

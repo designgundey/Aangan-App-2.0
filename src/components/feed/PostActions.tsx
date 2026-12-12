@@ -1,3 +1,4 @@
+import type { TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
 import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
@@ -209,7 +210,7 @@ export function PostViewer({
   const [comments, setComments] = useState<PostCommentDTO[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const photos = (post.photos ?? []).map((p) => fixMediaUrl(p) ?? p);
   const when = useAgo();
   // The listing the post is about (the website's ListingLink); opening it closes the post.

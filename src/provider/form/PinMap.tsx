@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { WebView as WebViewBase, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
+
+// react-native-webview 14.0.1 (SDK 58's version) declares its props in a way React 19.3's types read as
+// "never"; it works at runtime. This typed alias keeps the checks until the library catches up.
+const WebView = WebViewBase as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebViewBase> }>;
 
 import { useAg, useAgStyles, type Ag } from '@/ag';
 import { LocationCard } from '@/components';
@@ -45,7 +49,7 @@ export function PinMap({
   const { c } = useAg();
   const { t } = useI18n();
   const styles = useAgStyles(makeStyles);
-  const web = useRef<WebView>(null);
+  const web = useRef<WebViewBase>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   // Where the map itself last put the pin: echoing that back must not move the view.
@@ -98,7 +102,7 @@ export function PinMap({
         source={{ html, baseUrl: WEB_BASE }}
         onMessage={onMessage}
         // A tapped link (the OpenStreetMap credit) opens in the browser, never inside the map.
-        onShouldStartLoadWithRequest={(req) => {
+        onShouldStartLoadWithRequest={(req: { url: string }) => {
           if (/^https?:/i.test(req.url) && !req.url.startsWith(WEB_BASE)) {
             void Linking.openURL(req.url).catch(() => {});
             return false;

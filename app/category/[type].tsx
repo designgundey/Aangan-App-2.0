@@ -1,3 +1,4 @@
+import type { TextInputInstance } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View, type TextInput } from 'react-native';
@@ -380,7 +381,7 @@ function CategoryPage({ params }: { params: Params }) {
   // "did we hear you right?" and offers to speak again or type.
   const [voiceQuery, setVoiceQuery] = useState('');
   const voiceBefore = useRef('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [canListen] = useState(voiceAvailable);
   const onSearch = (v: string) => {
     setSearchQuery(v);

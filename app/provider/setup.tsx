@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -176,7 +177,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   const [busy, setBusy] = useState(false);
   // Why the place could not be confirmed at sign-up (it can be, on the listing's page).
   const [locationNote, setLocationNote] = useState<string | null>(null);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     if (pin?.source === 'gps' && typeof pin.accuracy === 'number') {

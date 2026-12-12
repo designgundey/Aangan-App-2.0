@@ -3,6 +3,7 @@
  * (styles/screens/home.css): the photo carousel, the red search row, List your Business, and the
  * section frame with its wavy rule.
  */
+import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -80,7 +81,7 @@ export function Banners() {
   const onScreen = useOnScreen();
   const still = useReducedMotion() || !onScreen;
   const [at, setAt] = useState(0);
-  const track = useRef<ScrollView>(null);
+  const track = useRef<ScrollViewInstance>(null);
   const fill = useRef(new Animated.Value(0)).current;
 
   const [videoUri, setVideoUri] = useState<string | null>(null);
@@ -191,7 +192,7 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
   mic?: React.ReactNode;
   panelOpen?: boolean;
   onToggleFilters: () => void;
-  inputRef?: React.Ref<TextInput>;
+  inputRef?: React.Ref<TextInputInstance>;
 }) {
   const { t } = useI18n();
   const { c } = useAg();

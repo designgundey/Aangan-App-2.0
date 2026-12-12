@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'phosphor-react-native/src/icons/ArrowLeft';
@@ -255,7 +256,7 @@ function PhotoZoom({ photos, at, title, onClose }: { photos: string[]; at: numbe
   const { t } = useI18n();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const pager = React.useRef<ScrollView>(null);
+  const pager = React.useRef<ScrollViewInstance>(null);
   return (
     <Modal visible={at != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' }} testID="detail-photo-viewer">

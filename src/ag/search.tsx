@@ -2,6 +2,7 @@
  * Pieces Explore and the category lists share, as the website's styles/screens/category.css and
  * components/home/cards.tsx CategoryTiles draw them.
  */
+import type { TextInputInstance } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -21,7 +22,7 @@ import { useAg } from './ThemeProvider';
 export function SearchPill({ value, onChange, onSubmit, placeholder, actions, testID, inputRef }: {
   value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string; actions?: React.ReactNode; testID?: string;
   /** To put the cursor in the box from outside (voice search's "Type instead"). */
-  inputRef?: React.Ref<TextInput>;
+  inputRef?: React.Ref<TextInputInstance>;
 }) {
   const { t } = useI18n();
   const { c } = useAg();

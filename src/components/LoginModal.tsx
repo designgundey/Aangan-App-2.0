@@ -1,3 +1,4 @@
+import type { ViewInstance } from 'react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
 import { X } from 'phosphor-react-native/src/icons/X';
@@ -42,7 +43,7 @@ export function useLogin() {
 }
 
 export function LoginProvider({ children }: { children: React.ReactNode }) {
-  const target = useRef<View>(null);
+  const target = useRef<ViewInstance>(null);
   const [visible, setVisible] = useState(false);
   const open = useCallback(() => setVisible(true), []);
   const value = useMemo(() => ({ open }), [open]);
@@ -61,7 +62,7 @@ function LoginDialog({
   blurTarget,
   onClose,
 }: {
-  blurTarget: React.RefObject<View | null>;
+  blurTarget: React.RefObject<ViewInstance | null>;
   onClose: () => void;
 }) {
   const styles = useAgStyles(makeStyles);

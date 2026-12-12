@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -85,7 +86,7 @@ export default function ProviderBookings() {
   // for a moment (website ProviderDashboard focusBooking, 2.4 s).
   const { b: focusParam } = useLocalSearchParams<{ b?: string | string[] }>();
   const focusId = Array.isArray(focusParam) ? focusParam[0] : focusParam;
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const cardY = useRef<Record<string, number>>({});
   const [found, setFound] = useState<string | null>(null);
   const focusReady = !!focusId && all.some((b) => b.id === focusId);

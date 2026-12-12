@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
 import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
@@ -102,7 +103,7 @@ export default function BusinessProfile() {
   const [deliveryOn, setDeliveryOn] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [aboutY, setAboutY] = useState(0);
 
   const load = (dto: ProviderDTO) => {

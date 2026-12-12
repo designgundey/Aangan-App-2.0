@@ -1,3 +1,4 @@
+import type { TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
@@ -32,7 +33,7 @@ export function HomeSearch() {
   const [matching, setMatching] = useState(false);
   // The words the last voice search heard, while they are still the search (for the search log).
   const [voiceQuery, setVoiceQuery] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
 
