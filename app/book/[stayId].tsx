@@ -15,7 +15,6 @@ import {
   bookingTotal,
   chosenRoom,
   chosenRoute,
-  HOST_ASKED,
   maxGuestsOf,
   nightsOf,
   RIDE_PLACES,
@@ -29,7 +28,6 @@ import {
   type BookItem,
 } from '@/lib/bookingForm';
 import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
-import { openLegal } from '@/lib/legal';
 import { useAudience } from '@/lib/audience';
 import { isBookable } from '@/data/listingKind';
 import { clearBookingDraft, getBookingDraft, RESUME_PARAM, saveBookingDraft } from '@/lib/bookingDraft';
@@ -472,18 +470,10 @@ export default function BookScreen() {
         <AgText variant="lead" style={{ flex: 1 }}>{t('bkTotalHost')}</AgText>
         <AgText variant="lead" color={c.r}>{gross > 0 ? rs(gross - off) : '—'}</AgText>
       </View>
-      <AgText variant="small">{t('bkPayHost')}</AgText>
     </Box>
   );
 
   const nextBtn = <Button variant="primary" go block label={t('bkNext')} onPress={next} testID="booking-next" />;
-
-  const steps = [
-    hasPass ? t('bkStepSendPass') : t('bkStepSendFee', { fee: feeText }),
-    t('bkStepHostRefund'),
-    t('bkStepConfirmFree'),
-    t('bkStepContact'),
-  ];
 
   // The last screen ends here instead of with Next: a message for the host, vouchers, Book now
   // (with the ₹1 fee when there is no pass), and what sending costs.
@@ -507,49 +497,12 @@ export default function BookScreen() {
         </View>
       ) : null}
 
-      {/* What sending costs and how to take it back. */}
-      <Box tone="blush" flat testID="booking-fee-line" style={{ gap: 10 }}>
-        <View style={styles.noteRow}>
-          <Icon name="badge" size={20} color={c.r} />
-          <View style={{ flex: 1 }}>
-            <AgText variant="small" color={c.inkStrong}>{hasPass ? t('bkSendPass') : t('bkSendFee', { fee: feeText })}</AgText>
-            {hasPass ? null : (
-              <Press accessibilityRole="link" onPress={() => router.push(`/pass?next=${encodeURIComponent(here)}` as never)} hitSlop={8}>
-                <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('bkSendFeePass')}</AgText>
-              </Press>
-            )}
-          </View>
-        </View>
-        <View style={styles.noteRow} testID="booking-cancel-note">
-          <Icon name="back" size={20} color={c.r} />
-          <View style={{ flex: 1 }}>
-            <AgText variant="small" color={c.inkStrong}>{t('bkCancelNote')}</AgText>
-            <Press accessibilityRole="link" onPress={() => void openLegal('refunds', t('legalOpenFailed'))} hitSlop={8}>
-              <AgText variant="small" color={c.r} style={{ fontFamily: 'NotoSans_500Medium' }}>{t('bkFeesRefunds')}</AgText>
-            </Press>
-          </View>
-        </View>
-      </Box>
-
+      {/* Kept short: the fee and that it is not refundable are told in the payment sheet before paying. */}
       <Button variant="primary" go block disabled={busy} onPress={() => void doBook()} testID="booking-submit"
         label={busy ? t('agBkLoading') : hasPass ? t('bkBookNow') : `${t('bkBookNow')} · ${feeText}`} />
       <FieldError testID="booking-msg">{msg}</FieldError>
       {ownRequest ? <Button variant="text" label={t('bookSeeTrips')} onPress={() => router.replace('/trips' as never)} /> : null}
       <FieldError>{errors.route || errors.check_in || errors.check_out || errors.guests || errors.room}</FieldError>
-
-      {HOST_ASKED.has(item.type) ? (
-        <Box tone="blush" flat testID="reserve-how-it-works">
-          <AgText variant="eyebrow">{t('bkNextSteps')}</AgText>
-          {steps.map((s, i) => (
-            <View key={i} style={styles.stepRow}>
-              <View style={[styles.stepNo, { backgroundColor: c.surface }]}>
-                <AgText variant="small" color={c.inkStrong} style={{ fontSize: 13 }}>{i + 1}</AgText>
-              </View>
-              <AgText variant="small" color={c.inkStrong} style={{ flex: 1, paddingTop: 3 }}>{s}</AgText>
-            </View>
-          ))}
-        </Box>
-      ) : null}
     </>
   );
   const endPart = last ? bookPart : nextBtn;
@@ -599,11 +552,6 @@ export default function BookScreen() {
               </View>
               <FieldError>{errors.check_in || errors.check_out}</FieldError>
               {picker(true)}
-              {nights > 0 ? (
-                <AgText variant="small">
-                  {formatDateLong(form.check_in)} → {formatDateLong(form.check_out)} · {t(nights === 1 ? 'bkNights1' : 'bkNights', { count: nights })}
-                </AgText>
-              ) : null}
               {rooms.length > 0 ? (
                 <View style={{ gap: 8 }} testID="booking-room">
                   <AgText variant="label">{t('bkRoom')}</AgText>
@@ -776,6 +724,4 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   mstep: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
