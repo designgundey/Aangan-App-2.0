@@ -47,7 +47,7 @@ import { clearOnboardingPhoto, hostedPhoto, isLocalPhoto } from '@/provider/onbo
 import { usePlacePicker } from '@/provider/form/PlaceField';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { clearSetupDraft, getAnySetupDraft, getSetupAgreed, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
-import { NameArt } from '@/provider/form/NameArt';
+import { NameArt, sceneFor } from '@/provider/form/NameArt';
 import { WhereArt } from '@/provider/form/WhereArt';
 import { PinMap } from '@/provider/form/PinMap';
 import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
@@ -536,7 +536,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     ? { label: fixAt === 'place' ? t('wzFixPlace') : t('wzFixName'), onPress: () => goTo(fixAt) }
     : null;
 
-  const nameLabel = role === 'homestay' ? t('wzNmStay') : isFood ? t('wzNmShop') : t('wzName');
+  const nameLabel = role === 'homestay' ? t('wzNmStay') : role === 'cafe' ? t('wzNmCafe') : role === 'shop' ? t('wzNmShop') : t('wzName');
   const phoneBad = phone.length === 10 && !isValidPhone(phone);
 
   let body: React.ReactNode = null;
@@ -563,9 +563,10 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'place') {
     body = (
-      <WizardFrame {...frame} title={t(role === 'homestay' ? 'wzWhereStay' : role === 'cafe' ? 'wzWhereCafe' : role === 'shop' ? 'wzWhereShop' : 'wzWhere')} cta={cta} testID="wz-step-place">
-        {/* A home on a hill at the end of a winding path, its pin blinking over the roof. */}
-        <WhereArt />
+      <WizardFrame {...frame} title={t(role === 'homestay' ? 'wzWhereStay' : role === 'cafe' ? 'wzWhereCafe' : role === 'shop' ? 'wzWhereShop' : role === 'driver' ? 'wzWhereDriver' : role === 'guide' ? 'wzWhereGuide' : 'wzWhere')} cta={cta} testID="wz-step-place">
+        {/* Each business its own picture with a blinking pin: the homestay on its winding path; a
+            shopfront, a taxi or a trail for the others, their sign showing the place once chosen. */}
+        {role === 'homestay' ? <WhereArt /> : <NameArt scene={sceneFor(role)} pin name={location} placeholder={t('wzSignHere')} />}
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
           {/* Search your location on the left, the My location button (icon and words) on the right. */}
@@ -674,7 +675,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     body = (
       <WizardFrame {...frame} title={t('wzWho')} fix={fix} cta={cta} testID="wz-step-name">
         {/* The homestay with its signboard: the sign shows the name as it is typed. */}
-        <NameArt name={name} placeholder={t(role === 'homestay' ? 'wzSignStay' : role === 'cafe' ? 'wzSignCafe' : role === 'shop' ? 'wzSignShop' : 'wzSignYou')} />
+        <NameArt scene={sceneFor(role)} name={name} placeholder={t(role === 'homestay' ? 'wzSignStay' : role === 'cafe' ? 'wzSignCafe' : role === 'shop' ? 'wzSignShop' : 'wzSignYou')} />
         <TextField label={nameLabel} value={name} onChangeText={setName} autoComplete="off" maxLength={NAME_MAX} testID="wz-name" />
         <TextField
           label={t('wzPhone')}

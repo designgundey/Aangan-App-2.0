@@ -49,6 +49,8 @@ const OFFER_KEY: Record<string, StringKey> = {
   cars_0: 'wzFoCars0', cars_1: 'wzFoCars1', cars_2: 'wzFoCars2', cars_3: 'wzFoCars3',
   guides_0: 'wzFoGuides0', guides_1: 'wzFoGuides1', guides_2: 'wzFoGuides2', guides_3: 'wzFoGuides3',
   food_0: 'wzFoFood0', food_1: 'wzFoFood1', food_2: 'wzFoFood2',
+  cafe_0: 'wzFoCafe0', cafe_1: 'wzFoCafe1', cafe_2: 'wzFoCafe2',
+  shop_0: 'wzFoShop0', shop_1: 'wzFoShop1', shop_2: 'wzFoShop2', shop_3: 'wzFoShop3',
 };
 /** A ready-made offer chip's words. */
 export const offerKey = (k: string): StringKey => OFFER_KEY[k] ?? ('wzOffers' as StringKey);
@@ -481,6 +483,11 @@ export function OffersPicker({ role, offers, onChange }: { role: string; offers:
 /* ── the photos ──────────────────────────────────────────────────────────── */
 
 /** Up to 8 photos in a grid of three, the first marked as the cover, each with a remove. */
+/** What the more photos should show, for each business type. */
+const MORE_HINT: Record<string, StringKey> = {
+  homestay: 'wzMoreHint', driver: 'wzMoreHintDriver', guide: 'wzMoreHintGuide', cafe: 'wzMoreHintCafe', shop: 'wzMoreHintShop',
+};
+
 export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string; photos: string[]; onChange: (next: (prev: string[]) => string[]) => void; pickPhoto: PhotoPicker }) {
   const { t } = useI18n();
   const { c } = useAg();
@@ -568,7 +575,7 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
             </Press>
           ) : null}
         </View>
-        <AgText variant="small">{t('wzMoreHint')}</AgText>
+        <AgText variant="small">{t(MORE_HINT[role] ?? 'wzMoreHint')}</AgText>
       </View>
       <FieldError>{err}</FieldError>
     </Box>

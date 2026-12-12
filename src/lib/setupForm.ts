@@ -98,8 +98,8 @@ export const OFFERS: Record<HostType, string[]> = {
   homestay: ['stays_0', 'stays_1', 'stays_2', 'stays_3', 'stays_4'],
   driver: ['cars_0', 'cars_1', 'cars_2', 'cars_3'],
   guide: ['guides_0', 'guides_1', 'guides_2', 'guides_3'],
-  cafe: ['food_0', 'food_1', 'food_2'],
-  shop: ['food_0', 'food_1', 'food_2'],
+  cafe: ['food_0', 'food_1', 'cafe_0', 'cafe_1', 'cafe_2'],
+  shop: ['shop_0', 'shop_1', 'shop_2', 'shop_3'],
 };
 export const offersFor = (role: string): string[] => OFFERS[role as HostType] ?? [];
 
