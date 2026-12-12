@@ -159,8 +159,10 @@ function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: s
     <>
       <Path d="M0 274H720" />
       <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
-      <Path stroke={accent} d="M30 178h54M14 204h70M40 230h44" />
-      <Car ink={ink} wall={wall} accent={accent} door />
+      {/* Mirrored so it faces right (the door panel is centred, so the name stays put). */}
+      <G transform="translate(720 0) scale(-1 1)">
+        <Car ink={ink} wall={wall} accent={accent} door flip />
+      </G>
       {/* A hill milestone by the road. */}
       <Path fill={wall} d="M640 274V226Q640 208 660 208Q680 208 680 226V274Z" />
       <Path fill={accent} stroke={accent} d="M642 222Q646 210 660 210Q674 210 678 222Z" />
@@ -168,10 +170,15 @@ function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: s
   );
 }
 
-/** The driver's place step, still part: the road with its dashes (the traffic drives along it). */
-function TaxiRoadScene({ accent }: { ink: string; wall: string; accent: string }) {
+/** The driver's place step, still part: hills along the top, and the road with its dashes (the traffic drives along it). */
+function TaxiRoadScene({ ink, accent }: { ink: string; wall: string; accent: string }) {
   return (
     <>
+      {/* Far ridges with snow on the high peak, and a nearer rolling hill line. */}
+      <Path strokeWidth={2.5} d="M0 150L60 120L110 138L190 82L250 120L300 104L380 58L450 112L520 92L590 126L650 96L720 130" />
+      <Path d="M366 72L380 58L396 74L386 70L380 76L373 70Z" fill={ink} strokeWidth={2} />
+      <Path d="M178 92L190 82L201 93L194 90L190 94L185 90Z" fill={ink} strokeWidth={2} />
+      <Path strokeWidth={2} d="M0 178Q120 146 240 170T480 162T720 172" />
       <Path d="M0 274H720" />
       <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
     </>
@@ -183,7 +190,9 @@ function TaxiRoadScene({ accent }: { ink: string; wall: string; accent: string }
  * driving left to right across the road in a loop, spaced apart. Still (each at its place) when
  * Reduce motion is on. Each vehicle is drawn 232 wide, wheels on y 80 (radius 18), then scaled 0.62.
  */
-type Vehicle = { body: string; glass: string; wheels: [number, number]; roof?: string };
+/** A vehicle drawn 232 wide; `flip` mirrors its body (not its headlamp) so it faces right. */
+type Vehicle = { body: string; glass: string; wheels: [number, number]; roof?: string; flip?: boolean };
+const wheelsOf = (v: Vehicle) => v.wheels.map((x) => (v.flip ? 232 - x : x));
 const VEHICLES: Vehicle[] = [
   // SUV (Bolero): boxy, upright, a spare wheel on the back.
   {
@@ -198,6 +207,8 @@ const VEHICLES: Vehicle[] = [
     glass: 'M92 18L68 40H122V18ZM132 18H152Q158 18 162 24L178 40H132Z',
     wheels: [52, 186],
     roof: 'M112 0h28v8h-28z',
+    // Drawn with its boot to the right, so it is mirrored to drive forwards.
+    flip: true,
   },
   // Tempo traveller: a long van with a row of windows.
   {
@@ -232,9 +243,11 @@ const WHEEL_R = 19 * CAR_SCALE;
 function VehicleArt({ v, ink, wall, accent }: { v: Vehicle; ink: string; wall: string; accent: string }) {
   return (
     <G fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
-      <Path d={v.body} fill={wall} />
-      <Path d={v.glass} fill={wall} />
-      {v.roof ? <Path d={v.roof} fill={ink} /> : null}
+      <G transform={v.flip ? 'translate(232 0) scale(-1 1)' : undefined}>
+        <Path d={v.body} fill={wall} />
+        <Path d={v.glass} fill={wall} />
+        {v.roof ? <Path d={v.roof} fill={ink} /> : null}
+      </G>
       {/* The headlamp in front (the accent). */}
       <Circle cx={224} cy={62} r={6} fill={accent} stroke={accent} />
     </G>
@@ -332,7 +345,7 @@ function DrivingCars({ ink, wall, accent }: { ink: string; wall: string; accent:
                     <VehicleArt v={v} ink={ink} wall={wall} accent={accent} />
                   </G>
                 </Svg>
-                {v.wheels.map((wx) => (
+                {wheelsOf(v).map((wx) => (
                   <Animated.View key={wx} style={{ position: 'absolute', left: (wx * CAR_SCALE - WHEEL_R) * k, top: (WHEEL_CY - WHEEL_R) * k, width: 2 * WHEEL_R * k, height: 2 * WHEEL_R * k, transform: [{ rotate: turn }] }}>
                     <Wheel ink={ink} wall={wall} />
                   </Animated.View>
