@@ -1921,7 +1921,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void refreshUser().catch(() => {});
       // The host's plan can change while the app sits in the background (renewed, lapsed, the
       // free start paused), so the business side re-reads it too.
-      void syncProvider().catch(() => {});
+      // Not while the host is still filling in setup (a provider with no server row yet): the server
+      // answers "none" and that wiped the draft, so the setup screen redirected to /provider/join.
+      // Android pauses the app for every permission dialog and the photo picker, so tapping
+      // "Use my location" on the place step was enough to throw the host back a page.
+      const draftOnly = !!stateRef.current.provider && !stateRef.current.provider.id;
+      if (!draftOnly) void syncProvider().catch(() => {});
       void syncFavorites().catch(() => {});
       void syncReferrals().catch(() => {});
       void syncVouchers().catch(() => {});

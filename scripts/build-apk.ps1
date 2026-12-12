@@ -45,7 +45,11 @@ param(
   # tester APK only needs: -Abis arm64-v8a  (about a quarter of the C++ work).
   [string]$Abis,
   # The source commit, for builds run from a copy of the tree with no .git.
-  [string]$Sha
+  [string]$Sha,
+  # How many Gradle tasks may run at once. Four ABIs in parallel need more RAM than a 16 GB
+  # machine can commit, and the failure looks like "The paging file is too small" rather than an
+  # out-of-memory error. Lower this to 1 on a small machine: the build is slower but finishes.
+  [int]$MaxWorkers = 4
 
 )
 
@@ -187,6 +191,29 @@ if (-not $SkipPrebuild) {
 }
 
 
+
+# Signing secrets can come from a gitignored file instead of the environment, so the password does
+# not have to be retyped into every new shell. credentials/ is gitignored; the file is
+# credentials\upload-key.env (copy the .example beside it). Values already set in the environment
+# win, so an explicit $env:ONEDARJEELING_STORE_PASSWORD still overrides the file.
+$envFile = Join-Path $root 'credentials\upload-key.env'
+if (Test-Path $envFile) {
+  foreach ($line in Get-Content $envFile -Encoding UTF8) {
+    $line = $line.Trim()
+    if (-not $line -or $line.StartsWith('#')) { continue }
+    $eq = $line.IndexOf('=')
+    if ($eq -lt 1) { continue }
+    $name  = $line.Substring(0, $eq).Trim()
+    $value = $line.Substring($eq + 1).Trim().Trim('"').Trim("'")
+    if ($name -notlike 'ONEDARJEELING_*' -or -not $value) { continue }
+    if (-not (Get-Item "env:$name" -ErrorAction SilentlyContinue).Value) { Set-Item "env:$name" $value }
+  }
+  # PKCS12 keystores carry one password for both the store and the key, so a single line is enough.
+  if ($env:ONEDARJEELING_STORE_PASSWORD -and -not $env:ONEDARJEELING_KEY_PASSWORD) {
+    $env:ONEDARJEELING_KEY_PASSWORD = $env:ONEDARJEELING_STORE_PASSWORD
+  }
+  if ($env:ONEDARJEELING_STORE_FILE) { Write-Host "Loaded signing settings from credentials\upload-key.env" -ForegroundColor Cyan }
+}
 
 # The keystore lives OUTSIDE android/, because `prebuild --clean` deletes that directory. Kept
 
@@ -469,7 +496,7 @@ $ext      = if ($Bundle) { 'aab' } else { 'apk' }
 
 Write-Host "Building the $kind (the C++ across four ABIs is the slow part; expect a while from cold)..." -ForegroundColor Cyan
 Set-Location (Join-Path $root 'android')
-$gradleArgs = @($task, '--no-daemon', '--max-workers=4')
+$gradleArgs = @($task, '--no-daemon', "--max-workers=$MaxWorkers")
 if ($Abis) { $gradleArgs += "-PreactNativeArchitectures=$Abis" }
 .\gradlew.bat @gradleArgs
 Set-Location $root
