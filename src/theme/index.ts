@@ -74,7 +74,8 @@ export const gutter = 22;
 // The floating pill bar: 64 tall plus a little air above it. The gap below it is the safe-area
 // inset (at least 10), added wherever this is used.
 /** The tab bar's height above the safe area (src/ag/chrome.tsx AgTabBar, the website's --tabbar-h). */
-export const bottomNavH = 60;
+// The floating tab capsule: 60 tall, its border, and the gap under it (screens pad by this plus the safe area).
+export const bottomNavH = 74;
 
 /** Standard elevation for the raised "most loved" style cards. */
 export const shadow = {

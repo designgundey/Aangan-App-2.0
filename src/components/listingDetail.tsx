@@ -413,11 +413,12 @@ export function OffersSection({ offers, title }: { offers: Offer[]; title: strin
   return (
     <DetailSection tone="mist">
       <SectionHead title={title} />
-      <View style={{ gap: 16 }}>
+      {/* Three to a row: a compact tile each, the icon over a short label. */}
+      <View style={styles.offerGrid}>
         {offers.map(({ Icon, label }) => (
-          <View key={label} style={styles.card}>
-            <Icon size={24} color={c.r} />
-            <Txt font="bodySemi" size={15} color={c.inkStrong} style={{ flex: 1 }}>
+          <View key={label} style={[styles.offerTile, { backgroundColor: c.surface, borderColor: c.hairline }]}>
+            <Icon size={22} color={c.r} />
+            <Txt font="bodySemi" size={13} color={c.inkStrong} center numberOfLines={2}>
               {label}
             </Txt>
           </View>
@@ -1624,6 +1625,9 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   avatar: { width: 144, height: 144, borderRadius: 72, alignItems: 'center', justifyContent: 'center' },
   avatarRing: { borderWidth: 4, borderColor: c.surface, ...shadow.card },
+  // What this place offers: three equal tiles a row (31.5% each, the gaps between).
+  offerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  offerTile: { width: '31.6%', minHeight: 84, alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1 },
   actionCard: { padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.hairline },
   wideBtn: {
     minHeight: 50,

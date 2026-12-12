@@ -192,7 +192,8 @@ export function AgTabBar() {
   const blur = Platform.OS === 'web' ? {} : ({ intensity: 30, tint: ag.dark ? 'dark' : 'light' } as const);
 
   return (
-    <Container {...(blur as object)} style={[s.tabbar, { paddingBottom: insets.bottom, borderTopColor: c.hairline, backgroundColor: `${c.page}F2` }]}
+    // A floating capsule, inset from the sides and lifted above the home indicator, not an edge-to-edge strip.
+    <Container {...(blur as object)} style={[s.tabbar, { marginBottom: Math.max(insets.bottom, 10), borderColor: c.hairline, backgroundColor: `${c.page}F2`, boxShadow: ag.shadow.warm }]}
       accessibilityRole="tablist" testID="bottom-nav">
       {tabs.map((tab) => {
         const fg = tab.active ? c.r : c.inkMuted;
@@ -339,7 +340,7 @@ const s = StyleSheet.create({
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 44 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   login: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 12, borderRadius: 999 },
-  tabbar: { flexDirection: 'row', paddingHorizontal: 8, borderTopWidth: 1 },
+  tabbar: { flexDirection: 'row', marginHorizontal: 12, paddingHorizontal: 6, borderWidth: 1, borderRadius: 999, overflow: 'hidden' },
   tab: { flex: 1, height: AG_TABBAR_H, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 2 },
   ind: { width: 48, height: 28, alignItems: 'center', justifyContent: 'center' },
   av: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

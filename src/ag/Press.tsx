@@ -37,9 +37,16 @@ export function Press({
   };
 
   const own = typeof style === 'function' ? style({ pressed }) : [style, pressed && { opacity: 0.85 }];
+  // Web: the animated wrapper hands props straight to the page, where the phone-only "hide from screen
+  // readers" props are unknown; they become the web's own aria-hidden instead.
+  const { accessibilityElementsHidden, importantForAccessibility, ...pass } = rest;
+  const hidden = Platform.OS === 'web'
+    ? (accessibilityElementsHidden || importantForAccessibility === 'no-hide-descendants' ? { 'aria-hidden': true } : {})
+    : { accessibilityElementsHidden, importantForAccessibility };
   return (
     <AnimatedPressable
-      {...rest}
+      {...pass}
+      {...hidden}
       onPressIn={(e) => {
         setPressed(true);
         springTo(PRESSED_SCALE);
