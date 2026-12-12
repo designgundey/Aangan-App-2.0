@@ -257,8 +257,7 @@ export default function StayDetail() {
           {/* Website order: the grouped gallery, then rooms and food. */}
           {stayImages.length ? <StayGallerySection images={stayImages} kinds={photoKindsFrom(ex.photo_kinds)} /> : null}
           <RoomsFoodSection rooms={stayRooms} meals={meals} />
-          {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
-          {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
+          {/* The map, then the host. */}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
             <LocationSection
               latitude={stay.latitude}
@@ -267,7 +266,8 @@ export default function StayDetail() {
               verified={stay.locationVerified}
             />
           ) : null}
-
+          {host.known ? <HostSection host={host} photo={fixMediaUrl(host.avatar) || undefined} location={stay.area} extras={ex} /> : null}
+          {recommended.length ? <RecommendedDriversSection ids={recommended} /> : null}
 
           <ReviewsSection
             reviews={reviews}

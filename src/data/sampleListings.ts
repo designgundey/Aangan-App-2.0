@@ -65,6 +65,19 @@ const SEEDS: Seed[] = [
 /** Sample hosts shown as aangan Verified (preview only; real badges come from the server). */
 const SAMPLE_VERIFIED = new Set(['Kanchenjunga View Retreat', 'Prayer Flag Cottage', 'Karma - Sumo/SUV Driver', 'Prakash - Airport/NJP Transfer']);
 
+/** Rough centres of the sample homestays' areas, so the preview shows their map (real listings have their own pins). */
+const SAMPLE_AREA_PINS: Record<string, [number, number]> = {
+  Lebong: [27.058, 88.276],
+  Sonada: [26.962, 88.271],
+  'Happy Valley': [27.053, 88.258],
+  Ghum: [27.008, 88.252],
+};
+const samplePin = (type: string, location: string): [number, number] | null => {
+  if (type !== 'homestay') return null;
+  const key = Object.keys(SAMPLE_AREA_PINS).find((k) => location.startsWith(k));
+  return key ? SAMPLE_AREA_PINS[key] : null;
+};
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
@@ -73,8 +86,8 @@ export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
   type: s.type,
   description: s.description,
   location: s.location,
-  latitude: null,
-  longitude: null,
+  latitude: samplePin(s.type, s.location)?.[0] ?? null,
+  longitude: samplePin(s.type, s.location)?.[1] ?? null,
   price: s.price,
   image: s.image,
   tags: s.tags,
