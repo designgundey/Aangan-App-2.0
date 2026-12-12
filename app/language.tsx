@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AgText, Icon, PageHead, Press, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, PageHead, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { Body, Screen, ScreenHeader } from '@/components';
 import { LANGUAGE_META, useI18n, type Lang } from '@/i18n';
 import { usePickLanguage } from '@/i18n/LanguageSync';
@@ -10,8 +10,8 @@ import { usePickLanguage } from '@/i18n/LanguageSync';
 const LANG_ORDER: Lang[] = ['en', 'hi', 'ne', 'bn'];
 
 /**
- * Account -> Language, as the website's LanguageScreen (/dashboard?s=language): one pill per
- * language in its own script, the current one filled with a tick. The choice is kept on the phone
+ * Account -> Language, as the website's LanguageScreen (/dashboard?s=language): one tile per
+ * language in its own script, two to a row, with a radio that fills for the current one. The choice is kept on the phone
  * and, when signed in, on the account (usePickLanguage).
  */
 export default function LanguageScreen() {
@@ -30,11 +30,14 @@ export default function LanguageScreen() {
             const on = lang === code;
             return (
               <Press key={code} onPress={() => pick(code)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                style={[styles.pill, on && styles.pillOn]} testID={`lang-option-${code}`}>
-                <View style={[styles.dot, on && styles.dotOn]}>
-                  {on ? <Icon name="check" size={14} color={c.r} /> : null}
+                accessibilityLabel={`${LANGUAGE_META[code].nativeName}, ${LANGUAGE_META[code].name}`}
+                style={[styles.tile, on && { borderColor: c.rInk, backgroundColor: c.rTint }]} testID={`lang-option-${code}`}>
+                {/* The radio, top right: a ring, filled when chosen. */}
+                <View style={[styles.radio, { borderColor: on ? c.rInk : c.outline }]}>
+                  {on ? <View style={[styles.radioDot, { backgroundColor: c.rInk }]} /> : null}
                 </View>
-                <AgText variant="lead" color={on ? c.onR : c.inkStrong}>{LANGUAGE_META[code].nativeName}</AgText>
+                <AgText variant="section" color={c.inkStrong}>{LANGUAGE_META[code].nativeName}</AgText>
+                {LANGUAGE_META[code].name !== LANGUAGE_META[code].nativeName ? <AgText variant="small">{LANGUAGE_META[code].name}</AgText> : null}
               </Press>
             );
           })}
@@ -47,12 +50,12 @@ export default function LanguageScreen() {
 const makeStyles = ({ c }: Ag) =>
   StyleSheet.create({
     page: { gap: 16, paddingTop: 16, paddingBottom: 24, paddingHorizontal: 16 },
-    list: { alignItems: 'flex-start', gap: 8 },
-    pill: {
-      flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, paddingLeft: 16, paddingRight: 18,
-      borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface,
+    // Two tiles to a row.
+    list: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    tile: {
+      width: '47%', flexGrow: 1, minHeight: 110, padding: 16, gap: 4, justifyContent: 'flex-end',
+      borderRadius: 20, borderWidth: 1.5, borderColor: c.outline, backgroundColor: c.surface,
     },
-    pillOn: { backgroundColor: c.r, borderColor: c.r },
-    dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: c.hairline, backgroundColor: c.blush2, alignItems: 'center', justifyContent: 'center' },
-    dotOn: { borderColor: c.onR, backgroundColor: c.onR },
+    radio: { position: 'absolute', top: 14, right: 14, width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    radioDot: { width: 10, height: 10, borderRadius: 5 },
   });
