@@ -20,6 +20,8 @@ export interface BookingForm {
   services?: string[];
   /** A homestay booking: which of the host's rooms. Its price sets the total. */
   room?: string;
+  /** A homestay booking: how many rooms. The server has no field for it, so the host reads it in the message. */
+  rooms?: number;
   /** A driver booking: where from, where to, pickup time, and days on a day-rate route. */
   pickup_place?: string;
   drop_place?: string;
@@ -146,7 +148,7 @@ export function bookingBody(item: BookItem & { id: string; type: string }, form:
     check_in: form.check_in || null,
     check_out: form.check_out || null,
     guests: Number(form.guests) || 1,
-    notes: form.notes,
+    notes: roomsNote(item.type, form),
     route_name: isDriver && form.route ? form.route : undefined,
     services: item.type === 'guide' && form.services?.length ? form.services : undefined,
     room: item.type === 'homestay' && chosenRoom(item, form.room) ? form.room : undefined,
@@ -181,3 +183,10 @@ export const HOST_ASKED = new Set(['homestay', 'driver', 'guide']);
 
 /** Places offered as you type a pickup or drop; anything else can be typed too (as Find a ride). */
 export const RIDE_PLACES = ['Darjeeling', 'Ghum', 'Tiger Hill', 'Kurseong', 'Mirik', 'Kalimpong', 'Siliguri', 'NJP Station', 'Bagdogra Airport', 'Gangtok', 'Sittong', 'Lamahatta', 'Takdah', 'Lepchajagat', 'Sukhia Pokhri', 'Pelling', 'Namchi', 'Ravangla'];
+
+/** The message to the host, with "Rooms: 2." in front when a homestay guest wants more than one room. */
+export function roomsNote(type: string, form: Pick<BookingForm, 'notes' | 'rooms'>): string {
+  const n = Number(form.rooms) || 1;
+  if (type !== 'homestay' || n <= 1) return form.notes;
+  return [`Rooms: ${n}.`, form.notes.trim()].filter(Boolean).join(' ');
+}

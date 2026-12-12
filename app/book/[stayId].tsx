@@ -1,6 +1,6 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { BookingFeeSheet, Body, Screen, ScreenHeader } from '@/components';
 import { DateRangePicker } from '@/components/DateRangePicker';
@@ -12,6 +12,7 @@ import { addDays, formatDateLong, formatRange, fromISODate, startOfDay, toISODat
 import { useI18n } from '@/i18n';
 import {
   bookingSteps,
+  roomsNote,
   bookingTotal,
   chosenRoom,
   chosenRoute,
@@ -293,7 +294,7 @@ export default function BookScreen() {
       room: isStay ? room?.name ?? stay.rooms : undefined,
       guests,
       dates: isStay ? formatRange(form.check_in, form.check_out) : undefined,
-      message: form.notes.trim() || undefined,
+      message: roomsNote(item.type, form).trim() || undefined,
       checkIn: form.check_in || undefined,
       // A multi-day ride ends on its last day, as the server sets it (checkDriverTrip), so "Request
       // sent" shows the whole trip as the website does.
@@ -424,20 +425,41 @@ export default function BookScreen() {
     </View>
   ) : null;
 
+  // A compact counter box: its name on top, − n + under it. Two fit side by side (people, rooms).
+  const counter = (o: {
+    label: string; icon: 'person' | 'home'; value: number; min: number; max: number; onChange: (n: number) => void;
+    minusLabel: string; plusLabel: string; testID: string; error?: boolean;
+  }) => (
+    <View style={[styles.counter, o.error ? { borderColor: c.fail } : null]} testID={o.testID} accessibilityLabel={o.label}>
+      <View style={styles.sblab}>
+        <Icon name={o.icon} size={18} color={c.r} />
+        <AgText variant="lead" style={{ fontSize: 15 }}>{o.label}</AgText>
+      </View>
+      <View style={styles.mstep}>
+        <IconButton small label={o.minusLabel} icon={<AgText variant="lead">−</AgText>} disabled={o.value <= o.min}
+          onPress={() => o.onChange(Math.max(o.min, o.value - 1))} testID={`${o.testID}-minus`} />
+        <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 24, textAlign: 'center' }}>{o.value}</AgText>
+        <IconButton small label={o.plusLabel} icon="plus" disabled={o.value >= o.max}
+          onPress={() => o.onChange(Math.min(o.max, o.value + 1))} testID={`${o.testID}-plus`} />
+      </View>
+    </View>
+  );
+
+  const roomCount = Math.max(1, Number(form.rooms) || 1);
   const people = (
     <View style={{ gap: 6 }}>
-      <View style={[styles.sbrow, errors.guests ? { borderColor: c.fail } : null]} testID="booking-guests" accessibilityLabel={t('bkPeople')}>
-        <View style={styles.sblab}>
-          <Icon name="person" size={20} color={c.r} />
-          <AgText variant="lead" style={{ fontSize: 16 }}>{t('bkPeople')}</AgText>
-        </View>
-        <View style={styles.mstep}>
-          <IconButton small label={t('bkPeopleMinus')} icon={<AgText variant="lead">−</AgText>} disabled={guests <= 1}
-            onPress={() => updateForm({ guests: Math.max(1, Math.min(maxGuests, guests) - 1) })} testID="booking-guests-minus" />
-          <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 24, textAlign: 'center' }}>{Math.min(guests, maxGuests)}</AgText>
-          <IconButton small label={t('bkPeoplePlus')} icon="plus" disabled={guests >= maxGuests}
-            onPress={() => updateForm({ guests: Math.min(maxGuests, guests + 1) })} testID="booking-guests-plus" />
-        </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        {counter({
+          label: t('bkPeople'), icon: 'person', value: Math.min(guests, maxGuests), min: 1, max: maxGuests,
+          onChange: (n) => updateForm({ guests: n }), minusLabel: t('bkPeopleMinus'), plusLabel: t('bkPeoplePlus'),
+          testID: 'booking-guests', error: !!errors.guests,
+        })}
+        {/* Rooms: a homestay only. The host reads the count in the request's message. */}
+        {isStay ? counter({
+          label: t('bkRooms'), icon: 'home', value: roomCount, min: 1, max: 10,
+          onChange: (n) => updateForm({ rooms: n }), minusLabel: t('bkRoomsMinus'), plusLabel: t('bkRoomsPlus'),
+          testID: 'booking-rooms',
+        }) : null}
       </View>
       <FieldError testID="booking-error-guests">{errors.guests}</FieldError>
     </View>
@@ -498,7 +520,7 @@ export default function BookScreen() {
       ) : null}
 
       {/* Kept short: the fee and that it is not refundable are told in the payment sheet before paying. */}
-      <Button variant="primary" go block disabled={busy} onPress={() => void doBook()} testID="booking-submit"
+      <Button variant="primary" go disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={() => void doBook()} testID="booking-submit"
         label={busy ? t('agBkLoading') : hasPass ? t('bkBookNow') : `${t('bkBookNow')} · ${feeText}`} />
       <FieldError testID="booking-msg">{msg}</FieldError>
       {ownRequest ? <Button variant="text" label={t('bookSeeTrips')} onPress={() => router.replace('/trips' as never)} /> : null}
@@ -539,15 +561,23 @@ export default function BookScreen() {
         <Body bottomPad={32} max={readingMax} contentContainerStyle={{ gap: 16, paddingTop: 8 }} testID="detail-reserve">
           {/* The same progress row as Plan a trip and the business sign-up; back stays in the header. */}
           {total > 1 ? <StepProgress total={total} at={step - 1} back={false} testID="book-progress" /> : null}
-          <AgText variant="small">{stay.name}</AgText>
+          {/* The place being booked: its photo, then its name and area. */}
+          <View style={styles.head} testID="booking-head">
+            {stay.photo || stay.images?.[0] ? (
+              <Image source={{ uri: stay.photo || stay.images?.[0] }} style={[styles.thumb, { backgroundColor: c.creme2 }]} accessibilityIgnoresInvertColors />
+            ) : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AgText variant="lead" numberOfLines={2}>{stay.name}</AgText>
+              {stay.area ? <AgText variant="small" numberOfLines={1}>{stay.area}</AgText> : null}
+            </View>
+          </View>
 
           {/* ---------- stay: dates, room, people, total ---------- */}
           {isStay && step === 1 ? (
             <>
-              <AgText variant="pageTitle" accessibilityRole="header">{t('bkStayH')}</AgText>
               <View style={styles.daterange}>
                 {dateTile(t('bkCheckIn'), form.check_in, 'booking-checkin', errors.check_in)}
-                <Icon name="arrowne" size={18} color={c.inkMuted} />
+                <View style={styles.arrowSlot}><Icon name="arrowne" size={18} color={c.inkMuted} /></View>
                 {dateTile(t('bkCheckOut'), form.check_out, 'booking-checkout', errors.check_out)}
               </View>
               <FieldError>{errors.check_in || errors.check_out}</FieldError>
@@ -721,6 +751,11 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     backgroundColor: c.creme,
   },
   sblab: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  counter: { flex: 1, gap: 10, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.creme },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 56, height: 56, borderRadius: 14 },
+  // The arrow between Check-in and Check-out, centred on the date pills (56 tall) under their labels.
+  arrowSlot: { height: 56, justifyContent: 'center' },
   mstep: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
