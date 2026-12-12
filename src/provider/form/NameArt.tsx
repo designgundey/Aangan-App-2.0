@@ -66,13 +66,16 @@ export const sceneFor = (role: string | null | undefined): ArtScene =>
  * Where each scene's name goes: its middle (x, y), the room for the words, and whether a long name
  * may take two lines (only the homestay's big signboard). Viewbox units.
  */
-const BOARD: Record<ArtScene, { x: number; y: number; w: number; max: number; two?: boolean }> = {
+const BOARD: Record<ArtScene, { x: number; y: number; w: number; max: number; two?: boolean; start?: boolean }> = {
   house: { x: SIGN_MID, y: 172, w: SIGN_TEXT_W, max: 40, two: true },
   taxi: { x: 360, y: 185, w: 350, max: 32 },
   trail: { x: 548, y: 226, w: 236, max: 34 },
   cafe: { x: 360, y: 118, w: 340, max: 38 },
   shop: { x: 360, y: 118, w: 340, max: 38 },
 };
+
+/** The driver's place step: the place's name above the milestone, from its left edge. */
+const ROAD_BOARD = { x: 40, y: 156, w: 420, max: 30, start: true, two: false };
 
 /** Where the location pin floats over each scene (viewBox units, the pin's tip). */
 const PIN_AT: Record<ArtScene, [number, number]> = { house: [537, 52], cafe: [610, 76], shop: [610, 76], taxi: [440, 66], trail: [390, 94] };
@@ -125,18 +128,14 @@ function HouseScene({ ink, wall, accent }: { ink: string; wall: string; accent: 
   );
 }
 
-/** The driver: a big hill taxi on the road, the name on its door, speed lines and the road's dashes in the accent. */
-function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
+/** The taxi itself (its body, windows, roof light, lamps and wheels), drawn 120 to 600 wide; `door` adds the name panel. */
+function Car({ ink, wall, accent, door }: { ink: string; wall: string; accent: string; door?: boolean }) {
   return (
     <>
-      <Path strokeWidth={2.5} d="M0 150Q80 100 170 128T340 104T520 118T720 96" />
-      <Path d="M0 274H720" />
-      <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
-      <Path stroke={accent} d="M30 178h54M14 204h70M40 230h44" />
       <G fill={wall}>
         <Path d="M120 236V190Q120 174 136 170L214 156L282 98Q292 90 306 90H456Q472 90 482 102L536 156L580 164Q600 168 600 186V236Z" />
         <Path d="M232 152L290 104H372V152ZM386 104H450Q460 104 466 112L502 152H386Z" />
-        <Rect x={168} y={162} width={384} height={46} rx={10} />
+        {door ? <Rect x={168} y={162} width={384} height={46} rx={10} /> : <Path d="M379 156v72" />}
         <Path fill={ink} d="M330 74h62v16h-62z" />
       </G>
       <Circle cx={592} cy={192} r={6} fill={accent} stroke={accent} />
@@ -145,10 +144,67 @@ function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: s
       <Circle cx={500} cy={246} r={28} fill={ink} />
       <Circle cx={220} cy={246} r={10} fill={wall} />
       <Circle cx={500} cy={246} r={10} fill={wall} />
+    </>
+  );
+}
+
+/** The driver's name step: a big hill taxi on the road with the name on its door, speed lines and the road's dashes in the accent. */
+function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
+  return (
+    <>
+      <Path d="M0 274H720" />
+      <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
+      <Path stroke={accent} d="M30 178h54M14 204h70M40 230h44" />
+      <Car ink={ink} wall={wall} accent={accent} door />
       {/* A hill milestone by the road. */}
       <Path fill={wall} d="M640 274V226Q640 208 660 208Q680 208 680 226V274Z" />
       <Path fill={accent} stroke={accent} d="M642 222Q646 210 660 210Q674 210 678 222Z" />
     </>
+  );
+}
+
+/** The driver's place step, still part: the road and a big milestone on the left (the place's name sits above it). */
+function TaxiRoadScene({ wall, accent }: { ink: string; wall: string; accent: string }) {
+  return (
+    <>
+      <Path d="M0 274H720" />
+      <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
+      <Path fill={wall} d="M40 274V214Q40 186 70 186Q100 186 100 214V274Z" />
+      <Path fill={accent} stroke={accent} d="M43 208Q48 189 70 189Q92 189 97 208Z" />
+      <Path strokeWidth={2.5} d="M56 236h28m-24 12h20" />
+    </>
+  );
+}
+
+/** The taxi driving right along the road in a loop, from off the left edge to off the right (still when Reduce motion is on). */
+function DrivingTaxi({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
+  const [w, setW] = React.useState(0);
+  const run = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((still) => {
+      if (!live || still) return;
+      run.setValue(0);
+      loop = Animated.loop(Animated.timing(run, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+      loop.start();
+    });
+    return () => {
+      live = false;
+      loop?.stop();
+    };
+  }, [run]);
+  // The car is 264 units wide at this size: it starts just off the left and leaves off the right.
+  const k = w / 720;
+  const x = run.interpolate({ inputRange: [0, 1], outputRange: [-330 * k, 720 * k] });
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <Svg width="100%" height="100%" viewBox="0 0 720 300">
+        <G transform="translate(0 123) scale(.55)" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
+          <Car ink={ink} wall={wall} accent={accent} />
+        </G>
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -250,7 +306,9 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
   const ink = c.inkStrong;
   const wall = c.page;
   const typed = !!name.trim();
-  const board = BOARD[scene];
+  // The driver's place step: the road with a milestone, the place named above it, the taxi driving by.
+  const road = scene === 'taxi' && !!pin;
+  const board = road ? ROAD_BOARD : BOARD[scene];
   const words = name.trim() || placeholder;
   const { lines, size } = board.two ? signLines(words) : oneLine(words, board.w, board.max);
   const glow = useBlink(!typed);
@@ -259,7 +317,7 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
   // The text block, centred on the board.
   const lineH = size * 1.12;
   const firstY = board.y - ((lines.length - 1) * lineH) / 2 + size * 0.35;
-  const Drawing = { house: HouseScene, taxi: TaxiScene, trail: TrailScene, cafe: CafeScene, shop: ShopScene }[scene];
+  const Drawing = road ? TaxiRoadScene : { house: HouseScene, taxi: TaxiScene, trail: TrailScene, cafe: CafeScene, shop: ShopScene }[scene];
 
   return (
     <View style={s.wrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="wz-name-art">
@@ -268,15 +326,16 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
           <Drawing ink={ink} wall={wall} accent={c.r} />
         </G>
       </Svg>
+      {road ? <DrivingTaxi ink={ink} wall={wall} accent={c.r} /> : null}
       {/* The words on their own layer, so the placeholder can blink softly until a name is typed. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
         <Svg width="100%" height="100%" viewBox="0 0 720 300">
-          <SvgText x={board.x} textAnchor="middle" fontFamily="NotoSans_600SemiBold" fontWeight="600" fontSize={size} fill={ink}>
+          <SvgText x={board.x} textAnchor={board.start ? 'start' : 'middle'} fontFamily="NotoSans_600SemiBold" fontWeight="600" fontSize={size} fill={ink}>
             {lines.map((l, i) => <TSpan key={i} x={board.x} y={firstY + i * lineH}>{l}</TSpan>)}
           </SvgText>
         </Svg>
       </Animated.View>
-      {pin ? (
+      {pin && !road ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: pinGlow }]} testID="wz-art-pin">
           <Svg width="100%" height="100%" viewBox="0 0 720 300">
             <Path d={`M${px} ${py}c-10-16-20-24-20-36a20 20 0 0 1 40 0c0 12-10 20-20 36z`} fill={c.r} />

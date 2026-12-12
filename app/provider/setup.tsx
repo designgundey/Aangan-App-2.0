@@ -566,7 +566,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
       <WizardFrame {...frame} title={t(role === 'homestay' ? 'wzWhereStay' : role === 'cafe' ? 'wzWhereCafe' : role === 'shop' ? 'wzWhereShop' : role === 'driver' ? 'wzWhereDriver' : role === 'guide' ? 'wzWhereGuide' : 'wzWhere')} cta={cta} testID="wz-step-place">
         {/* Each business its own picture with a blinking pin: the homestay on its winding path; a
             shopfront, a taxi or a trail for the others, their sign showing the place once chosen. */}
-        {role === 'homestay' ? <WhereArt /> : <NameArt scene={sceneFor(role)} pin name={location} placeholder={t('wzSignHere')} />}
+        {role === 'homestay' ? <WhereArt /> : <NameArt scene={sceneFor(role)} pin name={location} placeholder={t(role === 'driver' ? 'wzStartPoint' : 'wzSignHere')} />}
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
           {role === 'driver' ? <AgText variant="label">{t('wzStartPoint')}</AgText> : null}
