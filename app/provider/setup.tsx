@@ -405,7 +405,6 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         menu.map(async (m) => ({
           ...m,
           ...(m.photo && isLocalPhoto(m.photo) ? { photo: await hostedPhoto(m.photo) } : {}),
-          ...(m.photo2 && isLocalPhoto(m.photo2) ? { photo2: await hostedPhoto(m.photo2) } : {}),
         }))
       );
       const sentRooms = await Promise.all(
@@ -500,7 +499,6 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         menu.map(async (m) => ({
           ...m,
           ...(m.photo && isLocalPhoto(m.photo) ? { photo: await hostedPhoto(m.photo) } : {}),
-          ...(m.photo2 && isLocalPhoto(m.photo2) ? { photo2: await hostedPhoto(m.photo2) } : {}),
         }))
       );
       const sentRooms = await Promise.all(
@@ -752,7 +750,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'extras') {
     body = (
-      <WizardFrame {...frame} title={t(role === 'driver' ? 'wzOffersDriver' : 'wzOffers')} cta={cta} testID="wz-step-extras">
+      <WizardFrame {...frame} title={t(role === 'driver' ? 'wzOffersDriver' : role === 'shop' ? 'wzOffersShop' : 'wzOffers')} cta={cta} testID="wz-step-extras">
         {/* A driver chooses the car type from a dropdown; the others tap what they offer. */}
         {role === 'driver' ? <CarTypePicker offers={offers} onChange={setOffers} /> : <OffersPicker role={role} offers={offers} onChange={setOffers} />}
         <PhotosGrid role={role} photos={photos} onChange={setPhotos} pickPhoto={pickPhoto} />

@@ -350,17 +350,17 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
 }) {
   const { t } = useI18n();
   const { c } = useAg();
-  const [upAt, setUpAt] = useState<string | null>(null);
+  const [upAt, setUpAt] = useState<number | null>(null);
   const full = shop && menu.length >= MAX_GOODS;
   const quick = shop ? [] : QUICK_DISHES.filter((q) => !menu.some((m) => m.name === q.name));
   const setDish = (k: number, patch: Partial<WizDish>) => onChange((prev) => prev.map((m, j) => (j === k ? { ...m, ...patch } : m)));
-  // One photo at a time, into the dish's first or second slot, as it is when the upload finishes.
-  const photo = async (k: number, slot: 'photo' | 'photo2') => {
+  // One photo at a time, and it lands on the menu as it is when the upload finishes.
+  const photo = async (k: number) => {
     if (upAt !== null) return;
-    setUpAt(`${k}${slot}`);
+    setUpAt(k);
     try {
       const url = await pickPhoto();
-      setDish(k, { [slot]: url });
+      setDish(k, { photo: url });
     } catch (e) {
       const msg = (e as Error)?.message;
       if (msg) onError(msg);
@@ -386,22 +386,24 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
         {menu.length > 0 ? <AgText variant="small">{t('wzMnPhotos')}</AgText> : null}
         {menu.map((m, k) => (
           <View key={k} style={styles.mnRow}>
-            {/* Two photo slots, one over the other: the first is the dish's main photo. */}
-            <View style={{ gap: 6 }}>
-              {(['photo', 'photo2'] as const).map((slot, i) => (
-                <Press key={slot} accessibilityRole="button" accessibilityLabel={t('wzPhoto')} disabled={upAt !== null} onPress={() => void photo(k, slot)}
-                  style={[styles.mnPhoto, m[slot] ? null : [styles.dashed, { borderColor: i === 0 ? c.r : c.outline }], { backgroundColor: c.surface }]}
-                  testID={i === 0 ? `wz-dish-photo-${k}` : `wz-dish-photo2-${k}`}>
-                  {m[slot] ? <Image source={{ uri: m[slot] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                  {upAt === `${k}${slot}` ? <ActivityIndicator color={c.r} /> : !m[slot] ? <Icon name="plus" size={18} color={i === 0 ? c.r : c.inkMuted} /> : null}
-                </Press>
-              ))}
-            </View>
+            <Press accessibilityRole="button" accessibilityLabel={t('wzPhoto')} disabled={upAt !== null} onPress={() => void photo(k)}
+              style={[styles.mnPhoto, m.photo ? null : [styles.dashed, { borderColor: c.outline }], { backgroundColor: c.surface }]}
+              testID={`wz-dish-photo-${k}`}>
+              {m.photo ? <Image source={{ uri: m.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+              {upAt === k ? <ActivityIndicator color={c.r} /> : !m.photo ? <Icon name="plus" size={20} color={c.r} /> : null}
+            </Press>
             <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-              <TextField value={m.name} maxLength={40} placeholder={shop ? t('wzShItem') : t('wzMnDish')} accessibilityLabel={shop ? t('wzShItem') : t('wzMnDish')}
+              {/* One line: the name, and its price on the right. */}
+              <View style={styles.mnLine}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <TextField value={m.name} style={styles.mnText} maxLength={40} placeholder={shop ? t('wzShItem') : t('wzMnDish')} accessibilityLabel={shop ? t('wzShItem') : t('wzMnDish')}
                 onChangeText={(name) => setDish(k, { name })} testID={`wz-dish-name-${k}`} />
-              <TextField value={m.price} keyboardType="number-pad" placeholder={t('wzMnPrice')} accessibilityLabel={t('wzMnPrice')}
+                </View>
+                <View style={styles.mnPrice}>
+                  <TextField value={m.price} style={styles.mnText} keyboardType="number-pad" placeholder="₹" accessibilityLabel={t('wzMnPrice')}
                 onChangeText={(v) => setDish(k, { price: capPrice(v) })} testID={`wz-dish-price-${k}`} />
+                </View>
+              </View>
               {shop ? (
                 <SelectField
                   value={(m.unit || 'item') as (typeof SHOP_UNITS)[number]}
@@ -735,6 +737,10 @@ const styles = StyleSheet.create({
   roomX: { position: 'absolute', right: 4, top: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   dashed: { borderWidth: 1, borderStyle: 'dashed' },
   mnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  mnLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mnPrice: { width: 66 },
+  // Tighter than a full-width field, so a dish name has room beside its price.
+  mnText: { paddingHorizontal: 12 },
   mnPhoto: { width: 56, height: 56, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   addOwn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderStyle: 'dashed' },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

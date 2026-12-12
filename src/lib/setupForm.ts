@@ -203,8 +203,7 @@ export type WizRoom = {
 };
 
 /** A café dish or a shop item. `unit` is a shop's (per kg, per pack...); a café's is always per plate. */
-/** A dish or an item: its first photo, and a second one (a cafe's dish takes up to two). */
-export type WizDish = { name: string; price: string; photo?: string; photo2?: string; unit?: string };
+export type WizDish = { name: string; price: string; photo?: string; unit?: string };
 
 /** The room a homestay starts with. */
 export const firstRoom = (name: string): WizRoom => ({ name, price: '1500', occ: '2' });
@@ -370,10 +369,7 @@ export function stepProblem(step: string, a: WizardAnswers): StepProblem {
 export function listedItems(role: string, menu: WizDish[]) {
   const items = menu
     .filter((m) => m.name.trim() && Number(m.price) > 0)
-    .map((m) => {
-      const photos = [m.photo, m.photo2].filter((p): p is string => !!p);
-      return { name: m.name.trim(), price: Number(m.price), unit: m.unit || 'item', ...(photos.length ? { photo: photos[0] } : {}), ...(photos.length > 1 ? { photos } : {}) };
-    });
+    .map((m) => ({ name: m.name.trim(), price: Number(m.price), unit: m.unit || 'item', ...(m.photo ? { photo: m.photo } : {}) }));
   return role === 'cafe' ? items.map((m) => ({ ...m, unit: 'plate' })) : items.slice(0, MAX_GOODS);
 }
 
