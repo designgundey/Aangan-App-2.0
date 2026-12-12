@@ -59,6 +59,7 @@ export const ABOUT = {
     'aangan connects travellers with the people who live where they travel: the homestay family, the driver who knows every curve, the guide with the old stories, the cafe and the corner shop. It was made in the Darjeeling hills, and it works the same way in any town or village that wants it.',
   stats: [
     { v: '0%', l: 'commission on bookings' },
+    { v: '₹499', l: 'a year for drivers and homestay owners' },
     { v: '4', l: 'languages' },
   ],
   statPlaces: 'places mapped so far',

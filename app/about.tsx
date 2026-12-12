@@ -184,8 +184,9 @@ const makeStyles = ({ c }: Ag) =>
     heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, height: 240, backgroundColor: c.creme2 },
     h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: c.inkStrong },
     slogan: { marginTop: -4, marginBottom: 2, fontFamily: 'NotoSans_600SemiBold', fontSize: 18, lineHeight: 24, color: c.r },
-    stats: { flexDirection: 'row', gap: 8, marginTop: 6 },
-    stat: { flex: 1, minWidth: 0, gap: 2, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
+    // Wraps when a fourth (places mapped) joins on a narrow phone.
+    stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+    stat: { flexGrow: 1, flexBasis: 96, minWidth: 0, gap: 2, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
     statV: { fontFamily: 'NotoSans_600SemiBold', fontSize: 26, lineHeight: 30, color: c.r },
     statL: { fontFamily: 'NotoSans_400Regular', fontSize: 13, lineHeight: 18, color: c.inkMuted },
     h2: { fontSize: 20, lineHeight: 28 },
