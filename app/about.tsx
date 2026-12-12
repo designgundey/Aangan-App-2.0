@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n';
 import { mix } from '@/lib/businessTheme';
 import { WEB_BASE } from '@/lib/legal';
 
-/** Mirik at dusk, the middle of the 1947.io photo: the hills, the town and the lake bridge (720 by 420). */
+/** Mirik at dusk (the 1947.io photo, cropped): sky, the hills, the town and the lake bridge (900 by 792). */
 const HERO_PHOTO = require('../assets/about-mirik.jpg');
 
 /** Team photos are the website's own (frontend/public/media/team/<key>.jpg). */
@@ -170,7 +170,7 @@ const makeStyles = ({ c }: Ag) =>
       borderColor: mix(c.warmline, c.r, 0.3),
     },
     // Bleeds to the card's edges (the hero's padding is 18 by 22).
-    heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, aspectRatio: 720 / 420, maxHeight: 300, backgroundColor: c.creme2 },
+    heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, aspectRatio: 900 / 792, maxHeight: 420, backgroundColor: c.creme2 },
     h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: c.inkStrong },
     slogan: { marginTop: -4, marginBottom: 2, fontFamily: 'NotoSans_600SemiBold', fontSize: 18, lineHeight: 24, color: c.r },
     // Wraps when a fourth (places mapped) joins on a narrow phone.
