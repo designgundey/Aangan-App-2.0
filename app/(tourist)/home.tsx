@@ -32,6 +32,7 @@ import { useI18n } from '@/i18n';
 import { pickRail } from '@/lib/homeRail';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useScrollBus } from '@/state/scrollContext';
+import { showsVerified } from '@/lib/verified';
 
 /**
  * Home, as the website's frontend/src/pages/Discover.tsx (Aangan 2.0): the photo carousel, the red
@@ -51,8 +52,10 @@ function useRail(type: keyof typeof PER, host: boolean, near?: Point | null) {
   const { items, loading } = useListings(type, { limit: host ? HOST_PAGE : PER[type], ride: near ? { near } : undefined });
   return useMemo(() => {
     if (!host) return { items: items.slice(0, PER[type]), fresh: new Set<string>(), loading };
-    const picked = pickRail(items, PER[type]);
-    return { items: picked.items, fresh: new Set(Array.from(picked.fresh, String)), loading };
+    // Aangan Verified hosts (homestays, guides) lead the rail, then the new and the rest fill it.
+    const verified = items.filter(showsVerified);
+    const picked = pickRail(items.filter((it) => !showsVerified(it)), Math.max(0, PER[type] - verified.length));
+    return { items: [...verified, ...picked.items].slice(0, Math.max(PER[type], verified.length)), fresh: new Set(Array.from(picked.fresh, String)), loading };
   }, [items, loading, host, type]);
 }
 
