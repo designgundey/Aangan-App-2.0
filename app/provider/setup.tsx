@@ -567,10 +567,11 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'place') {
     body = (
-      <WizardFrame {...frame} title={t('wzWhere')} sub={hasPlace ? t('wzWhereSubFind') : t('wzWhereSub')} cta={cta} testID="wz-step-place">
+      <WizardFrame {...frame} title={t('wzWhere')} sub={t('wzWhereSub')} cta={cta} testID="wz-step-place">
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
-          <View style={styles.locRow}>
+          {/* Simplified (2026-12-12): the search full width, My location a small button under it. */}
+          <View style={{ gap: 10 }}>
             <View style={[styles.search, { borderColor: c.hairline, backgroundColor: c.surface }]}>
               <Icon name="search" size={18} color={c.r} />
               <TextInput
@@ -589,7 +590,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
               icon={place.locating ? <ActivityIndicator size="small" color={c.r} /> : 'locate'}
               onPress={() => void place.useMine()}
               disabled={place.locating}
-              style={[styles.myLoc, { borderColor: c.blush2 }]}
+              size="sm"
               testID="location-here"
             />
           </View>
@@ -603,28 +604,12 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
           {place.searching ? <AgText variant="small">{t('placeSearching')}</AgText> : null}
           {!place.searching && place.searched && place.places.length === 0 ? <AgText variant="small">{t('wzNone')}</AgText> : null}
           <FieldError>{place.error}</FieldError>
-          {!pin ? (
-            <View style={styles.locHint} testID="wz-loc-hint">
-              <Icon name="locate" size={16} color={c.r} />
-              <AgText variant="small" style={{ flex: 1 }}>{t('wzLocHint')}</AgText>
-            </View>
-          ) : null}
         </View>
         {/* 2. Or the Google Maps link: it sets the pin, and confirms the place when it carries one. */}
         {hasPlace ? (
           <>
-            <View style={styles.or} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
-              <AgText variant="meta">{t('wzOrLink')}</AgText>
-              <View style={[styles.orLine, { backgroundColor: c.hairline }]} />
-            </View>
             <View style={{ gap: 6 }}>
-              <View style={styles.labelRow}>
-                <AgText variant="label">{t('wzLinkLabel')}</AgText>
-                <View style={[styles.rec, { backgroundColor: c.rTint }]}>
-                  <AgText variant="tag" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{t('wzLinkTag')}</AgText>
-                </View>
-              </View>
+              <AgText variant="label">{t('wzOrLink')}</AgText>
               <TextField
                 value={mapsUrl}
                 onChangeText={setMapsUrl}
@@ -640,7 +625,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
                       ? t('lvWzLinkOk')
                       : linkState === 'near'
                         ? t('lvWzLinkNear')
-                        : t('wzLinkHow')
+                        : undefined
                 }
                 error={
                   linkState === 'notfound'
@@ -930,16 +915,9 @@ function ReviewPart({ title, onEdit, testID, children }: { title: string; onEdit
 
 const styles = StyleSheet.create({
   page: { paddingTop: 8 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rec: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999 },
-  or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  orLine: { flex: 1, height: 1 },
-  locRow: { flexDirection: 'row', gap: 8 },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 15, padding: 0 },
-  myLoc: { height: 52, minHeight: 52, paddingLeft: 16, paddingRight: 16, flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  locHint: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
