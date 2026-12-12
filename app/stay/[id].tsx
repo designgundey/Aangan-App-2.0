@@ -226,6 +226,7 @@ export default function StayDetail() {
           // Like and share live in the book bar; up here only when there is no bar.
           onToggleSave={barShown ? undefined : onToggleSave}
           onShare={barShown ? undefined : share}
+          audioAbout={stay.description ?? ""}
           fallbackRoute="/category/homestay"
           rating={summary?.count ? summary.average : stay.rating}
           reviewCount={summary?.count ?? stay.reviews}

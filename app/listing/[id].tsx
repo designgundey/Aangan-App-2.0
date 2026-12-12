@@ -265,6 +265,7 @@ export default function ListingDetail() {
           liked={liked}
           onToggleSave={barHasActions ? undefined : () => void onSave()}
           onShare={barHasActions ? undefined : share}
+          audioAbout={item.description ?? ""}
           fallbackRoute={`/category/${type}`}
           rating={item.rating}
           reviewCount={item.review_count}

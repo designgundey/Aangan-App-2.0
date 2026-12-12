@@ -28,7 +28,6 @@ import { UsersThree } from 'phosphor-react-native/src/icons/UsersThree';
 import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 import { Signpost } from 'phosphor-react-native/src/icons/Signpost';
 import { Star } from 'phosphor-react-native/src/icons/Star';
-import { Tag } from 'phosphor-react-native/src/icons/Tag';
 import { Ticket } from 'phosphor-react-native/src/icons/Ticket';
 import { Translate } from 'phosphor-react-native/src/icons/Translate';
 import { X } from 'phosphor-react-native/src/icons/X';
@@ -146,6 +145,7 @@ export function DetailHero({
   liked,
   onToggleSave,
   onShare,
+  audioAbout,
   fallbackRoute,
   rating,
   reviewCount,
@@ -162,6 +162,8 @@ export function DetailHero({
   member?: boolean;
   /** Its membership card number (e.g. AGN-00042), read out with the tag. */
   memberNo?: string | null;
+  /** The About text read aloud from a round play button beside the name (left out: no button). */
+  audioAbout?: string;
   /** Like and share here only when the page has no book bar to carry them. */
   liked?: boolean;
   onToggleSave?: () => void;
@@ -205,7 +207,11 @@ export function DetailHero({
 
       <View style={{ gap: 8 }}>
         <AgText variant="eyebrow">{category}</AgText>
-        <AgText variant="question" accessibilityRole="header" testID="listing-title">{title}</AgText>
+        {/* The name, with the round play button (the listing read aloud) on its right. */}
+        <View style={[styles.row, { gap: 12, alignItems: 'center' }]}>
+          <AgText variant="question" accessibilityRole="header" testID="listing-title" style={{ flex: 1, minWidth: 0 }}>{title}</AgText>
+          {audioAbout !== undefined ? <AudioGuide title={title} about={audioAbout} compact /> : null}
+        </View>
         {location ? (
           <View style={[styles.row, { gap: 8 }]}>
             <Icon name="pin" size={20} color={c.inkMuted} />
@@ -287,26 +293,19 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
   const { c } = useAg();
   return (
     <DetailSection tone="bg">
-      <SectionHead label={label} title={title} />
-      {/* The listing read aloud, before the text, as on the website (AboutSection's audioComponent). */}
-      <AudioGuide title={title} about={about} />
+      {/* The section name; the read-aloud button sits beside the listing's name at the top. */}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <SectionHead label={label} title={title} />
+        </View>
+
+      </View>
       {about ? (
         <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
           {about}
         </Txt>
       ) : null}
-      {tags.length ? (
-        <View style={styles.tagRow}>
-          {tags.map((tag) => (
-            <View key={tag} style={styles.tag}>
-              <Tag size={11} color={c.rPress} />
-              <Txt font="bodySemi" size={12} color={c.rPress}>
-                {tag}
-              </Txt>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {/* Its tags (tea estate and the like) are listed in What this place offers, not repeated here. */}
     </DetailSection>
   );
 }
@@ -991,10 +990,10 @@ export function StickyPriceCard({
         <View style={{ flex: 1 }} />
       )}
       {onShare ? (
-        <IconButton small label={t('detailShare')} colors={chip} icon={<Icon name="share" size={18} color={fg} />} onPress={onShare} testID="book-bar-share" />
+        <IconButton label={t('detailShare')} colors={chip} icon={<Icon name="share" size={18} color={fg} />} onPress={onShare} testID="book-bar-share" />
       ) : null}
       {onToggleSave ? (
-        <IconButton small label={liked ? t('unsaveStay') : t('saveStay')} colors={chip}
+        <IconButton label={liked ? t('unsaveStay') : t('saveStay')} colors={chip}
           icon={<Icon name="heart" size={18} color={liked ? (dark ? c.fail : '#FF8A80') : fg} />} onPress={onToggleSave} testID="book-bar-like" />
       ) : null}
       {/* White on the dark capsule; narrower when share and like are beside it, so the price keeps its room. */}

@@ -29,7 +29,8 @@ try {
   Speech = null;
 }
 
-export function AudioGuide({ title, about }: { title: string; about?: string }) {
+/** `compact`: only the round play/pause button, to sit beside the listing's name. */
+export function AudioGuide({ title, about, compact }: { title: string; about?: string; compact?: boolean }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   const { t } = useI18n();
@@ -94,6 +95,20 @@ export function AudioGuide({ title, about }: { title: string; about?: string }) 
   };
 
   const status = playing ? (muted ? t('audioPlayingMuted') : t('audioPlaying')) : t('audioListen');
+
+  if (compact) {
+    return (
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={playing ? t('audioPause') : `${t('audioPlay')}: ${t('audioTitle')}`}
+        onPress={togglePlay}
+        style={styles.play}
+        testID="audio-play-toggle"
+      >
+        {playing ? <Pause size={18} color={c.onR} weight="fill" /> : <Play size={18} color={c.onR} weight="fill" />}
+      </Touch>
+    );
+  }
 
   return (
     <View style={styles.box} testID="audio-guide-player">
