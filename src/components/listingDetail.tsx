@@ -842,7 +842,8 @@ export function ReviewsSection({
           <Txt size={14} color={c.ink7}>
             {t('reviewSignInPrompt')}
           </Txt>
-          <PrimaryButton label={t('reviewSignIn')} onPress={onWrite} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
+          {/* Outlined, not filled: Book now stays the page's one strong action. */}
+          <Button variant="std" label={t('reviewSignIn')} onPress={onWrite} style={{ marginTop: 14, alignSelf: 'flex-start' }} testID="review-signin" />
         </ActionCard>
       ) : stayRequired && !reviews.some((r) => r.user_id === myUserId) ? (
         // Same as the website: homestays, drivers and guides are reviewed by people who stayed,
