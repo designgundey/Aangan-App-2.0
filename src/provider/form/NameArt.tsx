@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
 
 import { useAg } from '@/ag';
 
@@ -68,7 +68,7 @@ export const sceneFor = (role: string | null | undefined): ArtScene =>
  */
 const BOARD: Record<ArtScene, { x: number; y: number; w: number; max: number; two?: boolean; start?: boolean }> = {
   house: { x: SIGN_MID, y: 172, w: SIGN_TEXT_W, max: 40, two: true },
-  taxi: { x: 360, y: 185, w: 350, max: 32 },
+  taxi: { x: 360, y: 222, w: 164, max: 24 },
   trail: { x: 548, y: 226, w: 236, max: 34 },
   cafe: { x: 360, y: 118, w: 340, max: 38 },
   shop: { x: 360, y: 118, w: 340, max: 38 },
@@ -128,45 +128,51 @@ function HouseScene({ ink, wall, accent }: { ink: string; wall: string; accent: 
   );
 }
 
-/** The taxi itself (its body, windows, roof light, lamps and wheels), drawn 120 to 600 wide; `door` adds the name panel. */
-function Car({ ink, wall, accent, door, flip, wheels = true }: { ink: string; wall: string; accent: string; door?: boolean; flip?: boolean; wheels?: boolean }) {
-  return (
-    <>
-      <G fill={wall}>
-        <Path d="M120 236V190Q120 174 136 170L214 156L282 98Q292 90 306 90H456Q472 90 482 102L536 156L580 164Q600 168 600 186V236Z" />
-        <Path d="M232 152L290 104H372V152ZM386 104H450Q460 104 466 112L502 152H386Z" />
-        {door ? <Rect x={168} y={162} width={384} height={46} rx={10} /> : <Path d="M379 156v72" />}
-        <Path fill={ink} d="M330 74h62v16h-62z" />
-      </G>
-      {/* The headlamp at the front (the accent), the tail lamp behind; drawn mirrored (`flip`), the ends swap. */}
-      <Circle cx={592} cy={192} r={6} fill={flip ? ink : accent} stroke={flip ? ink : accent} />
-      <Circle cx={128} cy={198} r={flip ? 7 : 5} fill={flip ? accent : ink} stroke={flip ? accent : 'none'} />
-      {wheels ? (
-        <>
-          <Circle cx={220} cy={246} r={28} fill={ink} />
-          <Circle cx={500} cy={246} r={28} fill={ink} />
-          <Circle cx={220} cy={246} r={10} fill={wall} />
-          <Circle cx={500} cy={246} r={10} fill={wall} />
-        </>
-      ) : null}
-    </>
-  );
-}
-
-/** The driver's name step: a big hill taxi on the road with the name on its door, speed lines and the road's dashes in the accent. */
+/**
+ * The driver's name step: a hill taxi seen from the front, its driver waving out of the window, on a
+ * road between the hills; the name goes on the number plate. From Waving-Taxi.svg (viewBox 720 x 240),
+ * moved down 30 to sit in this art's 720 x 300. Ink lines, page-colour fills, the roof sign and the
+ * wave marks in the accent.
+ */
 function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
   return (
-    <>
-      <Path d="M0 274H720" />
-      <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
-      {/* Mirrored so it faces right (the door panel is centred, so the name stays put). */}
-      <G transform="translate(720 0) scale(-1 1)">
-        <Car ink={ink} wall={wall} accent={accent} door flip />
+    <G transform="translate(0 30)" strokeWidth={3} fill={wall}>
+      <Path fill="none" strokeWidth={2} d="M12 161Q49 154 98 133T232 152M488 152Q559 118 599 133T708 161M231 161C45 169 413 191 21 231M489 161C675 169 307 191 699 231" />
+      <Path fill={accent} stroke={accent} d="M328 29L332 10Q333 7 338 7H382Q387 7 388 10L392 29Z" />
+      <G fill={ink}>
+        <Rect x={244} y={190} width={36} height={43} rx={9} />
+        <Rect x={440} y={190} width={36} height={43} rx={9} />
       </G>
-      {/* A hill milestone by the road. */}
-      <Path fill={wall} d="M640 274V226Q640 208 660 208Q680 208 680 226V274Z" />
-      <Path fill={accent} stroke={accent} d="M642 222Q646 210 660 210Q674 210 678 222Z" />
-    </>
+      <Rect x={236} y={94} width={25} height={28} rx={6} />
+      <Rect x={459} y={94} width={25} height={28} rx={6} />
+      <Path d="M360 38V47" />
+      <Rect x={344} y={47} width={32} height={11} rx={5} />
+      <Rect x={389} y={71} width={34} height={26} rx={9} />
+      <Rect x={376} y={91} width={60} height={45} rx={14} />
+      <Path d="M252 77L257 65L260 54Q260 48 255 51L252 56L250 43Q248 38 245 43L246 52L242 41Q238 38 237 43L240 53L235 45Q231 42 230 47L235 57L230 52Q225 51 227 56L235 69L241 73L244 80Z" />
+      <Path d="M242 76L254 70Q274 102 311 97Q353 93 363 120H288Q254 109 242 76Z" />
+      <Path fill="none" stroke={accent} d="M215 44Q218 37 225 36M209 38Q213 30 222 28" />
+      <Path d="M304 87V99Q315 111 325 99V87Z" />
+      <Circle cx={293} cy={75} r={5} />
+      <Circle cx={336} cy={75} r={5} />
+      <Ellipse cx={314.5} cy={72} rx={20} ry={22} />
+      <Path d="M292 66C294 36 335 36 337 66Q315 52 292 66Z" />
+      <Path d="M293 70Q290 69 292 65Q315 50 337 65Q340 69 336 70Q315 59 293 70Z" />
+      <Path d="M307 73h.1M322 73h.1" strokeWidth={4} />
+      <Path d="M309 82Q315 88 321 82M322 119Q346 84 372 119" fill="none" />
+      <Path d="M322 119Q346 84 372 119" strokeWidth={6} fill="none" />
+      <Path d="M344 103Q348 89 360 95Q370 100 364 109Q362 113 358 110Q353 113 351 108Q346 109 347 106Q343 107 344 103Z" />
+      <Path d="M347 106l2-5m2 7 3-6m4 8 2-5" strokeWidth={2} />
+      <Path fillRule="evenodd" d="M250 143L270 55Q275 27 304 27H416Q445 27 450 55L470 143Z M266 118L280 56Q284 37 304 37H416Q436 37 440 56L454 118Z" />
+      <Path d="M246 179L252 147Q256 125 279 125H441Q464 125 468 147L474 179Z" />
+      <Path d="M235 178V158Q235 144 249 144Q262 144 265 156L272 178ZM485 178V158Q485 144 471 144Q458 144 455 156L448 178Z" />
+      <Circle cx={292} cy={149} r={16} />
+      <Circle cx={428} cy={149} r={16} />
+      <Path strokeWidth={5} d="M328 139v27m16-27v27m16-27v27m16-27v27m16-27v27" />
+      <Rect x={234} y={177} width={252} height={27} rx={8} />
+      {/* The number plate: the name is written here. */}
+      <Rect x={270} y={175} width={180} height={35} rx={7} />
+    </G>
   );
 }
 
