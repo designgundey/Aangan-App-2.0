@@ -1,5 +1,4 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -25,7 +24,6 @@ const photo = (key: string) => `${WEB_BASE}/media/team/${key}.jpg`;
  * the site footer.
  */
 export default function AboutScreen() {
-  const router = useRouter();
   const { t } = useI18n();
   const ag = useAg();
   const { c } = ag;
@@ -142,14 +140,6 @@ export default function AboutScreen() {
           <Button size="sm" go label={ABOUT.knowStudio} style={{ alignSelf: 'flex-start' }}
             onPress={() => void Linking.openURL(STUDIO_URL)} testID="about-know-studio" />
         </View>
-
-        {/* For hosts */}
-        <Box tone="blush">
-          <AgText variant="section" accessibilityRole="header" style={styles.h2}>{ABOUT.providersTitle}</AgText>
-          <AgText variant="small" color={c.ink7}>{ABOUT.providersBody}</AgText>
-          <Button variant="primary" go label={ABOUT.listCta} style={{ alignSelf: 'flex-start' }}
-            onPress={() => router.push('/provider/join')} testID="about-provider-cta" />
-        </Box>
 
         <PageFoot />
       </Body>
