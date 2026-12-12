@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
-import { AgSheet, AgText, Box, Button, Chip, Chips, Grid, Icon, PageHead, SaveHeart, SpotCard, StayCard, TextField, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgSheet, AgText, Box, Button, EmptyState, Chip, Chips, Grid, Icon, PageHead, SaveHeart, SpotCard, StayCard, TextField, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { getListing, listFavorites } from '@/api/endpoints';
 import { SAMPLE_LISTINGS } from '@/data/sampleListings';
@@ -87,14 +87,11 @@ export default function SavedScreen() {
         <ScreenHeader />
         <Body contentContainerStyle={styles.page}>
           {head}
-          <Box style={styles.empty} testID="saved-guest">
-            <Icon name="heart" size={24} color={c.ink7} />
-            <AgText variant="body" color={c.ink7} style={styles.center}>{t('svNone')}</AgText>
-            <AgText variant="small" style={styles.center}>{t('svEmptyHint')}</AgText>
+          <EmptyState icon="heart" title={t('svNone')} hint={t('svEmptyHint')} testID="saved-guest">
             {/* Log in is the main action here; finding a place is the second. */}
             <Button variant="primary" go label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/saved' as never)} testID="saved-login" />
             <Button label={t('mtFind')} onPress={() => router.push('/' as never)} testID="saved-find-place" />
-          </Box>
+          </EmptyState>
         </Body>
       </Screen>
     );
@@ -155,12 +152,9 @@ export default function SavedScreen() {
         ) : null}
 
         {!loading && !error && list.length === 0 && plans.length === 0 ? (
-          <Box style={styles.empty} testID="saved-empty">
-            <Icon name="heart" size={24} color={c.ink7} />
-            <AgText variant="body" color={c.ink7} style={styles.center}>{t('savedEmpty')}</AgText>
-            <AgText variant="small" style={styles.center}>{t('svEmptyHint')}</AgText>
-            <Button go label={t('mtFind')} onPress={() => router.push('/explore' as never)} />
-          </Box>
+          <EmptyState icon="heart" title={t('savedEmpty')} hint={t('svEmptyHint')} testID="saved-empty">
+            <Button variant="primary" go label={t('mtFind')} onPress={() => router.push('/explore' as never)} />
+          </EmptyState>
         ) : null}
 
         {!loading ? groups.map((k) => {

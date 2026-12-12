@@ -42,7 +42,7 @@ Every button has a tap area of at least 44 × 44 (Apple's minimum). Anything dra
 | `outline` | Bordered | Accent outline and label, no fill | A quiet action that still reads as a button |
 | `outlineInverse` | Bordered, reversed | White outline and label, no fill | The same on a coloured background (the footer's Give feedback) |
 
-`IconButton`: gray by default, `tint` for the accent tint, `on` for a selected or danger state,
+`IconButton`: accent outline by default, `tint` for the accent tint, `on` for a selected or danger state,
 `inverse` for white on a coloured background.
 
 ## Shape and states

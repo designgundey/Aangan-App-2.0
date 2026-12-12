@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, StyleSheet, View } from 'react-native';
+import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AgSheet, AgText, Box, Button, Icon, Press, SecHead, Status, useAg, useAgStyles, type Ag } from '@/ag';
 import { listingsCount } from '@/api/endpoints';
@@ -39,6 +39,8 @@ export default function AboutScreen() {
   }, []);
 
   const member = pop != null ? ABOUT.team[pop] : null;
+  // Phones: the promises one per row (icon beside the text) so their paragraphs are not squeezed into two narrow columns.
+  const narrow = useWindowDimensions().width < 600;
 
   return (
     <Screen>
@@ -107,11 +109,13 @@ export default function AboutScreen() {
           <SecHead eyebrow={ABOUT.pillarsEyebrow} title={ABOUT.pillarsTitle} />
           <View style={styles.grid}>
             {ABOUT.pillars.map((p, i) => (
-              <Box key={p.t} style={styles.pillar} testID={`about-pillar-${i}`}>
+              <Box key={p.t} style={narrow ? styles.pillarRow : styles.pillar} testID={`about-pillar-${i}`}>
                 <AgText style={styles.num}>{String(i + 1).padStart(2, '0')}</AgText>
                 <View style={styles.pIcon}><Icon name={p.icon} size={20} color={c.r} /></View>
-                <AgText style={styles.pH}>{p.t}</AgText>
-                <AgText variant="small">{p.d}</AgText>
+                <View style={narrow ? styles.pText : null}>
+                  <AgText style={styles.pH}>{p.t}</AgText>
+                  <AgText variant="small" style={narrow ? styles.pBody : null}>{p.d}</AgText>
+                </View>
               </Box>
             ))}
           </View>
@@ -197,7 +201,7 @@ const makeStyles = ({ c }: Ag) =>
     stats: { flexDirection: 'row', gap: 8, marginTop: 6 },
     stat: { flex: 1, minWidth: 0, gap: 2, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
     statV: { fontFamily: 'NotoSans_600SemiBold', fontSize: 26, lineHeight: 30, color: c.r },
-    statL: { fontFamily: 'NotoSans_400Regular', fontSize: 11, lineHeight: 15, letterSpacing: 0.3, color: c.inkMuted },
+    statL: { fontFamily: 'NotoSans_400Regular', fontSize: 13, lineHeight: 18, color: c.inkMuted },
     peak: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6 },
     peakText: { fontFamily: 'NotoSans_500Medium', fontSize: 11, lineHeight: 14, color: c.inkMuted },
     h2: { fontSize: 20, lineHeight: 28 },
@@ -215,6 +219,10 @@ const makeStyles = ({ c }: Ag) =>
     tlB: { fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
     pillar: { width: '48.5%', gap: 6 },
+    // Phones: full width, icon on the left, the words given the whole row.
+    pillarRow: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingRight: 36 },
+    pText: { flex: 1, minWidth: 0, gap: 4 },
+    pBody: { fontSize: 14, lineHeight: 21 },
     num: { position: 'absolute', top: 12, right: 14, fontFamily: 'NotoSans_600SemiBold', fontSize: 12, lineHeight: 14, color: c.r },
     pIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.creme2, alignItems: 'center', justifyContent: 'center' },
     pH: { marginTop: 4, fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },

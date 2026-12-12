@@ -3,7 +3,7 @@ import { Checks } from 'phosphor-react-native/src/icons/Checks';
 import React, { useEffect, useState } from 'react';
 import { AppState, Linking, StyleSheet, Switch, View } from 'react-native';
 
-import { AgText, Box, Button, Icon, IconButton, MenuIcon, PageHead, Press, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, EmptyState, Icon, IconButton, MenuIcon, PageHead, Press, useAg, useAgStyles, type Ag } from '@/ag';
 import { Body, Screen, ScreenHeader, useToast } from '@/components';
 import { useI18n } from '@/i18n';
 import { useStore, type AppNotification } from '@/state/store';
@@ -68,12 +68,10 @@ export default function NotificationsScreen() {
 
         {signedOut ? (
           // Signed out: the empty box, with a quiet way to log in.
-          <Box style={styles.empty} testID="notes-guest">
-            <Icon name="bell" size={24} color={c.ink7} />
-            <AgText variant="body" color={c.ink7} style={styles.center}>{t('acNotesNone')}</AgText>
-            <Button variant="text" size="sm" label={t('agLogin')} testID="notes-login"
+          <EmptyState icon="bell" title={t('acNotesNone')} testID="notes-guest">
+            <Button variant="primary" go label={t('agLogin')} testID="notes-login"
               onPress={() => router.push(`/(onboarding)/login?next=${encodeURIComponent('/notifications')}` as never)} />
-          </Box>
+          </EmptyState>
         ) : (
           <>
             <PushCard />
@@ -87,10 +85,7 @@ export default function NotificationsScreen() {
             ) : null}
 
             {items.length === 0 ? (
-              <Box style={styles.empty} testID="notes-empty">
-                <Icon name="bell" size={24} color={c.ink7} />
-                <AgText variant="body" color={c.ink7} style={styles.center}>{t('acNotesEmpty')}</AgText>
-              </Box>
+              <EmptyState icon="bell" title={t('acNotesEmpty')} testID="notes-empty" />
             ) : (
               <Box style={{ gap: 0, paddingVertical: 4 }} testID="notes-list">
                 {items.map((n, i) => {

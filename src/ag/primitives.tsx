@@ -252,11 +252,12 @@ export function IconButton({
   const { c } = useAg();
   // iOS sizes (theme `button`): 44 (medium), 34 small with its tap area padded to 44.
   const size = small ? BTN.compact.height : BTN.small.height;
-  const look = colors
+  // Default: an accent outline and icon, like the default Button, so it never reads as a gray chip.
+  const look: { bg: string; fg: string; border?: string } = colors
     ?? (inverse ? { bg: '#FFFFFF', fg: c.r }
       : tint ? { bg: c.rTint, fg: c.rInk }
       : on ? { bg: c.failBg, fg: c.fail }
-      : { bg: c.soft, fg: c.inkStrong });
+      : { bg: 'transparent', fg: c.rInk, border: c.rInk });
   return (
     <Press
       accessibilityRole="button"
@@ -269,6 +270,8 @@ export function IconButton({
       style={({ pressed }: { pressed: boolean }) => [s.iconBtn, {
         width: size, height: size,
         backgroundColor: look.bg,
+        borderWidth: look.border ? 1.5 : 0,
+        borderColor: look.border,
       }, pressed && { opacity: BTN.pressedOpacity }, disabled && { opacity: BTN.disabledOpacity }]}
     >
       {renderIcon(icon, small ? 18 : 22, look.fg)}

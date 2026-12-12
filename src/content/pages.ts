@@ -140,7 +140,6 @@ export const ABOUT = {
     { key: 'dipam', name: 'Dipam', group: 'cocreator', role: 'Co-founder', spec: 'Software & AI Engineer' },
     { key: 'anjali', name: 'Anjali', group: 'cocreator', role: 'Co-founder', spec: 'Human Resources' },
     { key: 'subhendu', name: 'Subhendu', group: 'cocreator', role: 'Co-founder', spec: 'Regional Collaborations' },
-    { key: 'pinaki', name: 'Pinaki', group: 'advisor', role: 'Communication Advisor', spec: '' },
     { key: 'subhayu', name: 'Subhayu', group: 'advisor', role: 'Academic Advisor', spec: 'Communication & Research' },
     { key: 'santam', name: 'Santam', group: 'developer', role: 'Chief of Staff', spec: 'Full-Stack Developer' },
     { key: 'soumic', name: 'Soumic', group: 'developer', role: 'Head of Technology', spec: 'Software Engineer' },

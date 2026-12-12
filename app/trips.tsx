@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { AgText, Box, Button, Icon, PageHead, Press, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
+import { AgText, Box, Button, EmptyState, Icon, PageHead, Press, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { myBookings } from '@/api/endpoints';
 import { fetchMyPlans, type TripPlan } from '@/api/plans';
@@ -81,12 +81,10 @@ export default function TripsScreen() {
         <ScreenHeader />
         <Body contentContainerStyle={styles.page}>
           {head}
-          <Box style={styles.empty} testID="trips-guest">
-            <Icon name="bag" size={24} color={c.ink7} />
-            <AgText variant="body" color={c.ink7} style={styles.center}>{t('mtNone')}</AgText>
-            <Button go label={t('mtFind')} onPress={() => router.push('/' as never)} testID="trips-find-place" />
-            <Button variant="text" size="sm" label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/trips' as never)} testID="trips-login" />
-          </Box>
+          <EmptyState icon="bag" title={t('mtNone')} testID="trips-guest">
+            <Button variant="primary" go label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/trips' as never)} testID="trips-login" />
+            <Button label={t('mtFind')} onPress={() => router.push('/' as never)} testID="trips-find-place" />
+          </EmptyState>
         </Body>
       </Screen>
     );
@@ -115,11 +113,9 @@ export default function TripsScreen() {
         {loading ? (
           <ActivityIndicator color={c.r} style={{ marginTop: 24 }} />
         ) : bookings.length === 0 && hasPlans ? null : bookings.length === 0 ? (
-          <Box style={styles.empty} testID="trips-empty">
-            <Icon name="bag" size={24} color={c.ink7} />
-            <AgText variant="body" color={c.ink7} style={styles.center}>{t('mtNone')}</AgText>
-            <Button go label={t('mtFind')} onPress={() => router.push('/explore' as never)} testID="trips-find-place" />
-          </Box>
+          <EmptyState icon="bag" title={t('mtNone')} testID="trips-empty">
+            <Button variant="primary" go label={t('mtFind')} onPress={() => router.push('/explore' as never)} testID="trips-find-place" />
+          </EmptyState>
         ) : (
           <>
             <View accessibilityRole="radiogroup" accessibilityLabel={t('mtFilter')} style={styles.tdash} testID="trip-stats">
@@ -155,11 +151,9 @@ export default function TripsScreen() {
               </View>
             ) : null}
             {shown.length === 0 && filter !== 'all' ? (
-              <Box style={styles.empty} testID="trip-filter-empty">
-                <Icon name="bag" size={24} color={c.ink7} />
-                <AgText variant="body" color={c.ink7} style={styles.center}>{t(EMPTY_FILTERED[filter])}</AgText>
-                <Button go label={t('mtFind')} onPress={() => router.push('/explore' as never)} />
-              </Box>
+              <EmptyState icon="bag" title={t(EMPTY_FILTERED[filter])} testID="trip-filter-empty">
+                <Button variant="primary" go label={t('mtFind')} onPress={() => router.push('/explore' as never)} />
+              </EmptyState>
             ) : (
               shown.map((b) => <TripCard key={b.id} booking={b} onChanged={() => void load()} />)
             )}

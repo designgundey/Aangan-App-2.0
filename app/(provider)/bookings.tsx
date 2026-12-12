@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AgText, Box, Button, Chip, Chips, Icon, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, EmptyState, Chip, Chips, Icon, useAg, useAgStyles, type Ag } from '@/ag';
 import { myProvider, providerStats, type ProviderStatsDTO } from '@/api/endpoints';
 import { Body, HostFeedbackCard, RequestCard, Screen } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
@@ -157,13 +157,11 @@ export default function ProviderBookings() {
             <Button size="sm" label={t('retry')} onPress={() => { setLoad('idle'); void sync(); }} testID="bookings-retry" />
           </Box>
         ) : scoped.length === 0 ? (
-          <Box style={styles.empty} testID="bookings-empty">
-            <Icon name="t_trip" size={32} color={c.r} />
-            <AgText variant="small" style={{ textAlign: 'center' }}>{t('agBkEmpty')}</AgText>
+          <EmptyState icon="t_trip" title={t('agBkEmpty')} testID="bookings-empty">
             {pagePath ? (
-              <Button go label={t('agBkMySite')} onPress={() => router.push(`/host${pagePath}` as never)} testID="bookings-my-site" />
+              <Button variant="primary" go label={t('agBkMySite')} onPress={() => router.push(`/host${pagePath}` as never)} testID="bookings-my-site" />
             ) : null}
-          </Box>
+          </EmptyState>
         ) : (
           scoped.map((b) => (
             <View
