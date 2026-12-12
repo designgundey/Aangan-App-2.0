@@ -102,8 +102,7 @@ export default function AboutScreen() {
           <View style={styles.grid}>
             {ABOUT.pillars.map((p, i) => (
               <Box key={p.t} style={narrow ? styles.pillarRow : styles.pillar} testID={`about-pillar-${i}`}>
-                <AgText style={styles.num}>{String(i + 1).padStart(2, '0')}</AgText>
-                <View style={styles.pIcon}><Icon name={p.icon} size={20} color={c.r} /></View>
+                <View style={styles.pIcon}><Icon name={p.icon} size={18} color={c.r} /></View>
                 <View style={narrow ? styles.pText : null}>
                   <AgText style={styles.pH}>{p.t}</AgText>
                   <AgText variant="small" style={narrow ? styles.pBody : null}>{p.d}</AgText>
@@ -212,12 +211,12 @@ const makeStyles = ({ c }: Ag) =>
     // Wider screens: the three promises side by side in one row.
     pillar: { width: '32%', gap: 6 },
     // Phones: full width, icon on the left, the words given the whole row.
-    pillarRow: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingRight: 36 },
-    pText: { flex: 1, minWidth: 0, gap: 4 },
-    pBody: { fontSize: 14, lineHeight: 21 },
-    num: { position: 'absolute', top: 12, right: 14, fontFamily: 'NotoSans_600SemiBold', fontSize: 12, lineHeight: 14, color: c.r },
-    pIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.creme2, alignItems: 'center', justifyContent: 'center' },
-    pH: { marginTop: 4, fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },
+    // Compact: tighter padding, a smaller icon, no step number.
+    pillarRow: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+    pText: { flex: 1, minWidth: 0, gap: 2 },
+    pBody: { fontSize: 14, lineHeight: 20 },
+    pIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.creme2, alignItems: 'center', justifyContent: 'center' },
+    pH: { fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },
     mem: {
       width: '48.3%', gap: 2, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: c.warmline,
       overflow: 'hidden', backgroundColor: c.surface,
