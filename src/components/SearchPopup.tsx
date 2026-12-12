@@ -1,9 +1,10 @@
 import { usePathname } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { IconButton, useAg } from '@/ag';
+import { AgText, IconButton, useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 
 import { ExploreSearch } from './explore/ExploreContent';
@@ -23,7 +24,7 @@ export function SearchPopupHost() {
   const { t } = useI18n();
   const { c, dark } = useAg();
   // A stronger fade than other popups: the search is all there is to look at.
-  const dim = dark ? 'rgba(0,0,0,0.65)' : 'rgba(17,17,17,0.5)';
+  const dim = dark ? 'rgba(0,0,0,0.5)' : 'rgba(17,17,17,0.32)';
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -66,7 +67,9 @@ export function SearchPopupHost() {
   return (
     // Above the top bar (zIndex 40), so its close button is never hidden under it.
     <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100 }]} accessibilityViewIsModal testID="search-popup">
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown, backgroundColor: dim }]}>
+      {/* Glass: the screen behind is blurred as well as faded (web backdrop-filter, phones BlurView). */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown, backgroundColor: dim }, WEB_BLUR]}>
+        {Platform.OS === 'web' ? null : <BlurView intensity={40} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('agClose')} />
       </Animated.View>
 
@@ -76,6 +79,8 @@ export function SearchPopupHost() {
           {/* Light glass in light mode, dark glass in dark mode (GlassPanel). */}
           {/* Solid, so only the search reads crisp and everything behind stays faded. */}
           <GlassPanel style={{ maxHeight: '100%', backgroundColor: c.page, borderRadius: 28, overflow: 'hidden' }}>
+            {/* The card's title, top left, in line with the close button. */}
+            <AgText variant="lead" accessibilityRole="header" style={styles.title}>{t('agExplore')}</AgText>
             <View style={styles.close}>
               <IconButton small label={t('agClose')} icon="close" onPress={close} testID="search-popup-close" />
             </View>
@@ -90,10 +95,15 @@ export function SearchPopupHost() {
   );
 }
 
+const WEB_BLUR = Platform.OS === 'web'
+  ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object)
+  : null;
+
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   card: { width: '100%', maxWidth: 560, maxHeight: '100%' },
   close: { position: 'absolute', top: 12, right: 12, zIndex: 2 },
+  title: { position: 'absolute', top: 14, left: 18, right: 60, zIndex: 2, fontSize: 22, lineHeight: 30, fontFamily: 'NotoSans_600SemiBold' },
   // Room at the top for the close button, so it never sits on the search box.
   body: { gap: 14, padding: 16, paddingTop: 60 },
 });
