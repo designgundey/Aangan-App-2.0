@@ -179,7 +179,7 @@ export function Button({
           paddingLeft: pad,
           paddingRight: padRight,
           paddingVertical: text ? 4 : 0,
-          gap: go ? 12 : 8,
+          gap: go ? 14 : 8,
           // iOS: the filled accent button darkens when pressed; every other style dims.
           backgroundColor: primary && pressed ? c.rPress : v.bg,
           borderWidth: outlined ? 1.5 : 0,

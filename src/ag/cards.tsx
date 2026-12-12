@@ -10,7 +10,7 @@
 import { router, usePathname } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { ApiError } from '@/api/client';
@@ -152,6 +152,7 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
   const { t } = useI18n();
   const ag = useAg();
   const { c } = ag;
+  const tight = useWindowDimensions().width < 380;
   const ex = it.extras ?? {};
   const isCar = it.type === 'driver';
   const seats = Number(ex.seats) || Number(it.max_guests) || 0;
@@ -186,7 +187,7 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
           <View style={s.heroFoot}>
             <View style={{ flex: 1, minWidth: 0 }}><Price it={it} big /></View>
             <SaveHeart id={it.id} testID={testID ? `${testID}-save` : undefined} />
-            <Press accessibilityRole="link" onPress={open} style={[s.reserve, s.heroCta, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
+            <Press accessibilityRole="link" onPress={open} style={[s.reserve, tight && s.reserveTight, s.heroCta, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
               <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ flexShrink: 1 }}>{ctaLabel || t('agViewDetails')}</AgText>
               <View style={s.reserveGo}><Icon name="arrowne" size={14} color={c.r} /></View>
             </Press>
@@ -235,7 +236,7 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
         {feat ? <Meta icon="leaf" text={feat} /> : null}
         <Price it={it} big />
         <View style={s.stayAct}>
-          <Press accessibilityRole="link" onPress={open} style={[s.reserve, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
+          <Press accessibilityRole="link" onPress={open} style={[s.reserve, tight && s.reserveTight, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
             <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ flexShrink: 1 }}>{ctaLabel || t(it.type === 'spot' ? 'agExplore' : it.type === 'biodiversity' ? 'agLearnMore' : 'agViewDetails')}</AgText>
             <View style={s.reserveGo}><Icon name="arrowne" size={14} color={c.r} /></View>
           </Press>
@@ -514,7 +515,9 @@ const s = StyleSheet.create({
   stayAct: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 'auto', paddingTop: 8 },
   // Reserve and the heart on the button system's medium size (theme `button.small`: 44, capsule).
   // As wide as its text (design rule): Book and a small arrow, beside the heart.
-  reserve: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, height: BTN.small.height, paddingLeft: 11, paddingRight: 4, borderRadius: BTN.radius },
+  reserve: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: BTN.small.height, paddingLeft: 16, paddingRight: 5, borderRadius: BTN.radius },
+  // Under 380 wide the half-width card has no spare room: the tighter padding that just fits Book.
+  reserveTight: { gap: 4, paddingLeft: 11, paddingRight: 4 },
   reserveGo: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   spot: { aspectRatio: 3 / 4, borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
   spotInfo: { gap: 2, padding: 12 },

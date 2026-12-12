@@ -74,11 +74,11 @@ const RED_LIGHT: ThemeColours = {
   blushHi: '#FFF6F4', blush: '#FDECEA', blush2: '#F9D9D5', warmline: '#F1E2D3',
 };
 
-/** aangan.css html[data-mode="dark"]: the dark warm surfaces before any accent tints them. */
+/** Dark mode's surfaces: Sundargaan's Kalo charcoal (css/pages.css, html[data-theme="kalo"]), the brand red kept. */
 const RED_DARK: ThemeColours = {
-  r: '#E60000', rPress: '#B80000', rTint: '#2A1B1B', star: '#E60000',
-  cremeHi: '#1F1D1B', creme: '#1A1817', creme2: '#26221D',
-  blushHi: '#2A1D1C', blush: '#221817', blush2: '#3D2524', warmline: '#33302C',
+  r: '#E60000', rPress: '#B80000', rTint: '#2A2421', star: '#E60000',
+  cremeHi: '#2A2723', creme: '#211E1B', creme2: '#2E2A26',
+  blushHi: '#2A2723', blush: '#1F1C19', blush2: '#3A3530', warmline: '#3A3530',
 };
 
 const NEUTRAL_LIGHT = {
@@ -92,15 +92,15 @@ const NEUTRAL_LIGHT = {
 
 const NEUTRAL_DARK: typeof NEUTRAL_LIGHT = {
   onR: '#FFFFFF',
-  ink7: '#D6D6D6', inkStrong: '#EDEDED', inkMuted: '#A8A8A8', inkFaint: '#8A8A8A',
-  page: '#131313', surface: '#1B1A19', soft: '#24221D',
-  hairline: '#2F2D2A', outline: '#3A3734', controlOff: '#2F2D2A',
+  ink7: '#E9E2D6', inkStrong: '#F7F2EA', inkMuted: '#B4ADA2', inkFaint: '#8F887D',
+  page: '#1B1917', surface: '#25221F', soft: '#2E2A26',
+  hairline: '#3A3530', outline: '#4A443D', controlOff: '#3A3530',
   // Dark keeps the brighter red for failures; the light one is darker for contrast.
   ok: '#15803D', okBg: '#12301F', pending: '#B45309', pendingBg: '#33270F',
   fail: '#D92D20', failBg: '#3A1614', failLine: '#F4C7C3',
 };
 
-const DARK_PAGE = '#131313';
+const DARK_PAGE = '#1B1917';
 
 /**
  * Dark mode's button fill: white still reads on it (4.5:1) and it still stands out from the dark
@@ -135,15 +135,15 @@ export function themeColoursFor(picked: string, dark: boolean): ThemeColours {
   return {
     r: accent,
     rPress: mix(accent, '#0B0A08', 0.32),
-    rTint: dark ? mix(accent, '#131313', 0.8) : mix(accent, '#FFFFFF', 0.95),
+    rTint: dark ? mix(accent, '#1F1C19', 0.9) : mix(accent, '#FFFFFF', 0.95),
     star: accent,
-    cremeHi: dark ? mix(accent, '#1F1D1B', 0.9) : mix(accent, '#FFFFFF', 0.975),
-    creme: dark ? mix(accent, '#1A1817', 0.92) : mix(accent, '#FFFFFF', 0.955),
-    creme2: dark ? mix(accent, '#26221D', 0.84) : mix(accent, '#FFFFFF', 0.86),
-    blushHi: dark ? mix(accent, '#2A1D1C', 0.88) : mix(accent, '#FFFFFF', 0.965),
-    blush: dark ? mix(accent, '#221817', 0.86) : mix(accent, '#FFFFFF', 0.9),
-    blush2: dark ? mix(accent, '#3D2524', 0.72) : mix(accent, '#FFFFFF', 0.8),
-    warmline: dark ? mix(accent, '#33302C', 0.78) : mix(accent, '#FFFFFF', 0.82),
+    cremeHi: dark ? mix(accent, '#2A2723', 0.97) : mix(accent, '#FFFFFF', 0.975),
+    creme: dark ? mix(accent, '#211E1B', 0.97) : mix(accent, '#FFFFFF', 0.955),
+    creme2: dark ? mix(accent, '#2E2A26', 0.95) : mix(accent, '#FFFFFF', 0.86),
+    blushHi: dark ? mix(accent, '#2A2723', 0.96) : mix(accent, '#FFFFFF', 0.965),
+    blush: dark ? mix(accent, '#1F1C19', 0.96) : mix(accent, '#FFFFFF', 0.9),
+    blush2: dark ? mix(accent, '#3A3530', 0.92) : mix(accent, '#FFFFFF', 0.8),
+    warmline: dark ? mix(accent, '#3A3530', 0.92) : mix(accent, '#FFFFFF', 0.82),
   };
 }
 

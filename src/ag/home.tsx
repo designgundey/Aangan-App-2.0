@@ -36,6 +36,7 @@ import { useStore } from '@/state/store';
 import type { IconName } from './icons';
 import { AgText, Icon } from './primitives';
 import { layout } from './tokens';
+import { OrnateFrame } from './OrnateFrame';
 import { Press } from './Press';
 import { useAg } from './ThemeProvider';
 
@@ -359,17 +360,20 @@ export function SeeAllLink({ label, go, icon, testID }: { label: string; go: str
  * One Home section: the wavy rule, an accent eyebrow, a big title, See all. `band` and `soft` are the
  * tinted ones (a blush wash; `band` is also edged in the accent).
  */
-export function HomeSection({ eyebrow, title, action, tone, children, testID }: {
+export function HomeSection({ eyebrow, title, action, tone, frame, children, testID }: {
   eyebrow: string; title: string; action?: React.ReactNode; tone?: 'band' | 'soft'; children: React.ReactNode; testID?: string;
+  /** An ornamental frame (OrnateFrame) in place of the plain border: room is left for it inside. */
+  frame?: 'scroll' | 'leaf';
 }) {
   const { c } = useAg();
   const [w, setW] = useState(0);
   const tinted = !!tone;
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} testID={testID}
-      style={[s.sec, tinted && s.secTinted, tone === 'band' && [s.secBand, { borderColor: `${c.r}99` }], tone === 'soft' && s.secSoft]}>
+      style={[s.sec, tinted && s.secTinted, tone === 'band' && [s.secBand, { borderColor: `${c.r}99` }], tone === 'soft' && s.secSoft, frame && s.secFramed]}>
       {tinted ? <LinearGradient colors={[c.blush, `${c.blush}00`]} style={[StyleSheet.absoluteFill, { borderRadius: tone === 'soft' ? 24 : 22 }]} /> : null}
-      {tone === 'band' ? null : <WavyRule width={w} colour="#947C47" opacity={0.45} />}
+      {tone === 'band' || frame ? null : <WavyRule width={w} colour="#947C47" opacity={0.45} />}
+      {frame ? <OrnateFrame variant={frame} color={c.rInk} /> : null}
       <View style={s.secHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <AgText variant="eyebrow" style={{ fontSize: 11, letterSpacing: 1.54 }}>{eyebrow}</AgText>
@@ -426,6 +430,8 @@ const s = StyleSheet.create({
   // A box: one border on all four sides, every corner rounded the same (no wavy top).
   secBand: { borderWidth: 1, borderRadius: 22, paddingTop: 18 },
   secSoft: { borderRadius: 24 },
+  // Framed: no plain border (the ornaments are the edge), and room inside so they clear the content.
+  secFramed: { borderWidth: 0, paddingHorizontal: 22, paddingTop: 34, paddingBottom: 34 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },
   secBody: { gap: layout.gap },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },

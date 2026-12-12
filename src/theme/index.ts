@@ -45,9 +45,10 @@ export const radius = {
  * `pressedOpacity` (the filled accent one darkens instead); disabled, it fades to `disabledOpacity`.
  */
 export const button = {
-  main: { height: 50, font: 17, padX: 20 },
-  small: { height: 44, font: 15, padX: 16 },
-  compact: { height: 34, font: 13, padX: 12 },
+  // padX: the space before and after the label, roomy at every size (2026-12-12 standard).
+  main: { height: 50, font: 17, padX: 28 },
+  small: { height: 44, font: 15, padX: 22 },
+  compact: { height: 34, font: 13, padX: 16 },
   radius: 999,
   pressedOpacity: 0.7,
   disabledOpacity: 0.4,

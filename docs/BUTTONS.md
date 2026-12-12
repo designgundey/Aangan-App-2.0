@@ -32,11 +32,13 @@ and draw nothing; on a wide screen they draw the round back button in the page a
 
 ## Sizes
 
-| `size` | iOS name | Height | Label | Use |
+| `size` | iOS name | Height | Label, space before and after | Use |
 | --- | --- | --- | --- | --- |
-| `md` (default) | Large | 50 | 17 semibold | The page's main action: Book now, Sign in, Pay, Next |
-| `sm` | Medium | 44 | 15 semibold | Buttons in cards, lists, sheets and the footer |
-| `xs` | Small | 34 | 13 semibold | Inline: inside a field or beside text (the search bar's Search) |
+| `md` (default) | Large | 50 | 17 semibold, 28 each side | The page's main action: Book now, Sign in, Pay, Next |
+| `sm` | Medium | 44 | 15 semibold, 22 each side | Buttons in cards, lists, sheets and the footer |
+| `xs` | Small | 34 | 13 semibold, 16 each side | Inline: inside a field or beside text (the search bar's Search) |
+
+Every size keeps clear space before and after its label (the theme's `button.padX`); a button with the arrow keeps 14 between label and circle. Never tighten it in a page style. The one exception is a card's Book button on a phone under 380 wide, where the half-width card has no room.
 
 `IconButton` is 44 round, or 34 with `small`.
 

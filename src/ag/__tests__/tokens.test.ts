@@ -13,8 +13,8 @@ describe('design tokens (aangan.css, lib/theme.ts)', () => {
     const light = coloursFor(RED_THEME, 'light');
     expect(light).toMatchObject({ r: '#E60000', rPress: '#B80000', rTint: '#FDF0F0', creme: '#FFF8EF', blush2: '#F9D9D5', warmline: '#F1E2D3', page: '#FFFFFF', inkStrong: '#111111' });
     const dark = coloursFor(RED_THEME, 'dark');
-    // In dark mode only the brand colours are pinned; the surfaces are the dark ones.
-    expect(dark).toMatchObject({ r: '#E60000', rTint: '#2A1B1B', creme: '#1A1817', page: '#131313', inkStrong: '#EDEDED', fail: '#D92D20' });
+    // In dark mode only the brand colours are pinned; the surfaces are Sundargaan's Kalo charcoal.
+    expect(dark).toMatchObject({ r: '#E60000', rTint: '#2A2421', creme: '#211E1B', page: '#1B1917', inkStrong: '#F7F2EA', fail: '#D92D20' });
   });
 
   it('derives the warm surfaces from the accent as varsFor does', () => {

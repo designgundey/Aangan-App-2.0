@@ -119,7 +119,7 @@ export default function HomeScreen() {
         ) : null}
 
         {stays.loading || stays.items.length ? (
-          <HomeSection tone="band" eyebrow={t('homeStayLocal')} title={t('agTileStays')} action={see('/category/homestay')}>
+          <HomeSection tone="band" frame="scroll" eyebrow={t('homeStayLocal')} title={t('agTileStays')} action={see('/category/homestay')}>
             <View style={{ gap: 12 }}>
               {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} photoFirst />) : null}
               {stays.items.map((h, i) => (
@@ -135,19 +135,19 @@ export default function HomeScreen() {
         ) : null}
 
         {guides.items.length ? (
-          <HomeSection tone="soft" eyebrow={t('agEyebrowGuides')} title={t('agTileGuides')} action={see('/category/guide')}>
+          <HomeSection tone="soft" frame="leaf" eyebrow={t('agEyebrowGuides')} title={t('agTileGuides')} action={see('/category/guide')}>
             <Grid items={guides.items} n={3} gap={8} render={(g) => <GuideCard it={g} fresh={guides.fresh.has(String(g.id))} testID={`guide-tile-${g.id}`} />} />
           </HomeSection>
         ) : null}
 
         {cafes.items.length ? (
-          <HomeSection tone="band" eyebrow={t('agEyebrowEat')} title={t('agCafesTitle')} action={see('/category/cafe')}>
+          <HomeSection tone="band" frame="scroll" eyebrow={t('agEyebrowEat')} title={t('agCafesTitle')} action={see('/category/cafe')}>
             <Grid items={cafes.items} n={3} gap={8} render={(c) => <ShopCard it={c} fresh={cafes.fresh.has(String(c.id))} testID={`cafe-tile-${c.id}`} />} />
           </HomeSection>
         ) : null}
 
         {shops.items.length ? (
-          <HomeSection tone="band" eyebrow={t('agEyebrowShop')} title={t('agTileShops')} action={see('/category/shop')}>
+          <HomeSection tone="band" frame="leaf" eyebrow={t('agEyebrowShop')} title={t('agTileShops')} action={see('/category/shop')}>
             <Grid items={shops.items} n={3} gap={8} render={(x) => <ShopCard it={x} fresh={shops.fresh.has(String(x.id))} testID={`shop-tile-${x.id}`} />} />
           </HomeSection>
         ) : null}
