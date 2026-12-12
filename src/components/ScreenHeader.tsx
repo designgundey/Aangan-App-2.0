@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { usePathname } from 'expo-router';
 
-import { AgText, PageBack, TAB_ROOTS, useAg } from '@/ag';
+import { AgText, PageBack, TAB_ROOTS, useAg, useAgHeaderShown } from '@/ag';
 
 /**
  * The back row of a pushed screen, as the website's PageBack: a 36 round outlined button that goes
@@ -25,6 +25,9 @@ export function ScreenHeader({
   // A tab's own screen has no way back, as on the website (PageBack hides on TAB_ROOTS).
   const isTab = TAB_ROOTS.includes(usePathname());
   const fg = tone === 'dark' ? '#FFFFFF' : c.inkStrong; // dark tone sits over a photo hero
+  // On a phone the top bar carries back (left of the logo): with nothing else to show, no empty row.
+  const headerShown = useAgHeaderShown();
+  if (headerShown && !title && !right) return isTab && !onBack ? null : <PageBack onBack={onBack} />;
   return (
     <View style={styles.row}>
       {isTab && !onBack ? null : <PageBack onBack={onBack} />}

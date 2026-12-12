@@ -19,9 +19,10 @@ import {
   type SortOrder,
 } from '@/components/category';
 import { SuggestPlace } from '@/components/home';
+import { DateRangePicker } from '@/components/DateRangePicker';
+import { Press } from '@/ag/Press';
 import { useI18n, type StringKey } from '@/i18n';
 import {
-  addDays,
   deliveryApplies,
   filterListings,
   formatDay,
@@ -745,6 +746,9 @@ function RideSearch({ from, to, date, today, people, onSearch, onClear }: {
   const [n, setN] = useState(people || 1);
   const [err, setErr] = useState('');
   const [focus, setFocus] = useState<'' | 'from' | 'to'>('');
+  const [picking, setPicking] = useState(false);
+  const styles = useAgStyles(makeStyles);
+  const { c } = useAg();
   useEffect(() => { setF(from); setTt(to); }, [from, to]);
   useEffect(() => { if (date) setD(date); }, [date]);
   useEffect(() => { setN(people || 1); }, [people]);
@@ -757,7 +761,7 @@ function RideSearch({ from, to, date, today, people, onSearch, onClear }: {
   // The places offered as you type (the website's datalist); anything else can be typed too.
   const typed = (focus === 'from' ? f : tt).trim().toLowerCase();
   const offers = focus ? RIDE_PLACES.filter((p) => !typed || (p.toLowerCase().includes(typed) && p.toLowerCase() !== typed)).slice(0, 8) : [];
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+
   return (
     // Just the trip: From, To, then Date and Persons side by side, and Search.
     <Box tone="blush" testID="ride-search">
@@ -767,14 +771,27 @@ function RideSearch({ from, to, date, today, people, onSearch, onClear }: {
       {focus === 'to' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setTt(p); setFocus(''); }} />)}</Chips> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1.4, minWidth: 0 }}>
-          <SelectField label={t('d3JourneyDate')} value={d} onChange={(v) => v && setD(v)}
-            options={days.map((day) => ({ value: day, label: formatDay(day) }))} testID="ride-date" />
+          {/* The day, as the booking's check-in: a pill that opens the calendar. */}
+          <View style={{ gap: 6 }}>
+            <AgText variant="label">{t('d3JourneyDate')}</AgText>
+            <Press accessibilityRole="button" accessibilityLabel={`${t('d3JourneyDate')}: ${formatDay(d)}`} onPress={() => setPicking((v) => !v)}
+              style={[styles.dateTile, { borderColor: picking ? c.r : c.outline, backgroundColor: c.surface }]} testID="ride-date">
+              <Icon name="t_trip" size={18} color={c.r} />
+              <AgText variant="input" numberOfLines={1} style={{ flex: 1 }}>{formatDay(d)}</AgText>
+            </Press>
+          </View>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <SelectField label={t('rsPersons')} value={String(n)} onChange={(v) => v && setN(Number(v))}
             options={PEOPLE.map((p) => ({ value: String(p), label: p === PEOPLE[PEOPLE.length - 1] ? `${p}+` : String(p) }))} testID="ride-people" />
         </View>
       </View>
+      {picking ? (
+        <View style={[styles.datePicker, { borderColor: c.warmline, backgroundColor: c.surface }]} testID="ride-date-picker">
+          <DateRangePicker checkIn={d} checkOut={d} months={1} single
+            onChange={({ checkIn }) => { if (checkIn >= today) setD(checkIn); setPicking(false); }} />
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Button variant="primary" icon="search" label={t('agRsGo')} onPress={submit} testID="ride-go" />
         {from || to ? <Button variant="text" label={t('agClear')} onPress={onClear} testID="ride-clear" /> : null}
@@ -787,4 +804,6 @@ const makeStyles = (_: Ag) => StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   empty: { alignItems: 'center', gap: 10 },
   center: { textAlign: 'center' },
+  dateTile: { height: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
+  datePicker: { padding: 12, borderRadius: 22, borderWidth: 1 },
 });

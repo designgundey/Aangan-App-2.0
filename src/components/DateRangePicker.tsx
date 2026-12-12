@@ -49,11 +49,14 @@ export function DateRangePicker({
   onChange,
   /** How many months to render. Desktop shows two side by side. */
   months,
+  /** One day only (a ride, a guide): no check-in / check-out hint under the month. */
+  single,
 }: {
   checkIn: string;
   checkOut: string;
   onChange: (next: { checkIn: string; checkOut: string }) => void;
   months?: number;
+  single?: boolean;
 }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
@@ -194,9 +197,11 @@ export function DateRangePicker({
         })}
       </View>
 
-      <Txt size={11.5} color={c.inkFaint} center style={{ marginTop: 8 }}>
-        {anchor ? 'Now pick your check-out date' : 'Tap a date to start a new stay'}
-      </Txt>
+      {single ? null : (
+        <Txt size={11.5} color={c.inkFaint} center style={{ marginTop: 8 }}>
+          {anchor ? 'Now pick your check-out date' : 'Tap a date to start a new stay'}
+        </Txt>
+      )}
     </View>
   );
 }

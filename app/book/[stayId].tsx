@@ -426,6 +426,7 @@ export default function BookScreen() {
   const picker = (range: boolean) => picking ? (
     <View style={styles.picker}>
       <DateRangePicker
+        single={!range}
         checkIn={form.check_in || plusDays(today(), 1)}
         checkOut={range ? form.check_out || plusDays(form.check_in || today(), 2) : form.check_in || plusDays(today(), 1)}
         months={1}
