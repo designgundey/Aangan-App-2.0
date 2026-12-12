@@ -186,6 +186,8 @@ export default function StayDetail() {
   const price = unpriced ? undefined : { amount: priceLabel, unit: priceUnit };
   const heroPrice = price && lead?.from ? { ...price, amount: `${t('agFrom')} ${priceLabel}` } : price;
 
+  // The book bar (with share and like) shows unless this is the host's own view or the stay is not open.
+  const barShown = !(ownerView || !available);
   const share = () =>
     void Share.share({ title: stay.name, message: `${stay.name}\n${WEB_BASE}/listing/${encodeURIComponent(stay.id)}` });
 
@@ -196,12 +198,15 @@ export default function StayDetail() {
     <Screen edges="none">
       <DetailPage
         sticky={
-          ownerView || !available ? undefined : <StickyPriceCard
+          !barShown ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
             ctaLabel={t('ctaBookNow')}
             onPress={goBook}
             disabled={unpriced}
             warning={datesTaken ? t('datesTakenShort') : undefined}
+            onShare={share}
+            liked={liked}
+            onToggleSave={onToggleSave}
           />
         }
       >
@@ -218,8 +223,9 @@ export default function StayDetail() {
           member={stay.providerMember === true}
           memberNo={stay.memberNo}
           liked={liked}
-          onToggleSave={onToggleSave}
-          onShare={share}
+          // Like and share live in the book bar; up here only when there is no bar.
+          onToggleSave={barShown ? undefined : onToggleSave}
+          onShare={barShown ? undefined : share}
           fallbackRoute="/category/homestay"
           rating={summary?.count ? summary.average : stay.rating}
           reviewCount={summary?.count ?? stay.reviews}

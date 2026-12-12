@@ -236,8 +236,11 @@ export default function ListingDetail() {
   const contactTitle =
     type === 'shop' ? t('ctaVisitShop') : type === 'cafe' ? t('ctaVisitCafe') : t('ctaJoinEvent');
 
+  // The book bar carries share and like when it is the bookable kind; otherwise they stay up top.
+  const barHasActions = !(ownerView || (reservable && !available)) && bookable;
   const sticky = ownerView || (reservable && !available) ? undefined : bookable ? (
-    <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook} />
+    <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook}
+      onShare={share} liked={liked} onToggleSave={() => void onSave()} />
   ) : price ? (
     <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
   ) : (
@@ -260,8 +263,8 @@ export default function ListingDetail() {
           member={item.provider_member === true}
           memberNo={item.member_no}
           liked={liked}
-          onToggleSave={() => void onSave()}
-          onShare={share}
+          onToggleSave={barHasActions ? undefined : () => void onSave()}
+          onShare={barHasActions ? undefined : share}
           fallbackRoute={`/category/${type}`}
           rating={item.rating}
           reviewCount={item.review_count}

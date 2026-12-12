@@ -162,9 +162,10 @@ export function DetailHero({
   member?: boolean;
   /** Its membership card number (e.g. AGN-00042), read out with the tag. */
   memberNo?: string | null;
-  liked: boolean;
-  onToggleSave: () => void;
-  onShare: () => void;
+  /** Like and share here only when the page has no book bar to carry them. */
+  liked?: boolean;
+  onToggleSave?: () => void;
+  onShare?: () => void;
   fallbackRoute: string;
   rating?: number;
   reviewCount?: number;
@@ -238,11 +239,13 @@ export function DetailHero({
         ) : null}
       </View>
 
-      <View style={[styles.row, { gap: 8 }]} testID="detail-actions">
-        {onDirections ? <Button variant="tonal" size="sm" icon="pin" label={t('agDirection')} onPress={onDirections} testID="detail-directions" /> : null}
-        <IconButton label={liked ? t('unsaveStay') : t('saveStay')} icon={<Icon name="heart" size={18} color={liked ? c.fail : c.r} />} on={liked} onPress={onToggleSave} testID="detail-like" />
-        <IconButton label={t('detailShare')} icon={<Icon name="share" size={18} color={c.r} />} onPress={onShare} testID="detail-share" />
-      </View>
+      {onDirections || onToggleSave || onShare ? (
+        <View style={[styles.row, { gap: 8 }]} testID="detail-actions">
+          {onDirections ? <Button variant="tonal" size="sm" icon="pin" label={t('agDirection')} onPress={onDirections} testID="detail-directions" /> : null}
+          {onToggleSave ? <IconButton label={liked ? t('unsaveStay') : t('saveStay')} icon={<Icon name="heart" size={18} color={liked ? c.fail : c.r} />} on={liked} onPress={onToggleSave} testID="detail-like" /> : null}
+          {onShare ? <IconButton label={t('detailShare')} icon={<Icon name="share" size={18} color={c.r} />} onPress={onShare} testID="detail-share" /> : null}
+        </View>
+      ) : null}
 
       <PhotoZoom photos={photos} at={zoom} title={title} onClose={() => setZoom(null)} />
     </View>
@@ -928,6 +931,9 @@ export function ReviewsSection({
 
 /* ── The book bar (.ag-bookbar) ──────────────────────────────────────────── */
 
+/** The book bar's dark: the same in light and dark mode (white on it is 16:1). */
+const BAR_DARK = '#1E1C19';
+
 /** The website's fixed bar on item pages: "From" and the price on the left, the action on the right. */
 export function StickyPriceCard({
   price,
@@ -935,6 +941,9 @@ export function StickyPriceCard({
   onPress,
   disabled,
   warning,
+  onShare,
+  liked,
+  onToggleSave,
 }: {
   /** Omitted when the listing has no price: the bar then holds only the button. */
   price?: { amount: string; unit: string } | { text: string };
@@ -942,29 +951,52 @@ export function StickyPriceCard({
   onPress: () => void;
   disabled?: boolean;
   warning?: string;
+  /** Share and like sit before the button, in that order (left out when not given). */
+  onShare?: () => void;
+  liked?: boolean;
+  onToggleSave?: () => void;
 }) {
   const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c } = useAg();
+  // A dark capsule, the tab bar's width (12 in from each side), white text: the page's main action.
+  const white = '#FFFFFF';
+  const soft = 'rgba(255,255,255,0.72)';
+  const chip = { bg: 'rgba(255,255,255,0.14)', fg: white };
   return (
-    <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline }]} testID="book-bar">
+    <View style={[styles.sticky, { backgroundColor: BAR_DARK, boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }]} testID="book-bar">
       {price ? (
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AgText variant="hint">{t('detailFrom')}</AgText>
+          <AgText variant="hint" color={soft}>{t('detailFrom')}</AgText>
           {'text' in price ? (
-            <AgText variant="lead" numberOfLines={1}>{price.text}</AgText>
+            <AgText variant="lead" color={white} numberOfLines={1}>{price.text}</AgText>
+          ) : onShare || onToggleSave ? (
+            // With share and like beside it, the unit gets its own line so neither is cut short.
+            <>
+              <AgText variant="price" color={white} numberOfLines={1}>{price.amount}</AgText>
+              <AgText variant="hint" color={soft} numberOfLines={1}>{price.unit}</AgText>
+            </>
           ) : (
-            <AgText variant="price" numberOfLines={1}>
+            <AgText variant="price" color={white} numberOfLines={1}>
               {price.amount}
-              <AgText variant="hint"> {price.unit}</AgText>
+              <AgText variant="hint" color={soft}> {price.unit}</AgText>
             </AgText>
           )}
-          {warning ? <AgText variant="error">{warning}</AgText> : null}
+          {warning ? <AgText variant="error" color="#FFB4A8">{warning}</AgText> : null}
         </View>
       ) : (
         <View style={{ flex: 1 }} />
       )}
-      <Button variant="primary" go label={ctaLabel} onPress={onPress} disabled={disabled} style={{ minWidth: 170 }} testID="book-bar-cta" />
+      {onShare ? (
+        <IconButton small label={t('detailShare')} colors={chip} icon={<Icon name="share" size={18} color={white} />} onPress={onShare} testID="book-bar-share" />
+      ) : null}
+      {onToggleSave ? (
+        <IconButton small label={liked ? t('unsaveStay') : t('saveStay')} colors={chip}
+          icon={<Icon name="heart" size={18} color={liked ? '#FF8A80' : white} />} onPress={onToggleSave} testID="book-bar-like" />
+      ) : null}
+      {/* White on the dark capsule; narrower when share and like are beside it, so the price keeps its room. */}
+      <Button variant="inverse" go label={ctaLabel} onPress={onPress} disabled={disabled}
+        style={onShare || onToggleSave ? null : { minWidth: 170 }} testID="book-bar-cta" />
     </View>
   );
 }
@@ -1652,7 +1684,8 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   reviewAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 
   stickyWrap: { position: 'absolute', left: 0, right: 0 },
-  sticky: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
+  // The tab bar's capsule width (12 in from each side), rounded, a gap under it.
+  sticky: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12, marginBottom: 8, paddingLeft: 20, paddingRight: 6, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
   stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
   memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
