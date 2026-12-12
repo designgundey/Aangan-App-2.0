@@ -368,8 +368,8 @@ export function HomeSection({ eyebrow, title, action, tone, children, testID }: 
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} testID={testID}
       style={[s.sec, tinted && s.secTinted, tone === 'band' && [s.secBand, { borderColor: `${c.r}99` }], tone === 'soft' && s.secSoft]}>
-      {tinted ? <LinearGradient colors={[c.blush, `${c.blush}00`]} style={[StyleSheet.absoluteFill, { borderRadius: tone === 'soft' ? 24 : 0, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }]} /> : null}
-      <WavyRule width={w} colour="#947C47" opacity={tone === 'band' ? 0.6 : 0.45} />
+      {tinted ? <LinearGradient colors={[c.blush, `${c.blush}00`]} style={[StyleSheet.absoluteFill, { borderRadius: tone === 'soft' ? 24 : 22 }]} /> : null}
+      {tone === 'band' ? null : <WavyRule width={w} colour="#947C47" opacity={0.45} />}
       <View style={s.secHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <AgText variant="eyebrow" style={{ fontSize: 11, letterSpacing: 1.54 }}>{eyebrow}</AgText>
@@ -423,7 +423,8 @@ const s = StyleSheet.create({
   redGo: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   sec: { position: 'relative', paddingTop: 22, marginTop: 10 },
   secTinted: { marginHorizontal: -10, paddingHorizontal: 10, paddingBottom: 14 },
-  secBand: { borderWidth: 1, borderTopWidth: 0, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 },
+  // A box: one border on all four sides, every corner rounded the same (no wavy top).
+  secBand: { borderWidth: 1, borderRadius: 22, paddingTop: 18 },
   secSoft: { borderRadius: 24 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },
   secBody: { gap: layout.gap },
