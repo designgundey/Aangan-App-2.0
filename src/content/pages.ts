@@ -53,7 +53,7 @@ export type TeamGroup = 'dreamer' | 'cocreator' | 'advisor' | 'developer' | 'cre
 
 export const ABOUT = {
   eyebrow: 'About aangan',
-  heroTitle: 'Made in Darjeeling. Use it anywhere.',
+  heroTitle: 'Made in Mirik, Darjeeling.',
   slogan: 'Travel locally.',
   heroBody:
     'aangan connects travellers with the people who live where they travel: the homestay family, the driver who knows every curve, the guide with the old stories, the cafe and the corner shop. It was made in the Darjeeling hills, and it works the same way in any town or village that wants it.',

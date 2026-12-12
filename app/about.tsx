@@ -12,6 +12,9 @@ import { useI18n } from '@/i18n';
 import { mix } from '@/lib/businessTheme';
 import { WEB_BASE } from '@/lib/legal';
 
+/** Mirik at dusk: the lake bridge and the town under the clouds. */
+const HERO_PHOTO = require('../assets/about-mirik.webp');
+
 /** Team photos are the website's own (frontend/public/media/team/<key>.jpg). */
 const photo = (key: string) => `${WEB_BASE}/media/team/${key}.jpg`;
 
@@ -50,6 +53,9 @@ export default function AboutScreen() {
         <View style={styles.hero}>
           <LinearGradient colors={[mix(c.surface, c.r, 0.22), c.surface]} locations={[0, 0.7]}
             start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+          {/* Mirik, where aangan is made (the 1947.io FAQ photo), edge to edge across the top of the card. */}
+          <Image source={HERO_PHOTO} style={styles.heroPhoto} resizeMode="cover"
+            accessibilityLabel={ABOUT.madeIn} testID="about-hero-photo" />
           <AgText variant="eyebrow">{ABOUT.eyebrow}</AgText>
           <AgText variant="pageTitle" accessibilityRole="header" style={styles.h1}>{ABOUT.heroTitle}</AgText>
           <AgText style={styles.slogan}>{ABOUT.slogan}</AgText>
@@ -67,10 +73,6 @@ export default function AboutScreen() {
                 <AgText style={styles.statL}>{ABOUT.statPlaces}</AgText>
               </View>
             ) : null}
-          </View>
-          <View style={styles.peak}>
-            <Icon name="mountain" size={14} color={c.inkMuted} />
-            <AgText style={styles.peakText}>{ABOUT.madeIn}</AgText>
           </View>
         </View>
 
@@ -196,14 +198,14 @@ const makeStyles = ({ c }: Ag) =>
       gap: 10, paddingHorizontal: 18, paddingVertical: 22, borderRadius: 24, borderWidth: 1, overflow: 'hidden',
       borderColor: mix(c.warmline, c.r, 0.3),
     },
+    // Bleeds to the card's edges (the hero's padding is 18 by 22).
+    heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, height: 240, backgroundColor: c.creme2 },
     h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: c.inkStrong },
     slogan: { marginTop: -4, marginBottom: 2, fontFamily: 'NotoSans_600SemiBold', fontSize: 18, lineHeight: 24, color: c.r },
     stats: { flexDirection: 'row', gap: 8, marginTop: 6 },
     stat: { flex: 1, minWidth: 0, gap: 2, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.surface },
     statV: { fontFamily: 'NotoSans_600SemiBold', fontSize: 26, lineHeight: 30, color: c.r },
     statL: { fontFamily: 'NotoSans_400Regular', fontSize: 13, lineHeight: 18, color: c.inkMuted },
-    peak: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6 },
-    peakText: { fontFamily: 'NotoSans_500Medium', fontSize: 11, lineHeight: 14, color: c.inkMuted },
     h2: { fontSize: 20, lineHeight: 28 },
     para: { fontSize: 16, lineHeight: 26 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
