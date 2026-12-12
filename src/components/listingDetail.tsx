@@ -1292,11 +1292,6 @@ export function RoomsFoodSection({ rooms, meals }: { rooms: Room[]; meals: Price
                     <Touch accessibilityRole="button" onPress={() => setZoom({ name: r.name, photos })}
                       accessibilityLabel={t(photos.length === 1 ? 'bkSeeRoomPhoto1' : 'bkSeeRoomPhotos', { count: photos.length, room: r.name })}>
                       <Image source={{ uri: photos[0] }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: c.soft }} />
-                      {photos.length > 1 ? (
-                        <View style={[styles.photoCount, { backgroundColor: c.inkStrong }]}>
-                          <AgText variant="tag" color={c.surface}>{photos.length}</AgText>
-                        </View>
-                      ) : null}
                     </Touch>
                   ) : (
                     <Bed size={22} color={c.r} />
@@ -1700,7 +1695,6 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     paddingVertical: 5,
   },
   photoBorder: { borderWidth: 1, borderColor: c.hairline },
-  photoCount: { position: 'absolute', right: -4, bottom: -4, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
