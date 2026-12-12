@@ -23,11 +23,10 @@ import { isApiEnabled } from '@/api/client';
 import { listPromotions, type PromotionDTO } from '@/api/endpoints';
 import { Body, ConnectionBanner, Screen } from '@/components';
 import { SpotTileSkeleton, StayTileSkeleton } from '@/components/category';
-import { HomeSearch, RouteFareCard, SuggestPlace } from '@/components/home';
+import { HomeSearch, SuggestPlace } from '@/components/home';
 import { useListings } from '@/data/useListings';
 import { useI18n } from '@/i18n';
 import { pickRail } from '@/lib/homeRail';
-import { lastRidePoint } from '@/lib/lastRidePoint';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useScrollBus } from '@/state/scrollContext';
 
@@ -36,11 +35,10 @@ import { useScrollBus } from '@/state/scrollContext';
  * search row, six category cards, List your Business, then one section per kind of listing under a
  * wavy rule, and List your Business and the six cards again at the end. Home is the same on both
  * sides; a host's dashboard opens from Account (2026-11-27). Suggest a place sits under Offbeat Places.
- * Car & Driver starts from where this traveller last looked for a ride (lib/lastRidePoint.ts).
  */
 
 /** How many of each kind a section shows (the website's PER). */
-const PER = { spot: 4, homestay: 5, guide: 9, driver: 4, cafe: 9, shop: 9, biodiversity: 4, event: 4 } as const;
+const PER = { spot: 9, homestay: 5, guide: 9, driver: 4, cafe: 9, shop: 9, biodiversity: 4, event: 6 } as const;
 /** Hosts' own listings: a longer page, so a business approved in the last two weeks gets a place (lib/homeRail.ts). */
 const HOST_PAGE = 60;
 
@@ -65,12 +63,6 @@ export default function HomeScreen() {
   const spots = useRail('spot', false);
   const stays = useRail('homestay', true);
   const guides = useRail('guide', true);
-  // Drivers nearest where this traveller last looked for a ride, best first; else the best anywhere.
-  const [ridePoint, setRidePoint] = useState<Point | null>(null);
-  useEffect(() => {
-    lastRidePoint().then(setRidePoint).catch(() => {});
-  }, []);
-  const drivers = useRail('driver', true, ridePoint);
   const cafes = useRail('cafe', true);
   const shops = useRail('shop', true);
   const nature = useRail('biodiversity', false);
@@ -114,9 +106,9 @@ export default function HomeScreen() {
         {spots.loading || spots.items.length ? (
           <HomeSection eyebrow={t('homeMustVisit')} title={t('agTileSpots')} action={see('/category/spot')}>
             {spots.loading && !spots.items.length ? (
-              <Grid items={[0, 1, 2, 3]} n={2} gap={12} render={() => <SpotTileSkeleton />} />
+              <Grid items={[0, 1, 2, 3, 4, 5, 6, 7, 8]} n={3} gap={8} render={() => <SpotTileSkeleton />} />
             ) : (
-              <Grid items={spots.items} n={2} gap={12} render={(it) => <SpotCard it={it} testID={`spot-tile-${it.id}`} />} />
+              <Grid items={spots.items} n={3} gap={8} render={(it) => <SpotCard it={it} compact testID={`spot-tile-${it.id}`} />} />
             )}
             <SuggestPlace />
           </HomeSection>
@@ -139,17 +131,6 @@ export default function HomeScreen() {
           </HomeSection>
         ) : null}
 
-        <HomeSection eyebrow={t('agEyebrowCars')} title={t('agTileCars')}
-          action={<SeeAllLink label={t('agFindRide')} go="/category/driver" icon="search" />}>
-          <View style={{ gap: 12 }}>
-            {drivers.items.map((d, i) => (
-              <StayCard key={d.id} it={d} wide selfie alt={i % 2 === 1} ctaLabel={t('ctaBookNow')} testID={`driver-tile-${d.id}`} />
-            ))}
-            {/* The fare guide sits here, as on the website (its own look moves over in Phase 3). */}
-            <RouteFareCard />
-          </View>
-        </HomeSection>
-
         {cafes.items.length ? (
           <HomeSection tone="band" eyebrow={t('agEyebrowEat')} title={t('agCafesTitle')} action={see('/category/cafe')}>
             <Grid items={cafes.items} n={3} gap={8} render={(c) => <ShopCard it={c} fresh={cafes.fresh.has(String(c.id))} testID={`cafe-tile-${c.id}`} />} />
@@ -170,7 +151,7 @@ export default function HomeScreen() {
 
         {events.items.length ? (
           <HomeSection eyebrow={t('agEyebrowEvents')} title={t('agFestivals')} action={see('/category/event')} testID="home-events">
-            <Grid items={events.items} n={2} gap={12} render={(it) => <SpotCard it={it} testID={`event-tile-${it.id}`} />} />
+            <Grid items={events.items} n={3} gap={8} render={(it) => <SpotCard it={it} compact testID={`event-tile-${it.id}`} />} />
           </HomeSection>
         ) : null}
 

@@ -3208,6 +3208,7 @@ const en = {
   dxPopular: 'Popular destinations',
   dxMatching: 'Matching listings',
   dxNoMatches: 'Nothing matches that yet.',
+  dxSearchFor: 'Search for “{q}”',
   dxClearSearch: 'Clear search',
   dxListening: 'Listening… say a place, a homestay or a dish',
   dxVoice: 'Voice search',

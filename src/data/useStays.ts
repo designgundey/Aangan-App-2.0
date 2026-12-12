@@ -93,7 +93,8 @@ export function useStay(id?: string): { stay: Stay | undefined; loading: boolean
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!enabled) {
+    // Without a server: the built-in stays, else the sample listings getListing answers from.
+    if (!enabled && seed) {
       setStay(seed);
       return;
     }

@@ -273,6 +273,11 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
             <Icon name="close" size={18} color="#FFFFFF" />
           </Press>
         ) : null}
+        {value.trim() ? (
+          <Press accessibilityRole="button" accessibilityLabel={t('agSearch')} onPress={onSubmit} style={s.qgo} testID="home-search-submit">
+            <AgText variant="button" color={c.r}>{t('agSearch')}</AgText>
+          </Press>
+        ) : null}
       </View>
       {mic}
       <Press accessibilityRole="button" accessibilityLabel={t('agFilters')} accessibilityState={{ expanded: !!panelOpen }} onPress={onToggleFilters}
@@ -442,6 +447,7 @@ const s = StyleSheet.create({
   search: { flex: 1, minWidth: 0, height: 56, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 6, paddingRight: 8, borderRadius: 999 },
   qbtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   qclear: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  qgo: { height: 36, paddingHorizontal: 14, marginRight: 4, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   qinput: { height: '100%', color: '#FFFFFF', fontFamily: 'NotoSans_400Regular', fontSize: 16, letterSpacing: 0.5, paddingVertical: 0 },
   qph: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
   caret: { width: 1.5, height: 17, marginLeft: 1, backgroundColor: 'rgba(255,255,255,0.85)' },

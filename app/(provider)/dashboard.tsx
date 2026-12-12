@@ -8,7 +8,7 @@ import { ActivityIndicator, Linking, Share, StyleSheet, Switch, View } from 'rea
 import { AgScope, AgSheet, AgText, Box, Button, Chip, Chips, Icon, MenuIcon, PageHead, Press, SecHead, Status, useAg, useAgStyles, type Ag, type IconName } from '@/ag';
 import { myProvider, providerProfile, providerStats, setBusinessTaking, setListingTaking, type ProviderStatsDTO } from '@/api/endpoints';
 import type { ListingDTO, ProviderDTO, ProviderProfileDTO } from '@/api/types';
-import { ApprovalNotice, Body, DeliveryRequestsPanel, HostPassLine, HostReviewsCard, ListingMembershipCard, Photo, Screen, useToast } from '@/components';
+import { ApprovalNotice, Body, DeliveryRequestsPanel, HostPassLine, HostReviewsCard, ListingMembershipCard, Photo, Screen, ScreenHeader, useToast } from '@/components';
 import { useMyListings } from '@/data/useMyListings';
 import { useI18n } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
@@ -71,6 +71,7 @@ export default function ProviderDashboard() {
     }
     return (
       <Screen>
+        <ScreenHeader />
         <Body contentContainerStyle={{ gap: 16, paddingTop: 14 }}>
           <PageHead eyebrow={t('hdDashboardTitle')} title={t('hdNoBusinessTitle')} sub={t('hdNoBusinessNote')} />
           <Button variant="primary" go label={t('hdOnboard')} onPress={() => router.push('/provider/join' as never)} testID="onboard-cta" />
@@ -273,6 +274,7 @@ function DashboardPage({ onTheme }: { onTheme: (theme: string | null) => void })
 
   return (
     <Screen>
+      <ScreenHeader />
       <Body contentContainerStyle={styles.body}>
         {/* The greeting comes first, above the business's type and name. */}
         <View style={{ gap: 2 }}>

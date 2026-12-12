@@ -234,7 +234,6 @@ function CategoryPage({ params }: { params: Params }) {
   const [elsewhere, setElsewhere] = useState<ListingDTO[]>([]);
 
   useEffect(() => {
-    if (!isApiEnabled()) { setLoading(false); return undefined; }
     const ctl = new AbortController();
     setLoading(true);
     setElsewhere([]);
@@ -251,7 +250,8 @@ function CategoryPage({ params }: { params: Params }) {
   // Server lib/searchIndex.ts: intent, budget, local spellings and typos, best match first. Asked
   // once typing pauses; the last answer stays on screen (dimmed) while the next one loads.
   const term = searchQuery.trim();
-  const sqEnabled = isApiEnabled() && searchable(term);
+  // Without a server, listingsPage searches the bundled sample listings word by word.
+  const sqEnabled = searchable(term);
   const sqKey = `${listKey}|${term}`;
   const [smart, setSmart] = useState<Smart | null>(null);
   const [failedKey, setFailedKey] = useState('');

@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 
 import { AgText, Box, Chip, Chips, Icon, listingHref, MenuIcon, Press, SearchRow, useAg } from '@/ag';
 import { MicButton, useVoice, voiceAvailable } from '@/ag/searchVoice';
-import { isApiEnabled } from '@/api/client';
 import { listingsPage } from '@/api/discovery';
 import type { ListingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
@@ -50,7 +49,7 @@ export function HomeSearch() {
   }, [voice.listening, voice.heard]);
 
   useEffect(() => {
-    if (!showSuggest || !isApiEnabled()) return undefined;
+    if (!showSuggest) return undefined;
     const needle = q.trim();
     if (needle.length < 2) {
       setMatches([]);
@@ -127,6 +126,15 @@ export function HomeSearch() {
 
       {showSuggest ? (
         <Box flat style={{ gap: 8 }} testID="booking-widget-pill-suggest">
+          {term ? (
+            <Press accessibilityRole="button" accessibilityLabel={t('dxSearchFor', { q: term })} style={s.match}
+              onPress={submit} testID="booking-widget-search-for">
+              <MenuIcon icon="search" />
+              <AgText variant="lead" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{t('dxSearchFor', { q: term })}</AgText>
+              <Icon name="arrowne" size={16} color={c.r} />
+            </Press>
+          ) : null}
+
           {places.length ? (
             <>
               <AgText variant="eyebrow">{t('dxPopular')}</AgText>
@@ -161,7 +169,7 @@ export function HomeSearch() {
             </Press>
           ))}
 
-          {!matching && !places.length && !matches.length ? <AgText variant="small">{t('dxNoMatches')}</AgText> : null}
+          {!term && !places.length ? <AgText variant="small">{t('dxNoMatches')}</AgText> : null}
         </Box>
       ) : null}
 

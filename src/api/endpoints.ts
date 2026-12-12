@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { api, API_BASE, ApiError, getRequestSide, getToken, setToken } from './client';
 import { openCheckout, type CheckoutPrefill } from '@/payments/razorpay';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { sampleListing, sampleListings } from '@/data/sampleListings';
 import type {
   BookingDTO,
   BusinessType,
@@ -204,6 +205,8 @@ export async function listListings(params: {
   signal?: AbortSignal;
   ride?: RideQuery;
 }): Promise<ListingDTO[]> {
+  // No server configured: the bundled sample listings (src/data/sampleListings.ts).
+  if (API_BASE === null) return sampleListings(params);
   const qs = new URLSearchParams();
   if (params.type) qs.set('type', params.type);
   if (params.q) qs.set('q', params.q);
@@ -220,6 +223,11 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
   // Sent with the session when there is one: a homestay's or driver's number is only released to
   // the host, an admin, or a guest with a confirmed booking, and the server cannot tell which
   // without the token. Anonymous callers still get the listing, just without the number.
+  if (API_BASE === null) {
+    const sample = sampleListing(id);
+    if (sample) return sample;
+    throw new ApiError(404, 'Not found');
+  }
   const res = await api.get<{ item: ListingDTO }>(`/api/listings/${id}`, { signal, auth: true });
   return res.item;
 }

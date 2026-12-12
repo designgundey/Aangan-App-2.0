@@ -252,7 +252,8 @@ function Sticker({ it }: { it: Item }) {
 }
 
 /** Spots, nature and festivals: a tall photo, the entry sticker, the place in small caps, the name over it. */
-export function SpotCard({ it, testID }: { it: Item; testID?: string }) {
+/** `compact`: a three-across tile (Home's Offbeat Places, Festivals): smaller type, no price sticker or best-time pill (an event keeps its month). */
+export function SpotCard({ it, testID, compact }: { it: Item; testID?: string; compact?: boolean }) {
   const { t } = useI18n();
   const ag = useAg();
   const ex = it.extras ?? {};
@@ -260,19 +261,19 @@ export function SpotCard({ it, testID }: { it: Item; testID?: string }) {
   const when = event ? ex.month || ex.event_date || ex.date : ex.best_time;
   return (
     <Press accessibilityRole="link" accessibilityLabel={it.title} onPress={() => router.push(listingHref(it) as never)}
-      style={[s.spot, { backgroundColor: ag.c.blush, boxShadow: ag.shadow.warm }]} testID={testID}>
+      style={[s.spot, compact && { borderRadius: 14 }, { backgroundColor: ag.c.blush, boxShadow: ag.shadow.warm }]} testID={testID}>
       <Photo uri={photoOf(it)} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)', 'rgba(0,0,0,0.92)']}
         locations={[0.15, 0.35, 0.55, 0.78, 1]} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.22)' }]} />
-      {event ? null : <Sticker it={it} />}
-      <View style={s.spotInfo}>
+      {event || compact ? null : <Sticker it={it} />}
+      <View style={[s.spotInfo, compact && { padding: 8 }]}>
         <View style={s.spotLoc}>
-          <Icon name="pin" size={12} color="#FFFFFF" />
-          <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={[s.shadowed, { fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', flexShrink: 1 }]}>{it.location}</AgText>
+          <Icon name="pin" size={compact ? 10 : 12} color="#FFFFFF" />
+          <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={[s.shadowed, { fontSize: compact ? 8 : 10, letterSpacing: compact ? 0.4 : 0.8, textTransform: 'uppercase', flexShrink: 1 }]}>{it.location}</AgText>
         </View>
-        <AgText variant="lead" color="#FFFFFF" numberOfLines={2} style={[s.shadowed, { fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, letterSpacing: -0.15 }]}>{it.title}</AgText>
-        {when ? (
+        <AgText variant="lead" color="#FFFFFF" numberOfLines={2} style={[s.shadowed, { fontFamily: 'NotoSans_600SemiBold', fontSize: compact ? 12 : 15, lineHeight: compact ? 15 : 20, letterSpacing: -0.15 }]}>{it.title}</AgText>
+        {when && (!compact || event) ? (
           <View style={s.best}>
             <Icon name={event ? 'party' : 'hourglass'} size={12} color="#FFFFFF" />
             <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={{ fontSize: 11, letterSpacing: 0, flexShrink: 1 }}>

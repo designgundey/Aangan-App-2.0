@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { Box, CategoryTiles, Icon, MenuRow, PageHead, RoundAction, SearchPill, Status, useAg, type CategoryTile } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { listListings } from '@/api/endpoints';
-import { Body, Screen } from '@/components';
+import { Body, Screen, ScreenHeader } from '@/components';
 import { useI18n } from '@/i18n';
 
 /**
@@ -62,6 +62,7 @@ export default function ExploreScreen() {
 
   return (
     <Screen>
+      <ScreenHeader />
       <Body padded={false} contentContainerStyle={styles.page} testID="explore-page">
         <PageHead eyebrow={t('agDiscover')} title={t('agCategories')}>
           <Status tone="info" style={{ marginTop: 8 }}>{t('agRegion')}</Status>

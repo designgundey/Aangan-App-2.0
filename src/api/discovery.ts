@@ -1,4 +1,6 @@
-import { api } from './client';
+import { sampleListings } from '@/data/sampleListings';
+
+import { api, isApiEnabled } from './client';
 import { getAppStatus, type AppStatus, type RideQuery, type SearchInterpretation } from './endpoints';
 import type { ListingDTO } from './types';
 
@@ -53,6 +55,14 @@ export function listingsQueryString(p: ListingsQuery): string {
 }
 
 export async function listingsPage(p: ListingsQuery, signal?: AbortSignal): Promise<ListingsPage> {
+  // No server configured: search the bundled sample listings (src/data/sampleListings.ts).
+  if (!isApiEnabled()) {
+    const all = sampleListings({ type: p.type, q: p.q });
+    const from = p.offset ?? 0;
+    const items = p.limit ? all.slice(from, from + p.limit) : all.slice(from);
+    const next = from + items.length;
+    return { items, next_offset: next < all.length ? next : null, total: all.length, search: null };
+  }
   const qs = listingsQueryString(p);
   const res = await api.get<{ items?: ListingDTO[]; next_offset?: number | null; total?: number; search?: ListingsPage['search'] }>(
     `/api/listings${qs ? `?${qs}` : ''}`,

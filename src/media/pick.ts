@@ -2,6 +2,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
+import { base64Bytes, compressImage } from './compress';
+
 /**
  * Picking a file and getting it into the shape the backend wants.
  *
@@ -44,10 +46,25 @@ export function sniffImageType(base64: string): string | null {
   return null;
 }
 
-/** Roughly how many bytes a base64 payload decodes to, without decoding it. */
-function decodedBytes(base64: string): number {
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
-  return Math.floor((base64.length * 3) / 4) - padding;
+const decodedBytes = base64Bytes;
+
+/**
+ * A picked photo, compressed (src/media/compress.ts: at most 1600 px, aiming under 500 KB) and
+ * wrapped as the upload routes want it. If compression is unavailable (a build made before it was
+ * added) the picker's own copy goes up as before, typed from its bytes.
+ */
+async function toUpload(asset: ImagePicker.ImagePickerAsset): Promise<PickedFile> {
+  const base = (asset.fileName || 'photo').replace(/\.[^.]+$/, '');
+  try {
+    const out = await compressImage(asset.uri, asset.width, asset.height);
+    return { dataUrl: `data:image/jpeg;base64,${out.base64}`, filename: `${base}.jpg`, bytes: out.bytes };
+  } catch {
+    const base64 = await readAsBase64(asset.uri);
+    // The type comes from the bytes themselves: after the Android crop step the picker hands back a
+    // re-encoded JPEG while still reporting the source file's type, and the server rejects the mismatch.
+    const mime = sniffImageType(base64) ?? asset.mimeType ?? 'image/jpeg';
+    return { dataUrl: `data:${mime};base64,${base64}`, filename: `${base}.${mime.split('/')[1] || 'jpg'}`, bytes: decodedBytes(base64) };
+  }
 }
 
 export type CaptureSource = 'camera' | 'library';
@@ -78,9 +95,9 @@ async function launchCamera(options: ImagePicker.ImagePickerOptions) {
 /**
  * Photo from the library or the camera, already downscaled.
  *
- * `quality` and the edit step matter more than they look: a modern phone camera produces a file
- * several times the server's limit, and base64 inflates it by another third. Shrinking before
- * encoding is what keeps a listing photo from failing on a 4G connection.
+ * A modern phone camera produces a file several times the server's limit, and base64 inflates it
+ * by another third, so every photo is resized and recompressed before encoding (toUpload). That is
+ * what keeps a listing photo from failing on a 4G connection and keeps the app's pages light.
  */
 export async function pickImage(
   options: {
@@ -92,11 +109,11 @@ export async function pickImage(
 ): Promise<PickedFile> {
   const result =
     options.source === 'camera'
-      ? await launchCamera({ mediaTypes: ['images'], quality: 0.7, base64: true, exif: false, cameraType: options.facing === 'back' ? ImagePicker.CameraType.back : ImagePicker.CameraType.front })
+      ? await launchCamera({ mediaTypes: ['images'], quality: 0.8, base64: false, exif: false, cameraType: options.facing === 'back' ? ImagePicker.CameraType.back : ImagePicker.CameraType.front })
       : await launchLibrary({
           mediaTypes: ['images'],
-          quality: 0.7,
-          base64: true,
+          quality: 0.8,
+          base64: false,
           allowsEditing: true,
           // Android's cropper is free-form unless told otherwise; a profile photo wants a square.
           aspect: options.aspect,
@@ -106,25 +123,12 @@ export async function pickImage(
   if (result.canceled) throw new PickCancelled();
 
   const asset = result.assets[0];
-  if (!asset?.base64) {
-    throw new Error('That photo could not be read. Try another one.');
-  }
-
-  // The type comes from the bytes themselves. Neither the extension nor the picker's own report
-  // can be trusted: after the Android crop step the picker hands back a re-encoded JPEG while
-  // still reporting the source file's type, and the server — which checks the bytes against the
-  // declared type — rejects the mismatch as "not a valid image".
-  const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
-  const bytes = decodedBytes(asset.base64);
-  if (bytes > MAX_UPLOAD_BYTES) {
+  if (!asset) throw new Error('That photo could not be read. Try another one.');
+  const file = await toUpload(asset);
+  if (file.bytes > MAX_UPLOAD_BYTES) {
     throw new Error('That photo is over 5 MB. Choose a smaller one.');
   }
-
-  return {
-    dataUrl: `data:${mime};base64,${asset.base64}`,
-    filename: asset.fileName || `photo.${mime.split('/')[1] || 'jpg'}`,
-    bytes,
-  };
+  return file;
 }
 
 /**
@@ -137,8 +141,8 @@ export async function pickImages(max: number): Promise<{ files: PickedFile[]; sk
   const limit = Math.max(1, max);
   const result = await launchLibrary({
     mediaTypes: ['images'],
-    quality: 0.7,
-    base64: true,
+    quality: 0.8,
+    base64: false,
     allowsMultipleSelection: true,
     selectionLimit: limit,
     orderedSelection: true,
@@ -149,21 +153,18 @@ export async function pickImages(max: number): Promise<{ files: PickedFile[]; sk
   const files: PickedFile[] = [];
   let skipped: string | null = null;
   for (const asset of result.assets.slice(0, limit)) {
-    if (!asset?.base64) {
+    let file: PickedFile;
+    try {
+      file = await toUpload(asset);
+    } catch {
       skipped = 'That photo could not be read. Try another one.';
       continue;
     }
-    const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
-    const bytes = decodedBytes(asset.base64);
-    if (bytes > MAX_UPLOAD_BYTES) {
+    if (file.bytes > MAX_UPLOAD_BYTES) {
       skipped = 'That photo is over 5 MB. Choose a smaller one.';
       continue;
     }
-    files.push({
-      dataUrl: `data:${mime};base64,${asset.base64}`,
-      filename: asset.fileName || `photo.${mime.split('/')[1] || 'jpg'}`,
-      bytes,
-    });
+    files.push(file);
   }
   return { files, skipped };
 }

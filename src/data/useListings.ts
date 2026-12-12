@@ -45,11 +45,6 @@ export function useListings(
   const live = useRef(false);
 
   useEffect(() => {
-    if (!enabled) {
-      live.current = false;
-      setLoading(false);
-      return;
-    }
     const controller = new AbortController();
     let cancelled = false;
 
@@ -60,7 +55,8 @@ export function useListings(
       .then((rows) => {
         if (cancelled) return;
         setItems(rows);
-        live.current = true;
+        // Without a server these are the bundled sample listings, not live inventory.
+        live.current = enabled;
       })
       .catch((err: Error) => {
         if (cancelled || controller.signal.aborted) return;
