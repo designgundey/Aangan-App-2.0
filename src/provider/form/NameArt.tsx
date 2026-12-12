@@ -175,10 +175,10 @@ function TaxiRoadScene({ ink, accent }: { ink: string; wall: string; accent: str
   return (
     <>
       {/* Far ridges with snow on the high peak, and a nearer rolling hill line. */}
-      <Path strokeWidth={2.5} d="M0 150L60 120L110 138L190 82L250 120L300 104L380 58L450 112L520 92L590 126L650 96L720 130" />
-      <Path d="M366 72L380 58L396 74L386 70L380 76L373 70Z" fill={ink} strokeWidth={2} />
-      <Path d="M178 92L190 82L201 93L194 90L190 94L185 90Z" fill={ink} strokeWidth={2} />
-      <Path strokeWidth={2} d="M0 178Q120 146 240 170T480 162T720 172" />
+      <Path strokeWidth={2.5} d="M0 100L60 74L110 90L190 40L250 74L300 60L380 22L450 70L520 52L590 82L650 56L720 86" />
+      <Path d="M366 36L380 22L396 38L386 34L380 40L373 34Z" fill={ink} strokeWidth={2} />
+      <Path d="M178 50L190 40L201 51L194 48L190 52L185 48Z" fill={ink} strokeWidth={2} />
+      <Path strokeWidth={2} d="M0 122Q120 98 240 116T480 110T720 118" />
       <Path d="M0 274H720" />
       <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
     </>
@@ -255,7 +255,8 @@ function VehicleArt({ v, ink, wall, accent }: { v: Vehicle; ink: string; wall: s
 }
 
 /** Location pins above the road between the cars, small and big (x, tip y, size). */
-const POP_PINS: [number, number, number][] = [[96, 198, 0.75], [232, 186, 1.15], [392, 200, 0.85], [530, 180, 1.3], [660, 196, 0.8]];
+// Low, just over the cars, so even the biggest stays clear of the hill lines above (which end by y 126).
+const POP_PINS: [number, number, number][] = [[96, 206, 0.75], [232, 202, 1.15], [392, 207, 0.85], [530, 200, 1.3], [660, 205, 0.8]];
 
 /** One pin: blinks mildly (full to 45% and back) and rises a touch, on its own random timing. */
 function PopPin({ x, y, size, k, accent, wall }: { x: number; y: number; size: number; k: number; accent: string; wall: string }) {
