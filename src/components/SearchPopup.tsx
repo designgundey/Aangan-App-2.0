@@ -3,11 +3,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { IconButton } from '@/ag';
+import { IconButton, useAg } from '@/ag';
 import { useI18n } from '@/i18n';
 
-import { ExploreContent } from './explore/ExploreContent';
-import { GlassPanel, useGlassDim } from './GlassPanel';
+import { ExploreSearch } from './explore/ExploreContent';
+import { GlassPanel } from './GlassPanel';
 
 import { onSearchPopup } from './searchPopupBus';
 
@@ -21,7 +21,9 @@ export { openSearchPopup } from './searchPopupBus';
  */
 export function SearchPopupHost() {
   const { t } = useI18n();
-  const dim = useGlassDim();
+  const { c, dark } = useAg();
+  // A stronger fade than other popups: the search is all there is to look at.
+  const dim = dark ? 'rgba(0,0,0,0.65)' : 'rgba(17,17,17,0.5)';
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -68,15 +70,18 @@ export function SearchPopupHost() {
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('agClose')} />
       </Animated.View>
 
-      <View style={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]} pointerEvents="box-none">
+      {/* Centred, lifted a little above the middle (the extra bottom padding). */}
+      <View style={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 + 140 }]} pointerEvents="box-none">
         <Animated.View style={[styles.card, { opacity: shown, transform: [{ scale }] }]}>
           {/* Light glass in light mode, dark glass in dark mode (GlassPanel). */}
-          <GlassPanel style={{ maxHeight: '100%' }}>
+          {/* Solid, so only the search reads crisp and everything behind stays faded. */}
+          <GlassPanel style={{ maxHeight: '100%', backgroundColor: c.page, borderRadius: 28, overflow: 'hidden' }}>
             <View style={styles.close}>
               <IconButton small label={t('agClose')} icon="close" onPress={close} testID="search-popup-close" />
             </View>
+            {/* Just the search box and the big Explore button; the screen behind stays faded. */}
             <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-              <ExploreContent />
+              <ExploreSearch onGo={close} />
             </ScrollView>
           </GlassPanel>
         </Animated.View>
@@ -86,8 +91,9 @@ export function SearchPopupHost() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 12, alignItems: 'center' },
+  wrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   card: { width: '100%', maxWidth: 560, maxHeight: '100%' },
   close: { position: 'absolute', top: 12, right: 12, zIndex: 2 },
-  body: { gap: 16, padding: 16, paddingTop: 20 },
+  // Room at the top for the close button, so it never sits on the search box.
+  body: { gap: 14, padding: 16, paddingTop: 60 },
 });

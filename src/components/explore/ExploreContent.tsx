@@ -8,15 +8,40 @@ import { useI18n } from '@/i18n';
 
 const COUNT_LIMIT = 200;
 
+/** Search for anything in /category/all: the shared search box and Explore button. */
+function useExploreSearch(onGo?: () => void) {
+  const [query, setQuery] = useState('');
+  const search = () => {
+    const q = query.trim();
+    onGo?.();
+    router.push((q ? `/category/all?q=${encodeURIComponent(q)}` : '/category/all') as never);
+  };
+  return { query, setQuery, search };
+}
+
+/**
+ * Just the search: the box and one big Explore button under it. The header's search popup shows
+ * this alone, over the faded screen; `onGo` closes the popup as the search opens.
+ */
+export function ExploreSearch({ onGo }: { onGo?: () => void }) {
+  const { t } = useI18n();
+  const { query, setQuery, search } = useExploreSearch(onGo);
+  return (
+    <>
+      <SearchPill value={query} onChange={setQuery} onSubmit={search} placeholder={t('agExSearchPh')} testID="explore-search" />
+      <Button variant="primary" go label={t('agExplore')} onPress={search} testID="explore-search-go" />
+    </>
+  );
+}
+
 /**
  * Explore's content, as the website's frontend/src/pages/Explore.tsx: a search, every category as a
- * tile, then a way into every listing at once. Shown in the header's search popup (SearchPopup) and
- * on the /explore page.
+ * tile, then a way into every listing at once. The /explore page; the header's search popup shows
+ * only its ExploreSearch.
  */
 export function ExploreContent() {
   const { t } = useI18n();
   const { c } = useAg();
-  const [query, setQuery] = useState('');
   const [counts, setCounts] = useState<{ total: number; byType: Record<string, number>; capped: boolean } | null>(null);
 
   // How many places there are, for the homestay tile and Browse all; the tiles read fine without.
@@ -39,10 +64,6 @@ export function ExploreContent() {
   }, []);
 
   const countText = (n: number) => (counts?.capped ? `${n}+` : String(n));
-  const search = () => {
-    const q = query.trim();
-    router.push((q ? `/category/all?q=${encodeURIComponent(q)}` : '/category/all') as never);
-  };
 
   const tiles: CategoryTile[] = [
     {
@@ -64,9 +85,7 @@ export function ExploreContent() {
         <Status tone="info" style={{ marginTop: 8 }}>{t('agRegion')}</Status>
       </PageHead>
 
-      <SearchPill value={query} onChange={setQuery} onSubmit={search} placeholder={t('agExSearchPh')} testID="explore-search" />
-      {/* One big Explore button under the box, in place of the small round arrow beside it. */}
-      <Button variant="primary" go label={t('agExplore')} onPress={search} testID="explore-search-go" />
+      <ExploreSearch />
 
       <CategoryTiles tiles={tiles} testIDPrefix="explore-" label={t('agCategories')} />
 
