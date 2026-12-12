@@ -88,24 +88,6 @@ export default function AboutScreen() {
           </View>
         </Box>
 
-        {/* Where it works */}
-        <View>
-          <SecHead eyebrow={ABOUT.reachEyebrow} title={ABOUT.reachTitle} />
-          <View style={styles.tl} testID="about-reach">
-            {ABOUT.reach.map((r, i) => (
-              <View key={r.when} style={styles.tlRow}>
-                {i > 0 ? <View style={[styles.tlLine, { borderColor: c.outline }]} /> : null}
-                <View style={styles.tlDot}>{i === 0 ? <Icon name="check" size={14} color={c.onR} /> : null}</View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AgText style={styles.when}>{r.when}</AgText>
-                  <AgText style={styles.tlB}>{r.t}</AgText>
-                  <AgText variant="small">{r.d}</AgText>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-
         {/* Four promises, two by two. */}
         <View>
           <SecHead eyebrow={ABOUT.pillarsEyebrow} title={ABOUT.pillarsTitle} />
@@ -217,7 +199,6 @@ const makeStyles = ({ c }: Ag) =>
       alignItems: 'center', justifyContent: 'center',
     },
     stepN: { fontFamily: 'NotoSans_600SemiBold', fontSize: 13, lineHeight: 16, color: c.onR },
-    when: { fontFamily: 'NotoSans_600SemiBold', fontSize: 10, lineHeight: 14, letterSpacing: 1, textTransform: 'uppercase', color: c.r },
     tlB: { fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
     pillar: { width: '48.5%', gap: 6 },
