@@ -106,12 +106,11 @@ export function ReportSheet({
       title={target?.type === 'review' ? t('reportReviewTitle') : target?.type === 'post' ? t('reportPostTitle') : target?.type === 'plan' ? t('plReport') : t('reportListingTitle')}
       footer={
         <View style={styles.footer}>
-          <SecondaryButton label={t('cancel')} onPress={close} style={{ flex: 1 }} />
+          <SecondaryButton label={t('cancel')} onPress={close} />
           <PrimaryButton
             label={busy === 'report' ? t('reportSending') : t('reportSend')}
             disabled={!reason || busy !== null}
             onPress={() => void submit()}
-            style={{ flex: 1.3 }}
           />
         </View>
       }

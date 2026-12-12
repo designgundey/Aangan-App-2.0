@@ -216,7 +216,7 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
           </View>
         ) : null}
       </Press>
-      <View style={[s.stayBody, wide && s.stayBodyWide, selfie && !wide && { paddingTop: 26 }]}>
+      <View style={[s.stayBody, wide && s.stayBodyWide]}>
         <Press accessibilityRole="link" onPress={open} style={s.nameRow}>
           <AgText variant="lead" numberOfLines={wide ? 2 : 1} style={[{ flexShrink: 1, lineHeight: 20, letterSpacing: -0.16 }, wide && { fontSize: 22, lineHeight: 26, letterSpacing: -0.44 }]}>
             {it.title}
@@ -504,7 +504,8 @@ const s = StyleSheet.create({
   heroCta: { flexShrink: 0 },
   stayImg: { aspectRatio: 4 / 3, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
   stayImgWide: { flex: 1.1, minHeight: 220, borderRightWidth: 1, overflow: 'hidden' },
-  selfie: { position: 'absolute', left: 10, bottom: -22, zIndex: 1, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // Inside the photo's bottom-left corner, whole (it was half below the photo and got cut off).
+  selfie: { position: 'absolute', left: 10, bottom: 10, zIndex: 1, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stayBody: { flexGrow: 1, gap: 6, minWidth: 0, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
   stayBodyWide: { flex: 1, gap: 4, padding: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
@@ -512,8 +513,9 @@ const s = StyleSheet.create({
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4 },
   stayAct: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 'auto', paddingTop: 8 },
   // Reserve and the heart on the button system's medium size (theme `button.small`: 44, capsule).
-  reserve: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, height: BTN.small.height, paddingLeft: 14, paddingRight: 6, borderRadius: BTN.radius },
-  reserveGo: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  // As wide as its text (design rule): Book and a small arrow, beside the heart.
+  reserve: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, height: BTN.small.height, paddingLeft: 11, paddingRight: 4, borderRadius: BTN.radius },
+  reserveGo: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   spot: { aspectRatio: 3 / 4, borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
   spotInfo: { gap: 2, padding: 12 },
   spotLoc: { flexDirection: 'row', alignItems: 'center', gap: 4 },

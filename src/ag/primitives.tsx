@@ -102,7 +102,8 @@ export type BtnSize = 'md' | 'sm' | 'xs';
 
 /**
  * The app's button: a capsule in one of the styles and sizes above (docs/BUTTONS.md). `go` ends it
- * in the circled arrow that navigation uses; `block` stretches it; `icon` leads the label.
+ * in the circled arrow that navigation uses; `icon` leads the label. A button is always as wide as
+ * its text (design rule, 2026-12-12): `block` no longer stretches it, it only centres the label.
  */
 export function Button({
   label,
@@ -183,7 +184,7 @@ export function Button({
           backgroundColor: primary && pressed ? c.rPress : v.bg,
           borderWidth: outlined ? 1.5 : 0,
           borderColor: v.border,
-          alignSelf: block ? 'stretch' : 'flex-start',
+          alignSelf: 'flex-start',
           justifyContent: center || block ? 'center' : 'flex-start',
         },
         pressed && !primary && { opacity: BTN.pressedOpacity },
@@ -374,12 +375,18 @@ function splitFieldStyle(style?: StyleProp<TextStyle>) {
 }
 
 /** .ag-in in its field: a 56 high pill input with label, hint and error. */
-export function TextField({ label, hint, error, testID, style, ...rest }: Shell & Omit<TextInputProps, 'style'> & { style?: StyleProp<TextStyle> }) {
+export function TextField({ label, hint, error, testID, style, leading, ...rest }: Shell & Omit<TextInputProps, 'style'> & {
+  style?: StyleProp<TextStyle>;
+  /** An icon inside the pill, before the text (e.g. a pin for a place). */
+  leading?: IconName;
+}) {
   const look = useInputLook(error);
   const own = splitFieldStyle(style);
+  const { c } = useAg();
   return (
     <FieldShell label={label} hint={hint} error={error}>
-      <View style={[look.frame, s.inputFrame, own.frame]}>
+      <View style={[look.frame, s.inputFrame, leading ? s.inputFrameLead : null, own.frame]}>
+        {leading ? <Icon name={leading} size={18} color={c.r} /> : null}
         <TextInput
           {...rest}
           accessibilityLabel={rest.accessibilityLabel ?? label}
@@ -387,7 +394,7 @@ export function TextField({ label, hint, error, testID, style, ...rest }: Shell 
           onFocus={(e) => { look.setFocused(true); rest.onFocus?.(e); }}
           onBlur={(e) => { look.setFocused(false); rest.onBlur?.(e); }}
           testID={testID}
-          style={[look.text, s.inputText, own.text]}
+          style={[look.text, s.inputText, leading ? { paddingLeft: 10 } : null, own.text]}
         />
       </View>
     </FieldShell>
@@ -420,11 +427,13 @@ export function TextArea({ label, hint, error, testID, style, ...rest }: Shell &
  * select.ag-in: looks like the input with a chevron, and opens a sheet of choices (React Native has
  * no dropdown of its own).
  */
-export function SelectField<T extends string>({ label, hint, error, testID, value, options, onChange, placeholder }: Shell & {
+export function SelectField<T extends string>({ label, hint, error, testID, value, options, onChange, placeholder, inlineLabel }: Shell & {
   value: T | '';
   options: { value: T | ''; label: string }[];
   onChange: (v: T | '') => void;
   placeholder?: string;
+  /** The field's name in a small line inside the pill, above the chosen value (instead of a label above). */
+  inlineLabel?: string;
 }) {
   const { c } = useAg();
   const look = useInputLook(error);
@@ -432,12 +441,19 @@ export function SelectField<T extends string>({ label, hint, error, testID, valu
   const chosen = options.find((o) => o.value === value);
   return (
     <FieldShell label={label} hint={hint} error={error}>
-      <Press accessibilityRole="button" accessibilityLabel={label ?? placeholder} accessibilityValue={{ text: chosen?.label ?? placeholder ?? '' }} onPress={() => setOpen(true)} testID={testID}
+      <Press accessibilityRole="button" accessibilityLabel={label ?? inlineLabel ?? placeholder} accessibilityValue={{ text: chosen?.label ?? placeholder ?? '' }} onPress={() => setOpen(true)} testID={testID}
         style={[look.style as ViewStyle, s.input, s.select]}>
-        <AgText variant="input" color={chosen ? c.inkStrong : c.inkFaint} numberOfLines={1} style={{ flex: 1 }}>{chosen?.label ?? placeholder ?? ''}</AgText>
+        {inlineLabel ? (
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AgText variant="hint" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{inlineLabel}</AgText>
+            <AgText variant="input" color={chosen ? c.inkStrong : c.inkFaint} numberOfLines={1}>{chosen?.label ?? placeholder ?? ''}</AgText>
+          </View>
+        ) : (
+          <AgText variant="input" color={chosen ? c.inkStrong : c.inkFaint} numberOfLines={1} style={{ flex: 1 }}>{chosen?.label ?? placeholder ?? ''}</AgText>
+        )}
         <Icon name="down" size={18} color={c.inkStrong} />
       </Press>
-      <AgSheet visible={open} onClose={() => setOpen(false)} title={label ?? placeholder}>
+      <AgSheet visible={open} onClose={() => setOpen(false)} title={label ?? inlineLabel ?? placeholder}>
         <View style={{ gap: 8 }}>
           {options.map((o) => (
             <Option key={o.value || 'none'} title={o.label} on={o.value === value} onPress={() => { onChange(o.value); setOpen(false); }}
@@ -685,6 +701,7 @@ const s = StyleSheet.create({
   // A text field: the frame View, and the TextInput that fills it and owns the inset (vertical 0
   // clears Android's own padding; the single line still centres in the 54 inside the border).
   inputFrame: { height: 56, borderRadius: 999 },
+  inputFrameLead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18 },
   inputText: { flex: 1, paddingHorizontal: 24, paddingVertical: 0 },
   textArea: { minHeight: 120, borderRadius: 18 },
   textAreaText: { flexGrow: 1, minHeight: 118, paddingHorizontal: 18, paddingVertical: 14, textAlignVertical: 'top' },

@@ -102,8 +102,8 @@ export function DeliveryRequestSheet({ listingId, place, items, phone, visible, 
     <Sheet visible={visible} onClose={close} title={t('deliveryTitle')}
       footer={done ? <PrimaryButton label="Done" onPress={close} /> : (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <SecondaryButton label={t('cancel')} onPress={close} style={{ flex: 1 }} />
-          <PrimaryButton label={busy ? '…' : 'Send request'} disabled={!canSend || busy} onPress={() => void send()} style={{ flex: 1.3 }} />
+          <SecondaryButton label={t('cancel')} onPress={close} />
+          <PrimaryButton label={busy ? '…' : 'Send request'} disabled={!canSend || busy} onPress={() => void send()} />
         </View>
       )}>
       {done ? (

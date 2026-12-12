@@ -16,11 +16,25 @@ components read them from there. Don't hard-code a button height, radius or pres
 `PrimaryButton` and `SecondaryButton` in `src/components/ui.tsx` are older; they follow the same
 spec, but use `Button` for anything new.
 
+## Width
+
+A button is always as wide as its text (and its icon or arrow), never stretched to the row or the
+screen. `Button` sits at `alignSelf: 'flex-start'`; `block` no longer stretches it (it only centres
+the label). Don't give a button `flex: 1`, `alignSelf: 'stretch'`, `width: '100%'` or a large
+`minWidth`. Two buttons side by side each keep their own width. Keep labels short so they fit on a
+360 wide phone: a card's button says "Book", not "Reserve".
+
+## Back
+
+On a phone the back button is in the top bar, left of the aangan logo, on every page except the
+tab roots (Home, Feed, My trip, Saved, Account). `PageBack` / `ScreenHeader` hand their action to it
+and draw nothing; on a wide screen they draw the round back button in the page as before.
+
 ## Sizes
 
 | `size` | iOS name | Height | Label | Use |
 | --- | --- | --- | --- | --- |
-| `md` (default) | Large | 50 | 17 semibold | The page's main action: Reserve, Sign in, Pay, Next |
+| `md` (default) | Large | 50 | 17 semibold | The page's main action: Book now, Sign in, Pay, Next |
 | `sm` | Medium | 44 | 15 semibold | Buttons in cards, lists, sheets and the footer |
 | `xs` | Small | 34 | 13 semibold | Inline: inside a field or beside text (the search bar's Search) |
 

@@ -1054,7 +1054,7 @@ export function StickyPriceCard({
       ) : null}
       {/* White on the dark capsule; narrower when share and like are beside it, so the price keeps its room. */}
       <Button variant={dark ? 'primary' : 'inverse'} go size={onShare || onToggleSave ? 'sm' : undefined} label={ctaLabel} onPress={onPress} disabled={disabled}
-        style={[{ alignSelf: 'flex-end' }, onShare || onToggleSave ? null : { minWidth: 170 }]} testID="book-bar-cta" />
+        style={{ alignSelf: 'flex-end' }} testID="book-bar-cta" />
     </View>
   );
 }
@@ -1067,7 +1067,7 @@ export function StickyDirections({ onPress }: { onPress: () => void }) {
   const barBottom = useBarBottom();
   return (
     <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline, paddingBottom: barBottom + 28 }]}>
-      <Button variant="primary" go block center icon="pin" label={t('getDirections')} onPress={onPress} style={{ flex: 1 }} />
+      <Button variant="primary" go icon="pin" label={t('getDirections')} onPress={onPress} />
     </View>
   );
 }

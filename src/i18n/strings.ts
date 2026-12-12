@@ -1257,7 +1257,7 @@ const en = {
   agWithinKm: 'Within {km} km',
   agAnyDistance: 'Any distance',
   agAllDrivers: 'All drivers',
-  agReserve: 'Reserve',
+  agReserve: 'Book',
   agRsSub: 'Where from and where to. We show drivers who cover that route first.',
   agRsFrom: 'From',
   agRsTo: 'To',

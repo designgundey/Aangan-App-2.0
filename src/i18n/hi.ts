@@ -789,7 +789,7 @@ export const hi: Partial<Record<StringKey, string>> = {
   agWithinKm: "{km} किमी के अंदर",
   agAnyDistance: "कोई भी दूरी",
   agAllDrivers: "सभी ड्राइवर",
-  agReserve: "आरक्षित करें",
+  agReserve: "बुक करें",
   agRsFrom: "कहाँ से",
   agRsTo: "कहाँ तक",
   agRsPlace: "जगह खोजें",

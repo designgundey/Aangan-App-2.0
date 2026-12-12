@@ -158,12 +158,11 @@ export function ReviewSheet({
       title={existing ? t('b3RevUpdateTitle') : t('writeReview')}
       footer={
         <View style={styles.footer}>
-          <SecondaryButton label={t('cancel')} onPress={onClose} style={{ flex: 1 }} />
+          <SecondaryButton label={t('cancel')} onPress={onClose} />
           <PrimaryButton
             label={busy ? t('postingReview') : existing ? t('b3RevUpdateCta') : t('postReview')}
             disabled={rating < 1 || busy || uploading}
             onPress={() => void submit()}
-            style={{ flex: 1.3 }}
             haptic="success"
           />
         </View>

@@ -163,7 +163,7 @@ function LoginDialog({
                 <Txt size={13} lineHeight={19} color={c.inkMuted} center style={{ marginTop: 6 }}>
                   Your trips, saved places and pass now follow you on any device you sign in on.
                 </Txt>
-                <PrimaryButton label="Start exploring" onPress={close} style={{ marginTop: 22, alignSelf: 'stretch' }} />
+                <PrimaryButton label="Start exploring" onPress={close} style={{ marginTop: 22 }} />
               </View>
             ) : (
               <LoginForm

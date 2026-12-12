@@ -210,9 +210,9 @@ export default function Confirmed() {
         <View style={{ gap: 10 }}>
           <Button variant="primary" go block label={t('b3ViewBookings')} onPress={goTrips} testID="confirm-view" />
           <View style={styles.row}>
-            <Button size="sm" go icon="mountain" label={t('b3ExploreSpots')} style={{ flex: 1 }} testID="confirm-explore-spots"
+            <Button size="sm" go icon="mountain" label={t('b3ExploreSpots')} testID="confirm-explore-spots"
               onPress={() => router.push('/category/spot' as never)} />
-            <Button size="sm" go icon="car" label={t('b3FindDrivers')} style={{ flex: 1 }} testID="confirm-find-drivers"
+            <Button size="sm" go icon="car" label={t('b3FindDrivers')} testID="confirm-find-drivers"
               onPress={() => router.push('/category/driver' as never)} />
           </View>
         </View>
