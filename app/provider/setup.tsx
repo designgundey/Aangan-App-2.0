@@ -577,7 +577,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
           {/* Search your location on the left, the My location button (icon and words) on the right. */}
           <View style={styles.locRow}>
             <View style={[styles.search, { flex: 1, minWidth: 0 }, { borderColor: c.hairline, backgroundColor: c.surface }]}>
-              <Icon name="search" size={18} color={c.r} />
+              <Icon name="search" size={16} color={c.r} />
               <TextInput
                 value={location}
                 onChangeText={place.onText}
@@ -920,9 +920,9 @@ function ReviewPart({ title, onEdit, testID, children }: { title: string; onEdit
 const styles = StyleSheet.create({
   page: { paddingTop: 8 },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  myLoc: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 52, paddingHorizontal: 13, borderRadius: 26, borderWidth: 1.5 },
+  myLoc: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 1.5 },
   myLocRound: { width: 52, paddingHorizontal: 0, justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 14, borderRadius: 26, borderWidth: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, paddingHorizontal: 12, borderRadius: 26, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 14, padding: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
