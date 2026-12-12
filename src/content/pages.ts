@@ -116,6 +116,10 @@ export const ABOUT = {
     { t: 'Book or go', d: 'Book in the app, or just visit' },
     { t: 'Travel gently', d: 'Leave it as you found it' },
   ],
+  // The founder's line on the About page (checked 2026-12-12: no earlier use of this wording found).
+  quote: 'Good technology should reach the last house on the hill, at a price that house can afford.',
+  quoteBy: 'Rabi',
+  quoteRole: 'Founder & CEO, Studio 1947',
   teamEyebrow: 'Who built this',
   teamHeading: 'The people behind aangan',
   teamLead:

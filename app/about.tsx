@@ -13,6 +13,7 @@ import { WEB_BASE } from '@/lib/legal';
 
 /** Mirik at dusk (the 1947.io photo, cropped): sky, the hills, the town and the lake bridge (900 by 792). */
 const HERO_PHOTO = require('../assets/about-mirik-2.jpg');
+const RABI_PHOTO = require('../assets/about-rabi.jpg');
 
 /** Team photos are the website's own (frontend/public/media/team/<key>.jpg). */
 const photo = (key: string) => `${WEB_BASE}/media/team/${key}.jpg`;
@@ -127,6 +128,19 @@ export default function AboutScreen() {
           </View>
         </View>
 
+        {/* The founder's line: a quotation card with Rabi's photo. */}
+        <View style={[styles.quoteCard, { backgroundColor: c.rTint, borderColor: c.warmline }]} testID="about-quote">
+          <AgText style={[styles.quoteMark, { color: c.r }]} accessibilityElementsHidden importantForAccessibility="no">“</AgText>
+          <AgText style={[styles.quoteText, { color: c.inkStrong }]}>{ABOUT.quote}</AgText>
+          <View style={styles.quoteBy}>
+            <Image source={RABI_PHOTO} style={styles.quotePh} accessibilityLabel={ABOUT.quoteBy} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AgText style={[styles.memName, { color: c.inkStrong }]}>{ABOUT.quoteBy}</AgText>
+              <AgText variant="small">{ABOUT.quoteRole}</AgText>
+            </View>
+          </View>
+        </View>
+
         {/* The team: photo cards two by two; each opens a profile. */}
         <View testID="about-team">
           <SecHead eyebrow={ABOUT.teamEyebrow} title={ABOUT.teamHeading} />
@@ -173,6 +187,11 @@ export default function AboutScreen() {
 
 const makeStyles = ({ c }: Ag) =>
   StyleSheet.create({
+    quoteCard: { gap: 14, padding: 22, borderRadius: 24, borderWidth: 1 },
+    quoteMark: { fontSize: 64, lineHeight: 52, fontFamily: 'NotoSans_600SemiBold', marginBottom: -18 },
+    quoteText: { fontSize: 22, lineHeight: 31, fontFamily: 'NotoSans_500Medium', letterSpacing: -0.2 },
+    quoteBy: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+    quotePh: { width: 56, height: 56, borderRadius: 28 },
     hero: {
       gap: 10, paddingHorizontal: 18, paddingVertical: 22, borderRadius: 24, borderWidth: 1, overflow: 'hidden',
       borderColor: mix(c.warmline, c.r, 0.3),
