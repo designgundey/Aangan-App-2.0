@@ -40,9 +40,9 @@ param(
   [switch]$SkipPrebuild,
   # Produce an .aab for Play instead of an .apk. Refuses to run on the throwaway test key.
   [switch]$Bundle,
-  # CPU architectures to compile native code for. The default is all four, which is what Play wants
-  # but is also what exhausts RAM and kills clang on a tight machine. Phones are arm64-v8a, so a
-  # tester APK only needs: -Abis arm64-v8a  (about a quarter of the C++ work).
+  # CPU architectures to compile native code for. An APK defaults to the two ARM ABIs phones use
+  # (armeabi-v7a, arm64-v8a); an AAB (-Bundle) to all four, which is what Play wants. On a tight
+  # machine a quicker tester APK is: -Abis arm64-v8a  (about a quarter of the C++ work).
   [string]$Abis,
   # The source commit, for builds run from a copy of the tree with no .git.
   [string]$Sha,
@@ -493,6 +493,10 @@ $artifact = if ($Bundle) { 'android\app\build\outputs\bundle\release\app-release
             else         { 'android\app\build\outputs\apk\release\app-release.apk' }
 $kind     = if ($Bundle) { 'AAB' } else { 'APK' }
 $ext      = if ($Bundle) { 'aab' } else { 'apk' }
+# A tester APK installs on phones only: the two ARM ABIs (32-bit armeabi-v7a stays, for Android Go
+# phones). The x86 pair is for emulators and made one universal APK of ~124 MB. Play's AAB keeps all
+# four; Play hands each phone only its own. -Abis still overrides (e.g. x86_64 for an emulator).
+if (-not $Abis -and -not $Bundle) { $Abis = 'armeabi-v7a,arm64-v8a' }
 
 Write-Host "Building the $kind (the C++ across four ABIs is the slow part; expect a while from cold)..." -ForegroundColor Cyan
 Set-Location (Join-Path $root 'android')

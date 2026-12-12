@@ -1,16 +1,5 @@
-export { HomeHero } from './HomeHero';
-export { HeroSearch } from './HeroSearch';
-export { DealsStrip } from './DealsStrip';
 export { SectionHead } from './Section';
 export { RouteFareCard } from './RouteFareCard';
-export { SpotRail } from './SpotRail';
-export { HomestayGrid } from './HomestayGrid';
-export { FeedCard } from './FeedCard';
-export { FeedTabs, FeedPagination, pageWindow } from './FeedControls';
-export type { FeedTab } from './FeedControls';
-export { ProviderBanner } from './ProviderBanner';
-export { PlanBanner } from './PlanBanner';
-export { HostFeedStrip } from './HostFeedStrip';
 export { HomeSearch } from './HomeSearch';
 export { HomeFilterPanel } from './HomeFilterPanel';
 export { SuggestPlace } from './SuggestPlace';

@@ -6,9 +6,11 @@
  * text is identical to the website's; any key without a translation falls back to English at
  * lookup (translate.ts), as the website's i18next `fallbackLng: 'en'` does.
  */
-import { bn } from './bn';
-import { hi } from './hi';
-import { ne } from './ne';
+// The translations are read on first use (STRINGS below), not at launch: about 450 KB of tables an
+// English reader never needs were built on every start.
+import type { bn as BnTable } from './bn';
+import type { hi as HiTable } from './hi';
+import type { ne as NeTable } from './ne';
 
 /** The website's LANGUAGES (frontend/src/i18n.ts). */
 export const LANGUAGES = ['en', 'bn', 'hi', 'ne'] as const;
@@ -3325,4 +3327,15 @@ export type StringKey = keyof typeof en;
 type Table = Record<StringKey, string>;
 
 /** English is complete; the others hold only what the website has translated. */
-export const STRINGS: { en: Table } & Record<Exclude<Lang, 'en'>, Partial<Table>> = { en, bn, hi, ne };
+export const STRINGS: { en: Table } & Record<Exclude<Lang, 'en'>, Partial<Table>> = {
+  en,
+  get bn(): Partial<Table> {
+    return (require('./bn') as { bn: typeof BnTable }).bn;
+  },
+  get hi(): Partial<Table> {
+    return (require('./hi') as { hi: typeof HiTable }).hi;
+  },
+  get ne(): Partial<Table> {
+    return (require('./ne') as { ne: typeof NeTable }).ne;
+  },
+};

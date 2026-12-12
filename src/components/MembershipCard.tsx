@@ -1,4 +1,6 @@
-import { CalendarCheck, Star, WarningCircle } from 'phosphor-react-native';
+import { CalendarCheck } from 'phosphor-react-native/src/icons/CalendarCheck';
+import { Star } from 'phosphor-react-native/src/icons/Star';
+import { WarningCircle } from 'phosphor-react-native/src/icons/WarningCircle';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 

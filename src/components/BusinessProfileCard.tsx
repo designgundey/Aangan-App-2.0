@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowRight } from 'phosphor-react-native';
+import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

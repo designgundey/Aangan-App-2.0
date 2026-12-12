@@ -1,5 +1,13 @@
 import { useRouter } from 'expo-router';
-import { ArrowUpRight, ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Smiley, Trash, X } from 'phosphor-react-native';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
+import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { PaperPlaneRight } from 'phosphor-react-native/src/icons/PaperPlaneRight';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Smiley } from 'phosphor-react-native/src/icons/Smiley';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
+import { X } from 'phosphor-react-native/src/icons/X';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,

@@ -1,4 +1,7 @@
-import { Camera, MagnifyingGlass, Plus, Trash } from 'phosphor-react-native';
+import { Camera } from 'phosphor-react-native/src/icons/Camera';
+import { MagnifyingGlass } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { Plus } from 'phosphor-react-native/src/icons/Plus';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Switch, TextInput, View } from 'react-native';
 

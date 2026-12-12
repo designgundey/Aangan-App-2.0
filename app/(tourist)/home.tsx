@@ -93,8 +93,6 @@ export default function HomeScreen() {
       <Body
         padded={false}
         contentContainerStyle={styles.page}
-        onScroll={(e) => publish(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={32}
         testID="home"
       >
         <ConnectionBanner />

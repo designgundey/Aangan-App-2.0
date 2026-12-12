@@ -10,6 +10,7 @@ import React, {
   useMemo,
   useReducer,
   useRef,
+  useSyncExternalStore,
 } from 'react';
 
 import { ApiError, getToken, isApiEnabled, setUnauthorizedHandler, setRequestSide } from '@/api/client';
@@ -416,6 +417,8 @@ export const INITIAL: State = {
 
 type Action =
   | { type: 'hydrate'; payload: Partial<State> }
+  /** The server's bookings merged in (syncBookings). Not `hydrate`, which also resets providerChecked. */
+  | { type: 'setBookings'; payload: Booking[] }
   | { type: 'setUser'; payload: Partial<User> }
   | { type: 'setInterests'; payload: string[] }
   | { type: 'buyPass' }
@@ -483,8 +486,46 @@ function mapStatus(status: string): BookingStatus {
 }
 
 /** Exported for tests (src/state/__tests__); the app uses it through StoreProvider only. */
+/**
+ * The reducer, minus updates that change nothing. Every foreground re-reads bookings, the user,
+ * the business, saved places, referrals, vouchers and notifications, and each answer arrived as a
+ * new array even when it matched what the phone had, so every screen reading the store rendered
+ * again, seven times over, and the whole state was written to storage each time. A slice whose
+ * content is unchanged keeps its old value; when no slice changed, the state itself is kept.
+ */
 export function reducer(state: State, action: Action): State {
+  const next = reduce(state, action);
+  if (next === state) return state;
+  let changed = false;
+  const out = { ...next } as Record<string, unknown>;
+  const before = state as unknown as Record<string, unknown>;
+  for (const key of Object.keys(out)) {
+    const a = before[key];
+    const b = out[key];
+    if (a === b) continue;
+    if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object' && sameContent(a, b)) {
+      out[key] = a;
+      continue;
+    }
+    changed = true;
+  }
+  if (!changed && Object.keys(before).length === Object.keys(out).length) return state;
+  return out as unknown as State;
+}
+
+function sameContent(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'setBookings':
+      return { ...state, bookings: action.payload };
+
     case 'hydrate':
       // providerChecked is about this launch, whatever an older save says.
       return { ...state, ...action.payload, hydrated: true, providerChecked: false };
@@ -749,7 +790,8 @@ type StoreValue = {
   /** The fee sheet sent the request (POST /bookings/:id/send): record it, or confirm one no host has to accept. */
   finishSent: (input: BookingInput, sent: BookingDTO) => Promise<Booking>;
   /** Replaces local bookings with the signed-in user's from the backend. */
-  syncBookings: () => Promise<void>;
+  /** Re-reads the traveller's bookings, or takes a list just fetched (My Trips), so it is not asked twice. */
+  syncBookings: (fetched?: BookingDTO[]) => Promise<void>;
   /**
    * The host accepts a request. Resolves once the server has it; rejects if it refused, so the
    * screen can say why rather than showing an acceptance that never happened.
@@ -858,7 +900,22 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
+/**
+ * The same store for components that need only a slice of it (useStoreSelect) or only its actions
+ * (useStoreActions). `useStore()` re-renders on every change anywhere in the state; the header,
+ * the tab bar and every card's heart sit on every screen, so they read through this instead and
+ * render again only when what they show changes. The value never changes identity.
+ */
+type StoreLive = {
+  getState: () => State;
+  subscribe: (listener: () => void) => () => void;
+  latest: { current: StoreValue | null };
+};
+const StoreLiveContext = createContext<StoreLive | null>(null);
+
 const STORAGE_KEY = '1d.state.v1';
+/** The least time between two foreground re-syncs. */
+const FOREGROUND_SYNC_MS = 60_000;
 
 /**
  * The bundled demo confirms a pending request by itself after this long, so one person can walk
@@ -926,12 +983,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Persist on change (skip the pre-hydration render).
-  useEffect(() => {
-    if (!state.hydrated) return;
-    const { hydrated, providerChecked, ...persisted } = state;
+  // Persist on change (skip the pre-hydration render), at most every half second: a burst of syncs
+  // used to serialise and write the whole state once per update. The latest state is written when
+  // the app goes to the background, so a quick close loses nothing.
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writeState = useCallback(() => {
+    persistTimer.current = null;
+    const now = stateRef.current;
+    if (!now.hydrated) return;
+    const { hydrated, providerChecked, ...persisted } = now;
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(persisted)).catch(() => {});
-  }, [state]);
+  }, []);
+  useEffect(() => {
+    if (!state.hydrated || persistTimer.current) return;
+    persistTimer.current = setTimeout(writeState, 500);
+  }, [state, writeState]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active' || !persistTimer.current) return;
+      clearTimeout(persistTimer.current);
+      writeState();
+    });
+    return () => {
+      sub.remove();
+      if (persistTimer.current) clearTimeout(persistTimer.current);
+    };
+  }, [writeState]);
 
   // Clear timers on unmount.
   useEffect(() => {
@@ -1087,9 +1164,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
    * breakdown, so anything we already hold locally for a booking (fare,
    * cancellation window, room) is merged over the server row rather than lost.
    */
-  const syncBookings = useCallback<StoreValue['syncBookings']>(async () => {
+  const syncBookings = useCallback<StoreValue['syncBookings']>(async (fetched) => {
     if (!isApiEnabled()) return;
-    const items = await apiEndpoints.myBookings();
+    const items = fetched ?? (await apiEndpoints.myBookings());
     const localById = new Map(stateRef.current.bookings.map((b) => [b.id, b]));
 
     const merged: Booking[] = items.map((dto: BookingDTO) => {
@@ -1160,7 +1237,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // kept so signing in never looks like losing a trip.
     const serverIds = new Set(merged.map((b) => b.id));
     const localOnly = stateRef.current.bookings.filter((b) => !serverIds.has(b.id));
-    dispatch({ type: 'hydrate', payload: { bookings: [...merged, ...localOnly] } });
+    // Its own action: `hydrate` resets providerChecked, which sent the host dashboard back to its
+    // spinner on every foreground.
+    dispatch({ type: 'setBookings', payload: [...merged, ...localOnly] });
   }, []);
 
   /**
@@ -1945,10 +2024,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     void registerPushIfWanted({ requestPermission: true }).catch(() => {});
   }, [state.signedIn]);
 
+  // When the foreground re-sync last ran: switching apps back and forth (or Android pausing the app
+  // for a permission dialog or the photo picker) re-read seven endpoints every time.
+  const lastForegroundSync = useRef(0);
   useEffect(() => {
     if (!state.signedIn) return;
     const sub = AppState.addEventListener('change', (next) => {
       if (next !== 'active') return;
+      if (Date.now() - lastForegroundSync.current < FOREGROUND_SYNC_MS) return;
+      lastForegroundSync.current = Date.now();
       void syncBookings().catch(() => {});
       void refreshUser().catch(() => {});
       // The host's plan can change while the app sits in the background (renewed, lapsed, the
@@ -2089,7 +2173,61 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     verifyLocation,
   ]);
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  // Selectors hear about a new state once it is committed.
+  const latest = useRef<StoreValue | null>(null);
+  latest.current = value;
+  const listeners = useRef(new Set<() => void>());
+  useEffect(() => {
+    listeners.current.forEach((listener) => listener());
+  }, [state]);
+  const live = useMemo<StoreLive>(
+    () => ({
+      getState: () => stateRef.current,
+      subscribe: (listener) => {
+        listeners.current.add(listener);
+        return () => listeners.current.delete(listener);
+      },
+      latest,
+    }),
+    []
+  );
+
+  return (
+    <StoreLiveContext.Provider value={live}>
+      <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+    </StoreLiveContext.Provider>
+  );
+}
+
+function useStoreLive(): StoreLive {
+  const live = useContext(StoreLiveContext);
+  if (!live) throw new Error('useStoreSelect must be used inside <StoreProvider>');
+  return live;
+}
+
+/**
+ * One slice of the state; the component renders again only when the slice changes. Return a
+ * primitive or a part of the state as it is (`s.user`, `s.savedIds.includes(id)`), never a new
+ * object or array built in the selector, which would differ on every read.
+ */
+export function useStoreSelect<T>(select: (state: State) => T): T {
+  const live = useStoreLive();
+  return useSyncExternalStore(live.subscribe, () => select(live.getState()));
+}
+
+type Actions = { [K in keyof StoreValue as StoreValue[K] extends (...args: never[]) => unknown ? K : never]: StoreValue[K] };
+
+/** The store's actions, without re-rendering when the state changes. Each call goes to the latest one. */
+export function useStoreActions(): Actions {
+  const live = useStoreLive();
+  return useMemo(
+    () =>
+      new Proxy({} as Actions, {
+        get: (_target, key) => (...args: unknown[]) =>
+          ((live.latest.current as unknown as Record<string | symbol, (...a: unknown[]) => unknown>)[key])(...args),
+      }),
+    [live]
+  );
 }
 
 export function useStore(): StoreValue {
@@ -2099,6 +2237,5 @@ export function useStore(): StoreValue {
 }
 
 export function useBooking(id?: string): Booking | undefined {
-  const { state } = useStore();
-  return state.bookings.find((b) => b.id === id);
+  return useStoreSelect((s) => s.bookings.find((b) => b.id === id));
 }

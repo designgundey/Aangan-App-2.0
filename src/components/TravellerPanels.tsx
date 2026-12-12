@@ -1,6 +1,16 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { ChatCircleText, Coffee, Copy, Heart, House, Medal, Sparkle, Star, Storefront, Suitcase, Users } from 'phosphor-react-native';
+import { ChatCircleText } from 'phosphor-react-native/src/icons/ChatCircleText';
+import { Coffee } from 'phosphor-react-native/src/icons/Coffee';
+import { Copy } from 'phosphor-react-native/src/icons/Copy';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { House } from 'phosphor-react-native/src/icons/House';
+import { Medal } from 'phosphor-react-native/src/icons/Medal';
+import { Sparkle } from 'phosphor-react-native/src/icons/Sparkle';
+import { Star } from 'phosphor-react-native/src/icons/Star';
+import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
+import { Suitcase } from 'phosphor-react-native/src/icons/Suitcase';
+import { Users } from 'phosphor-react-native/src/icons/Users';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, TextInput, View } from 'react-native';
 

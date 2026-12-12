@@ -1,4 +1,5 @@
-import { CaretDown, CaretUp } from 'phosphor-react-native';
+import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
+import { CaretUp } from 'phosphor-react-native/src/icons/CaretUp';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

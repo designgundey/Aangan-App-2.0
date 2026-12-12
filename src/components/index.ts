@@ -6,7 +6,6 @@ export { Placeholder } from './Placeholder';
 export { Photo } from './Photo';
 export { Avatar } from './Avatar';
 export { Screen, Body, Container } from './Screen';
-export { CategorySheet } from './CategorySheet';
 export { TopNav, SiteHeader } from './TopNav';
 export type { NavLink } from './TopNav';
 export {
@@ -41,7 +40,6 @@ export type { ContactActionsProps } from './ContactActions';
 export { DateRangePicker } from './DateRangePicker';
 export { GuestPicker, partyLabel } from './GuestPicker';
 export type { Party } from './GuestPicker';
-export { SearchWidget, normalizeRange } from './SearchWidget';
 export { ScreenHeader } from './ScreenHeader';
 export { HomeHeaderActions } from './HomeHeaderActions';
 export { RequestCard } from './RequestCard';

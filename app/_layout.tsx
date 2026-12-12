@@ -1,17 +1,8 @@
 // Imported per weight rather than from the package root — importing the root
 // pulls every weight's .ttf into the bundle (~4 MB of unused fonts).
-import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
-import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
-import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
-import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
-import { DMSans_800ExtraBold } from '@expo-google-fonts/dm-sans/800ExtraBold';
 import { NotoSans_400Regular } from '@expo-google-fonts/noto-sans/400Regular';
 import { NotoSans_500Medium } from '@expo-google-fonts/noto-sans/500Medium';
 import { NotoSans_600SemiBold } from '@expo-google-fonts/noto-sans/600SemiBold';
-import { NotoSansBengali_500Medium } from '@expo-google-fonts/noto-sans-bengali/500Medium';
-import { NotoSansBengali_700Bold } from '@expo-google-fonts/noto-sans-bengali/700Bold';
-import { NotoSansDevanagari_500Medium } from '@expo-google-fonts/noto-sans-devanagari/500Medium';
-import { NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -185,21 +176,13 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  // Only what every launch draws with: the redesign's Noto Sans (src/ag/type.ts). DM Sans (5 faces)
+  // was still loaded though nothing names it since the redesign; the Devanagari and Bengali faces
+  // load with their language (src/i18n/scriptFonts.ts), before any text in it is drawn.
   const [loaded, error] = useFonts({
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMSans_600SemiBold,
-    DMSans_700Bold,
-    DMSans_800ExtraBold,
-    // The redesign's font (src/ag/type.ts), as the website renders it.
     NotoSans_400Regular,
     NotoSans_500Medium,
     NotoSans_600SemiBold,
-    // The script faces src/theme/typography.ts names; they were never loaded before.
-    Devanagari_500Medium: NotoSansDevanagari_500Medium,
-    Devanagari_700Bold: NotoSansDevanagari_700Bold,
-    Bengali_500Medium: NotoSansBengali_500Medium,
-    Bengali_700Bold: NotoSansBengali_700Bold,
   });
 
   useEffect(() => {

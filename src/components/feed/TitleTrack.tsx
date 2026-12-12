@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Share, StyleSheet, View } from 'react-native';
 
 import { AgText, FONT, Icon, IconButton, Press, useAg, useAgStyles, type Ag } from '@/ag';
@@ -30,7 +30,12 @@ const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String
  * pause, how far along it is, and a share button that sends a link to the Feed, never the file.
  */
 export function TitleTrack() {
-  return audio ? <TitleTrackPlayer lib={audio} /> : <TitleTrackCard playing={false} at={0} len={NaN} onToggle={null} />;
+  // The player (and its download of the track) is made on the first tap of play, not on every visit
+  // to the Feed: most visits never play it.
+  const [armed, setArmed] = useState(false);
+  if (!audio) return <TitleTrackCard playing={false} at={0} len={NaN} onToggle={null} />;
+  if (!armed) return <TitleTrackCard playing={false} at={0} len={NaN} onToggle={() => setArmed(true)} />;
+  return <TitleTrackPlayer lib={audio} />;
 }
 
 function TitleTrackPlayer({ lib }: { lib: typeof import('expo-audio') }) {
@@ -38,6 +43,11 @@ function TitleTrackPlayer({ lib }: { lib: typeof import('expo-audio') }) {
   const status = lib.useAudioPlayerStatus(player);
   const toast = useToast();
   const { t } = useI18n();
+  // Made by a tap of play: start playing at once.
+  useEffect(() => {
+    try { player.play(); } catch { toast.error(t('fdTtFailed')); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player]);
   // Stops when the Feed closes, like the website's pause on unmount.
   useEffect(() => () => { try { player.pause(); } catch { /* already released */ } }, [player]);
   useEffect(() => {

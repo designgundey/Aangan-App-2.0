@@ -1,5 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CaretDown, Check, Phone, SignOut, Trash } from 'phosphor-react-native';
+import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { Phone } from 'phosphor-react-native/src/icons/Phone';
+import { SignOut } from 'phosphor-react-native/src/icons/SignOut';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 

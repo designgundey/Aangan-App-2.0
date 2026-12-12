@@ -1,4 +1,4 @@
-import { User } from 'phosphor-react-native';
+import { User } from 'phosphor-react-native/src/icons/User';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 

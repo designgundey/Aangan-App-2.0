@@ -1,4 +1,5 @@
-import { MapPin, SealCheck } from 'phosphor-react-native';
+import { MapPin } from 'phosphor-react-native/src/icons/MapPin';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
 import React, { useMemo, useState } from 'react';
 import { Image, Linking, StyleSheet, View, type ViewStyle } from 'react-native';
 

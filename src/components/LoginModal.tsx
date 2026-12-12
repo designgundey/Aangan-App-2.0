@@ -1,5 +1,6 @@
 import { BlurTargetView, BlurView } from 'expo-blur';
-import { CheckCircle, X } from 'phosphor-react-native';
+import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
+import { X } from 'phosphor-react-native/src/icons/X';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,

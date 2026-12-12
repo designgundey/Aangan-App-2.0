@@ -1,6 +1,9 @@
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Drop, Sun, SunHorizon, Wind } from 'phosphor-react-native';
+import { Drop } from 'phosphor-react-native/src/icons/Drop';
+import { Sun } from 'phosphor-react-native/src/icons/Sun';
+import { SunHorizon } from 'phosphor-react-native/src/icons/SunHorizon';
+import { Wind } from 'phosphor-react-native/src/icons/Wind';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';

@@ -22,6 +22,29 @@ export type PickedFile = {
 /** The KYC route's own limit. Checked here so the failure is instant and local. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
+/** The longest side a listing or profile photo is stored at: wider than any screen shows it. */
+const MAX_PHOTO_SIDE = 1600;
+
+/**
+ * A camera photo scaled down to MAX_PHOTO_SIDE before upload. Nothing resizes photos on the way
+ * (MinIO serves them as stored), so every card on every phone was downloading and decoding a
+ * full-resolution 12 MP picture. A photo already small enough is left as picked. The resizer is
+ * loaded on demand: on a build without it, or if it fails, the photo goes up as it was.
+ */
+async function shrinkForUpload(asset: ImagePicker.ImagePickerAsset): Promise<{ base64: string; mime?: string }> {
+  const original = { base64: asset.base64 ?? '', mime: undefined };
+  const longest = Math.max(asset.width || 0, asset.height || 0);
+  if (Platform.OS === 'web' || !asset.uri || longest <= MAX_PHOTO_SIDE) return original;
+  try {
+    const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
+    const resize = (asset.width || 0) >= (asset.height || 0) ? { width: MAX_PHOTO_SIDE } : { height: MAX_PHOTO_SIDE };
+    const out = await manipulateAsync(asset.uri, [{ resize }], { compress: 0.75, format: SaveFormat.JPEG, base64: true });
+    return out.base64 ? { base64: out.base64, mime: 'image/jpeg' } : original;
+  } catch {
+    return original;
+  }
+}
+
 export class PickCancelled extends Error {
   constructor() {
     super('cancelled');
@@ -114,14 +137,15 @@ export async function pickImage(
   // can be trusted: after the Android crop step the picker hands back a re-encoded JPEG while
   // still reporting the source file's type, and the server — which checks the bytes against the
   // declared type — rejects the mismatch as "not a valid image".
-  const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
-  const bytes = decodedBytes(asset.base64);
+  const shrunk = await shrinkForUpload(asset);
+  const mime = shrunk.mime ?? sniffImageType(shrunk.base64) ?? asset.mimeType ?? 'image/jpeg';
+  const bytes = decodedBytes(shrunk.base64);
   if (bytes > MAX_UPLOAD_BYTES) {
     throw new Error('That photo is over 5 MB. Choose a smaller one.');
   }
 
   return {
-    dataUrl: `data:${mime};base64,${asset.base64}`,
+    dataUrl: `data:${mime};base64,${shrunk.base64}`,
     filename: asset.fileName || `photo.${mime.split('/')[1] || 'jpg'}`,
     bytes,
   };
@@ -153,14 +177,15 @@ export async function pickImages(max: number): Promise<{ files: PickedFile[]; sk
       skipped = 'That photo could not be read. Try another one.';
       continue;
     }
-    const mime = sniffImageType(asset.base64) ?? asset.mimeType ?? 'image/jpeg';
-    const bytes = decodedBytes(asset.base64);
+    const shrunk = await shrinkForUpload(asset);
+    const mime = shrunk.mime ?? sniffImageType(shrunk.base64) ?? asset.mimeType ?? 'image/jpeg';
+    const bytes = decodedBytes(shrunk.base64);
     if (bytes > MAX_UPLOAD_BYTES) {
       skipped = 'That photo is over 5 MB. Choose a smaller one.';
       continue;
     }
     files.push({
-      dataUrl: `data:${mime};base64,${asset.base64}`,
+      dataUrl: `data:${mime};base64,${shrunk.base64}`,
       filename: asset.fileName || `photo.${mime.split('/')[1] || 'jpg'}`,
       bytes,
     });

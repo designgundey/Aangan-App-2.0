@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Flag, Trash } from 'phosphor-react-native';
+import { Flag } from 'phosphor-react-native/src/icons/Flag';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 

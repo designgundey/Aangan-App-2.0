@@ -10,7 +10,7 @@
  */
 import { BlurView } from 'expo-blur';
 import { router, usePathname } from 'expo-router';
-import { Storefront } from 'phosphor-react-native';
+import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { providerWaitingCount } from '@/api/endpoints';
 import { Wordmark } from '@/components/Wordmark';
 import { useI18n } from '@/i18n';
-import { useStore } from '@/state/store';
+import { useStore, useStoreSelect } from '@/state/store';
 import { useLayout } from '@/theme';
 
 import type { IconName } from './icons';
@@ -59,15 +59,18 @@ export function AgHeader() {
   const ag = useAg();
   const { c } = ag;
   const { mode, setMode } = useAgTheme();
-  const { state } = useStore();
+  // Only what the header shows: it is on every screen, so it no longer renders on every store change.
+  const signedIn = useStoreSelect((s) => s.signedIn);
+  const unreadAll = useStoreSelect((s) => s.notifications.filter((n) => n.unread).length);
+  const businessSearch = useStoreSelect((s) => s.mode === 'provider' && !!s.provider);
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   if (!useAgHeaderShown()) return null;
 
-  const unread = state.signedIn ? state.notifications.filter((n) => n.unread).length : 0;
+  const unread = signedIn ? unreadAll : 0;
   const isRoot = TAB_ROOTS.includes(pathname);
-  const showLogin = isRoot && !state.signedIn;
+  const showLogin = isRoot && !signedIn;
   // Drawn for a ~390dp phone; signed out it needed ~440dp and the wordmark slid under the icons on
   // the common 360dp Androids. Narrow screens drop the Beta tag, draw the wordmark smaller, and while
   // the Log in pill shows, the bell (a signed-out person has no notifications).
@@ -84,7 +87,7 @@ export function AgHeader() {
         <View style={s.actions}>
           {/* Business mode searches the business's own bookings, listings and notifications (website SearchSheet). */}
           <IconButton label={t('agSearch')} icon="search" testID="header-search"
-            onPress={() => router.navigate((state.mode === 'provider' && state.provider ? '/host-search' : '/explore') as never)} />
+            onPress={() => router.navigate((businessSearch ? '/host-search' : '/explore') as never)} />
           {DARK_MODE_SWITCH ? (
             <IconButton label={t('agDarkMode')} icon={mode === 'dark' ? 'sun' : 'moon'} on={false}
               onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} testID="header-mode" />
@@ -147,22 +150,25 @@ export function AgTabBar() {
   const { t } = useI18n();
   const ag = useAg();
   const { c } = ag;
-  const { state } = useStore();
+  // The slices the tab bar shows (it is on every screen): mode, account, photo, saved count.
+  const host = useStoreSelect((s) => s.mode === 'provider');
+  const signedIn = useStoreSelect((s) => s.signedIn);
+  const user = useStoreSelect((s) => s.user);
+  const hostAvatar = useStoreSelect((s) => s.provider?.hostAvatar ?? null);
+  const savedCount = useStoreSelect((s) => s.savedIds.length);
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const host = state.mode === 'provider';
-  const signedIn = state.signedIn;
-  const waiting = useWaitingCount(host, signedIn ? state.user.id || state.user.phone : undefined);
+  const waiting = useWaitingCount(host, signedIn ? user.id || user.phone : undefined);
 
   // The account photo, or in Business mode the business's host photo when there is none (the
   // website's BottomNav: user.avatar || (hostMode && host_avatar)).
-  const photo = state.user.avatar || (host ? state.provider?.hostAvatar : null) || null;
+  const photo = user.avatar || (host ? hostAvatar : null) || null;
   const [avatarFailed, setAvatarFailed] = useState(false);
   const avatar = signedIn && !avatarFailed ? photo : null;
   useEffect(() => setAvatarFailed(false), [photo]);
 
   const on = (...prefixes: string[]) => prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const saved = signedIn ? state.savedIds.length : 0;
+  const saved = signedIn ? savedCount : 0;
 
   // Hosts keep the traveller's five tabs; My trip becomes Bookings. Account stays lit on the
   // business pages, which open from it (the website, 2026-11-27).
@@ -191,7 +197,7 @@ export function AgTabBar() {
       {tabs.map((tab) => {
         const fg = tab.active ? c.r : c.inkMuted;
         const isAccount = tab.key === 'account';
-        const initial = isAccount && signedIn ? state.user.monogram : '';
+        const initial = isAccount && signedIn ? user.monogram : '';
         return (
           <Press
             key={tab.key}

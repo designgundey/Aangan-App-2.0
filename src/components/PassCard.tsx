@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { SealCheck } from 'phosphor-react-native';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 

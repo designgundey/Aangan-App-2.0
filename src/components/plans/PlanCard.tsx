@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { EyeSlash } from 'phosphor-react-native';
+import { EyeSlash } from 'phosphor-react-native/src/icons/EyeSlash';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Share, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';

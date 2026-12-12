@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Copy } from 'phosphor-react-native';
+import { Copy } from 'phosphor-react-native/src/icons/Copy';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, Switch, View } from 'react-native';
 

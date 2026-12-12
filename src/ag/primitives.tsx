@@ -4,7 +4,9 @@
  * are built from these; nothing else restates a colour, size or radius.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowUpRight, CaretDown, Check } from 'phosphor-react-native';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
+import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
+import { Check } from 'phosphor-react-native/src/icons/Check';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,

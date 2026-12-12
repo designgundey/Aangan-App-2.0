@@ -1,5 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Heart, Star } from 'phosphor-react-native';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { Star } from 'phosphor-react-native/src/icons/Star';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 

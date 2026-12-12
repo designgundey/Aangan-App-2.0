@@ -1,37 +1,35 @@
 import type { Icon } from 'phosphor-react-native';
-import {
-  Bank,
-  Binoculars,
-  Bread,
-  Camera,
-  Car,
-  Check,
-  Clock,
-  Coffee,
-  CreditCard,
-  Fire,
-  ForkKnife,
-  GasPump,
-  Gift,
-  House,
-  Leaf,
-  Mountains,
-  MusicNote,
-  Package,
-  Park,
-  Signpost,
-  PawPrint,
-  ShieldCheck,
-  Storefront,
-  Suitcase,
-  Sun,
-  Tag,
-  Ticket,
-  Translate,
-  Tree,
-  Users,
-  WifiHigh,
-} from 'phosphor-react-native';
+import { Bank } from 'phosphor-react-native/src/icons/Bank';
+import { Binoculars } from 'phosphor-react-native/src/icons/Binoculars';
+import { Bread } from 'phosphor-react-native/src/icons/Bread';
+import { Camera } from 'phosphor-react-native/src/icons/Camera';
+import { Car } from 'phosphor-react-native/src/icons/Car';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
+import { Coffee } from 'phosphor-react-native/src/icons/Coffee';
+import { CreditCard } from 'phosphor-react-native/src/icons/CreditCard';
+import { Fire } from 'phosphor-react-native/src/icons/Fire';
+import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
+import { GasPump } from 'phosphor-react-native/src/icons/GasPump';
+import { Gift } from 'phosphor-react-native/src/icons/Gift';
+import { House } from 'phosphor-react-native/src/icons/House';
+import { Leaf } from 'phosphor-react-native/src/icons/Leaf';
+import { Mountains } from 'phosphor-react-native/src/icons/Mountains';
+import { MusicNote } from 'phosphor-react-native/src/icons/MusicNote';
+import { Package } from 'phosphor-react-native/src/icons/Package';
+import { Park } from 'phosphor-react-native/src/icons/Park';
+import { Signpost } from 'phosphor-react-native/src/icons/Signpost';
+import { PawPrint } from 'phosphor-react-native/src/icons/PawPrint';
+import { ShieldCheck } from 'phosphor-react-native/src/icons/ShieldCheck';
+import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
+import { Suitcase } from 'phosphor-react-native/src/icons/Suitcase';
+import { Sun } from 'phosphor-react-native/src/icons/Sun';
+import { Tag } from 'phosphor-react-native/src/icons/Tag';
+import { Ticket } from 'phosphor-react-native/src/icons/Ticket';
+import { Translate } from 'phosphor-react-native/src/icons/Translate';
+import { Tree } from 'phosphor-react-native/src/icons/Tree';
+import { Users } from 'phosphor-react-native/src/icons/Users';
+import { WifiHigh } from 'phosphor-react-native/src/icons/WifiHigh';
 
 /**
  * "What this place offers" and "Meet your host", worked out exactly as the website does

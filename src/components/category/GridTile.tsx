@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { ArrowRight, MapPin } from 'phosphor-react-native';
+import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
+import { MapPin } from 'phosphor-react-native/src/icons/MapPin';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 

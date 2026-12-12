@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { Script } from '@/theme';
 
 import { LANGUAGE_META, LANGUAGES, type Lang, type StringKey } from './strings';
+import { loadScriptFonts } from './scriptFonts';
 import { isLang, translate, type TVars } from './translate';
 
 export { LANGUAGES, LANGUAGE_META, isLang };
@@ -40,8 +41,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(STORE_KEY)
-      .then((saved) => {
-        if (live && isLang(saved)) setLangState(saved);
+      .then(async (saved) => {
+        if (!live || !isLang(saved)) return;
+        // A Hindi, Nepali or Bengali reader: their script's font first, so no text draws without it.
+        await loadScriptFonts(LANGUAGE_META[saved].script);
+        if (live) setLangState(saved);
       })
       .catch(() => {})
       .finally(() => {
@@ -54,8 +58,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = useCallback((next: Lang) => {
     if (!isLang(next)) return;
-    setLangState(next);
     AsyncStorage.setItem(STORE_KEY, next).catch(() => {});
+    // The new script's font is loaded before the switch, a moment on first use.
+    void loadScriptFonts(LANGUAGE_META[next].script).then(() => setLangState(next));
   }, []);
 
   const value = useMemo<I18nValue>(

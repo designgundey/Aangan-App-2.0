@@ -1,4 +1,4 @@
-import { Star } from 'phosphor-react-native';
+import { Star } from 'phosphor-react-native/src/icons/Star';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 

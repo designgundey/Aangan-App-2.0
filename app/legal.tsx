@@ -1,4 +1,10 @@
-import { ArrowUpRight, Envelope, Leaf, Receipt, Scroll, ShieldCheck, Trash } from 'phosphor-react-native';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
+import { Envelope } from 'phosphor-react-native/src/icons/Envelope';
+import { Leaf } from 'phosphor-react-native/src/icons/Leaf';
+import { Receipt } from 'phosphor-react-native/src/icons/Receipt';
+import { Scroll } from 'phosphor-react-native/src/icons/Scroll';
+import { ShieldCheck } from 'phosphor-react-native/src/icons/ShieldCheck';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import React from 'react';
 
 import { Box, MenuRow, PageHead, useAg } from '@/ag';

@@ -3,7 +3,8 @@
  * frontend/src/components/provider/dashboard/KycSection.tsx: the review banner over the list, the
  * thumbnail tile at the start of each document row, and the thin progress bar with its figure.
  */
-import { FilePdf, FileText } from 'phosphor-react-native';
+import { FilePdf } from 'phosphor-react-native/src/icons/FilePdf';
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 

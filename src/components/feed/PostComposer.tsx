@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Camera } from 'phosphor-react-native';
+import { Camera } from 'phosphor-react-native/src/icons/Camera';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 

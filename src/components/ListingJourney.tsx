@@ -1,4 +1,5 @@
-import { CheckCircle, CircleDashed } from 'phosphor-react-native';
+import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
+import { CircleDashed } from 'phosphor-react-native/src/icons/CircleDashed';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp } from 'phosphor-react-native';
+import { ArrowDown } from 'phosphor-react-native/src/icons/ArrowDown';
+import { ArrowUp } from 'phosphor-react-native/src/icons/ArrowUp';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
