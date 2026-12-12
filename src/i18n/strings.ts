@@ -918,7 +918,7 @@ const en = {
   wzLocAcc: 'GPS accurate to about {m} m.',
   wzLocWeak: 'GPS is weak here (about {m} m). Your Google Maps link sets the exact spot.',
   wzPlaceName: 'Name of the place',
-  wzWho: 'Your name and WhatsApp number',
+  wzWho: 'Your name and\nWhatsApp number',
   wzSignStay: 'Your Homestay Name',
   wzSignCafe: 'Your Café Name',
   wzSignShop: 'Your Shop Name',
