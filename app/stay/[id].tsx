@@ -204,7 +204,6 @@ export default function StayDetail() {
             onPress={goBook}
             disabled={unpriced}
             warning={datesTaken ? t('datesTakenShort') : undefined}
-            onShare={share}
             liked={liked}
             onToggleSave={onToggleSave}
           />
@@ -225,7 +224,7 @@ export default function StayDetail() {
           liked={liked}
           // Like and share live in the book bar; up here only when there is no bar.
           onToggleSave={barShown ? undefined : onToggleSave}
-          onShare={barShown ? undefined : share}
+          onShare={share}
           audioAbout={stay.description ?? ""}
           fallbackRoute="/category/homestay"
           rating={summary?.count ? summary.average : stay.rating}

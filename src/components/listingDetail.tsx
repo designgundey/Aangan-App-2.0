@@ -210,6 +210,8 @@ export function DetailHero({
         {/* The name, with the round play button (the listing read aloud) on its right. */}
         <View style={[styles.row, { gap: 12, alignItems: 'center' }]}>
           <AgText variant="question" accessibilityRole="header" testID="listing-title" style={{ flex: 1, minWidth: 0 }}>{title}</AgText>
+          {/* Share, then play (the listing read aloud), on the right of the name. */}
+          {onShare ? <IconButton label={t('detailShare')} icon={<Icon name="share" size={18} color={c.rInk} />} onPress={onShare} testID="detail-share" /> : null}
           {audioAbout !== undefined ? <AudioGuide title={title} about={audioAbout} compact /> : null}
         </View>
         {location ? (
@@ -245,11 +247,10 @@ export function DetailHero({
         ) : null}
       </View>
 
-      {onDirections || onToggleSave || onShare ? (
+      {onDirections || onToggleSave ? (
         <View style={[styles.row, { gap: 8 }]} testID="detail-actions">
           {onDirections ? <Button variant="tonal" size="sm" icon="pin" label={t('agDirection')} onPress={onDirections} testID="detail-directions" /> : null}
           {onToggleSave ? <IconButton label={liked ? t('unsaveStay') : t('saveStay')} icon={<Icon name="heart" size={18} color={liked ? c.fail : c.r} />} on={liked} onPress={onToggleSave} testID="detail-like" /> : null}
-          {onShare ? <IconButton label={t('detailShare')} icon={<Icon name="share" size={18} color={c.r} />} onPress={onShare} testID="detail-share" /> : null}
         </View>
       ) : null}
 
@@ -484,14 +485,14 @@ export function StayGallerySection({ images, kinds }: { images: string[]; kinds?
 }
 
 /** The portrait used by "Meet your host" and "Meet your driver": 88, a rounded square. */
-function Avatar({ photo, initial, label }: { photo?: string; initial: string; label: string }) {
+function Avatar({ photo, initial, label, size = 88 }: { photo?: string; initial: string; label: string; size?: number }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   return photo ? (
-    <Photo uri={photo} label={label} height={88} width={88} radius={22} style={styles.avatarRing} />
+    <Photo uri={photo} label={label} height={size} width={size} radius={Math.round(size / 4)} style={styles.avatarRing} />
   ) : (
-    <LinearGradient colors={[c.r, c.rPress]} style={[styles.avatar, styles.avatarRing]}>
-      <Txt font="displayBlack" size={36} color="#FFFFFF" /* on the accent gradient */>
+    <LinearGradient colors={[c.r, c.rPress]} style={[styles.avatar, styles.avatarRing, { width: size, height: size, borderRadius: Math.round(size / 4) }]}>
+      <Txt font="displayBlack" size={Math.round(size * 0.4)} color="#FFFFFF" /* on the accent gradient */>
         {initial}
       </Txt>
     </LinearGradient>
@@ -506,10 +507,13 @@ function PersonHead({ photo, initial, label, name, verified, children }: {
   photo?: string; initial: string; label: string; name?: string; verified: boolean; children?: React.ReactNode;
 }) {
   const { c } = useAg();
+  // The picture is as tall as the text beside it (measured), between 72 and 120.
+  const [textH, setTextH] = React.useState(88);
+  const size = Math.max(72, Math.min(120, Math.round(textH)));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-      <Avatar photo={photo} initial={initial} label={label} />
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+      <Avatar photo={photo} initial={initial} label={label} size={size} />
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }} onLayout={(e) => setTextH(e.nativeEvent.layout.height)}>
         {name ? (
           <Txt font="displayBlack" size={20} color={c.inkStrong} numberOfLines={2}>
             {name}
@@ -543,11 +547,15 @@ export function HostSection({ host, photo, location, extras }: { host: Host; pho
           {host.bio}
         </Txt>
         {ownLanguages ? null : (
-          <View style={[styles.row, { marginTop: 20, alignItems: 'flex-start' }]}>
+          // "Speaks", then each language in its own pill.
+          <View style={[styles.row, { marginTop: 20, flexWrap: 'wrap', gap: 8 }]} testID="host-languages">
             <Translate size={18} color={c.r} />
-            <Txt size={15} color={c.ink7} style={{ flex: 1 }}>
-              {t('detailSpeaks')}: {host.languages.join(', ')}
-            </Txt>
+            <Txt size={14} color={c.ink7}>{t('detailSpeaks')}</Txt>
+            {host.languages.map((lang) => (
+              <View key={lang} style={[styles.langPill, { backgroundColor: c.surface, borderColor: c.outline }]}>
+                <Txt font="bodySemi" size={13} color={c.inkStrong}>{lang}</Txt>
+              </View>
+            ))}
           </View>
         )}
         <HostFacts extras={extras} />
@@ -1643,6 +1651,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
+  langPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   whiteChip: {
     backgroundColor: c.surface,
     borderWidth: 1,
@@ -1695,7 +1704,8 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
 
   stickyWrap: { position: 'absolute', left: 0, right: 0 },
   // Flat and edge to edge, taller (16 above and below), with a gap under it for the floating tab bar.
-  sticky: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 16 },
+  // Like and Book now sit on the bottom line, level with the price's last line.
+  sticky: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 16 },
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
   stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
   memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },

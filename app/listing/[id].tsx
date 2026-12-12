@@ -240,7 +240,7 @@ export default function ListingDetail() {
   const barHasActions = !(ownerView || (reservable && !available)) && bookable;
   const sticky = ownerView || (reservable && !available) ? undefined : bookable ? (
     <StickyPriceCard price={price} ctaLabel={t(behaviour.ctaKey)} onPress={goBook}
-      onShare={share} liked={liked} onToggleSave={() => void onSave()} />
+      liked={liked} onToggleSave={() => void onSave()} />
   ) : price ? (
     <StickyPriceCard price={price} ctaLabel={t('getDirections')} onPress={directions} />
   ) : (
@@ -264,7 +264,7 @@ export default function ListingDetail() {
           memberNo={item.member_no}
           liked={liked}
           onToggleSave={barHasActions ? undefined : () => void onSave()}
-          onShare={barHasActions ? undefined : share}
+          onShare={share}
           audioAbout={item.description ?? ""}
           fallbackRoute={`/category/${type}`}
           rating={item.rating}
