@@ -12,6 +12,7 @@ import { addDays, formatDateLong, formatRange, fromISODate, startOfDay, toISODat
 import { useI18n } from '@/i18n';
 import {
   bookingSteps,
+  pickedRooms,
   roomsNote,
   bookingTotal,
   chosenRoom,
@@ -260,6 +261,19 @@ export default function BookScreen() {
   const pickRoom = (name: string) => {
     const fits = roomFit(chosenRoom(item, name)).max || 0;
     updateForm({ room: name, ...(fits > 0 && guests > fits ? { guests: fits } : {}) });
+  };
+  // Several rooms at once: how many of each, by name. The first one chosen (in the host's order)
+  // stays `room`, the one the server takes; the host reads all of them in the message.
+  const picked = isStay ? pickedRooms(item, form) : [];
+  const totalRooms = picked.reduce((n, p) => n + p.count, 0);
+  const countOf = (name: string) => picked.find((p) => p.room.name === name)?.count ?? 0;
+  const setRoomCount = (name: string, n: number) => {
+    const counts: Record<string, number> = {};
+    for (const p of picked) counts[p.room.name] = p.count;
+    if (n > 0) counts[name] = Math.min(10, n);
+    else delete counts[name];
+    const first = roomsOf(item).find((r) => (counts[r.name] ?? 0) > 0)?.name;
+    updateForm({ room_counts: counts, room: first });
   };
   const pickRoute = (name: string) => {
     const ends = routeEnds(name);
@@ -578,7 +592,7 @@ export default function BookScreen() {
             <>
               <View style={styles.daterange}>
                 {dateTile(t('bkCheckIn'), form.check_in, 'booking-checkin', errors.check_in)}
-                <View style={styles.arrowSlot}><Icon name="arrowne" size={18} color={c.inkMuted} /></View>
+                <View style={styles.arrowSlot}><Icon name="arrowr" size={18} color={c.inkMuted} /></View>
                 {dateTile(t('bkCheckOut'), form.check_out, 'booking-checkout', errors.check_out)}
               </View>
               <FieldError>{errors.check_in || errors.check_out}</FieldError>
@@ -595,12 +609,14 @@ export default function BookScreen() {
                       Number(r.occ) > 0 ? `${t('bkPplMany', { count: Number(r.occ) })}${f.extraBeds > 0 ? ` (+${f.extraBeds})` : ''}` : '',
                       open ? '' : t('bkRoomFull'),
                     ].filter(Boolean).join(' · ');
-                    const on = open && room?.name === r.name;
+                    const count = open ? countOf(r.name) : 0;
+                    const on = count > 0;
                     const photo = roomPhotos(r).map((u) => fixMediaUrl(u) || u)[0];
                     // The room's photo, its name and details, then + to add it; once added, − n + for how many.
+                    // Any number of rooms can be added; − to 0 takes the room off.
                     return (
                       <Press key={i} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !open }}
-                        onPress={open && !on ? () => { pickRoom(r.name); updateForm({ rooms: 1 }); } : undefined}
+                        onPress={open && !on ? () => setRoomCount(r.name, 1) : undefined}
                         style={[styles.roomRow, on && { borderColor: c.rInk, backgroundColor: c.rTint }, !open && { opacity: 0.5 }]}
                         testID={`booking-room-${i}`}>
                         {photo ? <Image source={{ uri: photo }} style={[styles.roomThumb, { backgroundColor: c.creme2 }]} /> : null}
@@ -610,15 +626,16 @@ export default function BookScreen() {
                         </View>
                         {!open ? null : on ? (
                           <View style={styles.mstep}>
-                            <IconButton small label={t('bkRoomsMinus')} icon={<AgText variant="lead">−</AgText>} disabled={roomCount <= 1}
-                              onPress={() => updateForm({ rooms: Math.max(1, roomCount - 1) })} testID={`booking-room-${i}-minus`} />
-                            <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 18, textAlign: 'center' }}>{roomCount}</AgText>
-                            <IconButton small label={t('bkRoomsPlus')} icon="plus" disabled={roomCount >= 10}
-                              onPress={() => updateForm({ rooms: Math.min(10, roomCount + 1) })} testID={`booking-room-${i}-plus`} />
+                            <IconButton small label={t('bkRoomsMinus')} icon={<AgText variant="lead">−</AgText>}
+                              disabled={count <= 1 && totalRooms <= 1}
+                              onPress={() => setRoomCount(r.name, count - 1)} testID={`booking-room-${i}-minus`} />
+                            <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 18, textAlign: 'center' }}>{count}</AgText>
+                            <IconButton small label={t('bkRoomsPlus')} icon="plus" disabled={count >= 10}
+                              onPress={() => setRoomCount(r.name, count + 1)} testID={`booking-room-${i}-plus`} />
                           </View>
                         ) : (
                           <IconButton small label={t('bkRoomAdd', { room: r.name })} icon="plus"
-                            onPress={() => { pickRoom(r.name); updateForm({ rooms: 1 }); }} testID={`booking-room-${i}-add`} />
+                            onPress={() => setRoomCount(r.name, 1)} testID={`booking-room-${i}-add`} />
                         )}
                       </Press>
                     );
