@@ -22,7 +22,6 @@ import { Mountains } from 'phosphor-react-native/src/icons/Mountains';
 import { NavigationArrow } from 'phosphor-react-native/src/icons/NavigationArrow';
 import { Phone } from 'phosphor-react-native/src/icons/Phone';
 import { PlayCircle } from 'phosphor-react-native/src/icons/PlayCircle';
-import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
 import { CrownSimple } from 'phosphor-react-native/src/icons/CrownSimple';
 import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
 import { UsersThree } from 'phosphor-react-native/src/icons/UsersThree';
@@ -38,7 +37,7 @@ import React from 'react';
 import { Image, Linking, Modal, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg, useAgStyles, type Ag } from '@/ag';
+import { AgText, Box, Button, Icon, IconButton, PageBack, Status, useAg, useAgStyles, VerifiedBadge, type Ag } from '@/ag';
 import { getListing, listListings } from '@/api/endpoints';
 import type { ListingDTO, ReviewDTO } from '@/api/types';
 import { isApiEnabled } from '@/api/client';
@@ -214,7 +213,7 @@ export function DetailHero({
         ) : null}
         {verified || member || rated ? (
           <View style={[styles.row, { flexWrap: 'wrap', gap: 8 }]}>
-            {verified ? <Status tone="ok">{t('detailVerified')}</Status> : null}
+            {verified ? <VerifiedBadge /> : null}
             {member ? (
               <View accessible accessibilityLabel={memberNo ? t('memberBadgeLabel', { no: memberNo }) : t('miniMember')} testID="badge-member"
                 style={[styles.row, styles.memberTag, { backgroundColor: c.creme2 }]}>
@@ -499,20 +498,12 @@ function Avatar({ photo, initial, label }: { photo?: string; initial: string; la
 function NameRow({ name, verified }: { name: string; verified: boolean }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
-  const { t } = useI18n();
   return (
     <View style={[styles.row, { marginTop: 24, flexWrap: 'wrap', gap: 8 }]}>
       <Txt font="displayBlack" size={24} color={c.inkStrong}>
         {name}
       </Txt>
-      {verified ? (
-        <View style={styles.verifiedPill}>
-          <SealCheck size={12} color={c.r} />
-          <Txt font="bodyBold" size={11} color={c.r}>
-            {t('detailVerified')}
-          </Txt>
-        </View>
-      ) : null}
+      {verified ? <VerifiedBadge testID="host-verified-badge" /> : null}
     </View>
   );
 }
@@ -1633,15 +1624,6 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   avatar: { width: 144, height: 144, borderRadius: 72, alignItems: 'center', justifyContent: 'center' },
   avatarRing: { borderWidth: 4, borderColor: c.surface, ...shadow.card },
-  verifiedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: c.rTint,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
   actionCard: { padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.hairline },
   wideBtn: {
     minHeight: 50,

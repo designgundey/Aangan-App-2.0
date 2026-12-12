@@ -51,6 +51,7 @@ import { formatVehicleNumber } from '@/lib/vehicle';
 import { useOptimisticSaved } from '@/state/useOptimisticSaved';
 import { useStore } from '@/state/store';
 import { AgText, askToSwitch, BusinessBrowseNote, OwnListingPreview, useAgStyles, useAg, type Ag, type ViewAs } from '@/ag';
+import { showsVerified } from '@/lib/verified';
 
 const CATEGORY: Record<string, StringKey> = {
   homestay: 'categoryHomestays',
@@ -255,7 +256,7 @@ export default function ListingDetail() {
           category={t(CATEGORY[type] ?? 'categorySpot')}
           location={item.location}
           price={price}
-          verified={item.provider_verified}
+          verified={showsVerified(item)}
           member={item.provider_member === true}
           memberNo={item.member_no}
           liked={liked}
@@ -312,7 +313,7 @@ export default function ListingDetail() {
             <DriverSection
               name={item.title}
               photo={cover}
-              verified={item.provider_verified}
+              verified={showsVerified(item)}
               about={item.description}
               chips={driverChips}
               extras={extras}
@@ -323,7 +324,7 @@ export default function ListingDetail() {
             <GuideSection
               name={text(extras.host_name) || item.title}
               photo={fixMediaUrl(text(extras.host_avatar)) || cover}
-              verified={item.provider_verified}
+              verified={showsVerified(item)}
               extras={extras}
             />
           ) : null}
@@ -339,7 +340,7 @@ export default function ListingDetail() {
             />
           ) : null}
           {type === 'cafe' || type === 'shop' ? (
-            <OwnerSection title={item.title} verified={item.provider_verified} extras={extras} />
+            <OwnerSection title={item.title} verified={showsVerified(item)} extras={extras} />
           ) : null}
           {(type === 'cafe' || type === 'shop') && Array.isArray(extras.recommended_drivers) && extras.recommended_drivers.length ? (
             <RecommendedDriversSection ids={extras.recommended_drivers as string[]} />

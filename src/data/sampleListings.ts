@@ -62,6 +62,9 @@ const SEEDS: Seed[] = [
   { title: "Keventer's Rooftop", type: 'cafe', description: 'Iconic rooftop breakfast spot since 1911.', location: 'Nehru Road, Darjeeling', price: 450, image: `${CDN}/v1784111263/keventers_zwibyf.webp`, tags: ['breakfast', 'iconic'] },
 ];
 
+/** Sample hosts shown as aangan Verified (preview only; real badges come from the server). */
+const SAMPLE_VERIFIED = new Set(['Kanchenjunga View Retreat', 'Prayer Flag Cottage', 'Karma - Sumo/SUV Driver', 'Prakash - Airport/NJP Transfer']);
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
@@ -80,7 +83,8 @@ export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
   created_at: '2026-01-01T00:00:00.000Z',
   rating: 0,
   review_count: 0,
-  provider_verified: false,
+  // The offline preview marks a few hosts as checked so the aangan Verified badge and its order can be seen.
+  provider_verified: SAMPLE_VERIFIED.has(s.title),
 }));
 
 /** Every word of the search must appear somewhere in the listing (title, place, text, tags or kind). */

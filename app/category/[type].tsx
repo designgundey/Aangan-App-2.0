@@ -48,6 +48,7 @@ import { useSearchLog } from '@/lib/searchLog';
 import { describeSearch } from '@/lib/searchText';
 import { findMeRoughly } from '@/location/live';
 import { reopenCategorySheetAfterBack } from '@/state/categorySheet';
+import { verifiedFirst } from '@/lib/verified';
 
 /**
  * The website's category page (frontend/src/pages/Category.tsx): one screen behind every category,
@@ -310,7 +311,8 @@ function CategoryPage({ params }: { params: Params }) {
       // Always how far a place is: from town until My location is on.
       rows = list.map((it) => { const d = distanceTo(TOWN, it); return { ...it, _km: d ? kmLabel(d) : undefined }; });
     }
-    rows = sortListings(rows, sortOrder);
+    // Recommended order: aangan Verified homestays, drivers and guides first. A price or name sort the traveller picks wins.
+    rows = sortOrder === 'recommended' ? verifiedFirst(rows) : sortListings(rows, sortOrder);
     // A trip search lists the drivers who cover it first, then those who work at the pickup, then
     // the rest, each group in the chosen order.
     if (isRide && routeTrip) {

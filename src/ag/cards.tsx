@@ -27,6 +27,9 @@ import type { IconName } from './icons';
 import { AgText, Icon } from './primitives';
 import { Press } from './Press';
 import { useAg } from './ThemeProvider';
+import { showsVerified } from '@/lib/verified';
+
+import { VerifiedBadge } from './VerifiedBadge';
 
 type Item = Partial<ListingDTO> & { id: string; title?: string; type?: string; extras?: Record<string, any> };
 
@@ -174,12 +177,8 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
         <View style={s.heroBody}>
           <Press accessibilityRole="link" onPress={open} style={s.nameRow}>
             <AgText variant="lead" numberOfLines={1} style={{ flexShrink: 1, fontSize: 18, lineHeight: 23, letterSpacing: -0.3 }}>{it.title}</AgText>
-            {it.provider_verified ? (
-              <View style={[s.vb, { backgroundColor: c.r, marginTop: 3 }]} accessibilityRole="image" accessibilityLabel={t('agVerified')}>
-                <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
-              </View>
-            ) : null}
           </Press>
+          {showsVerified(it) ? <VerifiedBadge /> : null}
           <Meta icon="pin" text={String(it.location ?? '')} />
           <View style={s.heroFoot}>
             <View style={{ flex: 1, minWidth: 0 }}><Price it={it} big /></View>
@@ -219,12 +218,8 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
           <AgText variant="lead" numberOfLines={wide ? 2 : 1} style={[{ flexShrink: 1, lineHeight: 20, letterSpacing: -0.16 }, wide && { fontSize: 22, lineHeight: 26, letterSpacing: -0.44 }]}>
             {it.title}
           </AgText>
-          {it.provider_verified ? (
-            <View style={[s.vb, { backgroundColor: c.r }, wide && { marginTop: 4 }]} accessibilityRole="image" accessibilityLabel={t('agVerified')}>
-              <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
-            </View>
-          ) : null}
         </Press>
+        {showsVerified(it) ? <VerifiedBadge /> : null}
         <Meta icon="pin" text={String(it.location ?? '')} />
         {['homestay', 'driver', 'guide'].includes(String(it.type)) ? (
           <View style={s.metaRow}>
@@ -431,12 +426,8 @@ export function ListRow({ it, alt, query, km, testID }: { it: Item; alt?: boolea
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View style={s.nameRow}>
           <AgText variant="lead" numberOfLines={2} style={{ flexShrink: 1 }}>{it.title}</AgText>
-          {it.provider_verified ? (
-            <View style={[s.vb, { backgroundColor: c.r }]} accessibilityRole="image" accessibilityLabel={t('agVerified')}>
-              <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
-            </View>
-          ) : null}
         </View>
+        {showsVerified(it) ? <VerifiedBadge /> : null}
         <View style={[s.meta, { alignItems: 'flex-start' }]}>
           <View style={{ marginTop: 2 }}><Icon name="pin" size={14} color={c.r} /></View>
           <AgText variant="meta" numberOfLines={2} style={{ flexShrink: 1 }}>{km ? `${km} · ` : ''}{it.location}</AgText>
@@ -513,7 +504,6 @@ const s = StyleSheet.create({
   stayBody: { flexGrow: 1, gap: 6, minWidth: 0, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
   stayBodyWide: { flex: 1, gap: 4, padding: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-  vb: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4 },
   stayAct: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 'auto', paddingTop: 8 },

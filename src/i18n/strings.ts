@@ -1091,6 +1091,7 @@ const en = {
   agEyebrowEvents: 'Celebrate',
   agSave: 'Save',
   agVerified: 'Documents verified',
+  agVerifiedBadge: 'aangan Verified',
   agSeats: 'seats',
   agUpTo: 'Up to',
   agNew: 'New',

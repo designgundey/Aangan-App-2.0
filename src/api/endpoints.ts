@@ -28,6 +28,7 @@ import { flowBreakup, rupees, type PriceBreakup } from '@/lib/prices';
 import type { GstPayload } from '@/lib/gstin';
 import type { ReactionKind } from '@/lib/reactions';
 import type { SiteLayout } from '@/lib/hostSite';
+import { verifiedFirst } from '@/lib/verified';
 
 export interface GoogleSignInResponse {
   token: string;
@@ -195,7 +196,8 @@ export async function searchListings(params: { q: string; type?: string; limit?:
   const res = await api.get<{ items: ListingDTO[]; search?: SearchInterpretation }>(`/api/listings?${qs}`, {
     signal: params.signal,
   });
-  return { items: res.items ?? [], search: res.search ?? null };
+  // aangan Verified homestays, drivers and guides first; the rest keep the server's best-match order.
+  return { items: verifiedFirst(res.items ?? []), search: res.search ?? null };
 }
 
 export async function listListings(params: {
@@ -206,7 +208,7 @@ export async function listListings(params: {
   ride?: RideQuery;
 }): Promise<ListingDTO[]> {
   // No server configured: the bundled sample listings (src/data/sampleListings.ts).
-  if (API_BASE === null) return sampleListings(params);
+  if (API_BASE === null) return verifiedFirst(sampleListings(params));
   const qs = new URLSearchParams();
   if (params.type) qs.set('type', params.type);
   if (params.q) qs.set('q', params.q);
@@ -216,7 +218,7 @@ export async function listListings(params: {
   const res = await api.get<{ items: ListingDTO[] }>(`/api/listings${suffix}`, {
     signal: params.signal,
   });
-  return res.items ?? [];
+  return verifiedFirst(res.items ?? []);
 }
 
 export async function getListing(id: string, signal?: AbortSignal): Promise<ListingDTO> {
