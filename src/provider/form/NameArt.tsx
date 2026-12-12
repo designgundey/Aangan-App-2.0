@@ -168,14 +168,12 @@ function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: s
   );
 }
 
-/** The driver's place step, still part: the road and a big milestone on the left (the place's name sits above it). */
-function TaxiRoadScene({ wall, accent }: { ink: string; wall: string; accent: string }) {
+/** The driver's place step, still part: the road with its dashes (the traffic drives along it). */
+function TaxiRoadScene({ accent }: { ink: string; wall: string; accent: string }) {
   return (
     <>
       <Path d="M0 274H720" />
       <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
-      <Path fill={wall} d="M40 274V214Q40 186 70 186Q100 186 100 214V274Z" />
-      <Path fill={accent} stroke={accent} d="M43 208Q48 189 70 189Q92 189 97 208Z" />
     </>
   );
 }
@@ -213,6 +211,24 @@ const PHASES = [0, 0.36, 0.7];
 const FROM = -160;
 const TO = 740;
 
+/** One wheel: tyre, hub and spokes, so its turning shows. */
+function Wheel({ ink, wall }: { ink: string; wall: string }) {
+  return (
+    <Svg width="100%" height="100%" viewBox="-20 -20 40 40">
+      <Circle r={19} fill={ink} />
+      <Circle r={8} fill={wall} />
+      <Path d="M0-17V17M-17 0H17M-12-12L12 12M-12 12 12-12" stroke={wall} strokeWidth={2.5} />
+      <Circle r={3.5} fill={ink} />
+    </Svg>
+  );
+}
+
+/** The scale the vehicles are drawn at, and where their wheels sit (viewBox units). */
+const CAR_SCALE = 0.62;
+const CAR_Y = 213;
+const WHEEL_CY = CAR_Y + 80 * CAR_SCALE;
+const WHEEL_R = 19 * CAR_SCALE;
+
 function VehicleArt({ v, ink, wall, accent }: { v: Vehicle; ink: string; wall: string; accent: string }) {
   return (
     <G fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
@@ -221,32 +237,82 @@ function VehicleArt({ v, ink, wall, accent }: { v: Vehicle; ink: string; wall: s
       {v.roof ? <Path d={v.roof} fill={ink} /> : null}
       {/* The headlamp in front (the accent). */}
       <Circle cx={224} cy={62} r={6} fill={accent} stroke={accent} />
-      {v.wheels.map((x) => (
-        <G key={x}>
-          <Circle cx={x} cy={80} r={18} fill={ink} />
-          <Circle cx={x} cy={80} r={7} fill={wall} />
-        </G>
-      ))}
     </G>
   );
 }
 
-function DrivingCars({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
-  const [w, setW] = React.useState(0);
-  const run = useRef(new Animated.Value(0)).current;
+/** Location pins above the road between the cars, small and big (x, tip y, size). */
+const POP_PINS: [number, number, number][] = [[96, 198, 0.75], [232, 186, 1.15], [392, 200, 0.85], [530, 180, 1.3], [660, 196, 0.8]];
+
+/** One pin: blinks mildly (full to 45% and back) and rises a touch, on its own random timing. */
+function PopPin({ x, y, size, k, accent, wall }: { x: number; y: number; size: number; k: number; accent: string; wall: string }) {
+  const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((still) => {
       if (!live || still) return;
-      loop = Animated.loop(Animated.timing(run, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+      const native = Platform.OS !== 'web';
+      const ease = Easing.inOut(Easing.quad);
+      // Random pace and start, so the pins never blink together.
+      const up = 900 + Math.random() * 900;
+      loop = Animated.loop(Animated.sequence([
+        Animated.delay(Math.random() * 1400),
+        Animated.timing(v, { toValue: 1, duration: up, easing: ease, useNativeDriver: native }),
+        Animated.timing(v, { toValue: 0, duration: up, easing: ease, useNativeDriver: native }),
+      ]));
       loop.start();
     });
     return () => {
       live = false;
       loop?.stop();
     };
-  }, [run]);
+  }, [v]);
+  const opacity = v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.45] });
+  const lift = v.interpolate({ inputRange: [0, 1], outputRange: [0, -5 * k] });
+  const h = 31 * size;
+  const r = 18 * size;
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity, transform: [{ translateY: lift }] }]}>
+      <Svg width="100%" height="100%" viewBox="0 0 720 300">
+        <Path d={`M${x} ${y}c${-r / 2} ${-h * 0.45} ${-r} ${-h * 0.65} ${-r} ${-h}a${r} ${r} 0 0 1 ${2 * r} 0c0 ${h * 0.35} ${-r / 2} ${h * 0.55} ${-r} ${h}z`} fill={accent} />
+        <Circle cx={x} cy={y - h} r={6.5 * size} fill={wall} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function PoppingPins({ accent, wall }: { accent: string; wall: string }) {
+  const [w, setW] = React.useState(0);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {POP_PINS.map(([x, y, size]) => <PopPin key={x} x={x} y={y} size={size} k={w / 720} accent={accent} wall={wall} />)}
+    </View>
+  );
+}
+
+function DrivingCars({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
+  const [w, setW] = React.useState(0);
+  const run = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loops: Animated.CompositeAnimation[] = [];
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((still) => {
+      if (!live || still) return;
+      const native = Platform.OS !== 'web';
+      loops.push(
+        Animated.loop(Animated.timing(run, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: native })),
+        Animated.loop(Animated.timing(spin, { toValue: 1, duration: 700, easing: Easing.linear, useNativeDriver: native })),
+      );
+      loops.forEach((l) => l.start());
+    });
+    return () => {
+      live = false;
+      loops.forEach((l) => l.stop());
+    };
+  }, [run, spin]);
+  const turn = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const k = w / 720;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
@@ -262,10 +328,15 @@ function DrivingCars({ ink, wall, accent }: { ink: string; wall: string; accent:
             return (
               <Animated.View key={i} style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]}>
                 <Svg width="100%" height="100%" viewBox="0 0 720 300">
-                  <G transform="translate(0 213) scale(.62)">
+                  <G transform={`translate(0 ${CAR_Y}) scale(${CAR_SCALE})`}>
                     <VehicleArt v={v} ink={ink} wall={wall} accent={accent} />
                   </G>
                 </Svg>
+                {v.wheels.map((wx) => (
+                  <Animated.View key={wx} style={{ position: 'absolute', left: (wx * CAR_SCALE - WHEEL_R) * k, top: (WHEEL_CY - WHEEL_R) * k, width: 2 * WHEEL_R * k, height: 2 * WHEEL_R * k, transform: [{ rotate: turn }] }}>
+                    <Wheel ink={ink} wall={wall} />
+                  </Animated.View>
+                ))}
               </Animated.View>
             );
           })
@@ -387,13 +458,14 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
   const Drawing = road ? TaxiRoadScene : { house: HouseScene, taxi: TaxiScene, trail: TrailScene, cafe: CafeScene, shop: ShopScene }[scene];
 
   return (
-    <View style={s.wrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="wz-name-art">
+    <View style={[s.wrap, road && s.bleed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="wz-name-art">
       <Svg width="100%" height="100%" viewBox="0 0 720 300">
         <G fill="none" stroke={ink} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
           <Drawing ink={ink} wall={wall} accent={c.r} />
         </G>
       </Svg>
       {road ? <DrivingCars ink={ink} wall={wall} accent={c.r} /> : null}
+      {road ? <PoppingPins accent={c.r} wall={wall} /> : null}
       {/* The words on their own layer, so the placeholder can blink softly until a name is typed
           (none on the driver's road: its milestone carries the pin instead). */}
       {road ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
@@ -403,7 +475,7 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
           </SvgText>
         </Svg>
       </Animated.View>}
-      {pin ? (
+      {pin && !road ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: pinGlow }]} testID="wz-art-pin">
           <Svg width="100%" height="100%" viewBox="0 0 720 300">
             {road ? (
@@ -426,4 +498,6 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
 
 const s = StyleSheet.create({
   wrap: { width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 720 / 300 },
+  // The driver's road runs to the screen edges: out past the wizard's 22-point side padding.
+  bleed: { width: 'auto', maxWidth: 2000, alignSelf: 'stretch', marginHorizontal: -22 },
 });
