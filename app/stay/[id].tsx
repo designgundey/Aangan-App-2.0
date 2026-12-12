@@ -18,7 +18,6 @@ import {
   OffersSection,
   PhotosSection,
   ReviewsSection,
-  StayGallerySection,
   StickyPriceCard,
 } from '@/components/listingDetail';
 import { useDatesTaken } from '@/data/useAvailability';
@@ -32,7 +31,6 @@ import { WEB_BASE } from '@/lib/legal';
 import { hostFor, offersFor } from '@/lib/listingMeta';
 import { openDirections } from '@/lib/contact';
 import { fixMediaUrl } from '@/lib/mediaUrl';
-import { photoKindsFrom } from '@/lib/photoGroups';
 import { roomsOf, type BookItem } from '@/lib/bookingForm';
 import { roomOpen } from '@/lib/roomFit';
 import { stayPrice } from '@/lib/stayPrice';
@@ -175,13 +173,6 @@ export default function StayDetail() {
   // whose every room the host marked full (let outside the app).
   const roomsFull = stayRooms.length > 0 && !stayRooms.some(roomOpen);
   const available = ex.available !== false && stay.bookingsPaused !== true && !roomsFull;
-  const pricedRows = (v: unknown) =>
-    Array.isArray(v)
-      ? (v as { name?: string; price?: number; unit?: string }[])
-          .filter((x) => x && x.name)
-          .map((x) => ({ name: String(x.name), price: Number(x.price) || 0, unit: x.unit }))
-      : [];
-  const meals = pricedRows(ex.meals);
   const recommended = Array.isArray(ex.recommended_drivers) ? (ex.recommended_drivers as string[]) : [];
   const price = unpriced ? undefined : { amount: priceLabel, unit: priceUnit };
   const heroPrice = price && lead?.from ? { ...price, amount: `${t('agFrom')} ${priceLabel}` } : price;
@@ -253,10 +244,9 @@ export default function StayDetail() {
             tags={stay.tags?.length ? stay.tags : stay.chips}
           />
           {stayImages.length ? <PhotosSection images={stayImages} /> : null}
+          {/* About, photos, then the rooms (only rooms), then what it offers. */}
+          <RoomsFoodSection rooms={stayRooms} meals={[]} />
           {offers.length ? <OffersSection offers={offers} title={t('detailOffersTitle')} /> : null}
-          {/* Website order: the grouped gallery, then rooms and food. */}
-          {stayImages.length ? <StayGallerySection images={stayImages} kinds={photoKindsFrom(ex.photo_kinds)} /> : null}
-          <RoomsFoodSection rooms={stayRooms} meals={meals} />
           {/* The map, then the host. */}
           {typeof stay.latitude === 'number' && typeof stay.longitude === 'number' ? (
             <LocationSection

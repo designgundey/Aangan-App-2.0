@@ -343,22 +343,50 @@ export function HighlightsSection({ highlights }: { highlights: string[] }) {
 export function PhotosSection({ images, title }: { images: string[]; title?: string }) {
   const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
-  const { width } = useWindowDimensions();
-  const w = Math.min(width, 760) - 32;
+  const { c } = useAg();
+  // One big photo (swipe left and right), then a row of all of them; the one shown is outlined.
+  const [w, setW] = React.useState(0);
+  const [page, setPage] = React.useState(0);
+  const big = React.useRef<ScrollViewInstance>(null);
+  const thumbs = React.useRef<ScrollViewInstance>(null);
+  const show = (i: number) => {
+    setPage(i);
+    big.current?.scrollTo({ x: i * w, animated: true });
+  };
+  React.useEffect(() => {
+    // Keep the outlined thumbnail in view.
+    thumbs.current?.scrollTo({ x: Math.max(0, page * 72 - 72), animated: true });
+  }, [page]);
   return (
     <DetailSection tone="white">
       <SectionHead title={title || t('detailPhotosTitle')} note={t('detailPhotosNote')} />
-      <View style={{ gap: 16 }}>
-        {images.map((uri, i) => (
-          <Photo
-            key={uri}
-            uri={uri}
-            label={t('photoOf', { n: i + 1, total: images.length })}
-            height={Math.round((w * 3) / 4)}
-            radius={radius.card}
-            style={styles.photoBorder}
-          />
-        ))}
+      <View style={{ gap: 10 }} testID="photos-section">
+        <View style={[styles.photoBorder, { aspectRatio: 4 / 3, borderRadius: radius.card, overflow: 'hidden', backgroundColor: c.creme2 }]}
+          onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+          {w > 0 ? (
+            <ScrollView ref={big} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16}
+              onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / w))} testID="photos-big">
+              {images.map((uri, i) => (
+                <Image key={uri + i} source={{ uri }} style={{ width: w, height: '100%' }} resizeMode="cover"
+                  accessibilityLabel={t('photoOf', { n: i + 1, total: images.length })} />
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+        {images.length > 1 ? (
+          <ScrollView ref={thumbs} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} testID="photos-thumbs">
+            {images.map((uri, i) => {
+              const on = i === Math.min(page, images.length - 1);
+              return (
+                <Touch key={uri + i} accessibilityRole="imagebutton" accessibilityState={{ selected: on }}
+                  accessibilityLabel={t('photoOf', { n: i + 1, total: images.length })} onPress={() => show(i)}
+                  style={[styles.thumb, { borderColor: on ? c.rInk : 'transparent', opacity: on ? 1 : 0.6 }]} testID={`photos-thumb-${i}`}>
+                  <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                </Touch>
+              );
+            })}
+          </ScrollView>
+        ) : null}
       </View>
     </DetailSection>
   );
@@ -1242,7 +1270,7 @@ export function RoomsFoodSection({ rooms, meals }: { rooms: Room[]; meals: Price
   if (!rooms.length && !meals.length) return null;
   return (
     <DetailSection tone="mist">
-      <SectionHead label={t('detailRoomsLabel')} title={meals.length && !rooms.length ? t('profileMeals') : t('bkRooms')} />
+      <SectionHead title={meals.length && !rooms.length ? t('profileMeals') : t('bkRooms')} />
       <View style={{ gap: 24 }} testID="detail-rooms">
         {rooms.length ? (
           <View style={{ gap: 12 }}>
@@ -1718,6 +1746,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   // Like and Book now sit on the bottom line, level with the price's last line.
   sticky: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
+  thumb: { width: 64, height: 48, borderRadius: 10, borderWidth: 2, overflow: 'hidden' },
   heroCount: { position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.5)' },
   heroDots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   heroDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' },
