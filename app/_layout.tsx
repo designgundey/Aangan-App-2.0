@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BusinessModeNotice, LoginProvider, SiteHeader, ToastProvider, UpdateGate } from '@/components';
+import { SearchPopupHost } from '@/components/SearchPopup';
 import { AgHeader, AgTabBar, SwitchPromptHost, ThemeProvider, useAg, useAgStyles, type Ag } from '@/ag';
 import { I18nProvider } from '@/i18n';
 import { LanguageSync } from '@/i18n/LanguageSync';
@@ -213,6 +214,7 @@ export default function RootLayout() {
                 <BusinessGate />
                 </View>
                 <SwitchPromptHost />
+                <SearchPopupHost />
                 <PhoneNav />
                 <UpdateGate />
                 <NotificationTapRouter />

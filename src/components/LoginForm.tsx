@@ -385,5 +385,5 @@ const makeStyles = (_: Ag) => StyleSheet.create({
   b: { fontFamily: 'NotoSans_500Medium' },
   link: { textDecorationLine: 'underline' },
   resend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
-  appleBtn: { width: '100%', height: 48 },
+  appleBtn: { width: '100%', height: 50 },
 });

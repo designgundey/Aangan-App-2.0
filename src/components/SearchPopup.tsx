@@ -1,0 +1,92 @@
+import { usePathname } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { IconButton } from '@/ag';
+import { useI18n } from '@/i18n';
+
+import { ExploreContent } from './explore/ExploreContent';
+import { GlassPanel, useGlassDim } from './GlassPanel';
+
+import { onSearchPopup } from './searchPopupBus';
+
+/* The header's Search opens this (searchPopupBus); the host is mounted once in app/_layout.tsx. */
+export { openSearchPopup } from './searchPopupBus';
+
+/**
+ * Search as a popup over the screen you are on: the screen stays in view behind a dim, and the
+ * search sits in a frosted-glass box, light glass in light mode and dark glass in dark mode.
+ * Closes on a tap outside, the close button, Esc (web), Back (Android), or when a choice opens a page.
+ */
+export function SearchPopupHost() {
+  const { t } = useI18n();
+  const dim = useGlassDim();
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const shown = useRef(new Animated.Value(0)).current;
+  const openedAt = useRef<string | null>(null);
+
+  useEffect(() => onSearchPopup((v) => setOpen(v)), []);
+
+  useEffect(() => {
+    if (open) openedAt.current = pathname;
+    Animated.timing(shown, { toValue: open ? 1 : 0, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A tile or the search opened a page: the popup has done its job.
+  useEffect(() => {
+    if (open && openedAt.current !== null && pathname !== openedAt.current) setOpen(false);
+  }, [pathname, open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpen(false);
+      return true;
+    });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('keydown', onKey);
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const scale = shown.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+  const close = () => setOpen(false);
+
+  return (
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="search-popup">
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown, backgroundColor: dim }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('agClose')} />
+      </Animated.View>
+
+      <View style={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]} pointerEvents="box-none">
+        <Animated.View style={[styles.card, { opacity: shown, transform: [{ scale }] }]}>
+          {/* Light glass in light mode, dark glass in dark mode (GlassPanel). */}
+          <GlassPanel style={{ maxHeight: '100%' }}>
+            <View style={styles.close}>
+              <IconButton small label={t('agClose')} icon="close" onPress={close} testID="search-popup-close" />
+            </View>
+            <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+              <ExploreContent />
+            </ScrollView>
+          </GlassPanel>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, paddingHorizontal: 12, alignItems: 'center' },
+  card: { width: '100%', maxWidth: 560, maxHeight: '100%' },
+  close: { position: 'absolute', top: 12, right: 12, zIndex: 2 },
+  body: { gap: 16, padding: 16, paddingTop: 20 },
+});

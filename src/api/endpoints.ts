@@ -1167,6 +1167,10 @@ export function reviewAfterTrip(input: { listing_id: string; rating: number; com
 export function suggestionForAangan(message: string, bookingId?: string) {
   return api.post('/api/feedback/aangan', { message, booking_id: bookingId }, { auth: true });
 }
+/** The footer's feedback: a note for the aangan team (5 to 2,000 characters) and an optional 1-5 rating. */
+export function sendAppFeedback(message: string, rating?: number | null) {
+  return api.post('/api/feedback/aangan', { message, rating: rating ?? null }, { auth: true });
+}
 export async function myInviteCode(): Promise<string | null> {
   try {
     return (await api.get<{ code: string }>('/api/users/me/referrals', { auth: true })).code ?? null;

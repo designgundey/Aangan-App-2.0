@@ -523,7 +523,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
       <HelpWhatsApp type={role} name={state.user.name} phone={state.user.phone} />
     </>
   );
-  const frame = { total: steps.length, at: i, error: err };
+  // Every step's frame draws the back button in its top row, beside the step lines and "n/total".
+  const frame = { total: steps.length, at: i, error: err, back };
   const fix = fixAt
     ? { label: fixAt === 'place' ? t('wzFixPlace') : t('wzFixName'), onPress: () => goTo(fixAt) }
     : null;
@@ -541,8 +542,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         testID="wz-step-type"
         sub={
           <AgText variant="small">
-            {t('wzOneList')}
-            {'\n'}
+            {t('wzOneList')}{' '}
             <AgText variant="small" testID="wz-free-band">
               {addRole === 'shop' ? t('wzFreeShop') : t('wzFreeBand', { count: grace_bookings })}
             </AgText>
@@ -897,7 +897,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
 
   return (
     <Screen>
-      <ScreenHeader onBack={back} />
+      {/* The steps carry their own back row (WizardFrame); only the done screen needs this one. */}
+      {step === 'done' ? <ScreenHeader onBack={back} /> : null}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Body ref={scroller} contentContainerStyle={styles.page}>
           {body}

@@ -971,7 +971,7 @@ export function StickyPriceCard({
       ) : (
         <View style={{ flex: 1 }} />
       )}
-      <Button variant="primary" go label={ctaLabel} onPress={onPress} disabled={disabled} style={{ height: 52, minHeight: 52, minWidth: 170 }} testID="book-bar-cta" />
+      <Button variant="primary" go label={ctaLabel} onPress={onPress} disabled={disabled} style={{ minWidth: 170 }} testID="book-bar-cta" />
     </View>
   );
 }

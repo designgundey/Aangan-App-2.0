@@ -5,10 +5,12 @@
  * No theme means aangan's own colours.
  */
 
-export type Palette = { key: string; name: string; en: string; accent: string };
+/** `dark`: the accent in dark mode, when the light one is too dark to show on a near-black page. */
+export type Palette = { key: string; name: string; en: string; accent: string; dark?: string };
 
 export const PALETTES: Palette[] = [
-  { key: 'mitti', name: 'Mitti', en: 'Courtyard Earth', accent: '#947C47' },
+  // Deepened (2026-12-12) from #947C47 to a warm charcoal, at the user's request: darker, less flat grey.
+  { key: 'mitti', name: 'Mitti', en: 'Courtyard Earth', accent: '#4A443C', dark: '#947C47' },
   { key: 'studio1947', name: 'aangan', en: 'Studio 1947 Red', accent: '#E60000' },
   { key: 'rhodo', name: 'Guras', en: 'Rhododendron Bloom', accent: '#A8455A' },
   { key: 'terracotta', name: 'Mato', en: 'Terracotta Clay', accent: '#B5653E' },

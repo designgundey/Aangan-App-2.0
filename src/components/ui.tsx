@@ -110,7 +110,7 @@ export function PrimaryButton({
     >
       {arrow ? (
         <View style={styles.btnRow}>
-          <Txt font="bodyMedium" size={size} color={fg} center style={{ fontFamily: 'NotoSans_500Medium', flexShrink: 1 }}>
+          <Txt font="bodyMedium" size={size} color={fg} center style={{ fontFamily: 'NotoSans_600SemiBold', flexShrink: 1 }}>
             {label}
           </Txt>
           <View style={[styles.go, { backgroundColor: c.onR }]}>
@@ -118,7 +118,7 @@ export function PrimaryButton({
           </View>
         </View>
       ) : (
-        <Txt font="bodyMedium" size={size} color={fg} center style={{ fontFamily: 'NotoSans_500Medium' }}>
+        <Txt font="bodyMedium" size={size} color={fg} center style={{ fontFamily: 'NotoSans_600SemiBold' }}>
           {label}
         </Txt>
       )}
@@ -149,9 +149,10 @@ export function SecondaryButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={[styles.btn2, { borderColor: ag.c.outline, backgroundColor: ag.c.surface }, disabled && styles.disabled, style]}
+      // iOS "gray" style, as the ag Button's std: a soft neutral fill, no outline.
+      style={[styles.btn2, { backgroundColor: ag.c.soft }, disabled && styles.disabled, style]}
     >
-      <Txt font="bodyMedium" size={size} color={color ?? ag.c.inkStrong} center style={{ fontFamily: 'NotoSans_500Medium' }}>
+      <Txt font="bodyMedium" size={size} color={color ?? ag.c.inkStrong} center style={{ fontFamily: 'NotoSans_600SemiBold' }}>
         {label}
       </Txt>
     </Touch>
@@ -396,26 +397,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 22,
   },
-  pressed: { opacity: 0.72, transform: [{ scale: 0.995 }] },
+  pressed: { opacity: buttonSize.pressedOpacity, transform: [{ scale: 0.995 }] },
   btnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  // The older buttons on the same spec as the ag Button (theme `button`, docs/BUTTONS.md): 50 tall, capsule.
   btn: {
-    borderRadius: radius.chip,
-    minHeight: 56,
-    paddingHorizontal: 24,
+    borderRadius: buttonSize.radius,
+    minHeight: buttonSize.main.height,
+    paddingHorizontal: buttonSize.main.padX,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnGo: { paddingRight: 8 },
-  go: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btnGo: { paddingRight: 7 },
+  go: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   btn2: {
-    borderRadius: radius.chip,
-    borderWidth: 1,
-    minHeight: 56,
-    paddingHorizontal: 22,
+    borderRadius: buttonSize.radius,
+    minHeight: buttonSize.main.height,
+    paddingHorizontal: buttonSize.main.padX,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabled: { opacity: 0.45 },
+  disabled: { opacity: buttonSize.disabledOpacity },
   chip: {
     borderRadius: radius.chip,
     paddingHorizontal: 10,

@@ -71,15 +71,30 @@ export default function DesignGallery() {
           ))}
         </View>
 
-        <SecHead eyebrow="Buttons" title="Button" />
-        <Button variant="primary" go label="Book now" onPress={() => {}} />
-        <Button go label="Explore homestays" onPress={() => {}} />
+        <SecHead eyebrow="Buttons (docs/BUTTONS.md)" title="Button" />
+        {/* Styles, iOS names: Filled, Tinted, Gray, Plain, Destructive, and white for a coloured background. */}
+        <Button variant="primary" go label="Reserve" onPress={() => {}} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button variant="tonal" label="Tinted" />
+          <Button label="Gray" />
+          <Button variant="text" label="Plain" />
+          <Button variant="stop" label="Destructive" />
+          <Button variant="outline" label="Bordered" />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#E60000' }}>
+          <Button variant="inverse" size="sm" go label="Inverse" />
+          <Button variant="outlineInverse" size="sm" label="Bordered" />
+          <IconButton inverse label="Email" icon="mail" />
+        </View>
+        {/* Sizes: md 50 (large), sm 44 (medium), xs 34 (small). */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Button variant="primary" label="Large 50" />
+          <Button variant="primary" size="sm" label="Medium 44" />
+          <Button variant="primary" size="xs" label="Small 34" />
+        </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button variant="tonal" size="sm" icon="filter" label="Filters" />
-          <Button variant="primary" size="sm" go label="Next" />
           <Button size="sm" icon="share" label="Share" />
-          <Button variant="stop" size="sm" label="Cancel booking" />
-          <Button variant="text" label="Keep editing" />
           <Button size="sm" label="Disabled" disabled />
         </View>
         <Button variant="primary" block center label="Continue" />

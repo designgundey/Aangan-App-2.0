@@ -49,18 +49,54 @@ export const SEARCH_PLACES: { name: string; alt?: string[] }[] = [
 /** Offered before anything is typed. */
 export const POPULAR_PLACES = ['Darjeeling', 'Kalimpong', 'Kurseong', 'Mirik', 'Tiger Hill', 'Ghum'];
 
-/** The place chips for what is typed: names or other names containing it; the popular ones when empty. */
+/**
+ * Every place the app knows in the Darjeeling hills: the search box's list, then each known place
+ * with a map position (nearPlaces PLACES: town roads, viewpoints, tea estates, villages, stations)
+ * and its other spellings, with no name twice.
+ */
+export const ALL_PLACES: { name: string; alt: string[] }[] = (() => {
+  const out = new Map<string, { name: string; alt: string[] }>();
+  for (const p of SEARCH_PLACES) out.set(p.name.toLowerCase(), { name: p.name, alt: p.alt ?? [] });
+  for (const p of PLACES) {
+    const key = p.name.toLowerCase();
+    const had = out.get(key);
+    if (had) had.alt = Array.from(new Set([...had.alt, ...p.keys]));
+    else out.set(key, { name: p.name, alt: p.keys });
+  }
+  return Array.from(out.values());
+})();
+
+/**
+ * The place chips for what is typed: names, then other names, that contain it (those starting with
+ * it first); the popular ones when empty. Searches every known place in the hills (ALL_PLACES).
+ */
 export function placeMatches(term: string): string[] {
   const needle = term.trim().toLowerCase();
   if (!needle) return POPULAR_PLACES;
-  return SEARCH_PLACES.filter((p) => p.name.toLowerCase().includes(needle) || (p.alt || []).some((a) => a.toLowerCase().includes(needle)))
-    .map((p) => p.name);
+  const scored: { name: string; rank: number }[] = [];
+  for (const p of ALL_PLACES) {
+    const name = p.name.toLowerCase();
+    const alts = p.alt.map((a) => a.toLowerCase());
+    const rank = name.startsWith(needle) ? 0
+      : name.includes(needle) ? 1
+      : alts.some((a) => a.startsWith(needle)) ? 2
+      : alts.some((a) => a.includes(needle)) ? 3
+      : -1;
+    if (rank >= 0) scored.push({ name: p.name, rank });
+  }
+  return scored.sort((a, b) => a.rank - b.rank).map((s) => s.name);
 }
 
 /* ---------- Home: the filter panel ---------- */
 
 /** The prototype's place list for "Pick a town" (data.js HUBS); also Suggest a place's places. */
 export const HUBS = ['Darjeeling', 'Ghum', 'Kurseong', 'Kalimpong', 'Mirik', 'Sukhia Pokhri', 'Simana', 'Lepchajagat', 'Sikkim', 'Siliguri', 'Bagdogra', 'Sittong', 'Lamahatta', 'Takdah'];
+
+/** The filter panel's town list: the main towns first, then every other known place A to Z. */
+export const TOWN_CHOICES: string[] = [
+  ...HUBS,
+  ...ALL_PLACES.map((p) => p.name).filter((n) => !HUBS.some((h) => h.toLowerCase() === n.toLowerCase())).sort((a, b) => a.localeCompare(b)),
+];
 
 /** Type choices, as the prototype's filterPanel lists them. */
 export const PANEL_TYPES: { value: string; label: StringKey }[] = [

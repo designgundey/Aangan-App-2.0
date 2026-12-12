@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
-import { type Ag, AgText, Box, Button, Chip, Chips, Grid, Icon, ListRow, PageHead, SpotCard, StayCard, Status, TextField, useAg, useAgStyles } from '@/ag';
+import { type Ag, AgText, Box, Button, Chip, Chips, Grid, Icon, ListRow, PageHead, SpotCard, StayCard, SelectField, Status, TextField, useAg, useAgStyles } from '@/ag';
 import { MicButton, useVoice, voiceAvailable, VoicePanel } from '@/ag/searchVoice';
 import { isApiEnabled } from '@/api/client';
 import { appStatusOnce, listingsPage } from '@/api/discovery';
@@ -524,7 +524,7 @@ function CategoryPage({ params }: { params: Params }) {
       <Body padded={false} contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, gap: 12 }}>
         <PageHead eyebrow={eyebrow} title={title} />
 
-        {dateSummary || trip.guests > 1 ? (
+        {!isRide && (dateSummary || trip.guests > 1) ? (
           <View style={styles.row} testID="trip-summary">
             {dateSummary ? <Status tone="info">{dateSummary}</Status> : null}
             {trip.guests > 1 ? <Status tone="info">{t('widgetGuests', { count: trip.guests })}</Status> : null}
@@ -538,7 +538,8 @@ function CategoryPage({ params }: { params: Params }) {
               to={to}
               date={availableOn}
               today={today}
-              onSearch={(f, tt, d) => router.setParams({ from: f, to: tt, check_in: d || undefined, in: undefined } as never)}
+              people={trip.guests}
+              onSearch={(f, tt, d, n) => router.setParams({ from: f, to: tt, check_in: d || undefined, in: undefined, guests: n > 1 ? String(n) : undefined, adults: undefined, children: undefined } as never)}
               onClear={() => router.setParams({ from: undefined, to: undefined } as never)}
             />
             <AgText variant="section" accessibilityRole="header">{routeTrip ? t('agAllDrivers') : t('d3Drivers')}</AgText>
@@ -546,6 +547,8 @@ function CategoryPage({ params }: { params: Params }) {
           </>
         ) : null}
 
+        {/* Drivers: the ride search above is the whole top section (from, to, date, persons). */}
+        {isRide ? null : (
         <CategoryFilters
           type={type}
           search={searchQuery}
@@ -595,6 +598,7 @@ function CategoryPage({ params }: { params: Params }) {
             </FGroup>
           ) : null}
         </CategoryFilters>
+        )}
         <VoicePanel voice={voice} />
 
         {smart?.search && fresh && describeSearch(smart.search, type || undefined).length + (smart.search.corrected ? 1 : 0) > 0 ? (
@@ -723,39 +727,50 @@ function CategoryPage({ params }: { params: Params }) {
  * Find a ride (the website's RideSearch, prototype ridesearch.js): where from, where to and the day;
  * the list then puts the drivers who cover that route first, and only those free that day.
  */
-function RideSearch({ from, to, date, today, onSearch, onClear }: {
-  from: string; to: string; date: string; today: string;
-  onSearch: (from: string, to: string, date: string) => void; onClear: () => void;
+/** Persons a ride is for (a car seats up to 7 with the driver; 8 means a bigger group). */
+const PEOPLE = [1, 2, 3, 4, 5, 6, 7, 8];
+
+function RideSearch({ from, to, date, today, people, onSearch, onClear }: {
+  from: string; to: string; date: string; today: string; people: number;
+  onSearch: (from: string, to: string, date: string, people: number) => void; onClear: () => void;
 }) {
   const { t } = useI18n();
   const [f, setF] = useState(from);
   const [tt, setTt] = useState(to);
   const [d, setD] = useState(date || today);
+  const [n, setN] = useState(people || 1);
   const [err, setErr] = useState('');
   const [focus, setFocus] = useState<'' | 'from' | 'to'>('');
   useEffect(() => { setF(from); setTt(to); }, [from, to]);
   useEffect(() => { if (date) setD(date); }, [date]);
+  useEffect(() => { setN(people || 1); }, [people]);
   const submit = () => {
     if (!f.trim() || !tt.trim()) { setErr(t('agRsNeed')); return; }
     setErr('');
     setFocus('');
-    onSearch(f.trim(), tt.trim(), d && d >= today ? d : '');
+    onSearch(f.trim(), tt.trim(), d && d >= today ? d : '', n);
   };
   // The places offered as you type (the website's datalist); anything else can be typed too.
   const typed = (focus === 'from' ? f : tt).trim().toLowerCase();
   const offers = focus ? RIDE_PLACES.filter((p) => !typed || (p.toLowerCase().includes(typed) && p.toLowerCase() !== typed)).slice(0, 8) : [];
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   return (
+    // Just the trip: From, To, then Date and Persons side by side, and Search.
     <Box tone="blush" testID="ride-search">
-      <AgText variant="boxTitle" accessibilityRole="header">{t('agFindRide')}</AgText>
-      <AgText variant="small">{t('d3RsSub')}</AgText>
       <TextField label={t('agRsFrom')} value={f} onChangeText={setF} onFocus={() => setFocus('from')} placeholder={t('agRsPlace')} returnKeyType="next" testID="ride-from" />
       {focus === 'from' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setF(p); setFocus(''); }} />)}</Chips> : null}
       <TextField label={t('agRsTo')} value={tt} onChangeText={setTt} onFocus={() => setFocus('to')} placeholder={t('agRsPlace')} returnKeyType="search" onSubmitEditing={submit} testID="ride-to" error={err || undefined} />
       {focus === 'to' && offers.length ? <Chips scroll>{offers.map((p) => <Chip key={p} label={p} onPress={() => { setTt(p); setFocus(''); }} />)}</Chips> : null}
-      <FGroup legend={t('d3JourneyDate')} testID="ride-date">
-        {days.map((day) => <Chip key={day} label={formatDay(day)} on={d === day} onPress={() => setD(day)} testID={`ride-date-${day}`} />)}
-      </FGroup>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1.4, minWidth: 0 }}>
+          <SelectField label={t('d3JourneyDate')} value={d} onChange={(v) => v && setD(v)}
+            options={days.map((day) => ({ value: day, label: formatDay(day) }))} testID="ride-date" />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <SelectField label={t('rsPersons')} value={String(n)} onChange={(v) => v && setN(Number(v))}
+            options={PEOPLE.map((p) => ({ value: String(p), label: p === PEOPLE[PEOPLE.length - 1] ? `${p}+` : String(p) }))} testID="ride-people" />
+        </View>
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Button variant="primary" icon="search" label={t('agRsGo')} onPress={submit} testID="ride-go" />
         {from || to ? <Button variant="text" label={t('agClear')} onPress={onClear} testID="ride-clear" /> : null}

@@ -6,7 +6,7 @@
  * as the website's lib/theme.ts `varsFor` does, in light and in dark. Screens never write a colour:
  * they read these through `useAg()` (ThemeProvider.tsx).
  */
-import { mix, PALETTES, readableOnLight } from '@/lib/businessTheme';
+import { contrast, mix, PALETTES, readableOnLight } from '@/lib/businessTheme';
 
 export type Mode = 'light' | 'dark';
 
@@ -29,6 +29,8 @@ export function accentOf(key: string): string {
 
 /** The colours that follow the theme (aangan.css :root brand and warm surfaces). */
 export type ThemeColours = {
+  /** The accent as a label or outline (text, outline and tinted buttons, links): always readable on the page and on rTint. Set in coloursFor. */
+  rInk?: string;
   r: string;
   rPress: string;
   rTint: string;
@@ -44,6 +46,7 @@ export type ThemeColours = {
 
 /** Every colour a screen may use. */
 export type AgColours = ThemeColours & {
+  rInk: string;
   onR: string;
   ink7: string;
   inkStrong: string;
@@ -97,9 +100,38 @@ const NEUTRAL_DARK: typeof NEUTRAL_LIGHT = {
   fail: '#D92D20', failBg: '#3A1614', failLine: '#F4C7C3',
 };
 
+const DARK_PAGE = '#131313';
+
+/**
+ * Dark mode's button fill: white still reads on it (4.5:1) and it still stands out from the dark
+ * page (3:1). Too light, it is darkened; too dark, it is lightened. Most accents already fit.
+ */
+export function fillForDark(accent: string): string {
+  for (let t = 0; t <= 0.6; t += 0.01) {
+    const down = t ? mix(accent, '#000000', t) : accent;
+    if (contrast(down, '#FFFFFF') >= 4.5 && contrast(down, DARK_PAGE) >= 3) return down;
+    const up = mix(accent, '#FFFFFF', t);
+    if (contrast(up, '#FFFFFF') >= 4.5 && contrast(up, DARK_PAGE) >= 3) return up;
+  }
+  return accent;
+}
+
+/**
+ * The accent as a label or outline (rInk): moved toward white (dark mode) or black (light mode)
+ * until it reads 4.5:1 on every background given, the page and the tinted fill.
+ */
+export function inkOn(accent: string, backs: string[], dark: boolean): string {
+  const toward = dark ? '#FFFFFF' : '#000000';
+  for (let t = 0; t <= 1; t += 0.02) {
+    const c = t ? mix(accent, toward, t) : accent;
+    if (backs.every((b) => contrast(c, b) >= 4.5)) return c;
+  }
+  return toward;
+}
+
 /** The website's varsFor: every theme colour from one picked accent. */
 export function themeColoursFor(picked: string, dark: boolean): ThemeColours {
-  const accent = dark ? picked : readableOnLight(picked);
+  const accent = dark ? fillForDark(picked) : readableOnLight(picked);
   return {
     r: accent,
     rPress: mix(accent, '#0B0A08', 0.32),
@@ -128,9 +160,12 @@ export function coloursFor(key: string | null | undefined, mode: Mode): AgColour
   if (k === RED_THEME) {
     theme = dark ? { ...RED_DARK, r: RED_LIGHT.r, rPress: RED_LIGHT.rPress, star: RED_LIGHT.star } : RED_LIGHT;
   } else {
-    theme = themeColoursFor(accentOf(k), dark);
+    // A palette may name its own dark-mode accent (Mitti: charcoal on light, the lighter earth on dark).
+    const own = dark ? PALETTES.find((p) => p.key === k)?.dark : undefined;
+    theme = themeColoursFor(own ?? accentOf(k), dark);
   }
-  return { ...neutral, ...theme };
+  // rInk: the accent as text and outline, readable on the page and on the tint in this mode.
+  return { ...neutral, ...theme, rInk: inkOn(theme.r, [neutral.page, theme.rTint], dark) };
 }
 
 /** Shape (aangan.css --r-card, --r-field-area, --pill, the option and status radii). */

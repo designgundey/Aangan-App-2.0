@@ -14,7 +14,7 @@ describe('business colour (profile.theme)', () => {
 
   it('keeps a colour that already reads and darkens one that does not, to AA on white', () => {
     expect(businessAccent('indigo')).toBe('#3F5A8A');
-    expect(businessAccent('mitti')).toBe('#856F40');
+    expect(businessAccent('mitti')).toBe('#4A443C');
     for (const p of PALETTES) expect(contrast(businessAccent(p.key)!, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(businessAccent('#FFE066')!, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });

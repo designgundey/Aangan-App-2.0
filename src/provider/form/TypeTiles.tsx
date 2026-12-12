@@ -89,10 +89,12 @@ export function ConsentCheck({ checked, onChange }: { checked: boolean; onChange
       >
         {checked ? <Icon name="check" size={16} color={c.onR} /> : null}
       </Press>
-      <AgText variant="small" color={c.ink7} style={{ flex: 1 }}>
-        <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }} onPress={() => onChange(!checked)}>
-          {t('wzAgree')}
-        </AgText>{' '}
+      {/* "I Agree" on the first line beside the box; what it agrees to on the second. */}
+      <View style={{ flex: 1, gap: 2 }}>
+      <AgText variant="small" color={c.inkStrong} style={{ fontFamily: 'NotoSans_500Medium' }} onPress={() => onChange(!checked)}>
+        {t('wzAgree')}
+      </AgText>
+      <AgText variant="small" color={c.ink7}>
         {t('wzAgreeTo')}{' '}
         <AgText variant="small" color={c.inkStrong} accessibilityRole="link" style={styles.link} onPress={() => void openLegal('terms', 'Could not open the terms')}>
           {t('wzTerms')}
@@ -103,6 +105,7 @@ export function ConsentCheck({ checked, onChange }: { checked: boolean; onChange
         </AgText>
         .
       </AgText>
+      </View>
     </View>
   );
 }

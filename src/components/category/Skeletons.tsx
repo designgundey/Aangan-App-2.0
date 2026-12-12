@@ -45,8 +45,18 @@ export function SpotTileSkeleton() {
 }
 
 /** Home's wide stay card. */
-export function StayTileSkeleton() {
+export function StayTileSkeleton({ photoFirst }: { photoFirst?: boolean } = {}) {
   const s = useAgStyles(makeStyles);
+  // Home's photo-first homestay card: a 4:3 photo block over two short lines and the price row.
+  if (photoFirst) {
+    return (
+      <View style={[s.card, { gap: 10 }]} {...hidden}>
+        <View style={[s.block, { width: '100%', aspectRatio: 4 / 3, borderRadius: 14 }]} />
+        <View style={[s.block, s.line, { height: 18, width: '70%' }]} />
+        <View style={[s.block, s.line, { width: '45%' }]} />
+      </View>
+    );
+  }
   return (
     <View style={[s.card, s.row]} {...hidden}>
       <View style={[s.block, { width: '42%', aspectRatio: 1, borderRadius: 14 }]} />

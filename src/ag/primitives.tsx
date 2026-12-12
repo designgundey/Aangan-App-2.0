@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import { useI18n } from '@/i18n';
-import { indicLineHeight, MAX_FONT_SCALE, type Script } from '@/theme';
+import { button as BTN, indicLineHeight, MAX_FONT_SCALE, touch, type Script } from '@/theme';
 import { readableOn } from '@/lib/businessTheme';
 
 import { ICONS, type IconName } from './icons';
@@ -84,11 +84,25 @@ const renderIcon = (icon: IconLike | undefined, size: number, color: string) =>
 
 /* ---------- buttons ---------- */
 
-export type BtnVariant = 'primary' | 'std' | 'tonal' | 'text' | 'stop';
+/**
+ * The button styles, on iOS's (UIButton.Configuration):
+ * primary - Filled: the accent, white label. One per screen, for its main action.
+ * tonal   - Tinted: the accent's tint, accent label. A strong second action.
+ * std     - Gray: a soft neutral fill, dark label. Ordinary actions.
+ * text    - Plain: the label alone, in the accent. The quietest action (Cancel, Edit).
+ * stop    - Destructive: a red tint, red label. Delete, cancel a booking, leave.
+ * inverse - White on a coloured background (the footer), accent label.
+ * outline - Bordered, no fill: an accent outline and label. A quiet action that still reads as a button.
+ * outlineInverse - Bordered, no fill, in white: the same on a coloured background (the footer box).
+ */
+export type BtnVariant = 'primary' | 'std' | 'tonal' | 'text' | 'stop' | 'inverse' | 'outline' | 'outlineInverse';
+
+/** Sizes, from theme `button`: md 50 (large), sm 44 (medium), xs 34 (small, tap area padded to 44). */
+export type BtnSize = 'md' | 'sm' | 'xs';
 
 /**
- * .ag-btn: std (outlined, 52), primary (accent fill, 56), tonal (creme2), text (accent link), stop
- * (danger outline); `size="sm"` is 44 high. `go` ends it in the circled arrow navigation uses.
+ * The app's button: a capsule in one of the styles and sizes above (docs/BUTTONS.md). `go` ends it
+ * in the circled arrow that navigation uses; `block` stretches it; `icon` leads the label.
  */
 export function Button({
   label,
@@ -109,7 +123,7 @@ export function Button({
   go?: boolean;
   block?: boolean;
   center?: boolean;
-  size?: 'md' | 'sm';
+  size?: BtnSize;
   icon?: IconLike;
   onPress?: () => void;
   disabled?: boolean;
@@ -117,24 +131,33 @@ export function Button({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { c } = useAg();
-  const sm = size === 'sm';
+  const { c, dark } = useAg();
+  // Labels and outlines use rInk (readable on the page and the tint in both modes); Destructive's label
+  // is the light red in dark mode, where the badge red is too dim on its dark tint.
+  const stopFg = dark ? c.failLine : c.fail;
+  const spec = size === 'xs' ? BTN.compact : size === 'sm' ? BTN.small : BTN.main;
   const primary = variant === 'primary';
   const text = variant === 'text';
-  // .sm wins over .text on the website, so a small text button is 44 high too.
-  const height = text && !sm ? undefined : primary && !sm ? 56 : sm ? 44 : 52;
-  const pad = text ? 2 : primary && !sm ? 24 : sm ? 18 : 22;
-  const padRight = go && !text ? (primary && !sm ? 8 : sm ? 5 : 7) : pad;
-  const goSize = sm ? 32 : primary ? 40 : 36;
+  // A plain (text) button has no capsule: just its label, with the tap area still 44 tall.
+  const height = text ? undefined : spec.height;
+  const pad = text ? 2 : spec.padX;
+  const goSize = size === 'xs' ? 24 : size === 'sm' ? 32 : 36;
+  const padRight = go && !text ? Math.round((spec.height - goSize) / 2) : pad;
+  const slop = Math.max(0, Math.ceil((touch - (height ?? 24)) / 2));
 
-  const look: Record<BtnVariant, { bg: string; border: string; fg: string; iconFg: string }> = {
-    std: { bg: c.surface, border: c.outline, fg: c.inkStrong, iconFg: c.r },
-    primary: { bg: c.r, border: c.r, fg: c.onR, iconFg: c.onR },
-    tonal: { bg: c.creme2, border: c.creme2, fg: c.inkStrong, iconFg: c.r },
-    text: { bg: 'transparent', border: 'transparent', fg: c.r, iconFg: c.r },
-    stop: { bg: c.surface, border: c.failLine, fg: c.fail, iconFg: c.fail },
+  const look: Record<BtnVariant, { bg: string; fg: string; iconFg: string; border?: string }> = {
+    primary: { bg: c.r, fg: c.onR, iconFg: c.onR },
+    tonal: { bg: c.rTint, fg: c.rInk, iconFg: c.rInk },
+    std: { bg: c.soft, fg: c.inkStrong, iconFg: c.rInk },
+    text: { bg: 'transparent', fg: c.rInk, iconFg: c.rInk },
+    stop: { bg: c.failBg, fg: stopFg, iconFg: stopFg },
+    inverse: { bg: '#FFFFFF', fg: c.r, iconFg: c.r },
+    outline: { bg: 'transparent', fg: c.rInk, iconFg: c.rInk, border: c.rInk },
+    outlineInverse: { bg: 'transparent', fg: '#FFFFFF', iconFg: '#FFFFFF', border: '#FFFFFF' },
   };
   const v = look[variant];
+  const outlined = !!v.border;
+  const label17 = size === 'xs' ? 'buttonCompact' : size === 'sm' ? 'buttonSmall' : primary ? 'buttonPrimary' : 'button';
 
   return (
     <Press
@@ -144,8 +167,8 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      // A text button is short; its tap area still reaches 44.
-      hitSlop={text && !sm ? { top: 10, bottom: 10, left: 4, right: 4 } : undefined}
+      // Shorter than 44 (plain and small buttons): the tap area is padded out to 44.
+      hitSlop={slop ? { top: slop, bottom: slop, left: 4, right: 4 } : undefined}
       style={({ pressed }: { pressed: boolean }) => [
         s.btn,
         {
@@ -154,33 +177,34 @@ export function Button({
           paddingLeft: pad,
           paddingRight: padRight,
           paddingVertical: text ? 4 : 0,
-          gap: go ? (primary ? 16 : 14) : 10,
+          gap: go ? 12 : 8,
+          // iOS: the filled accent button darkens when pressed; every other style dims.
           backgroundColor: primary && pressed ? c.rPress : v.bg,
-          borderColor: primary && pressed ? c.rPress : v.border,
-          borderWidth: text ? 0 : 1,
+          borderWidth: outlined ? 1.5 : 0,
+          borderColor: v.border,
           alignSelf: block ? 'stretch' : 'flex-start',
-          justifyContent: center ? 'center' : 'flex-start',
+          justifyContent: center || block ? 'center' : 'flex-start',
         },
-        disabled && { opacity: 0.45 },
-        text && pressed && { opacity: 0.6 },
+        pressed && !primary && { opacity: BTN.pressedOpacity },
+        disabled && { opacity: BTN.disabledOpacity },
         style,
       ]}
     >
       {({ pressed }: { pressed: boolean }) => (
         <>
-          {/* The website washes a pressed button with its own colour at 12%. */}
-          {pressed && !text ? (
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: primary ? '#000000' : v.fg, opacity: 0.12 }]} />
-          ) : null}
-          {renderIcon(icon, 18, v.iconFg)}
-          <AgText variant={primary && !sm ? 'buttonPrimary' : sm ? 'buttonSmall' : 'button'} color={v.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {renderIcon(icon, size === 'xs' ? 16 : 18, v.iconFg)}
+          <AgText variant={label17} color={v.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
             {label}
           </AgText>
           {go && !text ? (
-            <View style={[s.go, center ? null : { marginLeft: 'auto' }, {
-              width: goSize, height: goSize, borderColor: primary ? '#FFFFFF' : c.r, backgroundColor: primary ? '#FFFFFF' : 'transparent',
+            <View style={[s.go, center || block ? null : { marginLeft: 'auto' }, {
+              width: goSize, height: goSize,
+              // The arrow's circle: white on the filled button, the accent on the white one, outlined on the rest.
+              borderColor: primary ? '#FFFFFF' : v.fg,
+              backgroundColor: primary ? '#FFFFFF' : variant === 'inverse' ? c.r : 'transparent',
             }]}>
-              <ArrowUpRight size={15} weight="bold" color={primary && pressed ? c.rPress : c.r} />
+              <ArrowUpRight size={size === 'xs' ? 12 : 15} weight="bold"
+                color={variant === 'inverse' ? '#FFFFFF' : primary && pressed ? c.rPress : primary ? c.r : v.fg} />
             </View>
           ) : null}
         </>
@@ -189,7 +213,10 @@ export function Button({
   );
 }
 
-/** .ag-iconbtn: a round 44 button (32 when small); `tint` fills it with the accent tint, `on` is a saved heart. */
+/**
+ * A round icon-only button on the iOS sizes: 44, or 34 `small` (tap area still 44). Gray fill by
+ * default; `tint` is the accent tint, `on` a selected/danger state, `inverse` white for a coloured background.
+ */
 export function IconButton({
   label,
   icon,
@@ -201,6 +228,8 @@ export function IconButton({
   onPress,
   disabled,
   testID,
+  inverse,
+  colors,
 }: {
   label: string;
   icon: IconLike;
@@ -214,10 +243,19 @@ export function IconButton({
   onPress?: () => void;
   disabled?: boolean;
   testID?: string;
+  /** White, with an accent icon: for a coloured background (the footer). */
+  inverse?: boolean;
+  /** Overrides the colours outright (the footer box in dark mode). */
+  colors?: { bg: string; fg: string };
 }) {
   const { c } = useAg();
-  const size = small ? 32 : 44;
-  const fg = tint ? c.r : on ? c.fail : c.inkStrong;
+  // iOS sizes (theme `button`): 44 (medium), 34 small with its tap area padded to 44.
+  const size = small ? BTN.compact.height : BTN.small.height;
+  const look = colors
+    ?? (inverse ? { bg: '#FFFFFF', fg: c.r }
+      : tint ? { bg: c.rTint, fg: c.rInk }
+      : on ? { bg: c.failBg, fg: c.fail }
+      : { bg: c.soft, fg: c.inkStrong });
   return (
     <Press
       accessibilityRole="button"
@@ -225,16 +263,14 @@ export function IconButton({
       accessibilityState={{ disabled: !!disabled, selected: on }}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={small ? 6 : 0}
+      hitSlop={small ? Math.ceil((touch - size) / 2) : 0}
       testID={testID}
-      style={[s.iconBtn, {
+      style={({ pressed }: { pressed: boolean }) => [s.iconBtn, {
         width: size, height: size,
-        borderWidth: tint ? 0 : 1,
-        borderColor: on ? c.failLine : c.outline,
-        backgroundColor: tint ? c.rTint : c.surface,
-      }, disabled && { opacity: 0.45 }]}
+        backgroundColor: look.bg,
+      }, pressed && { opacity: BTN.pressedOpacity }, disabled && { opacity: BTN.disabledOpacity }]}
     >
-      {renderIcon(icon, small ? 20 : 24, fg)}
+      {renderIcon(icon, small ? 18 : 22, look.fg)}
       {badge ? (
         <View style={[s.badge, { backgroundColor: c.fail }]}>
           <AgText variant="badge" color="#FFFFFF">{badge > badgeMax ? `${badgeMax}+` : badge}</AgText>

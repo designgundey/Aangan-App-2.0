@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { AgText, Box, Button, Chip, Chips, FieldError, Icon, Press, SelectField, Status, TextArea, TextField, useAg } from '@/ag';
+import { AgText, Box, Button, Chip, Chips, FieldError, Icon, IconButton, Press, SelectField, Status, TextArea, TextField, useAg } from '@/ag';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { mySuggestions, suggestPlace, type Suggestion } from '@/api/discovery';
 import { uploadListingImage } from '@/api/endpoints';
@@ -38,7 +38,7 @@ function Explorer() {
   const { c } = useAg();
   const p = { stroke: c.r, strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
-    <Svg width={64} height={64} viewBox="0 0 120 120" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={44} height={44} viewBox="0 0 120 120" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Path d="M4 96 L26 70 L40 84 L58 60 L76 82 L92 66 L116 96" {...p} opacity={0.45} />
       <Path d="M4 104 H116" {...p} opacity={0.45} />
       <Path d="M38 40 Q60 30 82 40" {...p} />
@@ -232,14 +232,16 @@ export function SuggestPlace() {
       <View style={st.row}>
         <Explorer />
         <View style={{ flex: 1, gap: 2 }}>
-          <AgText variant="boxTitle">{sendState === 'sent' ? t('dxSuggSent') : t('dxSuggest')}</AgText>
-          <AgText variant="small">{sendState === 'sent' ? t('dxSuggWait') : t('dxSuggestSub')}</AgText>
+          <AgText variant="boxTitle" numberOfLines={1}>{sendState === 'sent' ? t('dxSuggSent') : t('dxSuggest')}</AgText>
+          <AgText variant="small" numberOfLines={2}>{sendState === 'sent' ? t('dxSuggWait') : t('dxSuggestSub')}</AgText>
         </View>
+        {/* Shorter card: the button sits on the same row, a small round arrow. */}
+        {!open ? (
+          <IconButton tint label={t('dxSuggest')} icon="arrowne" onPress={() => { setOpen(true); setSendState('idle'); }} testID="home-suggest-open" />
+        ) : null}
       </View>
 
-      {!open ? (
-        <Button go label={t('dxSuggest')} onPress={() => { setOpen(true); setSendState('idle'); }} testID="home-suggest-open" />
-      ) : (
+      {!open ? null : (
         <View style={{ gap: 12 }}>
           <TextField label={t('dxSuggName')} value={name} onChangeText={setName} maxLength={120} autoFocus testID="home-suggest-name" />
           <SelectField label={t('dxSuggPlace')} value={place} options={HUBS.map((h) => ({ value: h, label: h }))} onChange={(v) => v && setPlace(v)} testID="home-suggest-place" />

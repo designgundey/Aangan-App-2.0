@@ -76,6 +76,8 @@ export function HomeSearch() {
   }, [showSuggest, q]);
 
   const places = placeMatches(q);
+  // Not a place in the hills: the search still runs across every listing in India, and says so.
+  const searchLabel = q.trim() && !places.length ? t('dxSearchIndia', { q: q.trim() }) : t('dxSearchFor', { q: q.trim() });
 
   // The search log (lib/searchLog.ts), as the website's search sheet sends it: a traveller's settled
   // search and the result opened. Anonymous; see the Privacy Policy, 1.5.
@@ -127,10 +129,10 @@ export function HomeSearch() {
       {showSuggest ? (
         <Box flat style={{ gap: 8 }} testID="booking-widget-pill-suggest">
           {term ? (
-            <Press accessibilityRole="button" accessibilityLabel={t('dxSearchFor', { q: term })} style={s.match}
+            <Press accessibilityRole="button" accessibilityLabel={searchLabel} style={s.match}
               onPress={submit} testID="booking-widget-search-for">
               <MenuIcon icon="search" />
-              <AgText variant="lead" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{t('dxSearchFor', { q: term })}</AgText>
+              <AgText variant="lead" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{searchLabel}</AgText>
               <Icon name="arrowne" size={16} color={c.r} />
             </Press>
           ) : null}
@@ -139,7 +141,7 @@ export function HomeSearch() {
             <>
               <AgText variant="eyebrow">{t('dxPopular')}</AgText>
               <Chips>
-                {places.slice(0, 10).map((p) => (
+                {places.slice(0, 12).map((p) => (
                   <Chip key={p} label={p} onPress={() => pickPlace(p)} testID={`booking-widget-pill-place-${p}`} />
                 ))}
               </Chips>

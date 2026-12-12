@@ -20,6 +20,7 @@ import { cafeForTwo } from '@/lib/cafePrice';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { sizedForPhone } from '@/components/Photo';
 import { stayPrice } from '@/lib/stayPrice';
+import { button as BTN } from '@/theme';
 import { useStore, useStoreActions, useStoreSelect } from '@/state/store';
 
 import type { IconName } from './icons';
@@ -117,8 +118,12 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
   };
   return (
     <Press accessibilityRole="button" accessibilityLabel={t('agSave')} accessibilityState={{ selected: on }} onPress={press} testID={testID} hitSlop={2}
-      style={[s.heart, { borderColor: on ? c.r : c.outline, backgroundColor: onPhoto ? 'rgba(255,255,255,0.92)' : c.surface }]}>
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.r : 'none'} stroke={on ? c.r : onPhoto ? '#111111' /* the white chip on a photo stays white in dark mode */ : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      // A circle with an outline and no fill (the accent outline once saved); on a photo, a white chip.
+      style={({ pressed }: { pressed: boolean }) => [s.heart, {
+        borderColor: onPhoto ? 'rgba(255,255,255,0.92)' : on ? c.rInk : c.outline,
+        backgroundColor: onPhoto ? 'rgba(255,255,255,0.92)' : 'transparent',
+      }, pressed && { opacity: BTN.pressedOpacity }]}>
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.rInk : 'none'} stroke={on ? c.rInk : onPhoto ? '#111111' /* the white chip on a photo stays white in dark mode */ : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <Path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
       </Svg>
     </Press>
@@ -132,8 +137,10 @@ function cardSurface(alt: boolean, c: ReturnType<typeof useAg>['c']) {
   return alt ? { colors: [c.blushHi, c.blush] as const, border: c.blush2 } : { colors: [c.cremeHi, c.creme] as const, border: c.warmline };
 }
 
-export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }: {
+export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, query, km }: {
   it: Item; wide?: boolean; selfie?: boolean; alt?: boolean; ctaLabel?: string; testID?: string;
+  /** Home's homestays: a large photo on top carrying the rating, a short text block under it ending in heart + Reserve. */
+  photoFirst?: boolean;
   /** The traveller's dates and guests, carried to a homestay. */
   query?: string;
   /** "≈ 3 km" on the photo, when Near me is on. */
@@ -150,6 +157,42 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }:
   const avatar = typeof ex.host_avatar === 'string' && ex.host_avatar ? fixMediaUrl(ex.host_avatar) : '';
   const surface = cardSurface(!!alt, c);
   const open = () => router.push(listingHref(it, query) as never);
+
+  if (photoFirst) {
+    return (
+      <View style={[s.stay, { borderColor: surface.border, boxShadow: ag.shadow.warm }]} testID={testID}>
+        <LinearGradient colors={surface.colors} style={StyleSheet.absoluteFill} />
+        <View style={s.heroImg}>
+          <Press accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={StyleSheet.absoluteFill}>
+            <Photo uri={photoOf(it)} style={StyleSheet.absoluteFill} />
+          </Press>
+          <View pointerEvents="none" style={s.heroRating}>
+            <Icon name="star" size={12} color={c.r} />
+            <AgText variant="tag" color="#111111" /* white chip in both modes */ style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{rating || t('agNew')}</AgText>
+          </View>
+        </View>
+        <View style={s.heroBody}>
+          <Press accessibilityRole="link" onPress={open} style={s.nameRow}>
+            <AgText variant="lead" numberOfLines={1} style={{ flexShrink: 1, fontSize: 18, lineHeight: 23, letterSpacing: -0.3 }}>{it.title}</AgText>
+            {it.provider_verified ? (
+              <View style={[s.vb, { backgroundColor: c.r, marginTop: 3 }]} accessibilityRole="image" accessibilityLabel={t('agVerified')}>
+                <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
+              </View>
+            ) : null}
+          </Press>
+          <Meta icon="pin" text={String(it.location ?? '')} />
+          <View style={s.heroFoot}>
+            <View style={{ flex: 1, minWidth: 0 }}><Price it={it} big /></View>
+            <SaveHeart id={it.id} testID={testID ? `${testID}-save` : undefined} />
+            <Press accessibilityRole="link" onPress={open} style={[s.reserve, s.heroCta, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
+              <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ flexShrink: 1 }}>{ctaLabel || t('agViewDetails')}</AgText>
+              <View style={s.reserveGo}><Icon name="arrowne" size={14} color={c.r} /></View>
+            </Press>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[s.stay, wide && s.stayWide, { borderColor: surface.border, boxShadow: ag.shadow.warm }]} testID={testID}>
@@ -195,7 +238,7 @@ export function StayCard({ it, wide, selfie, alt, ctaLabel, testID, query, km }:
         <Price it={it} big />
         <View style={s.stayAct}>
           <Press accessibilityRole="link" onPress={open} style={[s.reserve, { backgroundColor: c.r }]} testID={testID ? `${testID}-cta` : undefined}>
-            <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ fontSize: 13, flexShrink: 1 }}>{ctaLabel || t(it.type === 'spot' ? 'agExplore' : it.type === 'biodiversity' ? 'agLearnMore' : 'agViewDetails')}</AgText>
+            <AgText variant="buttonSmall" color={c.onR} numberOfLines={1} style={{ flexShrink: 1 }}>{ctaLabel || t(it.type === 'spot' ? 'agExplore' : it.type === 'biodiversity' ? 'agLearnMore' : 'agViewDetails')}</AgText>
             <View style={s.reserveGo}><Icon name="arrowne" size={14} color={c.r} /></View>
           </Press>
           <SaveHeart id={it.id} testID={testID ? `${testID}-save` : undefined} />
@@ -266,17 +309,31 @@ export function SpotCard({ it, testID, compact }: { it: Item; testID?: string; c
     <Press accessibilityRole="link" accessibilityLabel={it.title} onPress={() => router.push(listingHref(it) as never)}
       style={[s.spot, compact && { borderRadius: 14 }, { backgroundColor: ag.c.blush, boxShadow: ag.shadow.warm }]} testID={testID}>
       <Photo uri={photoOf(it)} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)', 'rgba(0,0,0,0.92)']}
-        locations={[0.15, 0.35, 0.55, 0.78, 1]} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.22)' }]} />
+      {compact ? (
+        // Compact (Home's 3 x 3 grids): photo first, a light shade only under the name.
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
+      ) : (
+        <>
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.78)', 'rgba(0,0,0,0.92)']}
+            locations={[0.15, 0.35, 0.55, 0.78, 1]} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.22)' }]} />
+        </>
+      )}
       {event || compact ? null : <Sticker it={it} />}
-      <View style={[s.spotInfo, compact && { padding: 8 }]}>
-        <View style={s.spotLoc}>
-          <Icon name="pin" size={compact ? 10 : 12} color="#FFFFFF" />
-          <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={[s.shadowed, { fontSize: compact ? 8 : 10, letterSpacing: compact ? 0.4 : 0.8, textTransform: 'uppercase', flexShrink: 1 }]}>{it.location}</AgText>
+      {compact && event && when ? (
+        <View style={s.monthTag}>
+          <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={{ fontSize: 10, lineHeight: 13, letterSpacing: 0.2 }}>{String(when).split('/')[0]}</AgText>
         </View>
-        <AgText variant="lead" color="#FFFFFF" numberOfLines={2} style={[s.shadowed, { fontFamily: 'NotoSans_600SemiBold', fontSize: compact ? 12 : 15, lineHeight: compact ? 15 : 20, letterSpacing: -0.15 }]}>{it.title}</AgText>
-        {when && (!compact || event) ? (
+      ) : null}
+      <View style={[s.spotInfo, compact && { padding: 8 }]}>
+        {compact ? null : (
+          <View style={s.spotLoc}>
+            <Icon name="pin" size={12} color="#FFFFFF" />
+            <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={[s.shadowed, { fontSize: 10, letterSpacing: 0.8, textTransform: 'uppercase', flexShrink: 1 }]}>{it.location}</AgText>
+          </View>
+        )}
+        <AgText variant="lead" color="#FFFFFF" numberOfLines={2} style={[s.shadowed, { fontFamily: 'NotoSans_600SemiBold', fontSize: compact ? 12 : 15, lineHeight: compact ? 15 : 20, letterSpacing: -0.15 }, compact && { height: 30 /* always 2 lines, so every tile in the grid lines up */ }]}>{it.title}</AgText>
+        {when && !compact ? (
           <View style={s.best}>
             <Icon name={event ? 'party' : 'hourglass'} size={12} color="#FFFFFF" />
             <AgText variant="tag" color="#FFFFFF" numberOfLines={1} style={{ fontSize: 11, letterSpacing: 0, flexShrink: 1 }}>
@@ -440,9 +497,16 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   rowImg: { width: 104, height: 104, borderRadius: 14 },
   distb: { position: 'absolute', top: 10, left: 10, zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.92)' },
-  heart: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  heart: { width: BTN.small.height, height: BTN.small.height, borderRadius: BTN.radius, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   stay: { flex: 1, minWidth: 0, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   stayWide: { flexDirection: 'row' },
+  // photoFirst: the photo leads (4:3, full width), the text under it is one short block.
+  heroImg: { aspectRatio: 4 / 3, overflow: 'hidden' },
+  heroRating: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
+  heroBody: { gap: 4, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
+  // Price on the left; the wishlist heart, then Reserve, side by side on the right (both 40 tall).
+  heroFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  heroCta: { flexShrink: 0 },
   stayImg: { aspectRatio: 4 / 3, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
   stayImgWide: { flex: 1.1, minHeight: 220, borderRightWidth: 1, overflow: 'hidden' },
   selfie: { position: 'absolute', left: 10, bottom: -22, zIndex: 1, width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -453,11 +517,14 @@ const s = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4 },
   stayAct: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 'auto', paddingTop: 8 },
-  reserve: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, height: 44, paddingLeft: 11, paddingRight: 5, borderRadius: 999 },
-  reserveGo: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  // Reserve and the heart on the button system's medium size (theme `button.small`: 44, capsule).
+  reserve: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, height: BTN.small.height, paddingLeft: 14, paddingRight: 6, borderRadius: BTN.radius },
+  reserveGo: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   spot: { aspectRatio: 3 / 4, borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
   spotInfo: { gap: 2, padding: 12 },
   spotLoc: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // Compact festival tiles: the month as a small glass tag in the top-left corner.
+  monthTag: { position: 'absolute', top: 6, left: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.38)' },
   shadowed: { textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   best: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', maxWidth: '100%', marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' },
   stick: { position: 'absolute', top: 8, right: 8, width: 62, height: 62, transform: [{ rotate: '8deg' }] },

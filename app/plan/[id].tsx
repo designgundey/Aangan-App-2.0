@@ -223,6 +223,6 @@ const makeStyles = ({ c }: Ag) =>
     req: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.hairline },
     who: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0 },
     reqBtns: { flexDirection: 'row', gap: 6 },
-    reqBtn: { height: 38, minHeight: 38, paddingLeft: 12, paddingRight: 12 },
+    reqBtn: { height: 44, minHeight: 44, paddingLeft: 12, paddingRight: 12 },
     dayline: { flexDirection: 'row', gap: 10 },
   });

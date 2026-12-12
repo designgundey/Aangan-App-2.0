@@ -89,5 +89,5 @@ const makeStyles = ({ c, shape }: Ag) => StyleSheet.create({
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 24 },
   off: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: c.failBg },
-  cta: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, paddingHorizontal: 14, paddingVertical: 8, minHeight: 36, borderRadius: 999, backgroundColor: c.r },
+  cta: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, paddingHorizontal: 16, paddingVertical: 8, minHeight: 44, borderRadius: 999, backgroundColor: c.r },
 });

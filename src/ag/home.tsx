@@ -28,11 +28,13 @@ import { isApiEnabled } from '@/api/client';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { button as BTN } from '@/theme';
 import { useOnScreen } from '@/lib/useOnScreen';
 import { useStore } from '@/state/store';
 
 import type { IconName } from './icons';
 import { AgText, Icon } from './primitives';
+import { layout } from './tokens';
 import { Press } from './Press';
 import { useAg } from './ThemeProvider';
 
@@ -174,52 +176,10 @@ export function Banners() {
 
 /* ---------- search row ---------- */
 
-const SEARCH_WORDS: StringKey[] = ['agSwStays', 'agSwDrivers', 'agSwSpots', 'agSwGuides', 'agSwCafes', 'agSwShops'];
-
-/** The resting placeholder: the six kinds, typed and deleted letter by letter (held still for reduced motion). */
-function useTypewriter(words: string[], still: boolean): string {
-  const [shown, setShown] = useState(words[0]);
-  useEffect(() => {
-    setShown(words[0]);
-    if (still) return undefined;
-    let i = 0;
-    let pos = words[0].length;
-    let deleting = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const word = words[i % words.length];
-      if (deleting) {
-        pos -= 1;
-        setShown(word.slice(0, Math.max(0, pos)));
-        if (pos <= 0) {
-          deleting = false;
-          i += 1;
-          pos = 0;
-          timer = setTimeout(tick, 320);
-          return;
-        }
-        timer = setTimeout(tick, 40);
-        return;
-      }
-      pos += 1;
-      setShown(word.slice(0, pos));
-      if (pos >= word.length) {
-        deleting = true;
-        timer = setTimeout(tick, 1400);
-        return;
-      }
-      timer = setTimeout(tick, 85);
-    };
-    timer = setTimeout(tick, 1400);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words.join('|'), still]);
-  return shown;
-}
 
 /**
  * The red search row (the website's BookingWidget search row, prototype v7 home): a red 56 pill with
- * the typed hint, then the round mic (only where the phone can listen, `mic`) and the round filter
+ * the hint "Explore", then the round mic (only where the phone can listen, `mic`) and the round filter
  * button. Drawn here; what it searches and the panel it opens live in components/home/HomeSearch.
  */
 export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, panelOpen, onToggleFilters, inputRef }: {
@@ -235,11 +195,7 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
 }) {
   const { t } = useI18n();
   const { c } = useAg();
-  // The typing placeholder rests while Home is hidden or the app is in the background.
-  const onScreen = useOnScreen();
-  const still = useReducedMotion() || !onScreen;
   const [focused, setFocused] = useState(false);
-  const hint = useTypewriter(SEARCH_WORDS.map((k) => t(k)), still);
   return (
     <View style={s.searchRow} testID="home-search">
       <View style={[s.search, { backgroundColor: c.r }]}>
@@ -270,8 +226,8 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
           />
           {!value && !focused ? (
             <View pointerEvents="none" style={s.qph}>
-              <AgText variant="input" color="rgba(255,255,255,0.62)" numberOfLines={1} style={{ letterSpacing: 0.5 }} testID="search-hint">{hint}</AgText>
-              {still ? null : <View style={s.caret} />}
+              {/* A plain resting hint (the typing effect was taken off, 2026-12-12). */}
+              <AgText variant="input" color="rgba(255,255,255,0.72)" numberOfLines={1} testID="search-hint">{t('agExplore')}</AgText>
             </View>
           ) : null}
         </View>
@@ -281,8 +237,9 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
           </Press>
         ) : null}
         {value.trim() ? (
-          <Press accessibilityRole="button" accessibilityLabel={t('agSearch')} onPress={onSubmit} style={s.qgo} testID="home-search-submit">
-            <AgText variant="button" color={c.r}>{t('agSearch')}</AgText>
+          <Press accessibilityRole="button" accessibilityLabel={t('agSearch')} onPress={onSubmit} hitSlop={5 /* small size (34), tap area 44 */}
+            style={({ pressed }: { pressed: boolean }) => [s.qgo, pressed && { opacity: BTN.pressedOpacity }]} testID="home-search-submit">
+            <AgText variant="buttonCompact" color={c.r}>{t('agSearch')}</AgText>
           </Press>
         ) : null}
       </View>
@@ -315,7 +272,7 @@ function useSignupInfo(enabled: boolean): HostSignupInfo | null {
   return info;
 }
 
-/** The card's footer: a few host faces and "N are in", the free start under it. */
+/** The card's footer: a few host faces and "N are in" (the "Free until N completed bookings" line was taken off, 2026-12-12). */
 function HostFreeNote({ info }: { info: HostSignupInfo | null }) {
   const { t } = useI18n();
   const { c } = useAg();
@@ -335,9 +292,6 @@ function HostFreeNote({ info }: { info: HostSignupInfo | null }) {
           </AgText>
         </View>
       ) : null}
-      <AgText variant="hint" style={{ fontSize: 13, lineHeight: 18, textAlign: 'right' }} testID="host-fee-chip">
-        {t('agFreeStart', { count: info?.grace_bookings ?? 2 })}
-      </AgText>
     </View>
   );
 }
@@ -422,7 +376,8 @@ export function HomeSection({ eyebrow, title, action, tone, children, testID }: 
         </View>
         {action}
       </View>
-      {children}
+      {/* The blocks of a section (a grid, then a card under it) keep the page's 16 apart, never touching. */}
+      <View style={s.secBody}>{children}</View>
     </View>
   );
 }
@@ -454,10 +409,9 @@ const s = StyleSheet.create({
   search: { flex: 1, minWidth: 0, height: 56, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 6, paddingRight: 8, borderRadius: 999 },
   qbtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   qclear: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  qgo: { height: 36, paddingHorizontal: 14, marginRight: 4, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  qgo: { height: BTN.compact.height, paddingHorizontal: BTN.compact.padX, marginRight: 4, borderRadius: BTN.radius, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   qinput: { height: '100%', color: '#FFFFFF', fontFamily: 'NotoSans_400Regular', fontSize: 16, letterSpacing: 0.5, paddingVertical: 0 },
   qph: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
-  caret: { width: 1.5, height: 17, marginLeft: 1, backgroundColor: 'rgba(255,255,255,0.85)' },
   round: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   join: { marginTop: 12, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   joinImg: { width: '100%', aspectRatio: 11 / 4 },
@@ -471,6 +425,7 @@ const s = StyleSheet.create({
   secBand: { borderWidth: 1, borderTopWidth: 0, borderBottomLeftRadius: 22, borderBottomRightRadius: 22 },
   secSoft: { borderRadius: 24 },
   secHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, marginBottom: 10 },
+  secBody: { gap: layout.gap },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   circ: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: 0.85 },
 });

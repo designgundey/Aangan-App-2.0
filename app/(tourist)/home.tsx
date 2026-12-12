@@ -7,6 +7,7 @@ import {
   AgText,
   Banners,
   Grid,
+  Button,
   GuideCard,
   HomeSection,
   HomeTiles,
@@ -22,9 +23,11 @@ import {
 import { isApiEnabled } from '@/api/client';
 import { listPromotions, type PromotionDTO } from '@/api/endpoints';
 import { Body, ConnectionBanner, Screen } from '@/components';
+import { PageFoot } from '@/components/pages/PageFoot';
 import { SpotTileSkeleton, StayTileSkeleton } from '@/components/category';
 import { HomeSearch, SuggestPlace } from '@/components/home';
 import { useListings } from '@/data/useListings';
+import { FestivalMonths } from '@/components/home/FestivalMonths';
 import { useI18n } from '@/i18n';
 import { pickRail } from '@/lib/homeRail';
 import { fixMediaUrl } from '@/lib/mediaUrl';
@@ -38,7 +41,7 @@ import { useScrollBus } from '@/state/scrollContext';
  */
 
 /** How many of each kind a section shows (the website's PER). */
-const PER = { spot: 9, homestay: 5, guide: 9, driver: 4, cafe: 9, shop: 9, biodiversity: 4, event: 6 } as const;
+const PER = { spot: 9, homestay: 5, guide: 9, driver: 4, cafe: 9, shop: 9, biodiversity: 4, event: 9 } as const;
 /** Hosts' own listings: a longer page, so a business approved in the last two weeks gets a place (lib/homeRail.ts). */
 const HOST_PAGE = 60;
 
@@ -115,10 +118,15 @@ export default function HomeScreen() {
         {stays.loading || stays.items.length ? (
           <HomeSection tone="band" eyebrow={t('homeStayLocal')} title={t('agTileStays')} action={see('/category/homestay')}>
             <View style={{ gap: 12 }}>
-              {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} />) : null}
+              {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} photoFirst />) : null}
               {stays.items.map((h, i) => (
-                <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaReserve')} testID={`stay-tile-${h.id}`} />
+                <StayCard key={h.id} it={h} photoFirst alt={i % 2 === 1} ctaLabel={t('ctaReserve')} testID={`stay-tile-${h.id}`} />
               ))}
+              {/* A clear way on at the end of the list, as well as See all in the heading. */}
+              {stays.items.length ? (
+                <Button variant="outline" go style={{ alignSelf: 'flex-start' }} label={t('homeSeeAllStays')}
+                  onPress={() => router.push('/category/homestay' as never)} testID="home-stays-see-all" />
+              ) : null}
             </View>
           </HomeSection>
         ) : null}
@@ -149,7 +157,8 @@ export default function HomeScreen() {
 
         {events.items.length ? (
           <HomeSection eyebrow={t('agEyebrowEvents')} title={t('agFestivals')} action={see('/category/event')} testID="home-events">
-            <Grid items={events.items} n={3} gap={8} render={(it) => <SpotCard it={it} compact testID={`event-tile-${it.id}`} />} />
+            {/* A month bar, All then January to December, over the 3 x 3 festival grid. */}
+            <FestivalMonths />
           </HomeSection>
         ) : null}
 
@@ -158,6 +167,9 @@ export default function HomeScreen() {
           <JoinCard end />
           <HomeTiles />
         </View>
+
+        {/* The site footer closes Home: About aangan (made in Mirik, works across India), contact, feedback, links. */}
+        <PageFoot inset={16} home />
       </Body>
     </Screen>
   );

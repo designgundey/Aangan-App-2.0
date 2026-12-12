@@ -33,14 +33,24 @@ export const radius = {
 } as const;
 
 /**
- * Button sizes, the same on the website (index.css, "Button sizes").
- * main  - page actions: Reserve, Sign in, Pay, Call. 50 tall, 15 bold label.
- * small - buttons inside cards and lists: View details, Confirm. 44 tall, 13 bold label
- *         (the website's phone size, `--btn-small`).
+ * The button system, on Apple's iOS sizes (Human Interface Guidelines, UIButton.Configuration).
+ * Every button in the app reads its size from here; see docs/BUTTONS.md.
+ *
+ * main    - "large": the one page action (Reserve, Sign in, Pay, Next). 50 tall, 17 label.
+ * small   - "medium": buttons in cards, lists and footers (View details, Confirm). 44 tall, 15 label.
+ * compact - "small": inline buttons beside text or in a field (the search bar's Search). 34 tall,
+ *           13 label; its tap area is padded out to `touch` (44).
+ *
+ * Labels are semibold, sentence case. Every button is a capsule. Pressed, a button dims to
+ * `pressedOpacity` (the filled accent one darkens instead); disabled, it fades to `disabledOpacity`.
  */
 export const button = {
-  main: { height: 50, font: 15, padX: 20 },
-  small: { height: 44, font: 13, padX: 14 },
+  main: { height: 50, font: 17, padX: 20 },
+  small: { height: 44, font: 15, padX: 16 },
+  compact: { height: 34, font: 13, padX: 12 },
+  radius: 999,
+  pressedOpacity: 0.7,
+  disabledOpacity: 0.4,
 } as const;
 
 /**

@@ -515,7 +515,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   gtag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: c.rTint },
   gtagText: { fontSize: 10, lineHeight: 14, fontFamily: 'NotoSans_600SemiBold' },
   lacts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
-  act: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
+  act: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: c.outline, backgroundColor: c.surface },
   go: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: c.r, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   tgrow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

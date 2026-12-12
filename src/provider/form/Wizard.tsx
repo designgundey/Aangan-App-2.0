@@ -1,9 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AgText, Button, FieldError, Icon, Press, StepBar, useAg, type IconName } from '@/ag';
+import { AgText, Button, FieldError, Icon, PageBack, Press, StepBar, useAg, type IconName } from '@/ag';
 import type { ProviderRoleId } from '@/data/content';
 import { useI18n } from '@/i18n';
+
+import { minutesLeft } from './minutesLeft';
 
 /*
  * The pieces of the host sign-up wizard (app/provider/join.tsx and setup.tsx), laid out as the
@@ -20,6 +22,12 @@ export function NextButton({ label, onPress, disabled, testID }: { label: string
   return <Button variant="primary" go label={label} onPress={onPress} disabled={disabled} testID={testID} style={styles.next} />;
 }
 
+/** "2 more minutes", "1 more minute", then "Last step" (minutesLeft.ts). */
+function timeLeft(stepsLeft: number, t: ReturnType<typeof useI18n>['t']): string {
+  const m = minutesLeft(stepsLeft);
+  return m === 0 ? t('wzLastStep') : m === 1 ? t('wzMinLeft') : t('wzMinsLeft', { count: m });
+}
+
 /**
  * Frame: the step bar, "Step n / total", the question and its small line, then the answers, the
  * step's error (with a way to the step that can fix it) and its button row.
@@ -34,6 +42,7 @@ export function WizardFrame({
   cta,
   children,
   testID,
+  back,
 }: {
   total: number;
   at: number;
@@ -45,13 +54,34 @@ export function WizardFrame({
   cta: React.ReactNode;
   children?: React.ReactNode;
   testID?: string;
+  /**
+   * Puts the back button, the step lines and "1/6" in one row at the top. `true` goes one step
+   * back in the app's history; a function is the screen's own back (setup's previous step).
+   */
+  back?: true | (() => void);
 }) {
   const { t } = useI18n();
+  const { c } = useAg();
   const label = t('wzStep', { n: at + 1, total });
   return (
     <View style={styles.frame} testID={testID}>
-      <StepBar total={total} at={at} label={label} />
-      <AgText variant="small">{label}</AgText>
+      {back ? (
+        <View style={styles.top}>
+          <PageBack onBack={back === true ? undefined : back} />
+          <AgText variant="label" importantForAccessibility="no" accessibilityElementsHidden style={styles.count}>{`${at + 1}/${total}`}</AgText>
+          {/* One continuous bar, filled to this step. */}
+          <View accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 1, max: total, now: at + 1 }}
+            style={[styles.track, { backgroundColor: c.hairline }]}>
+            <View style={[styles.fill, { width: `${Math.min(100, ((at + 1) / Math.max(1, total)) * 100)}%`, backgroundColor: c.r }]} />
+          </View>
+          <AgText variant="hint" numberOfLines={1} testID="wz-time-left">{timeLeft(total - at - 1, t)}</AgText>
+        </View>
+      ) : (
+        <>
+          <StepBar total={total} at={at} label={label} />
+          <AgText variant="small">{label}</AgText>
+        </>
+      )}
       <AgText variant="question" accessibilityRole="header">{title}</AgText>
       {sub != null ? <View style={styles.sub}>{typeof sub === 'string' ? <AgText variant="small">{sub}</AgText> : sub}</View> : null}
       {children}
@@ -86,6 +116,11 @@ export function WizChip({ label, icon, on, onPress, testID, accessibilityLabel }
 
 const styles = StyleSheet.create({
   frame: { gap: 16, paddingTop: 8 },
+  // Back, "n/total", the bar, then the time left on the right.
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  count: { minWidth: 28, fontVariant: ['tabular-nums'] },
+  track: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
   sub: { marginTop: -6, marginBottom: 6 },
   next: { minWidth: 180, paddingLeft: 28, paddingRight: 8 },
   ctaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 12 },

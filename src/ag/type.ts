@@ -59,11 +59,13 @@ export const ROLES = {
   /** .ag-in */
   input: { weight: 400, size: 16, line: 24, spacing: 0.3, colour: 'inkStrong' },
   /** .ag-btn */
-  button: { weight: 500, size: 15, line: 20, spacing: 0.1, colour: 'inkStrong' },
+  // Button labels follow the iOS sizes in theme `button`: 17 large, 15 medium, 13 small, all semibold.
+  button: { weight: 600, size: 17, line: 22, spacing: -0.2, colour: 'inkStrong' },
   /** .ag-btn.primary */
-  buttonPrimary: { weight: 500, size: 16, line: 22, spacing: 0.1, colour: 'onR' },
+  buttonPrimary: { weight: 600, size: 17, line: 22, spacing: -0.2, colour: 'onR' },
   /** .ag-btn.sm, .ag-chip */
-  buttonSmall: { weight: 500, size: 14, line: 20, spacing: 0.1, colour: 'inkStrong' },
+  buttonSmall: { weight: 600, size: 15, line: 20, spacing: -0.1, colour: 'inkStrong' },
+  buttonCompact: { weight: 600, size: 13, line: 18, spacing: 0, colour: 'inkStrong' },
   /** .ag-seg buttons, .ag-seeall (600 there) */
   segment: { weight: 500, size: 14, line: 20, colour: 'inkStrong' },
   /** .ag-badge */

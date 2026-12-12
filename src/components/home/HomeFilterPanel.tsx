@@ -7,7 +7,7 @@ import { isApiEnabled } from '@/api/client';
 import { listingsPage } from '@/api/discovery';
 import type { ListingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { HUBS, PANEL_DISTANCES, PANEL_TYPES, homeFilterHref, typeMatches } from '@/lib/discoveryFilters';
+import { PANEL_DISTANCES, PANEL_TYPES, TOWN_CHOICES, homeFilterHref, typeMatches } from '@/lib/discoveryFilters';
 import { distanceTo, placeFor } from '@/lib/nearPlaces';
 import { findMeRoughly, LocationDenied } from '@/location/live';
 
@@ -125,7 +125,7 @@ export function HomeFilterPanel({ query, onDone }: { query: string; onDone: () =
         <SelectField
           value={town}
           placeholder={t('dxPickTown')}
-          options={[{ value: '', label: t('dxPickTown') }, ...HUBS.map((h) => ({ value: h, label: h }))]}
+          options={[{ value: '', label: t('dxPickTown') }, ...TOWN_CHOICES.map((h) => ({ value: h, label: h }))]}
           onChange={(v) => pickPlace(v)}
           testID="home-filter-place"
         />

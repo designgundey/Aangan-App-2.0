@@ -1,4 +1,5 @@
 import type { ListingDTO } from '@/api/types';
+import { ALL_PLACES } from '@/lib/discoveryFilters';
 
 /**
  * Sample listings for running the app with no backend (EXPO_PUBLIC_API_URL unset): copied from the
@@ -22,12 +23,21 @@ const SEEDS: Seed[] = [
   { title: 'Padmaja Naidu Himalayan Zoological Park', type: 'spot', description: 'High-altitude zoo home to red pandas, snow leopards and Tibetan wolves.', location: 'Jawahar Parbat, Darjeeling', price: 150, image: `${CDN}/v1784110479/zoo_pkf7ix.webp`, tags: ['wildlife', 'family', 'conservation'] },
   { title: 'Ghum Monastery (Yiga Choeling)', type: 'spot', description: 'Oldest Tibetan Buddhist monastery in the region, dating to 1850.', location: 'Ghum, Darjeeling', price: 0, image: `${CDN}/v1784110823/ghum_t1g6qm.webp`, tags: ['monastery', 'heritage'] },
   { title: 'Mirik Lake (Sumendu Lake)', type: 'spot', description: 'Natural lake surrounded by tea gardens and pine forests, with an arched rainbow bridge and boating.', location: 'Mirik, Darjeeling', price: 0, image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb', tags: ['lake', 'boating', 'pine forest', 'nature'] },
+  // Two more places so Home's 3 x 3 Offbeat grid fills offline (photos reused from this list).
+  { title: 'Japanese Peace Pagoda', type: 'spot', description: 'White stupa on Jalapahar hill with golden Buddha statues and quiet views over the town.', location: 'Jalapahar, Darjeeling', price: 0, image: `${CDN}/v1784110823/ghum_t1g6qm.webp`, tags: ['peace', 'viewpoint', 'buddhist'] },
+  { title: 'Rock Garden (Barbotey)', type: 'spot', description: 'Terraced gardens and a waterfall cut into the hillside below the Hill Cart Road.', location: 'Barbotey, Darjeeling', price: 50, image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b', tags: ['waterfall', 'garden', 'picnic'] },
   { title: 'Simana Border Viewpoint', type: 'spot', description: "Indo-Nepal border ridge offering sweeping 360-degree views of Nepal's mountain slopes and valley towns.", location: 'Simana, Indo-Nepal Border', price: 0, image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b', tags: ['viewpoint', 'indo-nepal-border', 'panoramic'] },
   // Events
   { title: 'Darjeeling Carnival', type: 'event', description: 'Annual celebration of Gorkha culture with music, dance and food stalls.', location: 'Chowrasta Mall Road', price: 0, image: `${CDN}/v1784112327/meloteafest_hxp4my.webp`, tags: ['festival', 'music', 'gorkha'], extras: { month: 'November' } },
   { title: 'Losar - Tibetan New Year', type: 'event', description: 'Traditional Tibetan New Year celebrations at local monasteries.', location: 'Ghum Monastery', price: 0, image: `${CDN}/v1784112327/losar_omcdmh.webp`, tags: ['tibetan', 'spiritual'], extras: { month: 'February/March' } },
   { title: 'Tihar / Deepawali Festival', type: 'event', description: 'Five-day festival of lights with Deusi-Bhailo song traditions.', location: 'Across Darjeeling', price: 0, image: `${CDN}/v1784112327/dasai_gy8yoo.webp`, tags: ['festival', 'lights'], extras: { month: 'October/November' } },
   { title: 'Teesta Rangeet Tourism Festival', type: 'event', description: 'Cultural showcase of the hills: folk dance, adventure and food.', location: 'Darjeeling & Sikkim', price: 0, image: `${CDN}/v1784195367/carnival_xc1av7.webp`, tags: ['cultural', 'adventure'], extras: { month: 'December' } },
+  // Five more so Home's 3 x 3 Celebrate grid fills offline (photos reused from this list).
+  { title: 'Dashain', type: 'event', description: 'The hills’ biggest festival: tika, kites and swings, and families coming home.', location: 'Across Darjeeling', price: 0, image: `${CDN}/v1784112327/dasai_gy8yoo.webp`, tags: ['festival', 'family'], extras: { month: 'September/October' } },
+  { title: 'Buddha Jayanti', type: 'event', description: 'Processions, butter lamps and prayers at the monasteries on the Buddha’s birthday.', location: 'Ghum & Darjeeling monasteries', price: 0, image: `${CDN}/v1784112327/losar_omcdmh.webp`, tags: ['buddhist', 'spiritual'], extras: { month: 'May' } },
+  { title: 'Maghe Sankranti', type: 'event', description: 'Midwinter feast of sel roti, yam and sweets, with fairs along the rivers.', location: 'Across the hills', price: 0, image: `${CDN}/v1784195367/carnival_xc1av7.webp`, tags: ['harvest', 'food'], extras: { month: 'January' } },
+  { title: 'Darjeeling Tea Festival', type: 'event', description: 'Tastings, garden walks and music celebrating the first flush.', location: 'Tea estates, Darjeeling', price: 0, image: `${CDN}/v1784112327/meloteafest_hxp4my.webp`, tags: ['tea', 'music'], extras: { month: 'March/April' } },
+  { title: 'Christmas on the Mall', type: 'event', description: 'Carols, lights and plum cake along Chowrasta and the old churches.', location: 'Chowrasta, Darjeeling', price: 0, image: `${CDN}/v1784112327/meloteafest_hxp4my.webp`, tags: ['winter', 'lights'], extras: { month: 'December' } },
   // Biodiversity
   { title: 'Red Panda', type: 'biodiversity', description: "Darjeeling's state animal. Elusive and endangered, spotted in Singalila NP.", location: 'Singalila National Park', price: 0, image: RED_PANDA, tags: ['endangered', 'state-animal'] },
   { title: 'Himalayan Salamander', type: 'biodiversity', description: 'Rare amphibian found only in the eastern Himalayas.', location: 'Namthing Pokhri', price: 0, image: `${CDN}/v1784195367/himalayansalamander_extbzc.webp`, tags: ['endemic', 'amphibian'] },
@@ -78,7 +88,18 @@ function matches(it: ListingDTO, q: string): boolean {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const hay = [it.title, it.location, it.description, it.type, ...it.tags].join(' ').toLowerCase();
-  return words.every((w) => hay.includes(w));
+  // A word may be another spelling of a known place ("ghoom" for Ghum): any of its names matches.
+  return words.every((w) => hay.includes(w) || placeNames(w).some((n) => hay.includes(n)));
+}
+
+/** Every name of the known places a word is one of the names of (lower case), for other spellings. */
+function placeNames(word: string): string[] {
+  const out: string[] = [];
+  for (const p of ALL_PLACES) {
+    const names = [p.name, ...p.alt].map((n) => n.toLowerCase());
+    if (names.some((n) => n === word || n.replace(/\s+/g, '') === word)) out.push(...names);
+  }
+  return out;
 }
 
 export function sampleListings({ type, q, limit }: { type?: string; q?: string; limit?: number } = {}): ListingDTO[] {

@@ -346,7 +346,7 @@ const makeStyles = ({ c, shape }: Ag) => StyleSheet.create({
     paddingVertical: 4, paddingLeft: 12, paddingRight: 4, borderRadius: 999, borderWidth: 1, backgroundColor: c.rTint,
   },
   addressText: { flexShrink: 1, minWidth: 0, textDecorationLine: 'underline' },
-  pillBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  pillBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: shape.card, borderWidth: 1, backgroundColor: c.rTint },
   cover: { aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: shape.card, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.creme2 },
   away: { position: 'absolute', right: 12, top: 12 },

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { AgText } from '@/ag';
-import { Body, Screen, ScreenHeader } from '@/components';
+import { Body, Screen } from '@/components';
 import type { ProviderRoleId } from '@/data/content';
 import { useI18n } from '@/i18n';
 import { readHostLink } from '@/lib/hostQuickFill';
@@ -65,9 +65,9 @@ export default function ProviderJoin() {
 
   return (
     <Screen>
-      <ScreenHeader />
       <Body contentContainerStyle={styles.page}>
         <WizardFrame
+          back
           total={steps.length}
           at={0}
           title={t('wzWhat')}
@@ -75,8 +75,7 @@ export default function ProviderJoin() {
           testID="wz-step-type"
           sub={
             <AgText variant="small">
-              {t('wzOneList')}
-              {'\n'}
+              {t('wzOneList')}{' '}
               <AgText variant="small" testID="wz-free-band">
                 {role === 'shop' ? t('wzFreeShop') : t('wzFreeBand', { count: grace_bookings })}
               </AgText>

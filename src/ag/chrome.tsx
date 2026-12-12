@@ -17,12 +17,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { providerWaitingCount } from '@/api/endpoints';
 import { Wordmark } from '@/components/Wordmark';
+import { openSearchPopup } from '@/components/searchPopupBus';
 import { useI18n } from '@/i18n';
 import { useStore, useStoreSelect } from '@/state/store';
 import { useLayout } from '@/theme';
 
 import type { IconName } from './icons';
-import { AgSheet, AgText, Button, Icon, IconButton, Seg, Status } from './primitives';
+import { AgSheet, AgText, Button, Icon, IconButton, Seg } from './primitives';
 import { Press } from './Press';
 import { onSwitchAsked, type SwitchWhat } from './switchPrompt';
 import { useAg, useAgTheme } from './ThemeProvider';
@@ -79,15 +80,14 @@ export function AgHeader() {
   return (
     <View style={[s.header, { paddingTop: insets.top, backgroundColor: c.page }]} testID="site-header">
       <View style={[s.headerRow, narrow && { paddingHorizontal: 12 }]}>
-        <Press accessibilityRole="link" accessibilityLabel={`aangan ${t('agBeta')}`} onPress={() => router.navigate('/home' as never)}
+        <Press accessibilityRole="link" accessibilityLabel="aangan" onPress={() => router.navigate('/home' as never)}
           style={s.brand} testID="brand-link">
           <Wordmark height={narrow ? 22 : 26} color={c.inkStrong} />
-          {narrow ? null : <Status tone="info" style={{ alignSelf: 'center' }}>{t('agBeta')}</Status>}
         </Press>
         <View style={s.actions}>
           {/* Business mode searches the business's own bookings, listings and notifications (website SearchSheet). */}
           <IconButton label={t('agSearch')} icon="search" testID="header-search"
-            onPress={() => router.navigate((businessSearch ? '/host-search' : '/explore') as never)} />
+            onPress={() => (businessSearch ? router.navigate('/host-search' as never) : openSearchPopup())} />
           {DARK_MODE_SWITCH ? (
             <IconButton label={t('agDarkMode')} icon={mode === 'dark' ? 'sun' : 'moon'} on={false}
               onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} testID="header-mode" />
@@ -338,7 +338,7 @@ const s = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8 },
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 44 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  login: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 12, borderRadius: 999 },
+  login: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 12, borderRadius: 999 },
   tabbar: { flexDirection: 'row', paddingHorizontal: 8, borderTopWidth: 1 },
   tab: { flex: 1, height: AG_TABBAR_H, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 2 },
   ind: { width: 48, height: 28, alignItems: 'center', justifyContent: 'center' },

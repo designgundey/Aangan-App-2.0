@@ -2,11 +2,11 @@ import { accentOf, coloursFor, DEFAULT_THEME, isThemeKey, RED_THEME, themeColour
 import { contrast } from '@/lib/businessTheme';
 
 describe('design tokens (aangan.css, lib/theme.ts)', () => {
-  it('defaults to Mitti, darkened to read on white in light mode and kept as is in dark', () => {
+  it('defaults to Mitti, charcoal in light mode, its lighter earth in dark', () => {
     expect(DEFAULT_THEME).toBe('mitti');
-    expect(coloursFor(undefined, 'light').r).toBe('#856F40');
-    expect(coloursFor('nonsense', 'light').r).toBe('#856F40');
-    expect(coloursFor('mitti', 'dark').r).toBe('#947C47');
+    expect(coloursFor(undefined, 'light').r).toBe('#4A443C');
+    expect(coloursFor('nonsense', 'light').r).toBe('#4A443C');
+    expect(coloursFor('mitti', 'dark').r).toBe('#8A7342'); // its earth, a touch darker so white reads on it
   });
 
   it('keeps the red theme exactly as aangan.css sets it', () => {

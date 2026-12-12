@@ -21,6 +21,8 @@ export const COMPANY = {
 
 export const PHONE = '+91 90932 77919';
 export const PHONE_TEL = 'tel:+919093277919';
+/** WhatsApp chat with the aangan team, on the same number as PHONE (wa.me wants digits only). */
+export const WHATSAPP_URL = `https://wa.me/${PHONE.replace(/\D/g, '')}`;
 export const INSTAGRAM_URL = 'https://www.instagram.com/aanganerp?dlrf=MWRnZ2tneHBqM2JiaQ%3D%3D';
 export const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61594349938326';
 export const STUDIO_URL = 'https://www.1947.io';
@@ -61,6 +63,9 @@ export const ABOUT = {
   ],
   statPlaces: 'places mapped so far',
   madeIn: 'Made in Mirik, Darjeeling hills',
+  /** Home's footer (app only): where aangan is made, and that it works across India, in one line of body copy. */
+  homeBody:
+    'Made in Mirik, Darjeeling. aangan works anywhere across India: use it to explore and travel locally, wherever you go.',
   missionTitle: 'Why we built this',
   whyHeadline: 'Places were being booked by people who never walked them.',
   missionBody: [
