@@ -12,7 +12,7 @@ import { mix } from '@/lib/businessTheme';
 import { WEB_BASE } from '@/lib/legal';
 
 /** Mirik at dusk (the 1947.io photo, cropped): sky, the hills, the town and the lake bridge (900 by 792). */
-const HERO_PHOTO = require('../assets/about-mirik.jpg');
+const HERO_PHOTO = require('../assets/about-mirik-2.jpg');
 
 /** Team photos are the website's own (frontend/public/media/team/<key>.jpg). */
 const photo = (key: string) => `${WEB_BASE}/media/team/${key}.jpg`;
