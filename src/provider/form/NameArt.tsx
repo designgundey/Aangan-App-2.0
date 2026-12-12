@@ -129,7 +129,7 @@ function HouseScene({ ink, wall, accent }: { ink: string; wall: string; accent: 
 }
 
 /** The taxi itself (its body, windows, roof light, lamps and wheels), drawn 120 to 600 wide; `door` adds the name panel. */
-function Car({ ink, wall, accent, door }: { ink: string; wall: string; accent: string; door?: boolean }) {
+function Car({ ink, wall, accent, door, flip, wheels = true }: { ink: string; wall: string; accent: string; door?: boolean; flip?: boolean; wheels?: boolean }) {
   return (
     <>
       <G fill={wall}>
@@ -138,12 +138,17 @@ function Car({ ink, wall, accent, door }: { ink: string; wall: string; accent: s
         {door ? <Rect x={168} y={162} width={384} height={46} rx={10} /> : <Path d="M379 156v72" />}
         <Path fill={ink} d="M330 74h62v16h-62z" />
       </G>
-      <Circle cx={592} cy={192} r={6} fill={accent} stroke={accent} />
-      <Circle cx={128} cy={198} r={5} fill={ink} stroke="none" />
-      <Circle cx={220} cy={246} r={28} fill={ink} />
-      <Circle cx={500} cy={246} r={28} fill={ink} />
-      <Circle cx={220} cy={246} r={10} fill={wall} />
-      <Circle cx={500} cy={246} r={10} fill={wall} />
+      {/* The headlamp at the front (the accent), the tail lamp behind; drawn mirrored (`flip`), the ends swap. */}
+      <Circle cx={592} cy={192} r={6} fill={flip ? ink : accent} stroke={flip ? ink : accent} />
+      <Circle cx={128} cy={198} r={flip ? 7 : 5} fill={flip ? accent : ink} stroke={flip ? accent : 'none'} />
+      {wheels ? (
+        <>
+          <Circle cx={220} cy={246} r={28} fill={ink} />
+          <Circle cx={500} cy={246} r={28} fill={ink} />
+          <Circle cx={220} cy={246} r={10} fill={wall} />
+          <Circle cx={500} cy={246} r={10} fill={wall} />
+        </>
+      ) : null}
     </>
   );
 }
@@ -171,39 +176,74 @@ function TaxiRoadScene({ wall, accent }: { ink: string; wall: string; accent: st
       <Path stroke={accent} strokeDasharray="22 18" d="M10 292H710" />
       <Path fill={wall} d="M40 274V214Q40 186 70 186Q100 186 100 214V274Z" />
       <Path fill={accent} stroke={accent} d="M43 208Q48 189 70 189Q92 189 97 208Z" />
-      <Path strokeWidth={2.5} d="M56 236h28m-24 12h20" />
     </>
   );
 }
 
-/** The taxi driving right along the road in a loop, from off the left edge to off the right (still when Reduce motion is on). */
+/*
+ * The driver's place-step taxi: drawn mirrored so it faces right, near the milestone. It drifts a
+ * little forward and back and its wheels turn, as if driving on; still when Reduce motion is on.
+ * The car maps x to T - 0.55x (so 120..600 lands at 434..170) and y to 123 + 0.55y.
+ */
+const CAR_T = 500;
+const CAR_WHEELS = [220, 500].map((x) => CAR_T - 0.55 * x);
+const WHEEL_Y = 123 + 0.55 * 246;
+const WHEEL_R = 0.55 * 28 + 1;
+
+/** One wheel: tyre, hub and spokes, so its turning shows. */
+function Wheel({ ink, wall }: { ink: string; wall: string }) {
+  return (
+    <Svg width="100%" height="100%" viewBox="-20 -20 40 40">
+      <Circle r={19} fill={ink} />
+      <Circle r={8} fill={wall} />
+      <Path d="M0-17V17M-17 0H17M-12-12L12 12M-12 12 12-12" stroke={wall} strokeWidth={2} />
+      <Circle r={3.5} fill={ink} />
+    </Svg>
+  );
+}
+
 function DrivingTaxi({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
   const [w, setW] = React.useState(0);
-  const run = useRef(new Animated.Value(0.45)).current;
+  const drift = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
+    const loops: Animated.CompositeAnimation[] = [];
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((still) => {
       if (!live || still) return;
-      run.setValue(0);
-      loop = Animated.loop(Animated.timing(run, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
-      loop.start();
+      const native = Platform.OS !== 'web';
+      const ease = Easing.inOut(Easing.quad);
+      loops.push(
+        Animated.loop(Animated.sequence([
+          Animated.timing(drift, { toValue: 1, duration: 1600, easing: ease, useNativeDriver: native }),
+          Animated.timing(drift, { toValue: 0, duration: 1600, easing: ease, useNativeDriver: native }),
+        ])),
+        Animated.loop(Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: native })),
+      );
+      loops.forEach((l) => l.start());
     });
     return () => {
       live = false;
-      loop?.stop();
+      loops.forEach((l) => l.stop());
     };
-  }, [run]);
-  // The car is 264 units wide at this size: it starts just off the left and leaves off the right.
+  }, [drift, spin]);
   const k = w / 720;
-  const x = run.interpolate({ inputRange: [0, 1], outputRange: [-330 * k, 720 * k] });
+  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [0, 40 * k] });
+  const turn = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <Svg width="100%" height="100%" viewBox="0 0 720 300">
-        <G transform="translate(0 123) scale(.55)" fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
-          <Car ink={ink} wall={wall} accent={accent} />
+        <G transform={`translate(${CAR_T} 123) scale(-.55 .55)`} fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
+          <Car ink={ink} wall={wall} accent={accent} flip wheels={false} />
         </G>
       </Svg>
+      {k > 0
+        ? CAR_WHEELS.map((cx) => (
+            <Animated.View key={cx} style={{ position: 'absolute', left: (cx - WHEEL_R) * k, top: (WHEEL_Y - WHEEL_R) * k, width: 2 * WHEEL_R * k, height: 2 * WHEEL_R * k, transform: [{ rotate: turn }] }}>
+              <Wheel ink={ink} wall={wall} />
+            </Animated.View>
+          ))
+        : null}
     </Animated.View>
   );
 }
@@ -313,7 +353,8 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
   const { lines, size } = board.two ? signLines(words) : oneLine(words, board.w, board.max);
   const glow = useBlink(!typed);
   const pinGlow = useBlink(!!pin);
-  const [px, py] = PIN_AT[scene];
+  // On the driver's road a small pin sits inside the milestone.
+  const [px, py] = road ? [70, 260] : PIN_AT[scene];
   // The text block, centred on the board.
   const lineH = size * 1.12;
   const firstY = board.y - ((lines.length - 1) * lineH) / 2 + size * 0.35;
@@ -327,19 +368,29 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
         </G>
       </Svg>
       {road ? <DrivingTaxi ink={ink} wall={wall} accent={c.r} /> : null}
-      {/* The words on their own layer, so the placeholder can blink softly until a name is typed. */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
+      {/* The words on their own layer, so the placeholder can blink softly until a name is typed
+          (none on the driver's road: its milestone carries the pin instead). */}
+      {road ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
         <Svg width="100%" height="100%" viewBox="0 0 720 300">
           <SvgText x={board.x} textAnchor={board.start ? 'start' : 'middle'} fontFamily="NotoSans_600SemiBold" fontWeight="600" fontSize={size} fill={ink}>
             {lines.map((l, i) => <TSpan key={i} x={board.x} y={firstY + i * lineH}>{l}</TSpan>)}
           </SvgText>
         </Svg>
-      </Animated.View>
-      {pin && !road ? (
+      </Animated.View>}
+      {pin ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: pinGlow }]} testID="wz-art-pin">
           <Svg width="100%" height="100%" viewBox="0 0 720 300">
-            <Path d={`M${px} ${py}c-10-16-20-24-20-36a20 20 0 0 1 40 0c0 12-10 20-20 36z`} fill={c.r} />
-            <Circle cx={px} cy={py - 36} r={7} fill={wall} />
+            {road ? (
+              <>
+                <Path d={`M${px} ${py}c-7-11-14-16-14-25a14 14 0 0 1 28 0c0 9-7 14-14 25z`} fill={c.r} />
+                <Circle cx={px} cy={py - 25} r={5} fill={wall} />
+              </>
+            ) : (
+              <>
+                <Path d={`M${px} ${py}c-10-16-20-24-20-36a20 20 0 0 1 40 0c0 12-10 20-20 36z`} fill={c.r} />
+                <Circle cx={px} cy={py - 36} r={7} fill={wall} />
+              </>
+            )}
           </Svg>
         </Animated.View>
       ) : null}
