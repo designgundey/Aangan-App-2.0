@@ -28,6 +28,7 @@ import { isApiEnabled } from '@/api/client';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { useOnScreen } from '@/lib/useOnScreen';
 import { useStore } from '@/state/store';
 
 import type { IconName } from './icons';
@@ -72,7 +73,10 @@ export function Banners() {
   // Business mode: a host already has a business, so "List your business" is left out.
   const slides = state.mode === 'provider' ? SLIDES.filter((s) => s.go !== '/provider/join') : SLIDES;
   const count = slides.length + 1;
-  const still = useReducedMotion();
+  // Hidden (another screen over Home, or the app in the background): hold still like reduced motion,
+  // so the slide timer, the progress bar and the video stop instead of running unseen.
+  const onScreen = useOnScreen();
+  const still = useReducedMotion() || !onScreen;
   const [at, setAt] = useState(0);
   const track = useRef<ScrollView>(null);
   const fill = useRef(new Animated.Value(0)).current;
@@ -117,7 +121,8 @@ export function Banners() {
     // playing moves on once well past its length, as the website does (+4 s).
     const video = at === 0 && !!videoUri;
     const ms = video ? Math.max(4000, (player.duration || 20) * 1000) + 4000 : PHOTO_MS;
-    const anim = Animated.timing(fill, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: false });
+    // scaleX runs on the native driver: the JS thread no longer draws every frame of the bar.
+    const anim = Animated.timing(fill, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true });
     anim.start(({ finished }) => {
       if (finished) next();
     });
@@ -230,7 +235,9 @@ export function SearchRow({ value, onChange, onSubmit, onFocus, onBlur, mic, pan
 }) {
   const { t } = useI18n();
   const { c } = useAg();
-  const still = useReducedMotion();
+  // The typing placeholder rests while Home is hidden or the app is in the background.
+  const onScreen = useOnScreen();
+  const still = useReducedMotion() || !onScreen;
   const [focused, setFocused] = useState(false);
   const hint = useTypewriter(SEARCH_WORDS.map((k) => t(k)), still);
   return (

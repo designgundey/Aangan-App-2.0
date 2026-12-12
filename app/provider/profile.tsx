@@ -1,5 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CaretDown, CaretRight, CaretUp, Check, Plus, WarningCircle } from 'phosphor-react-native';
+import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
+import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
+import { CaretUp } from 'phosphor-react-native/src/icons/CaretUp';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { Plus } from 'phosphor-react-native/src/icons/Plus';
+import { WarningCircle } from 'phosphor-react-native/src/icons/WarningCircle';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 

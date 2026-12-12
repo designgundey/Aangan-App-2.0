@@ -20,6 +20,7 @@ export function SplashWordmark({
   width,
   color = '#FFFFFF', // only used over a photo or the accent; the splash passes its own ink
   play = true,
+  duration = SPLASH_DRAW_MS,
   onDrawn,
 }: {
   width: number;
@@ -30,6 +31,8 @@ export function SplashWordmark({
    * launch screen and the user sees only its last moment.
    */
   play?: boolean;
+  /** How long the drawing takes; the full 1.8 s by default. */
+  duration?: number;
   /** Called once the drawing has finished (immediately with reduce-motion on). */
   onDrawn?: () => void;
 }) {
@@ -51,7 +54,7 @@ export function SplashWordmark({
         // Width is a layout prop, which the native driver cannot animate.
         Animated.timing(progress, {
           toValue: 1,
-          duration: SPLASH_DRAW_MS,
+          duration,
           easing: Easing.out(Easing.quad),
           useNativeDriver: false,
         }).start(({ finished }) => {

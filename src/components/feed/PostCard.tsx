@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
-import { PencilSimple, SealCheck, Trash } from 'phosphor-react-native';
+import { PencilSimple } from 'phosphor-react-native/src/icons/PencilSimple';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

@@ -1,4 +1,6 @@
-import { CheckCircle, Info, WarningCircle } from 'phosphor-react-native';
+import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
+import { Info } from 'phosphor-react-native/src/icons/Info';
+import { WarningCircle } from 'phosphor-react-native/src/icons/WarningCircle';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

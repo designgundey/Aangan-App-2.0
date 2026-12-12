@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Storefront } from 'phosphor-react-native';
+import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 

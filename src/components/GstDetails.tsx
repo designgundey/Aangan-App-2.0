@@ -1,4 +1,4 @@
-import { Receipt } from 'phosphor-react-native';
+import { Receipt } from 'phosphor-react-native/src/icons/Receipt';
 import React from 'react';
 import { View } from 'react-native';
 

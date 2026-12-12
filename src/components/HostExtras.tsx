@@ -1,5 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Check, Copy, Package, Phone, ShareNetwork, Star, WhatsappLogo, X } from 'phosphor-react-native';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { Copy } from 'phosphor-react-native/src/icons/Copy';
+import { Package } from 'phosphor-react-native/src/icons/Package';
+import { Phone } from 'phosphor-react-native/src/icons/Phone';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Star } from 'phosphor-react-native/src/icons/Star';
+import { WhatsappLogo } from 'phosphor-react-native/src/icons/WhatsappLogo';
+import { X } from 'phosphor-react-native/src/icons/X';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';

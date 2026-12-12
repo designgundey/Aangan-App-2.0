@@ -1,4 +1,7 @@
-import { Clock, Crown, Trash, UserPlus } from 'phosphor-react-native';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
+import { Crown } from 'phosphor-react-native/src/icons/Crown';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
+import { UserPlus } from 'phosphor-react-native/src/icons/UserPlus';
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 

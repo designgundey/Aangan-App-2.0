@@ -5,13 +5,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { AgText, Box, Button, Icon, useAg, useAgStyles, type Ag } from '@/ag';
 import { isApiEnabled } from '@/api/client';
-import { getListing } from '@/api/endpoints';
-import type { ListingDTO } from '@/api/types';
+import { getListing, withdrawCancelRequest } from '@/api/endpoints';
+import type { ListingDTO, MyBookingDTO } from '@/api/types';
 import { Body, Photo, Screen } from '@/components';
 import { useListingContact } from '@/data/useListingContact';
 import { useI18n, type StringKey } from '@/i18n';
 import { callProvider, canContact, whatsappProvider } from '@/lib/contact';
-import { canGuestCancel, guestCancelMode, isLate } from '@/lib/myTrips';
+import { formatTripDates } from '@/data/search';
+import { canGuestCancel, guestCancelledTitle, guestCancelMode, isLate } from '@/lib/myTrips';
+import { reasonLine } from '@/provider/bookings/bookingStage';
 import { HostCancelSheet } from '@/provider/bookings/HostCancelSheet';
 import { useBooking, useStore } from '@/state/store';
 
@@ -34,9 +36,17 @@ export default function Confirmed() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useI18n();
-  const { cancelBooking } = useStore();
+  const { cancelBooking, syncBookings } = useStore();
   const booking = useBooking(id);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
+
+  // Notifications land here from the copy on the phone, which can be behind (a host's decline, a
+  // no-show, a cancel answered): read the server's on every visit, as My Trips does on the website.
+  useEffect(() => {
+    void syncBookings().catch(() => {});
+  }, [syncBookings]);
   const [copied, setCopied] = useState(false);
   const [listing, setListing] = useState<ListingDTO | null>(null);
   const contact = useListingContact(booking?.status === 'confirmed' ? booking.subjectId : undefined, {
@@ -68,6 +78,31 @@ export default function Confirmed() {
   }
 
   const cancelled = booking.status === 'cancelled';
+  // How it ended, in My Trips' words (website TripCard): declined by the host, cancelled by the host
+  // or the team or you, or "the host says you did not come", and the reason given.
+  const endedKey = cancelled
+    ? guestCancelledTitle({
+        status: booking.status,
+        cancel_reason: booking.cancelReason ?? null,
+        declined: booking.declined === true,
+        cancelled_by: booking.cancelledBy ?? null,
+      } as MyBookingDTO)
+    : null;
+  const endedReason = cancelled
+    ? reasonLine(t, booking.cancelReason === 'no_show' ? null : booking.cancelReason, booking.cancelNote)
+    : '';
+  const undo = async () => {
+    setUndoing(true);
+    setUndoError(null);
+    try {
+      await withdrawCancelRequest(booking.id);
+      await syncBookings();
+    } catch (e) {
+      setUndoError((e as Error).message || t('agBkCxFailed'));
+    } finally {
+      setUndoing(false);
+    }
+  };
   const type = String(booking.listingType || listing?.type || '');
   const typeLabel = TYPE_KEY[type] ? t(TYPE_KEY[type]) : type;
   const guests = booking.guests || 1;
@@ -96,10 +131,12 @@ export default function Confirmed() {
             {cancelled ? t('mtStCancelled') : t('mtJBooked')}
           </AgText>
           <AgText variant="pageTitle" accessibilityRole="header" style={{ textAlign: 'center' }}>
-            {cancelled ? t('cancelledTitle') : t('b3TripLocked')}
+            {cancelled ? t(endedKey ?? 'cancelledTitle') : t('b3TripLocked')}
           </AgText>
           <AgText variant="small" color={c.ink7} style={{ textAlign: 'center' }}>
-            {cancelled ? t('cancelledBody') : t('b3BookingNote', { type: typeLabel, title: booking.title })}
+            {cancelled
+              ? endedReason || (endedKey && endedKey !== 'mtCxByYou' ? '' : t('cancelledBody'))
+              : t('b3BookingNote', { type: typeLabel, title: booking.title })}
           </AgText>
         </View>
 
@@ -117,7 +154,7 @@ export default function Confirmed() {
             {booking.checkIn ? (
               <View style={styles.line}>
                 <Icon name="t_trip" size={14} color={c.r} />
-                <AgText variant="small">{booking.checkIn}{booking.checkOut ? ` → ${booking.checkOut}` : ''}</AgText>
+                <AgText variant="small">{formatTripDates(booking.checkIn, booking.checkOut)}</AgText>
               </View>
             ) : null}
             <View style={styles.line}>
@@ -162,6 +199,10 @@ export default function Confirmed() {
             <View style={{ flex: 1, gap: 2 }}>
               <AgText variant="lead">{t('mtCxReq')}</AgText>
               <AgText variant="small">{t('mtCxWait')}</AgText>
+              {/* Changed their mind: keep the booking, as My Trips' undo (website TripCard). */}
+              <Button size="sm" label={undoing ? t('agBkLoading') : t('mtCxUndo')} disabled={undoing} onPress={() => void undo()}
+                testID={`confirm-cancel-undo-${booking.id}`} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+              {undoError ? <AgText variant="small" color={c.fail}>{undoError}</AgText> : null}
             </View>
           </View>
         ) : null}
@@ -186,7 +227,7 @@ export default function Confirmed() {
         booking={{ id: booking.id, title: booking.title, dates: booking.subtitle }}
         visible={cancelOpen}
         mode={mode}
-        late={isLate({ check_in: booking.checkIn ?? null, pickup_time: null })}
+        late={isLate({ check_in: booking.checkIn ?? null, pickup_time: booking.pickupTime ?? null })}
         submitTestID={`confirm-cancel-${booking.id}`}
         onSubmit={async (reason, note) => {
           await cancelBooking(booking.id, reason, note);

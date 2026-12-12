@@ -11,7 +11,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { ArrowRight, ArrowUpRight } from 'phosphor-react-native';
+import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
 
 import { button as buttonSize, radius, shadow, touch } from '@/theme';
 

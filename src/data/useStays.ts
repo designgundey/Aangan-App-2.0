@@ -80,16 +80,27 @@ export function useStays(q?: string): StaysResult {
 }
 
 /**
- * A single stay. Reads from the list the caller already has where possible so
- * opening a result doesn't refetch, and falls back to a direct GET for a
- * deep-linked or refreshed detail URL.
+ * Listings read in the last minute, by id. The stay page, its booking screen and the screens after
+ * it each asked the server for the same listing; within a minute they now share one answer.
+ */
+const STAY_FRESH_MS = 60_000;
+const recent = new Map<string, { stay: Stay; at: number }>();
+const freshStay = (id?: string): Stay | undefined => {
+  const hit = id ? recent.get(id) : undefined;
+  return hit && Date.now() - hit.at < STAY_FRESH_MS ? hit.stay : undefined;
+};
+
+/**
+ * A single stay: from a read in the last minute when there is one (stay page -> booking), else a
+ * direct GET, for a deep-linked or refreshed detail URL too.
  */
 export function useStay(id?: string): { stay: Stay | undefined; loading: boolean; error: string | null } {
   const enabled = isApiEnabled();
   const seed = useMemo(() => STAYS.find((s) => s.id === id), [id]);
+  const cached = enabled ? freshStay(id) : undefined;
 
-  const [stay, setStay] = useState<Stay | undefined>(seed);
-  const [loading, setLoading] = useState(enabled && !!id);
+  const [stay, setStay] = useState<Stay | undefined>(cached ?? seed);
+  const [loading, setLoading] = useState(enabled && !!id && !cached);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,6 +110,12 @@ export function useStay(id?: string): { stay: Stay | undefined; loading: boolean
       return;
     }
     if (!id) return;
+    const hit = freshStay(id);
+    if (hit) {
+      setStay(hit);
+      setLoading(false);
+      return;
+    }
 
     const controller = new AbortController();
     let cancelled = false;
@@ -108,7 +125,9 @@ export function useStay(id?: string): { stay: Stay | undefined; loading: boolean
     getListing(id, controller.signal)
       .then((dto) => {
         if (cancelled) return;
-        setStay(listingToStay(dto));
+        const next = listingToStay(dto);
+        recent.set(id, { stay: next, at: Date.now() });
+        setStay(next);
       })
       .catch((err: Error) => {
         if (cancelled || controller.signal.aborted) return;

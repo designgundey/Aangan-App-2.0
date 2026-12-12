@@ -436,8 +436,11 @@ function CategoryPage({ params }: { params: Params }) {
     if (from) s.set('from', from);
     if (to) s.set('to', to);
     if (trip.checkIn) s.set('in', trip.checkIn);
+    // The trip's end and people too, as the website's tripSuffix: passengers used to reset to 1.
+    if (trip.checkOut) s.set('out', trip.checkOut);
+    if (trip.guests > 1) s.set('guests', String(trip.guests));
     return s.toString();
-  }, [from, to, trip.checkIn]);
+  }, [from, to, trip.checkIn, trip.checkOut, trip.guests]);
 
   const head = EYEBROW[type] ? { eyebrow: t(EYEBROW[type]), title: t(TITLE[type]) } : null;
   const title = q && !head ? `“${q}”` : head ? head.title : t('d3Search');

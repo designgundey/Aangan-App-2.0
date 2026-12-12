@@ -39,14 +39,16 @@ const BEHAVIOUR: Record<string, Behaviour> = {
   },
   driver: {
     kind: 'book',
-    ctaKey: 'talkToDriver',
+    // The website's booking button says "Book now" for every bookable listing (ReserveSection).
+    ctaKey: 'ctaBookNow',
     unitKey: 'perDay',
     contactTitleKey: 'contactDriver',
     contactNoteKey: 'contactDriverNote',
   },
   guide: {
     kind: 'book',
-    ctaKey: 'requestGuide',
+    ctaKey: 'ctaBookNow',
+    unitKey: 'perDay',
     contactTitleKey: 'contactGuide',
     contactNoteKey: 'contactGuideNote',
   },

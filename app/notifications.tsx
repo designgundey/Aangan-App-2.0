@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Checks } from 'phosphor-react-native';
+import { Checks } from 'phosphor-react-native/src/icons/Checks';
 import React, { useEffect, useState } from 'react';
 import { AppState, Linking, StyleSheet, Switch, View } from 'react-native';
 

@@ -1,4 +1,4 @@
-export { fonts, mono, fontFor } from './typography';
+export { fonts, mono, fontFor, MAX_FONT_SCALE, indicLineHeight } from './typography';
 export type { Script } from './typography';
 export { breakpoints, contentMax, readingMax, formMax, layoutFor, useLayout, pick } from './layout';
 export type { Breakpoint, Layout } from './layout';

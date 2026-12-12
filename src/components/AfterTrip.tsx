@@ -1,5 +1,8 @@
 import { useRouter } from 'expo-router';
-import { Check, House, Package, ShareNetwork } from 'phosphor-react-native';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { House } from 'phosphor-react-native/src/icons/House';
+import { Package } from 'phosphor-react-native/src/icons/Package';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, TextInput, View } from 'react-native';
 

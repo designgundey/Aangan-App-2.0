@@ -1,4 +1,4 @@
-import { Prohibit } from 'phosphor-react-native';
+import { Prohibit } from 'phosphor-react-native/src/icons/Prohibit';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 

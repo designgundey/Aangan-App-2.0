@@ -24,7 +24,7 @@ import {
 import { useDatesTaken } from '@/data/useAvailability';
 import { useReviews } from '@/data/useReviews';
 import { useStay } from '@/data/useStays';
-import { inr, toSearchParams, queryFromParams } from '@/data/search';
+import { inr, queryFromParams } from '@/data/search';
 import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useAudience } from '@/lib/audience';
@@ -65,11 +65,24 @@ export default function StayDetail() {
 
   const { stay, loading, error } = useStay(params.id);
   const query = useMemo(() => queryFromParams(params), [params]);
+  // Only what the traveller actually searched for. queryFromParams fills gaps with a made-up trip
+  // (a week out, 2 nights, 2 adults); carrying that into booking showed a total for dates and
+  // people nobody chose. The website opens its form empty with 1 guest, so the app does too.
+  const searched = useMemo(() => {
+    const raw = params as Record<string, string | string[] | undefined>;
+    const out = new URLSearchParams();
+    for (const key of ['dest', 'in', 'out', 'adults', 'children', 'rooms']) {
+      const v = raw[key];
+      const value = Array.isArray(v) ? v[0] : v;
+      if (value) out.set(key, value);
+    }
+    return out;
+  }, [params]);
   const datesTaken = useDatesTaken(
     stay?.id,
     query.checkIn,
     query.checkOut,
-    stay != null && stay.listingType !== 'driver'
+    stay != null && stay.listingType !== 'driver' && searched.has('in')
   );
 
   /** Saving needs an account and the pass, like booking; send the guest to whichever is missing. */
@@ -137,7 +150,7 @@ export default function StayDetail() {
   const goBook = () => {
     if (ownPreview) { toast.show('info', t('bgPreviewBook')); return; }
     if (browsing && askToSwitch('book')) return;
-    router.push(`/book/${stay.id}?${toSearchParams(query)}` as never);
+    router.push(`/book/${stay.id}${searched.toString() ? `?${searched}` : ''}` as never);
   };
   const here = `/stay/${stay.id}`;
 
@@ -185,7 +198,7 @@ export default function StayDetail() {
         sticky={
           ownerView || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
-            ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
+            ctaLabel={t('ctaBookNow')}
             onPress={goBook}
             disabled={unpriced}
             warning={datesTaken ? t('datesTakenShort') : undefined}

@@ -18,8 +18,9 @@ import type { ListingDTO } from '@/api/types';
 import { useI18n, type StringKey } from '@/i18n';
 import { cafeForTwo } from '@/lib/cafePrice';
 import { fixMediaUrl } from '@/lib/mediaUrl';
+import { sizedForPhone } from '@/components/Photo';
 import { stayPrice } from '@/lib/stayPrice';
-import { useStore } from '@/state/store';
+import { useStore, useStoreActions, useStoreSelect } from '@/state/store';
 
 import type { IconName } from './icons';
 import { AgText, Icon } from './primitives';
@@ -87,7 +88,7 @@ function Photo({ uri, style }: { uri?: string; style: StyleProp<ViewStyle> }) {
   useEffect(() => setFailed(false), [uri]);
   return (
     <View style={[{ backgroundColor: c.blush, overflow: 'hidden' }, style]}>
-      {uri && !failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} /> : null}
+      {uri && !failed ? <Image source={{ uri: sizedForPhone(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} /> : null}
     </View>
   );
 }
@@ -98,9 +99,11 @@ function Photo({ uri, style }: { uri?: string; style: StyleProp<ViewStyle> }) {
 export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string; onPhoto?: boolean }) {
   const { t } = useI18n();
   const { c } = useAg();
-  const { state, toggleSaved } = useStore();
+  // Only this card's own saved flag: a heart sits on every card, and reading the whole store made
+  // every card on screen render again on any change anywhere (a notification, a sync).
+  const saved = useStoreSelect((s) => s.savedIds.includes(id));
+  const { toggleSaved } = useStoreActions();
   const here = usePathname();
-  const saved = state.savedIds.includes(id);
   const [on, setOn] = useState(saved);
   useEffect(() => setOn(saved), [saved]);
   const press = () => {

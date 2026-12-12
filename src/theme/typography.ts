@@ -60,3 +60,19 @@ export function fontFor(family: string, script: Script): string {
   }
   return heavy ? fonts.bengaliBold : fonts.bengaliMedium;
 }
+
+/**
+ * The most a phone's own font-size setting may enlarge app text. Android lets people go to 2x; the
+ * layout (tab bar, buttons, chips) was drawn for 1x and clipped labels well before that. 1.3x still
+ * honours "large text" and keeps every label inside its box.
+ */
+export const MAX_FONT_SCALE = 1.3;
+
+/**
+ * Devanagari and Bengali need about 1.5x the font size per line for the marks above and below the
+ * letters; the Latin roles' tighter line heights (1.12-1.3) cut them off on Android.
+ */
+export function indicLineHeight(fontSize: number | undefined, lineHeight: number | undefined): number | undefined {
+  if (!lineHeight || !fontSize) return lineHeight;
+  return Math.max(lineHeight, Math.ceil(fontSize * 1.5));
+}

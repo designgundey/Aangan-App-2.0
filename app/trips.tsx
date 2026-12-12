@@ -48,14 +48,16 @@ export default function TripsScreen() {
     if (!live) { setLoading(false); return; }
     fetchMyPlans().then((m) => setPlans({ joined: m.joined, mine: m.mine })).catch(() => {});
     try {
-      setBookings(await myBookings());
+      const items = await myBookings();
+      setBookings(items);
+      // The rest of the app (confirmation, request sent) reads the store's copy: hand it this list
+      // rather than fetching the same one again.
+      void syncBookings(items).catch(() => {});
     } catch {
       /* keep what is shown */
     } finally {
       setLoading(false);
     }
-    // The rest of the app (confirmation, request sent) reads the store's copy.
-    void syncBookings().catch(() => {});
   }, [live, syncBookings]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));

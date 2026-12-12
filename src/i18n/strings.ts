@@ -6,9 +6,11 @@
  * text is identical to the website's; any key without a translation falls back to English at
  * lookup (translate.ts), as the website's i18next `fallbackLng: 'en'` does.
  */
-import { bn } from './bn';
-import { hi } from './hi';
-import { ne } from './ne';
+// The translations are read on first use (STRINGS below), not at launch: about 450 KB of tables an
+// English reader never needs were built on every start.
+import type { bn as BnTable } from './bn';
+import type { hi as HiTable } from './hi';
+import type { ne as NeTable } from './ne';
 
 /** The website's LANGUAGES (frontend/src/i18n.ts). */
 export const LANGUAGES = ['en', 'bn', 'hi', 'ne'] as const;
@@ -1391,7 +1393,7 @@ const en = {
   // ── request sent / confirmed ─────────────────────────────────────────────
   requestSentTitle: 'Request sent to',
   requestSentBody:
-    "We sent it to the host. We'll let you know the moment they accept. If they do not answer within 48 hours, the request closes and nothing is charged.",
+    "We sent it to the host. We'll let you know the moment they accept. If they do not answer within 24 hours, the request closes and nothing is charged.",
   stepSent: 'Request sent',
   stepHostConfirms: 'Host confirms',
   stepHostAccepted: 'Host accepted',
@@ -2115,7 +2117,9 @@ const en = {
   nightsRooms: '{nights} nights · {rooms} room(s)',
   forNights: 'for {count} nights',
   yourStay: 'YOUR STAY',
-  ctaBookNow: 'Reserve',
+  ctaBookNow: 'Book now',
+  /** Home's stay and driver cards (website Discover cta.book_now). */
+  ctaReserve: 'Reserve',
   ctaRequestToBook: 'Request to book',
 
   // ── checkout ─────────────────────────────────────────────────────────────
@@ -3073,7 +3077,7 @@ const en = {
   bkNextSteps: 'What happens next',
   bkStepSendPass: 'Send your request. Free with your pass.',
   bkStepSendFee: 'Send your request for {fee}, or free with the aangan pass.',
-  bkStepHostRefund: 'The host checks availability and accepts. If they say no or do not answer within 48 hours, the request closes and any fee comes back.',
+  bkStepHostRefund: 'The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes.',
   bkStepConfirmFree: 'When the host accepts, your booking is confirmed. Nothing more to do or pay.',
   bkStepContact: "You get the host's number to call or WhatsApp.",
   bkTrip: 'Trip',
@@ -3324,4 +3328,15 @@ export type StringKey = keyof typeof en;
 type Table = Record<StringKey, string>;
 
 /** English is complete; the others hold only what the website has translated. */
-export const STRINGS: { en: Table } & Record<Exclude<Lang, 'en'>, Partial<Table>> = { en, bn, hi, ne };
+export const STRINGS: { en: Table } & Record<Exclude<Lang, 'en'>, Partial<Table>> = {
+  en,
+  get bn(): Partial<Table> {
+    return (require('./bn') as { bn: typeof BnTable }).bn;
+  },
+  get hi(): Partial<Table> {
+    return (require('./hi') as { hi: typeof HiTable }).hi;
+  },
+  get ne(): Partial<Table> {
+    return (require('./ne') as { ne: typeof NeTable }).ne;
+  },
+};

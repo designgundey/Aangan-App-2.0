@@ -1,4 +1,8 @@
-import { Headphones, Pause, Play, SpeakerHigh, SpeakerSlash } from 'phosphor-react-native';
+import { Headphones } from 'phosphor-react-native/src/icons/Headphones';
+import { Pause } from 'phosphor-react-native/src/icons/Pause';
+import { Play } from 'phosphor-react-native/src/icons/Play';
+import { SpeakerHigh } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { SpeakerSlash } from 'phosphor-react-native/src/icons/SpeakerSlash';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 

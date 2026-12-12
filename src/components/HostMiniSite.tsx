@@ -1,6 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check, Copy, CrownSimple, Globe, Info, Megaphone, SealCheck, ShareNetwork, Star } from 'phosphor-react-native';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { Copy } from 'phosphor-react-native/src/icons/Copy';
+import { CrownSimple } from 'phosphor-react-native/src/icons/CrownSimple';
+import { Globe } from 'phosphor-react-native/src/icons/Globe';
+import { Info } from 'phosphor-react-native/src/icons/Info';
+import { Megaphone } from 'phosphor-react-native/src/icons/Megaphone';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Star } from 'phosphor-react-native/src/icons/Star';
 import React, { useState } from 'react';
 import { Image, ScrollView, Share, StyleSheet, View } from 'react-native';
 

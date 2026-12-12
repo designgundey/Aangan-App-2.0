@@ -1,5 +1,13 @@
 import { useRouter } from 'expo-router';
-import { ArrowUpRight, ChatCircle, Heart, PaperPlaneRight, SealCheck, ShareNetwork, Smiley, Trash, X } from 'phosphor-react-native';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
+import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { PaperPlaneRight } from 'phosphor-react-native/src/icons/PaperPlaneRight';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Smiley } from 'phosphor-react-native/src/icons/Smiley';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
+import { X } from 'phosphor-react-native/src/icons/X';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,7 +43,7 @@ import { WEB_BASE } from '@/lib/legal';
 import { applyReaction, REACTIONS, topReactions, type ReactionKind } from '@/lib/reactions';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { ago } from '@/lib/timeAgo';
-import { useStore } from '@/state/store';
+import { useStoreSelect } from '@/state/store';
 import { radius, touch } from '@/theme';
 
 /** "5 min ago", "3 h ago", "2 d ago", then the date (the website's timeAgo). */
@@ -75,7 +83,7 @@ export function PostActionBar({
   const { t } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const { state } = useStore();
+  const storeSignedIn = useStoreSelect((s) => s.signedIn);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const mine = engagement.my_reaction ?? (engagement.liked_by_me ? 'heart' : null);
@@ -84,7 +92,7 @@ export function PostActionBar({
 
   // Board: more than one reaction. Picking one replaces yours; picking yours again takes it back.
   const react = async (kind: ReactionKind | null) => {
-    if (!state.signedIn || !isApiEnabled()) {
+    if (!storeSignedIn || !isApiEnabled()) {
       router.push('/(onboarding)/login?next=%2Ffeed' as never);
       return;
     }
@@ -151,7 +159,7 @@ export function PostActionBar({
         accessibilityRole="button"
         accessibilityLabel="Choose a reaction"
         disabled={busy}
-        onPress={() => (state.signedIn ? setPicking((v) => !v) : void react('heart'))}
+        onPress={() => (storeSignedIn ? setPicking((v) => !v) : void react('heart'))}
         style={styles.barBtn}
         testID={`post-react-${post.id}`}
       >
@@ -196,8 +204,8 @@ export function PostViewer({
   const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { state } = useStore();
-  const signedIn = state.signedIn && isApiEnabled();
+  const storeSignedIn = useStoreSelect((s) => s.signedIn);
+  const signedIn = storeSignedIn && isApiEnabled();
   const [comments, setComments] = useState<PostCommentDTO[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);

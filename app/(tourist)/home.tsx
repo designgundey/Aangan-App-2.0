@@ -85,8 +85,6 @@ export default function HomeScreen() {
       <Body
         padded={false}
         contentContainerStyle={styles.page}
-        onScroll={(e) => publish(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={32}
         testID="home"
       >
         <ConnectionBanner />
@@ -119,7 +117,7 @@ export default function HomeScreen() {
             <View style={{ gap: 12 }}>
               {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} />) : null}
               {stays.items.map((h, i) => (
-                <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaBookNow')} testID={`stay-tile-${h.id}`} />
+                <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaReserve')} testID={`stay-tile-${h.id}`} />
               ))}
             </View>
           </HomeSection>

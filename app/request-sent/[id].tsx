@@ -28,9 +28,11 @@ export default function RequestSent() {
     void syncBookings().catch(() => {});
   }, [syncBookings]);
 
-  // The moment the host accepts (which confirms it), move on to the confirmation.
+  // The moment the host answers, move on: accepted (which confirms it) or declined/expired (status
+  // `cancelled`), both shown on the confirmation screen. A declined request used to keep saying
+  // "Request sent", and a booking_declined notification opened it while the stored copy was pending.
   useEffect(() => {
-    if (booking?.status === 'confirmed') router.replace(`/confirmed/${booking.id}`);
+    if (booking?.status === 'confirmed' || booking?.status === 'cancelled') router.replace(`/confirmed/${booking.id}`);
   }, [booking?.status, booking?.id, router]);
 
   const goTrips = () => router.replace('/trips' as never);

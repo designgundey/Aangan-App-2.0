@@ -1,4 +1,5 @@
-import { CaretRight, ChatCircle } from 'phosphor-react-native';
+import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
+import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
@@ -30,6 +30,9 @@ import {
 } from '@/lib/bookingForm';
 import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
 import { openLegal } from '@/lib/legal';
+import { useAudience } from '@/lib/audience';
+import { isBookable } from '@/data/listingKind';
+import { clearBookingDraft, getBookingDraft, RESUME_PARAM, saveBookingDraft } from '@/lib/bookingDraft';
 import { rupees, usePrice } from '@/lib/prices';
 import { seasonKey, unitKey } from '@/components/listingDetail';
 import { useStore, type Booking, type BookingInput } from '@/state/store';
@@ -81,12 +84,13 @@ export default function BookScreen() {
   const { c } = useAg();
   const params = useLocalSearchParams<{
     stayId: string; in?: string; out?: string; adults?: string; children?: string; guests?: string;
-    from?: string; to?: string; room?: string; route?: string;
+    from?: string; to?: string; room?: string; route?: string; resume?: string;
   }>();
   const router = useRouter();
   const { t } = useI18n();
   const { state, bookInstant, bookViaApi, finishSent, usingApi, syncVouchers } = useStore();
   const { stay, loading } = useStay(params.stayId);
+  const { side } = useAudience();
   const fee = usePrice('booking_commission');
 
   // The listing as the booking rules read it (lib/bookingForm.ts).
@@ -99,7 +103,10 @@ export default function BookScreen() {
   } : null), [stay]);
 
   // The opening form: the search's dates and people, and Find a ride's From and To (website initialForm).
+  // Back from login or the pass on a fresh screen: the form as it was left (website draft).
+  const [resumed] = useState(() => (one(params[RESUME_PARAM]) === '1' ? getBookingDraft(params.stayId) : null));
   const [form, setForm] = useState<BookingForm>(() => {
+    if (resumed) return resumed.form;
     const checkIn = ISO.test(one(params.in)) ? one(params.in) : '';
     const checkOut = ISO.test(one(params.out)) && one(params.out) > checkIn ? one(params.out) : '';
     const people = Number(one(params.guests)) || (Number(one(params.adults)) || 0) + (Number(one(params.children)) || 0);
@@ -118,7 +125,7 @@ export default function BookScreen() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [ownRequest, setOwnRequest] = useState(false);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(resumed?.step ?? 1);
   // The request saved without the pass, waiting for the ₹1 fee or the pass (BookingFeeSheet).
   const [feeFor, setFeeFor] = useState<string | null>(null);
   const pending = useRef<BookingInput | null>(null);
@@ -179,12 +186,18 @@ export default function BookScreen() {
     if (form.check_in) qs.set('in', form.check_in);
     if (form.check_out) qs.set('out', form.check_out);
     qs.set('guests', String(form.guests));
+    // Everything else (message, pickup time, days, services, voucher, step) is in the draft.
+    qs.set(RESUME_PARAM, '1');
     if (form.pickup_place) qs.set('from', form.pickup_place);
     if (form.drop_place) qs.set('to', form.drop_place);
     if (form.room) qs.set('room', form.room);
     if (form.route) qs.set('route', form.route);
     return `/book/${params.stayId}?${qs.toString()}`;
   }, [form, params.stayId]);
+
+  useEffect(() => {
+    saveBookingDraft(params.stayId, form, step);
+  }, [form, step, params.stayId]);
 
   if (!stay || !item) {
     return (
@@ -195,6 +208,15 @@ export default function BookScreen() {
         </View>
       </Screen>
     );
+  }
+
+  // The website opens the booking steps only for a bookable listing that is taking bookings, on the
+  // Traveller side (ListingDetail: bookable && !businessBrowse); otherwise its page shows instead.
+  // A deep link here for a cafe, shop or place was a form with no fields and no button, and a
+  // paused listing could be filled in only to be refused at Book now.
+  const available = (stay.extras as Record<string, unknown> | undefined)?.available !== false && !stay.bookingsPaused;
+  if (!isBookable(item.type) || !available || side === 'business') {
+    return <Redirect href={(item.type === 'homestay' ? `/stay/${stay.id}` : `/listing/${stay.id}`) as never} />;
   }
 
   const isStay = item.type === 'homestay';
@@ -249,14 +271,18 @@ export default function BookScreen() {
     });
   };
 
-  const goTo = (b: Booking) => router.replace((b.status === 'confirmed' ? `/confirmed/${b.id}` : `/request-sent/${b.id}`) as never);
+  const goTo = (b: Booking) => {
+    clearBookingDraft(params.stayId);
+    goToBooking(b);
+  };
+  const goToBooking = (b: Booking) => router.replace((b.status === 'confirmed' ? `/confirmed/${b.id}` : `/request-sent/${b.id}`) as never);
 
   /** What the store records for this request (and what the fee sheet's send finishes). */
   const inputFor = (): BookingInput => {
     const pickupBits = [form.pickup_place, form.drop_place].filter(Boolean).join(' → ');
     const people = `${guests} ${t('guests').toLowerCase()}`;
     return {
-      type: isDriver ? 'ride' : 'stay',
+      type: isDriver ? 'ride' : isGuide ? 'walk' : 'stay',
       subjectId: stay.id,
       title: stay.name,
       subtitle: isStay
@@ -271,7 +297,12 @@ export default function BookScreen() {
       dates: isStay ? formatRange(form.check_in, form.check_out) : undefined,
       message: form.notes.trim() || undefined,
       checkIn: form.check_in || undefined,
-      checkOut: isStay ? form.check_out || undefined : undefined,
+      // A multi-day ride ends on its last day, as the server sets it (checkDriverTrip), so "Request
+      // sent" shows the whole trip as the website does.
+      // A guide keeps the search's end date, as the website sends it (useBookingFlow check_out).
+      checkOut: isStay || isGuide
+        ? form.check_out || undefined
+        : perDay && days > 1 && form.check_in ? plusDays(form.check_in, days - 1) : undefined,
       nights: isStay ? nights : undefined,
       listingType: item.type,
       instant: true,
@@ -295,7 +326,9 @@ export default function BookScreen() {
       setOwnRequest(true);
     } else if (err instanceof ApiError && err.isConflict && err.code !== 'too_many_requests') {
       setMsg(err.message || t('bookDatesGoneBody'));
-    } else if (err instanceof ApiError && err.isAuth) {
+    } else if (err instanceof ApiError && err.status === 401) {
+      // Only a lost session goes to login. A 403 is a refusal for a signed-in person (e.g. booking
+      // from the business side) and is said in the server's words below, as on the website.
       router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never);
     } else {
       // A voucher the server no longer accepts would fail every retry: drop it, as the website does.

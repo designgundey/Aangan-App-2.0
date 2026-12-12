@@ -1,4 +1,7 @@
-import { MagnifyingGlass, MapPin, Plus, X } from 'phosphor-react-native';
+import { MagnifyingGlass } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { MapPin } from 'phosphor-react-native/src/icons/MapPin';
+import { Plus } from 'phosphor-react-native/src/icons/Plus';
+import { X } from 'phosphor-react-native/src/icons/X';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 

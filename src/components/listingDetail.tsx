@@ -1,40 +1,38 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import {
-  ArrowLeft,
-  Bed,
-  CalendarBlank,
-  CalendarStar,
-  Car,
-  ChatCircle,
-  Clock,
-  Compass,
-  Crosshair,
-  FacebookLogo,
-  ForkKnife,
-  Globe,
-  Heart,
-  InstagramLogo,
-  MapPin,
-  Medal,
-  Moped,
-  Mountains,
-  NavigationArrow,
-  Phone,
-  PlayCircle,
-  SealCheck,
-  CrownSimple,
-  Storefront,
-  UsersThree,
-  ShareNetwork,
-  Signpost,
-  Star,
-  Tag,
-  Ticket,
-  Translate,
-  X,
-  YoutubeLogo,
-} from 'phosphor-react-native';
+import { ArrowLeft } from 'phosphor-react-native/src/icons/ArrowLeft';
+import { Bed } from 'phosphor-react-native/src/icons/Bed';
+import { CalendarBlank } from 'phosphor-react-native/src/icons/CalendarBlank';
+import { CalendarStar } from 'phosphor-react-native/src/icons/CalendarStar';
+import { Car } from 'phosphor-react-native/src/icons/Car';
+import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
+import { Compass } from 'phosphor-react-native/src/icons/Compass';
+import { Crosshair } from 'phosphor-react-native/src/icons/Crosshair';
+import { FacebookLogo } from 'phosphor-react-native/src/icons/FacebookLogo';
+import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
+import { Globe } from 'phosphor-react-native/src/icons/Globe';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { InstagramLogo } from 'phosphor-react-native/src/icons/InstagramLogo';
+import { MapPin } from 'phosphor-react-native/src/icons/MapPin';
+import { Medal } from 'phosphor-react-native/src/icons/Medal';
+import { Moped } from 'phosphor-react-native/src/icons/Moped';
+import { Mountains } from 'phosphor-react-native/src/icons/Mountains';
+import { NavigationArrow } from 'phosphor-react-native/src/icons/NavigationArrow';
+import { Phone } from 'phosphor-react-native/src/icons/Phone';
+import { PlayCircle } from 'phosphor-react-native/src/icons/PlayCircle';
+import { SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
+import { CrownSimple } from 'phosphor-react-native/src/icons/CrownSimple';
+import { Storefront } from 'phosphor-react-native/src/icons/Storefront';
+import { UsersThree } from 'phosphor-react-native/src/icons/UsersThree';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Signpost } from 'phosphor-react-native/src/icons/Signpost';
+import { Star } from 'phosphor-react-native/src/icons/Star';
+import { Tag } from 'phosphor-react-native/src/icons/Tag';
+import { Ticket } from 'phosphor-react-native/src/icons/Ticket';
+import { Translate } from 'phosphor-react-native/src/icons/Translate';
+import { X } from 'phosphor-react-native/src/icons/X';
+import { YoutubeLogo } from 'phosphor-react-native/src/icons/YoutubeLogo';
 import React from 'react';
 import { Image, Linking, Modal, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1344,6 +1342,22 @@ export function PriceListSection({
 /** Within 40 km of the place, nearest first (the website's nearbyFor). */
 const NEAR_KM = 40;
 
+/**
+ * The listings of a type that "Nearby" rows measure from, shared for two minutes: each listing page
+ * downloaded 60 of them per row, again on every listing opened. (A server-side distance filter would
+ * shrink this to the four shown; until then, one download serves every page in a browse.)
+ */
+const NEARBY_FRESH_MS = 120_000;
+const nearbyPool = new Map<string, { at: number; items: Promise<ListingDTO[]> }>();
+function nearbyListings(type: string): Promise<ListingDTO[]> {
+  const hit = nearbyPool.get(type);
+  if (hit && Date.now() - hit.at < NEARBY_FRESH_MS) return hit.items;
+  const items = listListings({ type, limit: 60 });
+  nearbyPool.set(type, { at: Date.now(), items });
+  items.catch(() => nearbyPool.delete(type));
+  return items;
+}
+
 function useNearby(type: string, from: { lat: number; lng: number } | null) {
   const [rows, setRows] = React.useState<{ item: ListingDTO; km: number; approx: boolean }[] | null>(null);
   React.useEffect(() => {
@@ -1352,7 +1366,7 @@ function useNearby(type: string, from: { lat: number; lng: number } | null) {
       return undefined;
     }
     let cancelled = false;
-    listListings({ type, limit: 60 })
+    nearbyListings(type)
       .then((items) => {
         const near = items
           .filter((l) => l.extras?.available !== false)
