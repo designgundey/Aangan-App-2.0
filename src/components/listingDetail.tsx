@@ -181,8 +181,8 @@ export function DetailHero({
   const ag = useAg();
   const { c } = ag;
   const [zoom, setZoom] = React.useState<number | null>(null);
-  const hero = photos[0];
-  const strip = photos.slice(1);
+  const [heroW, setHeroW] = React.useState(0);
+  const [page, setPage] = React.useState(0);
   const rated = (reviewCount ?? 0) > 0 && (rating ?? 0) > 0;
 
   return (
@@ -190,21 +190,34 @@ export function DetailHero({
       <View style={{ paddingTop: 8 }}>
         <PageBack onBack={() => (router.canGoBack() ? router.back() : router.replace(fallbackRoute as never))} />
       </View>
-      <Touch accessibilityRole="imagebutton" accessibilityLabel={t('agViewPhoto')} onPress={hero ? () => setZoom(0) : undefined} disabled={!hero}
-        style={[styles.hero, { backgroundColor: c.creme2 }]} testID="detail-hero">
-        {hero ? <Image source={{ uri: hero }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={title} /> : null}
-      </Touch>
-
-      {strip.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel={t('agPhotos')} testID="detail-photos">
-          {strip.map((uri, i) => (
-            <Touch key={uri + i} accessibilityRole="imagebutton" accessibilityLabel={t('photoOf', { n: i + 2, total: photos.length })}
-              onPress={() => setZoom(i + 1)} style={[styles.stripTile, { backgroundColor: c.creme2 }]}>
-              <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            </Touch>
-          ))}
-        </ScrollView>
-      ) : null}
+      {/* The photos, one at a time: swipe left and right; dots and "2 / 5" say where you are. */}
+      <View style={[styles.hero, { backgroundColor: c.creme2 }]} onLayout={(e) => setHeroW(e.nativeEvent.layout.width)} testID="detail-hero">
+        {heroW > 0 && photos.length ? (
+          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16}
+            onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / heroW))}
+            accessibilityLabel={t('agPhotos')} testID="detail-photos">
+            {photos.map((uri, i) => (
+              <Touch key={uri + i} accessibilityRole="imagebutton" onPress={() => setZoom(i)}
+                accessibilityLabel={photos.length > 1 ? t('photoOf', { n: i + 1, total: photos.length }) : t('agViewPhoto')}
+                style={{ width: heroW, height: '100%' }}>
+                <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={i === 0 ? title : undefined} />
+              </Touch>
+            ))}
+          </ScrollView>
+        ) : null}
+        {photos.length > 1 ? (
+          <>
+            <View style={styles.heroCount} pointerEvents="none">
+              <AgText variant="hint" color="#FFFFFF" style={{ fontSize: 12 }}>{`${Math.min(page, photos.length - 1) + 1} / ${photos.length}`}</AgText>
+            </View>
+            <View style={styles.heroDots} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {photos.map((_, i) => (
+                <View key={i} style={[styles.heroDot, i === page ? { width: 16, backgroundColor: '#FFFFFF' } : null]} />
+              ))}
+            </View>
+          </>
+        ) : null}
+      </View>
 
       <View style={{ gap: 8 }}>
         <AgText variant="eyebrow">{category}</AgText>
@@ -1706,7 +1719,9 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   // Like and Book now sit on the bottom line, level with the price's last line.
   sticky: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
-  stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
+  heroCount: { position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.5)' },
+  heroDots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  heroDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' },
   memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   zoomClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' /* on the black photo viewer */ },
   stickyDirections: {

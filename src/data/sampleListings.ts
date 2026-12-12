@@ -78,6 +78,26 @@ const samplePin = (type: string, location: string): [number, number] | null => {
   return key ? SAMPLE_AREA_PINS[key] : null;
 };
 
+/** Preview only: sample homestays get a few photos (their own first) and two rooms, so the photo carousel and the rooms section can be seen. */
+const SAMPLE_STAY_PHOTOS = [
+  `${CDN}/v1784118976/mistpine_qc0xlt.webp`,
+  `${CDN}/v1784118977/kanchenjungaview_ljomty.webp`,
+  `${CDN}/v1784118979/teahouse_yybhxk.webp`,
+  `${CDN}/v1784118976/prayerflag_jx34w5.webp`,
+  `${CDN}/v1784109903/tigerhill_mcmhxp.webp`,
+];
+function sampleStayExtras(s: Seed): Record<string, unknown> {
+  const images = [s.image, ...SAMPLE_STAY_PHOTOS.filter((u) => u !== s.image)];
+  return {
+    ...s.extras,
+    images,
+    rooms: [
+      { name: 'Mountain view double', price: s.price, occ: 2, bed: 'Double bed', bath: 'Attached bathroom', food: 'Breakfast included', photo: images[0], photos: [images[0], images[1]], available: true },
+      { name: 'Family room', price: s.price + 1200, occ: 4, extra_beds: 1, extra_bed_price: 500, bed: 'Two double beds', bath: 'Attached bathroom', food: 'Breakfast included', photo: images[2], photos: [images[2], images[3]], available: true },
+    ],
+  };
+}
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
@@ -92,7 +112,7 @@ export const SAMPLE_LISTINGS: ListingDTO[] = SEEDS.map((s) => ({
   image: s.image,
   tags: s.tags,
   provider_id: 'sample',
-  extras: s.extras ?? {},
+  extras: s.type === 'homestay' ? sampleStayExtras(s) : s.extras ?? {},
   created_at: '2026-01-01T00:00:00.000Z',
   rating: 0,
   review_count: 0,
