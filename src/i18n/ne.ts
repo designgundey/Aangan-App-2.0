@@ -583,6 +583,7 @@ export const ne: Partial<Record<StringKey, string>> = {
   agClose: "बन्द गर्नुहोस्",
   agBeta: "बेटा",
   agSearch: "खोज्नुहोस्",
+  agSearchNow: "अहिले खोज्नुहोस्",
   agNotifications: "सूचनाहरू",
   agLogin: "लगइन",
   agDarkMode: "डार्क मोड",

@@ -1029,6 +1029,7 @@ const en = {
   // The chrome (src/ag/chrome.tsx), as the website's Header, BottomNav and TravellerOnly.
   agBeta: 'Beta',
   agSearch: 'Search',
+  agSearchNow: 'Search now',
   agNotifications: 'Notifications',
   agLogin: 'Log in',
   agDarkMode: 'Dark mode',

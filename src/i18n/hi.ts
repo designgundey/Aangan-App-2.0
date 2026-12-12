@@ -584,6 +584,7 @@ export const hi: Partial<Record<StringKey, string>> = {
   agClose: "बंद करें",
   agBeta: "बीटा",
   agSearch: "खोजें",
+  agSearchNow: "अभी खोजें",
   agNotifications: "सूचनाएँ",
   agLogin: "लॉग इन",
   agDarkMode: "डार्क मोड",

@@ -90,7 +90,7 @@ export function ExploreSearch({ onGo }: { onGo?: () => void }) {
           ))}
         </View>
       ) : null}
-      <Button variant="primary" go label={t('agExplore')} onPress={search} testID="explore-search-go" />
+      <Button variant="primary" go label={t('agSearchNow')} onPress={search} testID="explore-search-go" />
     </>
   );
 }

@@ -584,6 +584,7 @@ export const bn: Partial<Record<StringKey, string>> = {
   agClose: "বন্ধ করুন",
   agBeta: "বেটা",
   agSearch: "খুঁজুন",
+  agSearchNow: "এখনই খুঁজুন",
   agNotifications: "নোটিফিকেশন",
   agLogin: "লগ ইন",
   agDarkMode: "ডার্ক মোড",
