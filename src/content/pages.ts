@@ -90,18 +90,13 @@ export const ABOUT = {
     },
   ],
   pillarsEyebrow: 'What makes it different',
-  pillarsTitle: 'Four promises',
+  pillarsTitle: 'Three promises',
   /** One icon per promise, in the order the pillars are listed (About.tsx PILLAR_ICONS). */
   pillars: [
     {
       icon: 'mountain',
-      t: 'Made in Darjeeling',
-      d: 'Designed and built by a small team in Mirik, with homestay families, drivers and guides from these hills shaping every screen.',
-    },
-    {
-      icon: 'globe',
-      t: 'Works anywhere',
-      d: 'Nothing in aangan is tied to one town. Any place where local people host, drive, cook or guide can list and be booked the same way.',
+      t: 'Made in Darjeeling, works anywhere',
+      d: 'Built by a small team in Mirik with hill homestay families, drivers and guides. Any town where local people host, drive, cook or guide can use it the same way.',
     },
     {
       icon: 'home',
@@ -117,12 +112,10 @@ export const ABOUT = {
   howEyebrow: 'How it works',
   howTitle: 'Three simple steps',
   steps: [
-    { t: 'Find', d: 'Browse stays, drivers, guides, cafes, shops, festivals and nature near where you are going.' },
-    {
-      t: 'Book or visit',
-      d: 'Ask to book a homestay, driver or guide in the app. For shops, cafes and events, get directions and go.',
-    },
-    { t: 'Travel gently', d: "Every place you visit is someone's home. Leave it as you found it." },
+    // Short, for the left-to-right journey on About: a few words under each step.
+    { t: 'Find', d: 'Stays, drivers and places near you' },
+    { t: 'Book or go', d: 'Book in the app, or just visit' },
+    { t: 'Travel gently', d: 'Leave it as you found it' },
   ],
   teamEyebrow: 'Who built this',
   teamHeading: 'The people behind aangan',

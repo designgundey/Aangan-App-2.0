@@ -88,7 +88,7 @@ export default function AboutScreen() {
           </View>
         </Box>
 
-        {/* Four promises, two by two. */}
+        {/* Three promises: one per row on phones, two by two on wider screens. */}
         <View>
           <SecHead eyebrow={ABOUT.pillarsEyebrow} title={ABOUT.pillarsTitle} />
           <View style={styles.grid}>
@@ -108,15 +108,14 @@ export default function AboutScreen() {
         {/* Three simple steps */}
         <View>
           <SecHead eyebrow={ABOUT.howEyebrow} title={ABOUT.howTitle} />
-          <View style={styles.tl}>
+          {/* The journey left to right: numbered dots joined by a dotted line, a few words under each. */}
+          <View style={styles.journey}>
             {ABOUT.steps.map((s, i) => (
-              <View key={s.t} style={styles.tlRow} testID={`about-step-${i}`}>
-                {i > 0 ? <View style={[styles.tlLine, { borderColor: c.r }]} /> : null}
+              <View key={s.t} style={styles.jStep} testID={`about-step-${i}`}>
+                {i < ABOUT.steps.length - 1 ? <View style={[styles.jLine, { borderColor: c.r }]} /> : null}
                 <View style={styles.tlDot}><AgText style={styles.stepN}>{i + 1}</AgText></View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <AgText style={styles.tlB}>{s.t}</AgText>
-                  <AgText variant="small">{s.d}</AgText>
-                </View>
+                <AgText style={[styles.tlB, styles.jText]}>{s.t}</AgText>
+                <AgText variant="small" style={styles.jText}>{s.d}</AgText>
               </View>
             ))}
           </View>
@@ -192,9 +191,11 @@ const makeStyles = ({ c }: Ag) =>
     h2: { fontSize: 20, lineHeight: 28 },
     para: { fontSize: 16, lineHeight: 26 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    tl: { marginTop: 4, gap: 2 },
-    tlRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 4 },
-    tlLine: { position: 'absolute', left: 12, top: -30, height: 34, borderLeftWidth: 2, borderStyle: 'dotted' },
+    // How it works, left to right: three equal columns; each line runs from its dot to the next one.
+    journey: { flexDirection: 'row', marginTop: 12, gap: 8 },
+    jStep: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
+    jLine: { position: 'absolute', top: 12, left: '50%', width: '100%', borderTopWidth: 2, borderStyle: 'dotted' },
+    jText: { textAlign: 'center' },
     tlDot: {
       zIndex: 1, width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.r, backgroundColor: c.r,
       alignItems: 'center', justifyContent: 'center',
