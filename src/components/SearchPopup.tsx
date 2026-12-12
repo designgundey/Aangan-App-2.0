@@ -35,7 +35,12 @@ export function SearchPopupHost() {
 
   useEffect(() => {
     if (open) openedAt.current = pathname;
-    Animated.timing(shown, { toValue: open ? 1 : 0, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
+    // In on a soft spring (a small overshoot), out on a quick fade.
+    const native = Platform.OS !== 'web';
+    (open
+      ? Animated.spring(shown, { toValue: 1, useNativeDriver: native, speed: 14, bounciness: 7 })
+      : Animated.timing(shown, { toValue: 0, duration: 140, useNativeDriver: native })
+    ).start();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A tile or the search opened a page: the popup has done its job.
@@ -61,21 +66,24 @@ export function SearchPopupHost() {
 
   if (!open) return null;
 
-  const scale = shown.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] });
+  // The card grows and rises into place; the spring's overshoot gives it a little pop.
+  const scale = shown.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] });
+  const rise = shown.interpolate({ inputRange: [0, 1], outputRange: [28, 0] });
+  const fade = shown.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const close = () => setOpen(false);
 
   return (
     // Above the top bar (zIndex 40), so its close button is never hidden under it.
     <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100 }]} accessibilityViewIsModal testID="search-popup">
       {/* Glass: the screen behind is blurred as well as faded (web backdrop-filter, phones BlurView). */}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown, backgroundColor: dim }, WEB_BLUR]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, backgroundColor: dim }, WEB_BLUR]}>
         {Platform.OS === 'web' ? null : <BlurView intensity={40} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />}
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('agClose')} />
       </Animated.View>
 
       {/* Centred, lifted a little above the middle (the extra bottom padding). */}
       <View style={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 + 140 }]} pointerEvents="box-none">
-        <Animated.View style={[styles.card, { opacity: shown, transform: [{ scale }] }]}>
+        <Animated.View style={[styles.card, { opacity: fade, transform: [{ translateY: rise }, { scale }] }]}>
           {/* Light glass in light mode, dark glass in dark mode (GlassPanel). */}
           {/* Solid, so only the search reads crisp and everything behind stays faded. */}
           <GlassPanel style={{ maxHeight: '100%', backgroundColor: c.page, borderRadius: 28, overflow: 'hidden' }}>

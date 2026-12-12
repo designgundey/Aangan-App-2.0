@@ -158,6 +158,41 @@ function SystemBackground() {
   return null;
 }
 
+/**
+ * How each screen comes in (native stack animations; the web shows them as a plain change):
+ * a place rises into view, a task (booking, writing) comes up from the bottom like a sheet, a done
+ * screen fades, a list pushes with iOS's parallax, and reading pages simply fade.
+ */
+const SCREEN_MOTION: Record<string, 'fade' | 'fade_from_bottom' | 'slide_from_bottom' | 'ios_from_right' | 'simple_push'> = {
+  'stay/[id]': 'fade_from_bottom',
+  'listing/[id]': 'fade_from_bottom',
+  'business/[id]': 'fade_from_bottom',
+  'plan/[id]': 'fade_from_bottom',
+  'book/[stayId]': 'slide_from_bottom',
+  'feed-compose': 'slide_from_bottom',
+  'edit-profile': 'slide_from_bottom',
+  'confirmed/[id]': 'fade',
+  'request-sent/[id]': 'fade',
+  'category/[type]': 'ios_from_right',
+  explore: 'ios_from_right',
+  saved: 'ios_from_right',
+  trips: 'ios_from_right',
+  notifications: 'ios_from_right',
+  feed: 'ios_from_right',
+  account: 'simple_push',
+  profile: 'simple_push',
+  about: 'fade',
+  faq: 'fade',
+  legal: 'fade',
+  'policy/[doc]': 'fade',
+  contact: 'fade',
+  support: 'fade',
+  responsible: 'fade',
+  donate: 'fade',
+  language: 'fade',
+  theme: 'fade',
+};
+
 function RootStack() {
   const { c } = useAg();
   return (
@@ -172,6 +207,8 @@ function RootStack() {
       <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tourist)" options={{ animation: 'fade' }} />
       <Stack.Screen name="(provider)" options={{ animation: 'fade' }} />
+      {/* Each kind of screen moves its own way, so going around the app does not feel like one slide. */}
+      {Object.entries(SCREEN_MOTION).map(([name, animation]) => <Stack.Screen key={name} name={name} options={{ animation }} />)}
     </Stack>
   );
 }

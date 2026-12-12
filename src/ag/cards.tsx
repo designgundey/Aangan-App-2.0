@@ -9,8 +9,8 @@
  */
 import { router, usePathname } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { ApiError } from '@/api/client';
@@ -110,8 +110,14 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
   const here = usePathname();
   const [on, setOn] = useState(saved);
   useEffect(() => setOn(saved), [saved]);
+  // Saving pops the heart: a quick swell, then a spring back to size.
+  const pop = useRef(new Animated.Value(1)).current;
   const press = () => {
     setOn(!on);
+    if (!on) {
+      pop.setValue(0.7);
+      Animated.spring(pop, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 18, bounciness: 16 }).start();
+    }
     toggleSaved(id).catch((err) => {
       setOn(saved);
       const next = `?next=${encodeURIComponent(here)}`;
@@ -126,9 +132,11 @@ export function SaveHeart({ id, testID, onPhoto }: { id: string; testID?: string
         borderColor: onPhoto ? 'rgba(255,255,255,0.92)' : on ? c.rInk : c.outline,
         backgroundColor: onPhoto ? 'rgba(255,255,255,0.92)' : 'transparent',
       }, pressed && { opacity: BTN.pressedOpacity }]}>
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
       <Svg width={20} height={20} viewBox="0 0 24 24" fill={on ? c.rInk : 'none'} stroke={on ? c.rInk : onPhoto ? '#111111' /* the white chip on a photo stays white in dark mode */ : c.inkStrong} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <Path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
       </Svg>
+      </Animated.View>
     </Press>
   );
 }
