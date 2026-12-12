@@ -60,7 +60,6 @@ export const ABOUT = {
   stats: [
     { v: '00%', l: 'commission on bookings' },
     { v: '₹499', l: 'per year per business' },
-    { v: '4', l: 'languages' },
   ],
   statPlaces: 'places mapped so far',
   madeIn: 'Made in Mirik, Darjeeling',
