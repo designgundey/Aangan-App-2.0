@@ -1,12 +1,21 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Box, Button, CategoryTiles, Icon, MenuRow, PageHead, SearchPill, Status, useAg, type CategoryTile } from '@/ag';
+import { AgText, Box, Button, CategoryTiles, Chip, Chips, Icon, listingHref, MenuRow, PageHead, Press, SearchPill, Status, useAg, type CategoryTile } from '@/ag';
 import { isApiEnabled } from '@/api/client';
+import { listingsPage } from '@/api/discovery';
 import { listListings } from '@/api/endpoints';
+import type { ListingDTO } from '@/api/types';
 import { useI18n } from '@/i18n';
+import { placeMatches } from '@/lib/discoveryFilters';
 
 const COUNT_LIMIT = 200;
+
+const ss = StyleSheet.create({
+  suggest: { gap: 4 },
+  match: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 4 },
+});
 
 /** Search for anything in /category/all: the shared search box and Explore button. */
 function useExploreSearch(onGo?: () => void) {
@@ -26,9 +35,61 @@ function useExploreSearch(onGo?: () => void) {
 export function ExploreSearch({ onGo }: { onGo?: () => void }) {
   const { t } = useI18n();
   const { query, setQuery, search } = useExploreSearch(onGo);
+  const { c } = useAg();
+  // Suggestions as you type (Home's search box does the same): places in the hills, and up to five
+  // listings that match, asked for 0.3 s after the typing stops.
+  const [matches, setMatches] = useState<ListingDTO[]>([]);
+  const [matching, setMatching] = useState(false);
+  const term = query.trim();
+  useEffect(() => {
+    if (term.length < 2) {
+      setMatches([]);
+      setMatching(false);
+      return undefined;
+    }
+    setMatching(true);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      listingsPage({ q: term, limit: 5 }, ctl.signal)
+        // A fallback (no word matched, so a whole kind came back) is not a match.
+        .then((r) => setMatches(r.search?.fallback ? [] : r.items))
+        .catch(() => !ctl.signal.aborted && setMatches([]))
+        .finally(() => !ctl.signal.aborted && setMatching(false));
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [term]);
+  const places = term ? placeMatches(term).slice(0, 8) : [];
+  const open = (m: ListingDTO) => {
+    onGo?.();
+    router.push(listingHref(m) as never);
+  };
+
   return (
     <>
       <SearchPill value={query} onChange={setQuery} onSubmit={search} placeholder={t('agExSearchPh')} testID="explore-search" />
+      {term && (places.length || matching || matches.length) ? (
+        <View style={ss.suggest} testID="explore-suggest">
+          {places.length ? (
+            <Chips>
+              {places.map((p) => <Chip key={p} label={p} onPress={() => setQuery(p)} testID={`explore-suggest-place-${p}`} />)}
+            </Chips>
+          ) : null}
+          {matching && !matches.length ? <ActivityIndicator size="small" color={c.r} style={{ alignSelf: 'flex-start' }} /> : null}
+          {matches.map((m) => (
+            <Press key={m.id} accessibilityRole="link" accessibilityLabel={m.title} onPress={() => open(m)} style={ss.match} testID={`explore-suggest-${m.id}`}>
+              <Icon name="search" size={18} color={c.inkMuted} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AgText variant="lead" numberOfLines={1} style={{ fontSize: 16, lineHeight: 21 }}>{m.title}</AgText>
+                {m.location ? <AgText variant="small" numberOfLines={1} style={{ fontSize: 13 }}>{String(m.location)}</AgText> : null}
+              </View>
+              <Icon name="arrowne" size={16} color={c.r} />
+            </Press>
+          ))}
+        </View>
+      ) : null}
       <Button variant="primary" go label={t('agExplore')} onPress={search} testID="explore-search-go" />
     </>
   );
