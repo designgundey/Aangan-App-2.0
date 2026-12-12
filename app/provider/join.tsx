@@ -75,15 +75,8 @@ export default function ProviderJoin() {
           title={t('wzWhat')}
           error={err}
           testID="wz-step-type"
-          sub={
-            <AgText variant="small">
-              {t('wzOneList')}{' '}
-              <AgText variant="small" testID="wz-free-band">
-                {/* One sentence for every type: switching the type must not move the tiles. */}
-                {t('wzFreeAll', { count: grace_bookings })}
-              </AgText>
-            </AgText>
-          }
+          // One sentence for every type: switching the type must not move the tiles.
+          sub={<AgText variant="small" testID="wz-free-band">{t('wzFreeAll', { count: grace_bookings })}</AgText>}
           cta={
             <>
               <NextButton label={t('wzNext')} onPress={next} testID="wz-next" />

@@ -547,15 +547,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         {...frame}
         title={t('wzWhat')}
         testID="wz-step-type"
-        sub={
-          <AgText variant="small">
-            {t('wzOneList')}{' '}
-            <AgText variant="small" testID="wz-free-band">
-              {/* One sentence for every type: switching the type must not move the tiles. */}
-              {t('wzFreeAll', { count: grace_bookings })}
-            </AgText>
-          </AgText>
-        }
+        // One sentence for every type: switching the type must not move the tiles.
+        sub={<AgText variant="small" testID="wz-free-band">{t('wzFreeAll', { count: grace_bookings })}</AgText>}
         cta={cta}
       >
         <TypeTiles role={addRole} onPick={pickType} />

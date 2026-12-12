@@ -511,7 +511,6 @@ export const hi: Partial<Record<StringKey, string>> = {
   wzStep: "चरण {n} / {total}",
   wzNext: "आगे",
   wzWhat: "आप क्या लिस्ट करना चाहते हैं?",
-  wzOneList: "एक बार में एक लिस्टिंग। बाकी बाद में डैशबोर्ड से जोड़ें।",
   wzFreeBand: "मुफ़्त में लिस्ट करें। पहली {count} बुकिंग के बाद भुगतान करें।",
   wzFreeShop: "मुफ़्त में लिस्ट करें। स्थानीय दुकानों को कोई सालाना शुल्क नहीं देना होता।",
   wzTHomestay: "होमस्टे",
