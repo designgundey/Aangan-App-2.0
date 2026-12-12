@@ -18,28 +18,6 @@ export function inMonth(it: Pick<ListingDTO, 'extras'>, m: number): boolean {
   return false;
 }
 
-/**
- * The big date on a festival's bar: its day over the month when it has a date ("14" / "OCT"),
- * else the month it falls in, with where a span ends under it ("OCT" / "to NOV").
- */
-export function festDate(it: Pick<ListingDTO, 'extras'>): { big: string; small: string } {
-  const ex = (it.extras ?? {}) as Record<string, unknown>;
-  for (const key of ['event_date', 'date']) {
-    const v = ex[key];
-    if (typeof v === 'string') {
-      const d = new Date(v);
-      if (!Number.isNaN(d.getTime())) return { big: String(d.getDate()), small: MONTHS[d.getMonth()].slice(0, 3).toUpperCase() };
-    }
-  }
-  const months = MONTHS.map((_, m) => m).filter((m) => inMonth({ extras: { month: ex.month } } as Pick<ListingDTO, 'extras'>, m));
-  if (!months.length) return { big: '•', small: '' };
-  const abbr = (m: number) => MONTHS[m].slice(0, 3).toUpperCase();
-  // A span over the new year (December/January) ends in January, not December.
-  const end = months.length > 1 ? (months.includes(0) && months.includes(11) ? 0 : months[months.length - 1]) : null;
-  const start = end === 0 && months.includes(11) ? 11 : months[0];
-  return { big: abbr(start), small: end != null && end !== start ? `to ${abbr(end)}` : '' };
-}
-
 
 /**
  * How many months from `now` until a festival next comes round (0 = this month), for listing the

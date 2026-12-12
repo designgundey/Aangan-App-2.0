@@ -1080,6 +1080,8 @@ const en = {
   agSeeAll: 'See all',
   homeSeeAllStays: 'See all homestays',
   homeNoFestMonth: 'No festivals listed for this month yet.',
+  homeFestOne: '1 festival',
+  homeFestMany: '{n} festivals',
   agFindRide: 'Find a ride',
   agTrending: 'Trending in Darjeeling',
   agEyebrowDeals: 'Offers',
