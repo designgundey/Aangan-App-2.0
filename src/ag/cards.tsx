@@ -169,16 +169,19 @@ export function StayCard({ it, wide, photoFirst, selfie, alt, ctaLabel, testID, 
           <Press accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={StyleSheet.absoluteFill}>
             <Photo uri={photoOf(it)} style={StyleSheet.absoluteFill} />
           </Press>
-          <View pointerEvents="none" style={s.heroRating}>
-            <Icon name="star" size={12} color={c.r} />
-            <AgText variant="tag" color="#111111" /* white chip in both modes */ style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{rating || t('agNew')}</AgText>
+          {/* Top left of the photo: aangan Verified first (the first thing seen), then the rating. */}
+          <View pointerEvents="none" style={s.heroTags}>
+            {showsVerified(it) ? <VerifiedBadge /> : null}
+            <View style={s.heroRating}>
+              <Icon name="star" size={12} color={c.r} />
+              <AgText variant="tag" color="#111111" /* white chip in both modes */ style={{ fontFamily: 'NotoSans_600SemiBold', letterSpacing: 0 }}>{rating || t('agNew')}</AgText>
+            </View>
           </View>
         </View>
         <View style={s.heroBody}>
           <Press accessibilityRole="link" onPress={open} style={s.nameRow}>
             <AgText variant="lead" numberOfLines={1} style={{ flexShrink: 1, fontSize: 18, lineHeight: 23, letterSpacing: -0.3 }}>{it.title}</AgText>
           </Press>
-          {showsVerified(it) ? <VerifiedBadge /> : null}
           <Meta icon="pin" text={String(it.location ?? '')} />
           <View style={s.heroFoot}>
             <View style={{ flex: 1, minWidth: 0 }}><Price it={it} big /></View>
@@ -493,7 +496,8 @@ const s = StyleSheet.create({
   stayWide: { flexDirection: 'row' },
   // photoFirst: the photo leads (4:3, full width), the text under it is one short block.
   heroImg: { aspectRatio: 4 / 3, overflow: 'hidden' },
-  heroRating: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
+  heroTags: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  heroRating: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: 26, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
   heroBody: { gap: 4, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
   // Price on the left; the wishlist heart, then Reserve, side by side on the right (both 40 tall).
   heroFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
