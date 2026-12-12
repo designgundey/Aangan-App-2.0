@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 
-import { Box, CategoryTiles, Icon, MenuRow, PageHead, RoundAction, SearchPill, Status, useAg, type CategoryTile } from '@/ag';
+import { Box, Button, CategoryTiles, Icon, MenuRow, PageHead, SearchPill, Status, useAg, type CategoryTile } from '@/ag';
 import { isApiEnabled } from '@/api/client';
 import { listListings } from '@/api/endpoints';
 import { useI18n } from '@/i18n';
@@ -64,8 +64,9 @@ export function ExploreContent() {
         <Status tone="info" style={{ marginTop: 8 }}>{t('agRegion')}</Status>
       </PageHead>
 
-      <SearchPill value={query} onChange={setQuery} onSubmit={search} placeholder={t('agExSearchPh')} testID="explore-search"
-        actions={<RoundAction icon="arrowne" label={t('agSearch')} onPress={search} testID="explore-search-go" />} />
+      <SearchPill value={query} onChange={setQuery} onSubmit={search} placeholder={t('agExSearchPh')} testID="explore-search" />
+      {/* One big Explore button under the box, in place of the small round arrow beside it. */}
+      <Button variant="primary" go label={t('agExplore')} onPress={search} testID="explore-search-go" />
 
       <CategoryTiles tiles={tiles} testIDPrefix="explore-" label={t('agCategories')} />
 

@@ -62,7 +62,8 @@ export function SearchPopupHost() {
   const close = () => setOpen(false);
 
   return (
-    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal testID="search-popup">
+    // Above the top bar (zIndex 40), so its close button is never hidden under it.
+    <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100 }]} accessibilityViewIsModal testID="search-popup">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: shown, backgroundColor: dim }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('agClose')} />
       </Animated.View>
