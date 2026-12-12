@@ -551,7 +551,7 @@ export const bn: Partial<Record<StringKey, string>> = {
   wzAddCover: "কভার ছবি যোগ করুন",
   wzMorePhotos: "আরও ছবি",
   wzMoreCount: "{goal}-এর মধ্যে {n}",
-  wzMoreHint: "ঘর, দৃশ্য, খাবার আর পথ। মোট {count}টি ছবি হলে ডকুমেন্টস ভেরিফায়েড ব্যাজের জন্য কাগজপত্র পাঠাতে পারবেন।",
+  wzMoreHint: "আপনার ঘর, দৃশ্য, পরিষেবা বা খাবারের ছবি যোগ করুন।",
   wzRemove: "সরান",
   wzPrDay: "এক দিনের দাম",
   wzPrEditS: "যেকোনো দাম লিখতে অঙ্কে ট্যাপ করুন।",

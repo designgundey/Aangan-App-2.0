@@ -941,7 +941,7 @@ const en = {
   wzAddCover: 'Add cover photo',
   wzMorePhotos: 'More photos',
   wzMoreCount: '{n} of {goal}',
-  wzMoreHint: 'Rooms, view, food and the way in. With {count} photos in all you can send your documents for the Documents verified badge.',
+  wzMoreHint: 'Add photos of your rooms, the view, your services or your food.',
   wzRemove: 'Remove',
   wzPrDay: 'Price for one day',
   wzPrStay: 'Starting price, per person a night',

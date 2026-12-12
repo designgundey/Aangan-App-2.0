@@ -550,7 +550,7 @@ export const ne: Partial<Record<StringKey, string>> = {
   wzAddCover: "कभर फोटो थप्नुहोस्",
   wzMorePhotos: "थप फोटो",
   wzMoreCount: "{goal} मध्ये {n}",
-  wzMoreHint: "कोठा, दृश्य, खाना र बाटो। जम्मा {count} फोटो भएपछि डकुमेन्ट्स भेरिफाइड ब्याजका लागि कागजात पठाउन सक्नुहुन्छ।",
+  wzMoreHint: "आफ्ना कोठा, दृश्य, सेवा वा खानाका फोटो थप्नुहोस्।",
   wzRemove: "हटाउनुहोस्",
   wzPrDay: "एक दिनको मूल्य",
   wzPrEditS: "जुनसुकै मूल्य लेख्न रकममा थिच्नुहोस्।",

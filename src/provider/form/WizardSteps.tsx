@@ -13,7 +13,6 @@ import {
   MAX_ROOM_PHOTOS,
   newRoom,
   offersFor,
-  photoGoalFor,
   QUICK_DISHES,
   ROOM_BATHS,
   ROOM_BEDS,
@@ -22,6 +21,10 @@ import {
   roomsCapacity,
   roomSpecs,
   SHOP_UNITS,
+  withCover,
+  withMorePhoto,
+  withoutCover,
+  withoutMorePhoto,
   type ListedRoom,
   type WizDish,
   type WizRoom,
@@ -482,14 +485,14 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
   const { c } = useAg();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const goal = photoGoalFor(role);
-  const add = async () => {
+  // The cover and the more photos are separate slots (lib/setupForm withCover / withMorePhoto).
+  const add = async (slot: 'cover' | 'more') => {
     if (busy) return;
     setBusy(true);
     setErr('');
     try {
       const url = await pickPhoto();
-      onChange((prev) => [...prev, url].slice(0, MAX_PHOTOS));
+      onChange((prev) => (slot === 'cover' ? withCover(prev, url) : withMorePhoto(prev, url)));
     } catch (e) {
       const msg = (e as Error)?.message;
       if (msg) setErr(msg);
@@ -497,13 +500,13 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
       setBusy(false);
     }
   };
-  const cover = photos[0];
+  const cover = photos[0] || '';
   const more = photos.slice(1);
   // Slots under More photos: six (two rows of three), the ones added first, then empty dashed ones.
   // Past six, one more slot shows until the 8-photo cap.
   const moreGoal = 6;
   const emptySlots = Math.max(0, Math.min(MAX_PHOTOS - 1, moreGoal) - more.length);
-  const remove = (k: number) => onChange((prev) => prev.filter((_, j) => j !== k));
+  const remove = (k: number) => onChange((prev) => (k === 0 ? withoutCover(prev) : withoutMorePhoto(prev, k - 1)));
   const removeBtn = (k: number) => (
     <Press accessibilityRole="button" accessibilityLabel={t('wzRemove')} onPress={() => remove(k)} hitSlop={8}
       style={styles.x} testID={k === 0 ? 'wz-photo-remove' : `wz-photo-remove-${k}`}>
@@ -525,7 +528,7 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
             {removeBtn(0)}
           </View>
         ) : (
-          <Press accessibilityRole="button" accessibilityLabel={t('wzAddCover')} onPress={() => void add()} disabled={busy}
+          <Press accessibilityRole="button" accessibilityLabel={t('wzAddCover')} onPress={() => void add('cover')} disabled={busy}
             style={[styles.coverSlot, styles.add, { borderColor: c.r, backgroundColor: c.rTint }]} testID="wz-photo-add">
             {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={26} color={c.r} />}
             <AgText variant="hint" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{busy ? t('wzUploading') : t('wzAddCover')}</AgText>
@@ -536,7 +539,7 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
       <View style={[styles.divide, { backgroundColor: c.hairline }]} />
 
       {/* 2. More photos: the rest, with empty slots showing how many are still wanted. */}
-      <View style={{ gap: 8, opacity: cover ? 1 : 0.5 }} testID="wz-photos-more">
+      <View style={{ gap: 8 }} testID="wz-photos-more">
         <View style={styles.rowBetween}>
           <AgText variant="boxTitle">{t('wzMorePhotos')}</AgText>
           <AgText variant="hint" color={more.length ? c.r : c.inkMuted} style={{ fontFamily: 'NotoSans_600SemiBold' }}>
@@ -551,20 +554,20 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
             </View>
           ))}
           {Array.from({ length: emptySlots }, (_, k) => (
-            <Press key={`empty-${k}`} accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add()}
-              disabled={busy || !cover} style={[styles.cell, styles.add, { borderColor: c.outline }]} testID={k === 0 ? 'wz-photo-add-more' : undefined}>
+            <Press key={`empty-${k}`} accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add('more')}
+              disabled={busy} style={[styles.cell, styles.add, { borderColor: c.outline }]} testID={k === 0 ? 'wz-photo-add-more' : undefined}>
               {busy && k === 0 ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}
             </Press>
           ))}
           {/* Past the goal, one more slot until the 8-photo cap. */}
           {!emptySlots && photos.length < MAX_PHOTOS ? (
-            <Press accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add()} disabled={busy}
+            <Press accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add('more')} disabled={busy}
               style={[styles.cell, styles.add, { borderColor: c.outline }]} testID="wz-photo-add-more">
               {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}
             </Press>
           ) : null}
         </View>
-        {goal ? <AgText variant="small">{t('wzMoreHint', { count: goal })}</AgText> : null}
+        <AgText variant="small">{t('wzMoreHint')}</AgText>
       </View>
       <FieldError>{err}</FieldError>
     </Box>

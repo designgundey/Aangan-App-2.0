@@ -551,7 +551,7 @@ export const hi: Partial<Record<StringKey, string>> = {
   wzAddCover: "कवर फ़ोटो जोड़ें",
   wzMorePhotos: "और फ़ोटो",
   wzMoreCount: "{goal} में से {n}",
-  wzMoreHint: "कमरे, नज़ारा, खाना और रास्ता। कुल {count} फ़ोटो होने पर आप डॉक्यूमेंट्स वेरिफ़ाइड बैज के लिए दस्तावेज़ भेज सकते हैं।",
+  wzMoreHint: "अपने कमरों, नज़ारे, सेवाओं या खाने की फ़ोटो जोड़ें।",
   wzRemove: "हटाएँ",
   wzPrDay: "एक दिन का दाम",
   wzPrEditS: "कोई भी दाम लिखने के लिए रकम पर टैप करें।",

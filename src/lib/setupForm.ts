@@ -147,6 +147,22 @@ export const QUICK_DISHES = [
 /** Most photos the wizard takes; the first is the cover. */
 export const MAX_PHOTOS = 8;
 
+/*
+ * The listing photos as the wizard keeps them: [cover, ...more]. The cover and the more photos are
+ * separate slots, so the cover can be empty ('') while more photos are there, and removing the
+ * cover never moves a more photo into its place. An empty cover is dropped when sending.
+ */
+const tidyPhotos = (p: string[]) => (p.length === 1 && !p[0] ? [] : p);
+/** Put `url` in the cover slot, keeping the more photos. */
+export const withCover = (prev: string[], url: string): string[] => [url, ...prev.slice(1)];
+/** Add `url` to the more photos (up to the cap), keeping the cover slot, empty or not. */
+export const withMorePhoto = (prev: string[], url: string): string[] =>
+  prev.length >= MAX_PHOTOS ? prev : [prev[0] ?? '', ...prev.slice(1), url];
+/** Empty the cover slot; the more photos stay where they are. */
+export const withoutCover = (prev: string[]): string[] => tidyPhotos(['', ...prev.slice(1)]);
+/** Remove the i-th more photo (0 = the first after the cover). */
+export const withoutMorePhoto = (prev: string[], i: number): string[] => tidyPhotos(prev.filter((_, j) => j !== i + 1));
+
 /**
  * Photos a host needs before sending documents for approval (the Verified tick): 6 car photos;
  * 8 for a homestay, cafe or shop; guides have no minimum (backend missingMandatory).
