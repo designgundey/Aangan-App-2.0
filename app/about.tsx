@@ -115,15 +115,14 @@ export default function AboutScreen() {
         {/* Three simple steps */}
         <View>
           <SecHead eyebrow={ABOUT.howEyebrow} title={ABOUT.howTitle} />
-          {/* The journey left to right: numbered dots joined by a dotted line, a few words under each. */}
+          {/* The journey left to right: three boxes, each with its number, step and a few words, left aligned. */}
           <View style={styles.journey}>
             {ABOUT.steps.map((s, i) => (
-              <View key={s.t} style={styles.jStep} testID={`about-step-${i}`}>
-                {i < ABOUT.steps.length - 1 ? <View style={[styles.jLine, { borderColor: c.r }]} /> : null}
+              <Box key={s.t} style={styles.jStep} testID={`about-step-${i}`}>
                 <View style={styles.tlDot}><AgText style={styles.stepN}>{i + 1}</AgText></View>
                 <AgText style={[styles.tlB, styles.jText]}>{s.t}</AgText>
                 <AgText variant="small" style={styles.jText}>{s.d}</AgText>
-              </View>
+              </Box>
             ))}
           </View>
         </View>
@@ -198,9 +197,8 @@ const makeStyles = ({ c }: Ag) =>
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     // How it works, left to right: three equal columns; each line runs from its dot to the next one.
     journey: { flexDirection: 'row', marginTop: 12, gap: 8 },
-    jStep: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
-    jLine: { position: 'absolute', top: 12, left: '50%', width: '100%', borderTopWidth: 2, borderStyle: 'dotted' },
-    jText: { textAlign: 'center' },
+    jStep: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 6, paddingVertical: 12, paddingHorizontal: 12 },
+    jText: { textAlign: 'left' },
     tlDot: {
       zIndex: 1, width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.r, backgroundColor: c.r,
       alignItems: 'center', justifyContent: 'center',
