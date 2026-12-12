@@ -182,6 +182,15 @@ function RoomCard({ k, room: r, removable, saved, busy, onRemove, onSet, onAddPh
         <AgText variant="lead">{t('wzRoomN', { n: k + 1 })}</AgText>
         {removable ? <IconButton label={t('wzRemove')} icon="close" small disabled={busy} onPress={onRemove} /> : null}
       </View>
+      {/* A room's own photos (up to 4): travellers tap a room to see them. */}
+      <RoomPhotos
+        photos={r.photos || []}
+        pickPhoto={pickPhoto}
+        onAdd={onAddPhoto}
+        onRemove={(i) => onSet({ photos: (r.photos || []).filter((_, j) => j !== i) })}
+        onBusy={onBusy}
+        testID={`wz-room-photos-${k}`}
+      />
       <TextField label={t('wzRoomName')} value={r.name} placeholder={t('wzRStd')} maxLength={60} onChangeText={(name) => onSet({ name })} testID={`wz-room-name-${k}`} />
       {/* How the room is priced: the whole room a night, or each guest a night. */}
       <Seg
@@ -210,15 +219,6 @@ function RoomCard({ k, room: r, removable, saved, busy, onRemove, onSet, onAddPh
           {occ ? null : <AgText variant="small" color={c.fail}>{t('hxSleepsUnset')}</AgText>}
         </View>
       </View>
-      {/* A room's own photos (up to 4): travellers tap a room to see them. */}
-      <RoomPhotos
-        photos={r.photos || []}
-        pickPhoto={pickPhoto}
-        onAdd={onAddPhoto}
-        onRemove={(i) => onSet({ photos: (r.photos || []).filter((_, j) => j !== i) })}
-        onBusy={onBusy}
-        testID={`wz-room-photos-${k}`}
-      />
       {/* Everything else is optional and starts closed; its line says what is set. */}
       <View testID={`wz-room-more-${k}`}>
         <Press accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={styles.moreHead}>
@@ -309,7 +309,7 @@ function RoomPhotos({ photos, pickPhoto, onAdd, onRemove, onBusy, testID }: {
       <AgText variant="label">
         {t('wzRoomPhotos')} <AgText variant="small">{photos.length}/{MAX_ROOM_PHOTOS}</AgText>
       </AgText>
-      <View style={styles.chips}>
+      <View style={styles.roomRow}>
         {photos.map((src, i) => (
           <View key={`${i}-${src.slice(-24)}`} style={[styles.roomPhoto, { backgroundColor: c.rTint }]}>
             <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -324,12 +324,13 @@ function RoomPhotos({ photos, pickPhoto, onAdd, onRemove, onBusy, testID }: {
             </Press>
           </View>
         ))}
-        {photos.length < MAX_ROOM_PHOTOS ? (
-          <Press accessibilityRole="button" accessibilityLabel={t('addPhoto')} disabled={busy} onPress={() => void add()}
-            style={[styles.roomPhoto, styles.dashed, { borderColor: c.outline }]} testID={`${testID}-input`}>
-            {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.r} />}
+        {/* Every slot shows: the photos added, then empty dashed ones up to 4, all in one row. */}
+        {Array.from({ length: Math.max(0, MAX_ROOM_PHOTOS - photos.length) }, (_, j) => (
+          <Press key={`empty-${j}`} accessibilityRole="button" accessibilityLabel={t('addPhoto')} disabled={busy} onPress={() => void add()}
+            style={[styles.roomPhoto, styles.dashed, { borderColor: c.outline }]} testID={j === 0 ? `${testID}-input` : undefined}>
+            {busy && j === 0 ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={j === 0 ? c.r : c.inkMuted} />}
           </Press>
-        ) : null}
+        ))}
       </View>
       {err ? <FieldError>{err}</FieldError> : <AgText variant="hint">{t('wzRoomPhotosHint')}</AgText>}
     </View>
@@ -661,7 +662,8 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, height: 56 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   moreHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  roomPhoto: { width: 64, height: 64, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  roomRow: { flexDirection: 'row', gap: 8 },
+  roomPhoto: { flex: 1, aspectRatio: 1, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   roomCover: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 2, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   roomX: { position: 'absolute', right: 4, top: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   dashed: { borderWidth: 1, borderStyle: 'dashed' },
