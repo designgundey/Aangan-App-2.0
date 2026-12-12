@@ -298,14 +298,12 @@ function HostFreeNote({ info }: { info: HostSignupInfo | null }) {
   );
 }
 
-/** "List your Business" (the website's JoinCard); not shown on the business side. */
+/** "List your Business" (the website's JoinCard): on Home in every mode, so a host can add another listing too. */
 export function JoinCard({ end }: { end?: boolean }) {
   const { t } = useI18n();
   const ag = useAg();
   const { c } = ag;
-  const { state } = useStore();
-  const info = useSignupInfo(state.mode !== 'provider');
-  if (state.mode === 'provider') return null;
+  const info = useSignupInfo(true);
   return (
     <View style={[s.join, { borderColor: c.blush2, boxShadow: ag.shadow.warm }]} testID={end ? 'home-join-card-end' : 'home-join-card'}>
       <LinearGradient colors={[c.blushHi, c.blush]} style={StyleSheet.absoluteFill} />
