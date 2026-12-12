@@ -2072,7 +2072,7 @@ const en = {
 
   // ── rates ────────────────────────────────────────────────────────────────
   amenitiesTitle: 'WHAT THIS PLACE OFFERS',
-  detailAbout: 'ABOUT THIS PLACE',
+  detailAbout: 'About this place',
   detailPhotosTitle: 'Photos',
   detailCarPhotosTitle: 'The car',
   detailPhotosNote: 'A glimpse of what to expect',

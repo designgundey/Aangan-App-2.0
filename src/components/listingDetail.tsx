@@ -295,15 +295,10 @@ export function AboutSection({ label, title, about, tags }: { label: string; tit
   const { c } = useAg();
   return (
     <DetailSection tone="bg">
-      {/* The section name; the read-aloud button sits beside the listing's name at the top. */}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <SectionHead label={label} title={title} />
-        </View>
-
-      </View>
+      {/* Just "About this place" and the text: the listing's name is already at the top. */}
+      <SectionHead title={label} />
       {about ? (
-        <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
+        <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 8 }}>
           {about}
         </Txt>
       ) : null}
