@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import { useI18n } from '@/i18n';
-import type { Script } from '@/theme';
+import { indicLineHeight, MAX_FONT_SCALE, type Script } from '@/theme';
 import { readableOn } from '@/lib/businessTheme';
 
 import { ICONS, type IconName } from './icons';
@@ -52,11 +52,17 @@ export function AgText({ variant = 'body', color, style, script: own, ...rest }:
   const appScript = useI18n().script;
   const script = own ?? appScript;
   const styles = [textStyle(variant, c), color ? { color } : null, style];
-  if (script === 'latin') return <Text {...rest} style={styles} />;
+  if (script === 'latin') return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={styles} />;
   const flat = StyleSheet.flatten(styles);
   const heavy = flat.fontFamily === FONT[600] || flat.fontWeight === '600' || flat.fontWeight === '700' || flat.fontWeight === 'bold';
   const face = script === 'bengali' ? (heavy ? 'Bengali_700Bold' : 'Bengali_500Medium') : heavy ? 'Devanagari_700Bold' : 'Devanagari_500Medium';
-  return <Text {...rest} style={[flat, { fontFamily: face, fontWeight: undefined, letterSpacing: 0 }]} />;
+  return (
+    <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      {...rest}
+      style={[flat, { fontFamily: face, fontWeight: undefined, letterSpacing: 0, lineHeight: indicLineHeight(flat.fontSize, flat.lineHeight) }]}
+    />
+  );
 }
 
 /** One of the prototype's line icons (icons.ts), stroked in `color` (the ink by default). */
@@ -141,7 +147,7 @@ export function Button({
       style={({ pressed }: { pressed: boolean }) => [
         s.btn,
         {
-          height,
+          // A floor, not a ceiling: at the phone's large-text setting a label can need more.
           minHeight: height,
           paddingLeft: pad,
           paddingRight: padRight,
@@ -258,7 +264,7 @@ export function Chip({ label, on, icon, count, dashed, onPress, testID }: {
       }]}
     >
       {renderIcon(icon, 16, on ? '#FFFFFF' : c.r)}
-      <AgText variant="buttonSmall" color={fg} numberOfLines={1}>{label}</AgText>
+      <AgText variant="buttonSmall" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>{label}</AgText>
       {count != null ? (
         <View style={[s.chipCount, { backgroundColor: on ? '#FFFFFF' : c.soft }]}>
           <AgText variant="buttonSmall" color={on ? c.r : c.inkStrong} style={{ fontSize: 12 }}>{count}</AgText>
@@ -483,7 +489,7 @@ export function Seg<T extends string>({ value, options, onChange, label, style }
           <Press key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} testID={o.testID} hitSlop={{ top: 4, bottom: 4 }}
             style={[s.segBtn, on && { backgroundColor: c.surface, borderColor: c.r, boxShadow: '0 2px 8px rgba(23,23,37,0.08)' }]}>
             {renderIcon(o.icon, 18, on ? c.r : c.inkStrong)}
-            <AgText variant="segment" color={on ? c.r : c.inkStrong} numberOfLines={1}>{o.label}</AgText>
+            <AgText variant="segment" color={on ? c.r : c.inkStrong} numberOfLines={1} style={{ flexShrink: 1 }}>{o.label}</AgText>
           </Press>
         );
       })}
@@ -629,7 +635,7 @@ const s = StyleSheet.create({
   go: { borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
   chipCount: { paddingHorizontal: 6, borderRadius: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // Extra inset keeps typed text clear of the rounded edge, especially on Android.
@@ -645,7 +651,7 @@ const s = StyleSheet.create({
   box: { gap: 12, padding: 16, borderRadius: 22, borderWidth: 1, overflow: 'visible' },
   status: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999 },
-  segBtn: { flex: 1, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: 'transparent' },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: 'transparent' },
   steps: { flexDirection: 'row', gap: 6 },
   step: { flex: 1, height: 4, borderRadius: 3 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, borderWidth: 1 },

@@ -1,9 +1,9 @@
 import React from 'react';
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 
 import { useAg } from '@/ag/ThemeProvider';
 import { useI18n } from '@/i18n';
-import { fontFor, fonts, mono as monoFamily } from '@/theme';
+import { fontFor, fonts, indicLineHeight, MAX_FONT_SCALE, mono as monoFamily } from '@/theme';
 
 export type FontToken = keyof typeof fonts;
 
@@ -49,7 +49,7 @@ export function Txt({
     fontFamily: useMono ? monoFamily : fontFor(fonts[mono ? 'bodySemi' : font], script),
     fontSize: size,
     color: color ?? c.inkStrong,
-    ...(lineHeight ? { lineHeight } : null),
+    ...(lineHeight ? { lineHeight: script === 'latin' ? lineHeight : indicLineHeight(size, lineHeight) } : null),
     ...(letterSpacing != null && (useMono || !mono) ? { letterSpacing } : null),
     ...(center ? { textAlign: 'center' as const } : null),
     ...(uppercase ? { textTransform: 'uppercase' as const } : null),
@@ -58,7 +58,14 @@ export function Txt({
     ...(useMono ? { fontWeight: '600' as const } : null),
   };
 
-  return <Text {...rest} style={[resolved, style]} />;
+  if (script !== 'latin') {
+    // A line height given through `style` wins over `resolved`, so it is checked after merging.
+    const flat = StyleSheet.flatten([resolved, style]);
+    if (flat.lineHeight) {
+      return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[flat, { lineHeight: indicLineHeight(flat.fontSize, flat.lineHeight) }]} />;
+    }
+  }
+  return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[resolved, style]} />;
 }
 
 /** The small uppercase monospace label used above most sections. */

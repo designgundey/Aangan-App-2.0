@@ -295,7 +295,9 @@ export default function BookScreen() {
       setOwnRequest(true);
     } else if (err instanceof ApiError && err.isConflict && err.code !== 'too_many_requests') {
       setMsg(err.message || t('bookDatesGoneBody'));
-    } else if (err instanceof ApiError && err.isAuth) {
+    } else if (err instanceof ApiError && err.status === 401) {
+      // Only a lost session goes to login. A 403 is a refusal for a signed-in person (e.g. booking
+      // from the business side) and is said in the server's words below, as on the website.
       router.push(`/(onboarding)/login?next=${encodeURIComponent(here)}` as never);
     } else {
       // A voucher the server no longer accepts would fail every retry: drop it, as the website does.

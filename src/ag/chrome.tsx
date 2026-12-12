@@ -12,7 +12,7 @@ import { BlurView } from 'expo-blur';
 import { router, usePathname } from 'expo-router';
 import { Storefront } from 'phosphor-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { providerWaitingCount } from '@/api/endpoints';
@@ -62,18 +62,24 @@ export function AgHeader() {
   const { state } = useStore();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   if (!useAgHeaderShown()) return null;
 
   const unread = state.signedIn ? state.notifications.filter((n) => n.unread).length : 0;
   const isRoot = TAB_ROOTS.includes(pathname);
+  const showLogin = isRoot && !state.signedIn;
+  // Drawn for a ~390dp phone; signed out it needed ~440dp and the wordmark slid under the icons on
+  // the common 360dp Androids. Narrow screens drop the Beta tag, draw the wordmark smaller, and while
+  // the Log in pill shows, the bell (a signed-out person has no notifications).
+  const narrow = width < 400;
 
   return (
     <View style={[s.header, { paddingTop: insets.top, backgroundColor: c.page }]} testID="site-header">
-      <View style={s.headerRow}>
+      <View style={[s.headerRow, narrow && { paddingHorizontal: 12 }]}>
         <Press accessibilityRole="link" accessibilityLabel={`aangan ${t('agBeta')}`} onPress={() => router.navigate('/home' as never)}
           style={s.brand} testID="brand-link">
-          <Wordmark height={26} color={c.inkStrong} />
-          <Status tone="info" style={{ alignSelf: 'center' }}>{t('agBeta')}</Status>
+          <Wordmark height={narrow ? 22 : 26} color={c.inkStrong} />
+          {narrow ? null : <Status tone="info" style={{ alignSelf: 'center' }}>{t('agBeta')}</Status>}
         </Press>
         <View style={s.actions}>
           {/* Business mode searches the business's own bookings, listings and notifications (website SearchSheet). */}
@@ -83,8 +89,10 @@ export function AgHeader() {
             <IconButton label={t('agDarkMode')} icon={mode === 'dark' ? 'sun' : 'moon'} on={false}
               onPress={() => setMode(mode === 'dark' ? 'light' : 'dark')} testID="header-mode" />
           ) : null}
-          <IconButton label={t('agNotifications')} icon="bell" badge={unread} badgeMax={9} onPress={() => router.navigate('/notifications' as never)} testID="header-notifications" />
-          {isRoot && !state.signedIn ? (
+          {narrow && showLogin ? null : (
+            <IconButton label={t('agNotifications')} icon="bell" badge={unread} badgeMax={9} onPress={() => router.navigate('/notifications' as never)} testID="header-notifications" />
+          )}
+          {showLogin ? (
             <Press accessibilityRole="link" onPress={() => router.push(`/(onboarding)/login?next=${encodeURIComponent(pathname)}` as never)}
               style={[s.login, { backgroundColor: c.r }]} testID="header-login">
               <AgText variant="buttonSmall" color={c.onR}>{t('agLogin')}</AgText>
@@ -210,7 +218,8 @@ export function AgTabBar() {
                 </View>
               ) : null}
             </View>
-            <AgText variant="tag" color={fg} numberOfLines={1}>{tab.label}</AgText>
+            {/* The bar is a fixed 60 high (screens pad for it), so its labels grow less than body text. */}
+            <AgText variant="tag" color={fg} numberOfLines={1} maxFontSizeMultiplier={1.15}>{tab.label}</AgText>
           </Press>
         );
       })}
@@ -255,7 +264,7 @@ export function OwnListingPreview({ viewAs, onChange }: { viewAs: ViewAs; onChan
   const { c } = useAg();
   return (
     <View style={[s.browse, { backgroundColor: c.blush, borderColor: c.blush2, flexDirection: 'column', alignItems: 'flex-start' }]} testID="own-listing-preview">
-      <Seg<ViewAs> value={viewAs} onChange={onChange} label={t('bgViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264 }}
+      <Seg<ViewAs> value={viewAs} onChange={onChange} label={t('bgViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264, maxWidth: '100%' }}
         options={[
           { value: 'owner', label: t('bgViewOwner'), testID: 'view-as-owner' },
           { value: 'traveller', label: t('bgViewGuest'), testID: 'view-as-traveller' },
@@ -323,7 +332,7 @@ const s = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingHorizontal: 16, paddingVertical: 8 },
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, height: 44 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  login: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 12, borderRadius: 999 },
+  login: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 12, borderRadius: 999 },
   tabbar: { flexDirection: 'row', paddingHorizontal: 8, borderTopWidth: 1 },
   tab: { flex: 1, height: AG_TABBAR_H, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 2 },
   ind: { width: 48, height: 28, alignItems: 'center', justifyContent: 'center' },

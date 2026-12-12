@@ -142,7 +142,7 @@ function HostPageView({ data }: { data: HostPageDTO }) {
           ownerView={ownerView}
           underAddress={own ? (
             <View style={{ gap: 6 }} testID="own-page-preview">
-              <Seg<'owner' | 'traveller'> value={viewAs} onChange={setViewAs} label={t('hostViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264 }}
+              <Seg<'owner' | 'traveller'> value={viewAs} onChange={setViewAs} label={t('hostViewAs')} style={{ alignSelf: 'flex-start', minWidth: 264, maxWidth: '100%' }}
                 options={[
                   { value: 'owner', label: t('hostViewOwner'), testID: 'page-view-as-owner' },
                   { value: 'traveller', label: t('hostViewGuest'), testID: 'page-view-as-traveller' },

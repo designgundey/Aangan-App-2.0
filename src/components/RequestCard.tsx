@@ -103,10 +103,11 @@ export function RequestCard({ booking: b, highlight }: { booking: Booking; highl
       await refresh();
       return true;
     } catch (err) {
-      // A 409 on Accept means the nights went to someone else while the request sat in the inbox:
-      // worth saying plainly, because the host's next move is to tell the guest, not retry.
+      // Accept's 409 has several causes (cancelled, date passed, the plan lapsed, dates taken).
+      // Only `dates_taken` gets the "nights went to someone else" line; the rest say the server's
+      // own sentence, as the website does, so a lapsed plan tells the host to renew.
       setError(
-        kind === 'confirm' && err instanceof ApiError && err.isConflict
+        kind === 'confirm' && err instanceof ApiError && err.isConflict && (err.code === 'dates_taken' || !err.message)
           ? t('bookDatesGoneBody')
           : (err as Error).message || t(failKey)
       );
