@@ -53,7 +53,7 @@ import { WhereArt } from '@/provider/form/WhereArt';
 import { PinMap } from '@/provider/form/PinMap';
 import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
 import { NextButton, TYPE_ICON, WIZARD_TYPES, WizardFrame, WizChip } from '@/provider/form/Wizard';
-import { CarTypePicker, Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
+import { CarTypePicker, DeliveryPicker, Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
 import { useStore } from '@/state/store';
 
 /** The business type's name, as the type tiles say it (the description starts with it). */
@@ -155,6 +155,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   const [menu, setMenu] = useState<WizDish[]>(saved?.menu ?? []);
   const [offers, setOffers] = useState<string[]>(saved?.offers ?? []);
   const [photos, setPhotos] = useState<string[]>(saved?.photos ?? []);
+  // A cafe's delivery: 0 = it does not deliver, else how far in metres.
+  const [deliveryM, setDeliveryM] = useState<number>(saved?.deliveryM ?? 0);
   // Where a driver picks travellers up (optional: their base counts already), sent in `extras.areas`.
   const [areas, setAreas] = useState<Area[]>(() => saved?.areas ?? getOnboardingAreas());
 
@@ -257,8 +259,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   // Keep the answers for this app run, until the listing is up.
   useEffect(() => {
     if (step === 'done' || (add ? !addRole : !provider)) return;
-    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas }, add);
-  }, [role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas, provider, add, addRole]);
+    saveSetupDraft({ role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas, deliveryM }, add);
+  }, [role, step, name, phone, location, pin, mapsUrl, mapsApprox, gps, price, rooms, menu, offers, photos, areas, deliveryM, provider, add, addRole]);
 
   // Adding a listing asks its type here (step 0); a new business asked it on /provider/join.
   const i = step === 'done' ? steps.length : Math.max(add ? 0 : 1, steps.indexOf(step));
@@ -399,7 +401,13 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     try {
       // Photos picked before signing in go up now: the listing's, each dish's and each room's.
       const sentPhotos = (await Promise.all(photos.map(hostedPhoto))).filter(Boolean);
-      const sentMenu = await Promise.all(menu.map(async (m) => (m.photo && isLocalPhoto(m.photo) ? { ...m, photo: await hostedPhoto(m.photo) } : m)));
+      const sentMenu = await Promise.all(
+        menu.map(async (m) => ({
+          ...m,
+          ...(m.photo && isLocalPhoto(m.photo) ? { photo: await hostedPhoto(m.photo) } : {}),
+          ...(m.photo2 && isLocalPhoto(m.photo2) ? { photo2: await hostedPhoto(m.photo2) } : {}),
+        }))
+      );
       const sentRooms = await Promise.all(
         rooms.map(async (r) => (r.photos?.length ? { ...r, photos: (await Promise.all(r.photos.map(hostedPhoto))).filter(Boolean) } : r))
       );
@@ -432,6 +440,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
             photos: sentPhotos,
             offers,
             hostName: state.user.name.trim() || name.trim(),
+            deliveryM: role === 'cafe' ? deliveryM : 0,
           },
           {
             offer: (k) => t(offerKey(k)),
@@ -487,7 +496,13 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     setErr('');
     try {
       const sentPhotos = (await Promise.all(photos.map(hostedPhoto))).filter(Boolean);
-      const sentMenu = await Promise.all(menu.map(async (m) => (m.photo && isLocalPhoto(m.photo) ? { ...m, photo: await hostedPhoto(m.photo) } : m)));
+      const sentMenu = await Promise.all(
+        menu.map(async (m) => ({
+          ...m,
+          ...(m.photo && isLocalPhoto(m.photo) ? { photo: await hostedPhoto(m.photo) } : {}),
+          ...(m.photo2 && isLocalPhoto(m.photo2) ? { photo2: await hostedPhoto(m.photo2) } : {}),
+        }))
+      );
       const sentRooms = await Promise.all(
         rooms.map(async (r) => (r.photos?.length ? { ...r, photos: (await Promise.all(r.photos.map(hostedPhoto))).filter(Boolean) } : r))
       );
@@ -506,7 +521,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         image: sentPhotos[0] || '',
         extras: {
           ...wizardExtras(
-            { role, name: name.trim(), phone, price, rooms: sentRooms, menu: sentMenu, photos: sentPhotos, offers, hostName: state.user.name.trim() || name.trim() },
+            { role, name: name.trim(), phone, price, rooms: sentRooms, menu: sentMenu, photos: sentPhotos, offers, hostName: state.user.name.trim() || name.trim(), deliveryM: role === 'cafe' ? deliveryM : 0 },
             { offer: (k) => t(offerKey(k)), dayRoute: t('wzDayRoute'), dayService: t('wzDayService'), roomN: (n) => t('wzRoomN', { n }) }
           ),
           // A driver's pickup areas go with the listing itself here (no store sign-up to carry them).
@@ -789,6 +804,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     body = (
       <WizardFrame {...frame} title={shop ? t('wzShH') : t('wzMnH')} sub={shop ? t('wzShS') : t('wzMnS')} cta={cta} testID="wz-step-menu">
         <MenuEditor shop={shop} menu={menu} onChange={setMenu} pickPhoto={pickPhoto} onError={setErr} />
+        {shop ? null : <DeliveryPicker value={deliveryM} onChange={setDeliveryM} />}
       </WizardFrame>
     );
   } else if (step === 'areas') {

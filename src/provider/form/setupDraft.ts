@@ -36,6 +36,8 @@ export type SetupDraft = {
   photos: string[];
   /** A driver's pickup areas. */
   areas: Area[];
+  /** A cafe's delivery: how far it delivers, in metres (0 or missing: no delivery). */
+  deliveryM?: number;
 };
 
 let draft: SetupDraft | null = null;

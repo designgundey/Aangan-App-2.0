@@ -350,17 +350,17 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
 }) {
   const { t } = useI18n();
   const { c } = useAg();
-  const [upAt, setUpAt] = useState<number | null>(null);
+  const [upAt, setUpAt] = useState<string | null>(null);
   const full = shop && menu.length >= MAX_GOODS;
-  const quick = shop ? [] : QUICK_DISHES.filter((q) => !menu.some((m) => m.name === q));
+  const quick = shop ? [] : QUICK_DISHES.filter((q) => !menu.some((m) => m.name === q.name));
   const setDish = (k: number, patch: Partial<WizDish>) => onChange((prev) => prev.map((m, j) => (j === k ? { ...m, ...patch } : m)));
-  // One photo at a time, and it lands on the menu as it is when the upload finishes.
-  const photo = async (k: number) => {
+  // One photo at a time, into the dish's first or second slot, as it is when the upload finishes.
+  const photo = async (k: number, slot: 'photo' | 'photo2') => {
     if (upAt !== null) return;
-    setUpAt(k);
+    setUpAt(`${k}${slot}`);
     try {
       const url = await pickPhoto();
-      setDish(k, { photo: url });
+      setDish(k, { [slot]: url });
     } catch (e) {
       const msg = (e as Error)?.message;
       if (msg) onError(msg);
@@ -374,22 +374,29 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
         <>
           <AgText variant="eyebrow">{t('wzMnQuick')}</AgText>
           <View style={styles.chips}>
+            {/* Each with its usual price, filled in on tap (the host can change it below). */}
             {quick.map((q) => (
-              <WizChip key={q} icon="plus" label={q} onPress={() => onChange((prev) => [...prev, { name: q, price: '' }])} />
+              <WizChip key={q.name} icon="plus" label={`${q.name} · ₹${q.price}`} onPress={() => onChange((prev) => [...prev, { name: q.name, price: String(q.price) }])} />
             ))}
           </View>
         </>
       ) : null}
       <Box style={{ gap: 12 }}>
         {menu.length === 0 ? <AgText variant="small">{shop ? t('wzShNeed') : t('wzMnNeed')}</AgText> : null}
+        {menu.length > 0 ? <AgText variant="small">{t('wzMnPhotos')}</AgText> : null}
         {menu.map((m, k) => (
           <View key={k} style={styles.mnRow}>
-            <Press accessibilityRole="button" accessibilityLabel={t('wzPhoto')} disabled={upAt !== null} onPress={() => void photo(k)}
-              style={[styles.mnPhoto, m.photo ? null : [styles.dashed, { borderColor: c.outline }], { backgroundColor: c.surface }]}
-              testID={`wz-dish-photo-${k}`}>
-              {m.photo ? <Image source={{ uri: m.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-              {upAt === k ? <ActivityIndicator color={c.r} /> : !m.photo ? <Icon name="plus" size={20} color={c.r} /> : null}
-            </Press>
+            {/* Two photo slots, one over the other: the first is the dish's main photo. */}
+            <View style={{ gap: 6 }}>
+              {(['photo', 'photo2'] as const).map((slot, i) => (
+                <Press key={slot} accessibilityRole="button" accessibilityLabel={t('wzPhoto')} disabled={upAt !== null} onPress={() => void photo(k, slot)}
+                  style={[styles.mnPhoto, m[slot] ? null : [styles.dashed, { borderColor: i === 0 ? c.r : c.outline }], { backgroundColor: c.surface }]}
+                  testID={i === 0 ? `wz-dish-photo-${k}` : `wz-dish-photo2-${k}`}>
+                  {m[slot] ? <Image source={{ uri: m[slot] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                  {upAt === `${k}${slot}` ? <ActivityIndicator color={c.r} /> : !m[slot] ? <Icon name="plus" size={18} color={i === 0 ? c.r : c.inkMuted} /> : null}
+                </Press>
+              ))}
+            </View>
             <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
               <TextField value={m.name} maxLength={40} placeholder={shop ? t('wzShItem') : t('wzMnDish')} accessibilityLabel={shop ? t('wzShItem') : t('wzMnDish')}
                 onChangeText={(name) => setDish(k, { name })} testID={`wz-dish-name-${k}`} />
@@ -424,6 +431,39 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
 }
 
 /* ── what you give ───────────────────────────────────────────────────────── */
+
+/** How far a cafe delivers, in metres, the choices on the menu step. */
+export const DELIVERY_STEPS = [500, 1000, 2000, 3000, 5000, 10000];
+const distanceWords = (m: number) => (m < 1000 ? `${m} m` : `${m / 1000} km`);
+
+/** "Do you deliver?" Yes or No; with Yes, how far (500 m to 10 km). `value` 0 means no delivery. */
+export function DeliveryPicker({ value, onChange }: { value: number; onChange: (m: number) => void }) {
+  const { t } = useI18n();
+  return (
+    <Box style={{ gap: 12 }} testID="wz-delivery">
+      <AgText variant="label">{t('wzDeliver')}</AgText>
+      <Seg
+        label={t('wzDeliver')}
+        value={value ? 'yes' : 'no'}
+        onChange={(v) => onChange(v === 'yes' ? 2000 : 0)}
+        options={[
+          { value: 'yes', label: t('wzYes'), testID: 'wz-delivery-yes' },
+          { value: 'no', label: t('wzNo'), testID: 'wz-delivery-no' },
+        ]}
+      />
+      {value ? (
+        <View style={{ gap: 8 }}>
+          <AgText variant="label">{t('wzDeliverFar')}</AgText>
+          <View style={styles.chips}>
+            {DELIVERY_STEPS.map((m) => (
+              <WizChip key={m} icon={value === m ? 'check' : 'plus'} on={value === m} label={distanceWords(m)} onPress={() => onChange(m)} testID={`wz-delivery-${m}`} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </Box>
+  );
+}
 
 /** A driver's car: one type from a dropdown, each with its seats (Driver + n passengers). Kept in `offers`. */
 export function CarTypePicker({ offers, onChange }: { offers: string[]; onChange: (next: string[]) => void }) {
@@ -528,10 +568,11 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
   };
   const cover = photos[0] || '';
   const more = photos.slice(1);
-  // Slots under More photos: six (two rows of three), or three for a driver (one row: the car's
-  // cover and three more is all it needs). The ones added first, then empty dashed ones; past six,
-  // one more slot shows until the 8-photo cap (not for a driver).
-  const moreGoal = role === 'driver' ? 3 : 6;
+  // Slots under More photos: six (two rows of three), or three for a driver or a cafe (one row: a
+  // cover and three more is all they need). The ones added first, then empty dashed ones; past six,
+  // one more slot shows until the 8-photo cap (not for those two).
+  const short = role === 'driver' || role === 'cafe';
+  const moreGoal = short ? 3 : 6;
   const emptySlots = Math.max(0, Math.min(MAX_PHOTOS - 1, moreGoal) - more.length);
   const remove = (k: number) => onChange((prev) => (k === 0 ? withoutCover(prev) : withoutMorePhoto(prev, k - 1)));
   const removeBtn = (k: number) => (
@@ -587,7 +628,7 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
             </Press>
           ))}
           {/* Past the goal, one more slot until the 8-photo cap. */}
-          {!emptySlots && role !== 'driver' && photos.length < MAX_PHOTOS ? (
+          {!emptySlots && !short && photos.length < MAX_PHOTOS ? (
             <Press accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add('more')} disabled={busy}
               style={[styles.cell, styles.add, { borderColor: c.outline }]} testID="wz-photo-add-more">
               {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}

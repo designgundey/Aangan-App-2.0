@@ -180,6 +180,8 @@ describe('the sign-up payload', () => {
   it('sends a cafe its menu per plate and a shop at most ten goods', () => {
     const menu = [{ name: ' Momo ', price: '120', photo: 'm' }, { name: 'x', price: '' }];
     expect(listedItems('cafe', menu)).toEqual([{ name: 'Momo', price: 120, unit: 'plate', photo: 'm' }]);
+    // A dish with two photos sends both, the first still as its main photo.
+    expect(listedItems('cafe', [{ name: 'Tea', price: '30', photo: 'a', photo2: 'b' }])).toEqual([{ name: 'Tea', price: 30, unit: 'plate', photo: 'a', photos: ['a', 'b'] }]);
     const goods = Array.from({ length: 12 }, (_, i) => ({ name: `Item ${i}`, price: '10', unit: 'kg' }));
     expect(listedItems('shop', goods)).toHaveLength(10);
     expect(listedItems('shop', goods)[0].unit).toBe('kg');

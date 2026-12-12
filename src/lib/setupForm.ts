@@ -132,17 +132,22 @@ export const SHOP_UNITS = ['item', 'piece', 'kg', 'gram', 'litre', 'pack', 'doze
 /** Most items a shop can list (backend MAX_GOODS). */
 export const MAX_GOODS = 10;
 /** Quick-add dishes on a café's menu step. Shops get none: they sell anything. */
-export const QUICK_DISHES = [
-  'Veg momos',
-  'Chicken momos',
-  'Thukpa',
-  'Dal bhat thali',
-  'Darjeeling tea',
-  'Chicken curry with rice',
-  'Egg chowmein',
-  'Churpee soup',
-  'Sel roti and aloo dum',
-  'Butter tea',
+/** Quick-add dishes with a typical hill-cafe price (rupees), filled in when tapped and editable after. */
+export const QUICK_DISHES: { name: string; price: number }[] = [
+  { name: 'Veg momos', price: 80 },
+  { name: 'Chicken momos', price: 120 },
+  { name: 'Thukpa', price: 120 },
+  { name: 'Dal bhat thali', price: 150 },
+  { name: 'Darjeeling tea', price: 30 },
+  { name: 'Chicken curry with rice', price: 200 },
+  { name: 'Egg chowmein', price: 100 },
+  { name: 'Churpee soup', price: 90 },
+  { name: 'Sel roti and aloo dum', price: 70 },
+  { name: 'Butter tea', price: 40 },
+  { name: 'Veg thali', price: 130 },
+  { name: 'Aloo paratha', price: 60 },
+  { name: 'Shaphaley', price: 90 },
+  { name: 'Coffee', price: 50 },
 ];
 
 /** Most photos the wizard takes; the first is the cover. */
@@ -198,7 +203,8 @@ export type WizRoom = {
 };
 
 /** A café dish or a shop item. `unit` is a shop's (per kg, per pack...); a café's is always per plate. */
-export type WizDish = { name: string; price: string; photo?: string; unit?: string };
+/** A dish or an item: its first photo, and a second one (a cafe's dish takes up to two). */
+export type WizDish = { name: string; price: string; photo?: string; photo2?: string; unit?: string };
 
 /** The room a homestay starts with. */
 export const firstRoom = (name: string): WizRoom => ({ name, price: '1500', occ: '2' });
@@ -364,7 +370,10 @@ export function stepProblem(step: string, a: WizardAnswers): StepProblem {
 export function listedItems(role: string, menu: WizDish[]) {
   const items = menu
     .filter((m) => m.name.trim() && Number(m.price) > 0)
-    .map((m) => ({ name: m.name.trim(), price: Number(m.price), unit: m.unit || 'item', ...(m.photo ? { photo: m.photo } : {}) }));
+    .map((m) => {
+      const photos = [m.photo, m.photo2].filter((p): p is string => !!p);
+      return { name: m.name.trim(), price: Number(m.price), unit: m.unit || 'item', ...(photos.length ? { photo: photos[0] } : {}), ...(photos.length > 1 ? { photos } : {}) };
+    });
   return role === 'cafe' ? items.map((m) => ({ ...m, unit: 'plate' })) : items.slice(0, MAX_GOODS);
 }
 
@@ -389,6 +398,8 @@ export function wizardExtras(
     photos: string[];
     offers: string[];
     hostName: string;
+    /** A cafe's delivery distance in metres; 0 or missing: it does not deliver. */
+    deliveryM?: number;
   },
   words: { offer: (k: string) => string; dayRoute: string; dayService: string; roomN: (n: number) => string }
 ): Record<string, unknown> {
@@ -406,7 +417,15 @@ export function wizardExtras(
     case 'guide':
       return { host_name: a.name, images, tags: offers, contact_phone: phone, services: [{ name: words.dayService, price: Number(a.price) || 0, unit: 'day' }] };
     case 'cafe':
-      return { host_name: a.hostName, images, amenities: offers, contact_phone: phone, menu: listedItems('cafe', a.menu) };
+      return {
+        host_name: a.hostName,
+        images,
+        amenities: offers,
+        contact_phone: phone,
+        menu: listedItems('cafe', a.menu),
+        // Delivery, and how far (metres), when the cafe delivers.
+        ...(a.deliveryM ? { delivery: true, delivery_radius_m: a.deliveryM } : {}),
+      };
     case 'shop':
       return { host_name: a.hostName, images, amenities: offers, contact_phone: phone, goods: listedItems('shop', a.menu) };
     default:
