@@ -26,8 +26,8 @@ export function WhereArt() {
       const native = Platform.OS !== 'web';
       loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(beat, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
-          Animated.timing(beat, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+          Animated.timing(beat, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+          Animated.timing(beat, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
         ]),
       );
       loop.start();
@@ -38,9 +38,9 @@ export function WhereArt() {
     };
   }, [beat]);
 
-  // A blink (full, then faint) and a small hop up as it fades.
-  const opacity = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 0.3] });
-  const hop = beat.interpolate({ inputRange: [0, 1], outputRange: [0, -6] });
+  // A mild blink (full, then 60%) and a small hop up as it fades.
+  const opacity = beat.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] });
+  const hop = beat.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
 
   return (
     <View style={s.wrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="wz-place-art">

@@ -372,7 +372,7 @@ export function HomeSection({ eyebrow, title, action, tone, frame, children, tes
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} testID={testID}
       style={[s.sec, tinted && s.secTinted, tone === 'band' && [s.secBand, { borderColor: `${c.r}99` }], tone === 'soft' && s.secSoft, frame && s.secFramed]}>
       {tinted ? <LinearGradient colors={[c.blush, `${c.blush}00`]} style={[StyleSheet.absoluteFill, { borderRadius: tone === 'soft' ? 24 : 22 }]} /> : null}
-      {tone === 'band' || frame ? null : <WavyRule width={w} colour="#947C47" opacity={0.45} />}
+      {tone === 'band' || frame ? null : <WavyRule width={w} colour={c.rInk} opacity={0.35} />}
       {frame ? <OrnateFrame variant={frame} color={c.rInk} /> : null}
       <View style={s.secHead}>
         <View style={{ flex: 1, minWidth: 0 }}>

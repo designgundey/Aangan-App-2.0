@@ -47,6 +47,7 @@ import { clearOnboardingPhoto, hostedPhoto, isLocalPhoto } from '@/provider/onbo
 import { usePlacePicker } from '@/provider/form/PlaceField';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { clearSetupDraft, getAnySetupDraft, getSetupAgreed, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
+import { NameArt } from '@/provider/form/NameArt';
 import { WhereArt } from '@/provider/form/WhereArt';
 import { PinMap } from '@/provider/form/PinMap';
 import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
@@ -679,6 +680,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   } else if (step === 'name') {
     body = (
       <WizardFrame {...frame} title={t('wzWho')} fix={fix} cta={cta} testID="wz-step-name">
+        {/* The homestay with its signboard: the sign shows the name as it is typed. */}
+        <NameArt name={name} placeholder={t(role === 'homestay' ? 'wzSignStay' : role === 'cafe' ? 'wzSignCafe' : role === 'shop' ? 'wzSignShop' : 'wzSignYou')} />
         <TextField label={nameLabel} value={name} onChangeText={setName} autoComplete="off" maxLength={NAME_MAX} testID="wz-name" />
         <TextField
           label={t('wzPhone')}

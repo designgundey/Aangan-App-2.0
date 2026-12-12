@@ -289,11 +289,12 @@ function Sticker({ it }: { it: Item }) {
   const [big, small] = paid
     ? [`₹${Number(it.price).toLocaleString('en-IN')}`, t('agStickTicket')]
     : fee ? [fee, t('agStickEntry')] : [t('agStickFree'), t('agStickEntry')];
-  const ink = paid ? '#FFFFFF' : '#3a2e0b';
+  // Theme colours: the accent seal with white words when paid, the accent tint with accent ink when free.
+  const ink = paid ? c.onR : c.rInk;
   return (
     <View style={s.stick} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={62} height={62} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
-        <Path d={STICK} fill={paid ? c.r : '#EAD9A6'} />
+        <Path d={STICK} fill={paid ? c.r : c.rTint} />
         <Circle cx={50} cy={50} r={33} fill="none" stroke={ink} strokeWidth={1.5} strokeDasharray="3 3" />
       </Svg>
       <View style={s.stickText}>
