@@ -96,7 +96,8 @@ export const defaultPrice = (role: string): string => String(PRESETS[role as Hos
 /** "What do you give?" ready-made chips per type, in the website's order (ob.wz.fo.*). */
 export const OFFERS: Record<HostType, string[]> = {
   homestay: ['stays_0', 'stays_1', 'stays_2', 'stays_3', 'stays_4'],
-  driver: ['cars_0', 'cars_1', 'cars_2', 'cars_3'],
+  // A driver picks one car type (with its seats) from a dropdown.
+  driver: ['car_hatch', 'car_sedan', 'car_suv', 'car_muv', 'car_jeep', 'car_traveller'],
   guide: ['guides_0', 'guides_1', 'guides_2', 'guides_3'],
   cafe: ['food_0', 'food_1', 'cafe_0', 'cafe_1', 'cafe_2'],
   shop: ['shop_0', 'shop_1', 'shop_2', 'shop_3'],
@@ -585,7 +586,8 @@ export function listingSavePrice(offerPrices: number[], own: number): number {
 export type SetupStep = 'type' | 'place' | 'name' | 'extras' | 'price' | 'menu' | 'areas' | 'review';
 
 export function setupStepsFor(role: string | null | undefined): SetupStep[] {
-  return ['type', 'place', 'name', 'extras', isFood(role) ? 'menu' : 'price', ...(role === 'driver' ? (['areas'] as const) : []), 'review'];
+  // A driver's covered places are pills on the place step, so there is no separate areas step.
+  return ['type', 'place', 'name', 'extras', isFood(role) ? 'menu' : 'price', 'review'];
 }
 
 /** An Indian mobile number (the website's lib/hostFormChecks isValidPhone): 10 digits from 6 to 9, a +91 or 0 in front dropped. */

@@ -46,7 +46,7 @@ export type PhotoPicker = () => Promise<string>;
 
 const OFFER_KEY: Record<string, StringKey> = {
   stays_0: 'wzFoStays0', stays_1: 'wzFoStays1', stays_2: 'wzFoStays2', stays_3: 'wzFoStays3', stays_4: 'wzFoStays4',
-  cars_0: 'wzFoCars0', cars_1: 'wzFoCars1', cars_2: 'wzFoCars2', cars_3: 'wzFoCars3',
+  car_hatch: 'wzCarHatch', car_sedan: 'wzCarSedan', car_suv: 'wzCarSuv', car_muv: 'wzCarMuv', car_jeep: 'wzCarJeep', car_traveller: 'wzCarTraveller',
   guides_0: 'wzFoGuides0', guides_1: 'wzFoGuides1', guides_2: 'wzFoGuides2', guides_3: 'wzFoGuides3',
   food_0: 'wzFoFood0', food_1: 'wzFoFood1', food_2: 'wzFoFood2',
   cafe_0: 'wzFoCafe0', cafe_1: 'wzFoCafe1', cafe_2: 'wzFoCafe2',
@@ -425,6 +425,24 @@ export function MenuEditor({ shop, menu, onChange, pickPhoto, onError }: {
 
 /* ── what you give ───────────────────────────────────────────────────────── */
 
+/** A driver's car: one type from a dropdown, each with its seats (Driver + n passengers). Kept in `offers`. */
+export function CarTypePicker({ offers, onChange }: { offers: string[]; onChange: (next: string[]) => void }) {
+  const { t } = useI18n();
+  const keys = offersFor('driver');
+  const value = keys.find((k) => offers.includes(k)) ?? '';
+  return (
+    <SelectField
+      label={t('wzCarType')}
+      placeholder={t('wzCarTypePh')}
+      value={value}
+      options={keys.map((k) => ({ value: k, label: t(offerKey(k)) }))}
+      // One car type: choosing replaces the last one.
+      onChange={(v) => onChange(v ? [v] : [])}
+      testID="wz-car-type"
+    />
+  );
+}
+
 /** The ready-made chips for this type, the host's own (tap to remove), and "Add your own". */
 export function OffersPicker({ role, offers, onChange }: { role: string; offers: string[]; onChange: (next: string[]) => void }) {
   const { t } = useI18n();
@@ -510,9 +528,10 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
   };
   const cover = photos[0] || '';
   const more = photos.slice(1);
-  // Slots under More photos: six (two rows of three), the ones added first, then empty dashed ones.
-  // Past six, one more slot shows until the 8-photo cap.
-  const moreGoal = 6;
+  // Slots under More photos: six (two rows of three), or three for a driver (one row: the car's
+  // cover and three more is all it needs). The ones added first, then empty dashed ones; past six,
+  // one more slot shows until the 8-photo cap (not for a driver).
+  const moreGoal = role === 'driver' ? 3 : 6;
   const emptySlots = Math.max(0, Math.min(MAX_PHOTOS - 1, moreGoal) - more.length);
   const remove = (k: number) => onChange((prev) => (k === 0 ? withoutCover(prev) : withoutMorePhoto(prev, k - 1)));
   const removeBtn = (k: number) => (
@@ -568,7 +587,7 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
             </Press>
           ))}
           {/* Past the goal, one more slot until the 8-photo cap. */}
-          {!emptySlots && photos.length < MAX_PHOTOS ? (
+          {!emptySlots && role !== 'driver' && photos.length < MAX_PHOTOS ? (
             <Press accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add('more')} disabled={busy}
               style={[styles.cell, styles.add, { borderColor: c.outline }]} testID="wz-photo-add-more">
               {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}

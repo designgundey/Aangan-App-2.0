@@ -39,7 +39,7 @@ import {
   type WizRoom,
 } from '@/lib/setupForm';
 import { PickCancelled, pickImage } from '@/media/pick';
-import { AreasPicker, type Area } from '@/provider/AreasPicker';
+import { AreasPicker, COVER_PLACES, MAX_AREAS, type Area } from '@/provider/AreasPicker';
 import { hasPlaceToVerify, readMapsLink, type PhoneFix } from '@/provider/listingLocation';
 import { clearOnboardingAreas, getOnboardingAreas, setOnboardingAreas } from '@/provider/onboardingAreas';
 import { clearOnboardingLocationCheck, setOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
@@ -52,7 +52,7 @@ import { WhereArt } from '@/provider/form/WhereArt';
 import { PinMap } from '@/provider/form/PinMap';
 import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
 import { NextButton, TYPE_ICON, WIZARD_TYPES, WizardFrame, WizChip } from '@/provider/form/Wizard';
-import { Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
+import { CarTypePicker, Fact, MenuEditor, offerKey, OffersPicker, PhotosGrid, ReviewItems, ReviewRooms, RoomsEditor } from '@/provider/form/WizardSteps';
 import { useStore } from '@/state/store';
 
 /** The business type's name, as the type tiles say it (the description starts with it). */
@@ -569,6 +569,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         {role === 'homestay' ? <WhereArt /> : <NameArt scene={sceneFor(role)} pin name={location} placeholder={t('wzSignHere')} />}
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
+          {role === 'driver' ? <AgText variant="label">{t('wzStartPoint')}</AgText> : null}
           {/* Search your location on the left, the My location button (icon and words) on the right. */}
           <View style={styles.locRow}>
             <View style={[styles.search, { flex: 1, minWidth: 0 }, { borderColor: c.hairline, backgroundColor: c.surface }]}>
@@ -669,6 +670,23 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
             </View>
           </View>
         ) : null}
+        {/* A driver: the places they cover, as pills to tap (saved as their pickup areas). */}
+        {role === 'driver' ? (
+          <View style={{ gap: 8 }} testID="wz-cover">
+            <AgText variant="label">{t('wzCoverTitle')}</AgText>
+            <AgText variant="small">{t('wzAreasHint')}</AgText>
+            <View style={styles.chips}>
+              {[...COVER_PLACES, ...areas.filter((a) => !COVER_PLACES.some((p) => p.name === a.name))].map((p) => {
+                const on = areas.some((a) => a.name === p.name);
+                return (
+                  <WizChip key={p.name} icon={on ? 'check' : 'plus'} on={on} label={p.name}
+                    onPress={() => setAreas((prev) => (on ? prev.filter((a) => a.name !== p.name) : [...prev, p].slice(0, MAX_AREAS)))}
+                    testID={`wz-cover-${p.name}`} />
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </WizardFrame>
     );
   } else if (step === 'name') {
@@ -692,8 +710,9 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'extras') {
     body = (
-      <WizardFrame {...frame} title={t('wzOffers')} cta={cta} testID="wz-step-extras">
-        <OffersPicker role={role} offers={offers} onChange={setOffers} />
+      <WizardFrame {...frame} title={t(role === 'driver' ? 'wzOffersDriver' : 'wzOffers')} cta={cta} testID="wz-step-extras">
+        {/* A driver chooses the car type from a dropdown; the others tap what they offer. */}
+        {role === 'driver' ? <CarTypePicker offers={offers} onChange={setOffers} /> : <OffersPicker role={role} offers={offers} onChange={setOffers} />}
         <PhotosGrid role={role} photos={photos} onChange={setPhotos} pickPhoto={pickPhoto} />
       </WizardFrame>
     );

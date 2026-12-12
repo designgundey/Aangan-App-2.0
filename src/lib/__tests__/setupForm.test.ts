@@ -47,7 +47,7 @@ describe('listingMissing', () => {
 describe('the wizard steps', () => {
   it('asks the website questions in its order', () => {
     expect(setupStepsFor('homestay')).toEqual(['type', 'place', 'name', 'extras', 'price', 'review']);
-    expect(setupStepsFor('driver')).toEqual(['type', 'place', 'name', 'extras', 'price', 'areas', 'review']);
+    expect(setupStepsFor('driver')).toEqual(['type', 'place', 'name', 'extras', 'price', 'review']);
     expect(setupStepsFor('cafe')).toEqual(['type', 'place', 'name', 'extras', 'menu', 'review']);
     expect(setupStepsFor('shop')).toEqual(['type', 'place', 'name', 'extras', 'menu', 'review']);
   });
