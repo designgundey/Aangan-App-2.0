@@ -570,9 +570,9 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
       <WizardFrame {...frame} title={t('wzWhere')} sub={t('wzWhereSub')} cta={cta} testID="wz-step-place">
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
-          {/* Simplified (2026-12-12): the search full width, My location a small button under it. */}
-          <View style={{ gap: 10 }}>
-            <View style={[styles.search, { borderColor: c.hairline, backgroundColor: c.surface }]}>
+          {/* The search and My location side by side; My location is a round icon button so the search keeps its width. */}
+          <View style={styles.locRow}>
+            <View style={[styles.search, { flex: 1, minWidth: 0 }, { borderColor: c.hairline, backgroundColor: c.surface }]}>
               <Icon name="search" size={18} color={c.r} />
               <TextInput
                 value={location}
@@ -585,15 +585,13 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
                 testID="wz-place-search"
               />
             </View>
-            <Button
-              label={place.locating ? t('wzLocating') : t('wzMyLoc')}
-              icon={place.locating ? <ActivityIndicator size="small" color={c.r} /> : 'locate'}
-              onPress={() => void place.useMine()}
-              disabled={place.locating}
-              size="sm"
-              testID="location-here"
-            />
+            <Press accessibilityRole="button" accessibilityLabel={t('wzMyLoc')} accessibilityState={{ disabled: place.locating, busy: place.locating }}
+              onPress={() => void place.useMine()} disabled={place.locating}
+              style={[styles.myLoc, { borderColor: c.rInk }]} testID="location-here">
+              {place.locating ? <ActivityIndicator size="small" color={c.r} /> : <Icon name="locate" size={22} color={c.rInk} />}
+            </Press>
           </View>
+          {place.locating ? <AgText variant="small">{t('wzLocating')}</AgText> : null}
           {place.places.length > 0 ? (
             <View style={styles.chips}>
               {place.places.map((p) => (
@@ -915,7 +913,9 @@ function ReviewPart({ title, onEdit, testID, children }: { title: string; onEdit
 
 const styles = StyleSheet.create({
   page: { paddingTop: 8 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 1 },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  myLoc: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 15, padding: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
