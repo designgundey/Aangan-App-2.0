@@ -28,7 +28,8 @@ import {
   type BookingForm,
   type BookItem,
 } from '@/lib/bookingForm';
-import { roomFit, roomOpen, roomPerPerson } from '@/lib/roomFit';
+import { roomFit, roomOpen, roomPerPerson, roomPhotos } from '@/lib/roomFit';
+import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useAudience } from '@/lib/audience';
 import { isBookable } from '@/data/listingKind';
 import { clearBookingDraft, getBookingDraft, RESUME_PARAM, saveBookingDraft } from '@/lib/bookingDraft';
@@ -428,9 +429,9 @@ export default function BookScreen() {
   // A compact counter box: its name on top, − n + under it. Two fit side by side (people, rooms).
   const counter = (o: {
     label: string; icon: 'person' | 'home'; value: number; min: number; max: number; onChange: (n: number) => void;
-    minusLabel: string; plusLabel: string; testID: string; error?: boolean;
+    minusLabel: string; plusLabel: string; testID: string; error?: boolean; wide?: boolean;
   }) => (
-    <View style={[styles.counter, o.error ? { borderColor: c.fail } : null]} testID={o.testID} accessibilityLabel={o.label}>
+    <View style={[styles.counter, o.wide && styles.counterWide, o.error ? { borderColor: c.fail } : null]} testID={o.testID} accessibilityLabel={o.label}>
       <View style={styles.sblab}>
         <Icon name={o.icon} size={18} color={c.r} />
         <AgText variant="lead" style={{ fontSize: 15 }}>{o.label}</AgText>
@@ -452,10 +453,10 @@ export default function BookScreen() {
         {counter({
           label: t('bkPeople'), icon: 'person', value: Math.min(guests, maxGuests), min: 1, max: maxGuests,
           onChange: (n) => updateForm({ guests: n }), minusLabel: t('bkPeopleMinus'), plusLabel: t('bkPeoplePlus'),
-          testID: 'booking-guests', error: !!errors.guests,
+          testID: 'booking-guests', error: !!errors.guests, wide: !(isStay && rooms.length === 0),
         })}
-        {/* Rooms: a homestay only. The host reads the count in the request's message. */}
-        {isStay ? counter({
+        {/* Rooms: a homestay without room types (with them, each room row has its own count). The host reads it in the message. */}
+        {isStay && rooms.length === 0 ? counter({
           label: t('bkRooms'), icon: 'home', value: roomCount, min: 1, max: 10,
           onChange: (n) => updateForm({ rooms: n }), minusLabel: t('bkRoomsMinus'), plusLabel: t('bkRoomsPlus'),
           testID: 'booking-rooms',
@@ -594,9 +595,32 @@ export default function BookScreen() {
                       Number(r.occ) > 0 ? `${t('bkPplMany', { count: Number(r.occ) })}${f.extraBeds > 0 ? ` (+${f.extraBeds})` : ''}` : '',
                       open ? '' : t('bkRoomFull'),
                     ].filter(Boolean).join(' · ');
+                    const on = open && room?.name === r.name;
+                    const photo = roomPhotos(r).map((u) => fixMediaUrl(u) || u)[0];
+                    // The room's photo, its name and details, then + to add it; once added, − n + for how many.
                     return (
-                      <Option key={i} title={r.name} sub={sub || undefined} on={open && room?.name === r.name}
-                        onPress={open ? () => pickRoom(r.name) : undefined} testID={`booking-room-${i}`} />
+                      <Press key={i} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !open }}
+                        onPress={open && !on ? () => { pickRoom(r.name); updateForm({ rooms: 1 }); } : undefined}
+                        style={[styles.roomRow, on && { borderColor: c.rInk, backgroundColor: c.rTint }, !open && { opacity: 0.5 }]}
+                        testID={`booking-room-${i}`}>
+                        {photo ? <Image source={{ uri: photo }} style={[styles.roomThumb, { backgroundColor: c.creme2 }]} /> : null}
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <AgText variant="lead" style={{ fontSize: 15 }} numberOfLines={2}>{r.name}</AgText>
+                          {sub ? <AgText variant="small" numberOfLines={2}>{sub}</AgText> : null}
+                        </View>
+                        {!open ? null : on ? (
+                          <View style={styles.mstep}>
+                            <IconButton small label={t('bkRoomsMinus')} icon={<AgText variant="lead">−</AgText>} disabled={roomCount <= 1}
+                              onPress={() => updateForm({ rooms: Math.max(1, roomCount - 1) })} testID={`booking-room-${i}-minus`} />
+                            <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 18, textAlign: 'center' }}>{roomCount}</AgText>
+                            <IconButton small label={t('bkRoomsPlus')} icon="plus" disabled={roomCount >= 10}
+                              onPress={() => updateForm({ rooms: Math.min(10, roomCount + 1) })} testID={`booking-room-${i}-plus`} />
+                          </View>
+                        ) : (
+                          <IconButton small label={t('bkRoomAdd', { room: r.name })} icon="plus"
+                            onPress={() => { pickRoom(r.name); updateForm({ rooms: 1 }); }} testID={`booking-room-${i}-add`} />
+                        )}
+                      </Press>
                     );
                   })}
                   <FieldError>{errors.room}</FieldError>
@@ -751,6 +775,10 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     backgroundColor: c.creme,
   },
   sblab: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  roomRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, borderWidth: 1.5, borderColor: c.outline, backgroundColor: c.surface },
+  roomThumb: { width: 52, height: 52, borderRadius: 12 },
+  // Alone on its row: the name left, − n + right.
+  counterWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   counter: { flex: 1, gap: 10, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: c.warmline, backgroundColor: c.creme },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: 56, height: 56, borderRadius: 14 },

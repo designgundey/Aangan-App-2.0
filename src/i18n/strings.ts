@@ -3078,6 +3078,7 @@ const en = {
   bkPeoplePlus: 'One more person',
   bkRoomsMinus: 'One room less',
   bkRoomsPlus: 'One more room',
+  bkRoomAdd: 'Add {room}',
   bkPerPersonLine1: '{price} × {guests} guests × {count} night',
   bkPerPersonLine: '{price} × {guests} guests × {count} nights',
   bkExtraMattressLine1: 'Extra mattress, {count} guest',
