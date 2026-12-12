@@ -482,7 +482,6 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
   const { c } = useAg();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const count = photos.length;
   const goal = photoGoalFor(role);
   const add = async () => {
     if (busy) return;
@@ -498,43 +497,75 @@ export function PhotosGrid({ role, photos, onChange, pickPhoto }: { role: string
       setBusy(false);
     }
   };
+  const cover = photos[0];
+  const more = photos.slice(1);
+  // Slots under More photos: six (two rows of three), the ones added first, then empty dashed ones.
+  // Past six, one more slot shows until the 8-photo cap.
+  const moreGoal = 6;
+  const emptySlots = Math.max(0, Math.min(MAX_PHOTOS - 1, moreGoal) - more.length);
+  const remove = (k: number) => onChange((prev) => prev.filter((_, j) => j !== k));
+  const removeBtn = (k: number) => (
+    <Press accessibilityRole="button" accessibilityLabel={t('wzRemove')} onPress={() => remove(k)} hitSlop={8}
+      style={styles.x} testID={k === 0 ? 'wz-photo-remove' : `wz-photo-remove-${k}`}>
+      <Icon name="close" size={16} color="#FFFFFF" />
+    </Press>
+  );
   return (
-    <Box style={{ gap: 10 }} testID="wz-photos">
-      <View style={styles.rowBetween}>
-        <AgText variant="boxTitle">{t('wzPhotos')}</AgText>
-        <View style={styles.stat}>
-          {count ? <Icon name="check" size={14} color={c.r} /> : null}
-          <AgText variant="hint" color={count ? c.r : c.inkMuted} style={{ fontFamily: 'NotoSans_600SemiBold' }}>
-            {count ? t(count === 1 ? 'wzPhotosAdded1' : 'wzPhotosAddedN', { count }) : t('wzPhotos0')}
+    <Box style={{ gap: 14 }} testID="wz-photos">
+      {/* 1. The cover: one wide slot, the first photo travellers see. */}
+      <View style={{ gap: 6 }}>
+        <View style={styles.rowBetween}>
+          <AgText variant="boxTitle">{t('wzCover')}</AgText>
+          {cover ? <Icon name="check" size={16} color={c.r} /> : null}
+        </View>
+        <AgText variant="small">{t('wzCoverHint')}</AgText>
+        {cover ? (
+          <View style={[styles.coverSlot, { backgroundColor: c.creme2 }]} testID="wz-photo">
+            <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            {removeBtn(0)}
+          </View>
+        ) : (
+          <Press accessibilityRole="button" accessibilityLabel={t('wzAddCover')} onPress={() => void add()} disabled={busy}
+            style={[styles.coverSlot, styles.add, { borderColor: c.r, backgroundColor: c.rTint }]} testID="wz-photo-add">
+            {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={26} color={c.r} />}
+            <AgText variant="hint" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold' }}>{busy ? t('wzUploading') : t('wzAddCover')}</AgText>
+          </Press>
+        )}
+      </View>
+
+      <View style={[styles.divide, { backgroundColor: c.hairline }]} />
+
+      {/* 2. More photos: the rest, with empty slots showing how many are still wanted. */}
+      <View style={{ gap: 8, opacity: cover ? 1 : 0.5 }} testID="wz-photos-more">
+        <View style={styles.rowBetween}>
+          <AgText variant="boxTitle">{t('wzMorePhotos')}</AgText>
+          <AgText variant="hint" color={more.length ? c.r : c.inkMuted} style={{ fontFamily: 'NotoSans_600SemiBold' }}>
+            {t('wzMoreCount', { n: more.length, goal: moreGoal })}
           </AgText>
         </View>
-      </View>
-      <View style={styles.grid3}>
-        {photos.map((src, k) => (
-          <View key={`${k}-${src.slice(-24)}`} style={[styles.cell, { backgroundColor: c.creme2 }]} testID={k === 0 ? 'wz-photo' : `wz-photo-${k}`}>
-            <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            {k === 0 ? (
-              <View style={styles.cover}>
-                <AgText variant="tag" color="#FFFFFF" style={{ fontFamily: 'NotoSans_600SemiBold' }}>{t('wzCover')}</AgText>
-              </View>
-            ) : null}
-            <Press accessibilityRole="button" accessibilityLabel={t('wzRemove')} onPress={() => onChange((prev) => prev.filter((_, j) => j !== k))} hitSlop={8}
-              style={styles.x} testID={k === 0 ? 'wz-photo-remove' : `wz-photo-remove-${k}`}>
-              <Icon name="close" size={16} color="#FFFFFF" />
+        <View style={styles.grid3}>
+          {more.map((src, i) => (
+            <View key={`${i}-${src.slice(-24)}`} style={[styles.cell, { backgroundColor: c.creme2 }]} testID={`wz-photo-${i + 1}`}>
+              <Image source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              {removeBtn(i + 1)}
+            </View>
+          ))}
+          {Array.from({ length: emptySlots }, (_, k) => (
+            <Press key={`empty-${k}`} accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add()}
+              disabled={busy || !cover} style={[styles.cell, styles.add, { borderColor: c.outline }]} testID={k === 0 ? 'wz-photo-add-more' : undefined}>
+              {busy && k === 0 ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}
             </Press>
-          </View>
-        ))}
-        {count < MAX_PHOTOS ? (
-          <Press accessibilityRole="button" accessibilityLabel={count ? t('wzAddMore') : t('wzAddPhotos')} onPress={() => void add()} disabled={busy}
-            style={[styles.cell, styles.add, { borderColor: c.r }]} testID="wz-photo-add">
-            {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={22} color={c.r} />}
-            <AgText variant="hint" color={c.r} style={{ fontFamily: 'NotoSans_600SemiBold', textAlign: 'center' }}>
-              {busy ? t('wzUploading') : count ? t('wzAddMore') : t('wzAddPhotos')}
-            </AgText>
-          </Press>
-        ) : null}
+          ))}
+          {/* Past the goal, one more slot until the 8-photo cap. */}
+          {!emptySlots && photos.length < MAX_PHOTOS ? (
+            <Press accessibilityRole="button" accessibilityLabel={t('wzAddMore')} onPress={() => void add()} disabled={busy}
+              style={[styles.cell, styles.add, { borderColor: c.outline }]} testID="wz-photo-add-more">
+              {busy ? <ActivityIndicator color={c.r} /> : <Icon name="plus" size={20} color={c.inkMuted} />}
+            </Press>
+          ) : null}
+        </View>
+        {goal ? <AgText variant="small">{t('wzMoreHint', { count: goal })}</AgText> : null}
       </View>
-      <AgText variant="small">{goal ? t('wzPhotoS2', { count: goal }) : t('wzPhotoS')}</AgText>
       <FieldError>{err}</FieldError>
     </Box>
   );
@@ -641,7 +672,8 @@ const styles = StyleSheet.create({
   grid3: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: '31.5%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden' },
   add: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', padding: 6 },
-  cover: { position: 'absolute', left: 6, bottom: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
+  coverSlot: { width: '100%', aspectRatio: 2.4, borderRadius: 16, overflow: 'hidden' },
+  divide: { height: 1 },
   x: { position: 'absolute', right: 6, top: 6, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, paddingRight: 12, paddingVertical: 4, borderRadius: 999 },
