@@ -36,6 +36,15 @@ export const roomOpen = (r: any): boolean => r?.available !== false;
 export const roomPerPerson = (r: any): boolean => r?.per_person === true;
 
 /**
+ * How many of this room the host has: its own `count` when the listing gives one, else 1 (each
+ * listed room is one room). A guest cannot book more of it than this.
+ */
+export function roomUnits(r: any): number {
+  const n = Math.floor(Number(r?.count));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 50) : 1;
+}
+
+/**
  * What one night of this room costs a party of `guests`: the room's price (times the guests for a
  * per-person room), plus each extra guest's mattress. The server's roomNightly (lib/bookingDetails.ts).
  */

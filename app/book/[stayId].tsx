@@ -29,7 +29,7 @@ import {
   type BookingForm,
   type BookItem,
 } from '@/lib/bookingForm';
-import { roomFit, roomOpen, roomPerPerson, roomPhotos } from '@/lib/roomFit';
+import { roomFit, roomOpen, roomPerPerson, roomPhotos, roomUnits } from '@/lib/roomFit';
 import { fixMediaUrl } from '@/lib/mediaUrl';
 import { useAudience } from '@/lib/audience';
 import { isBookable } from '@/data/listingKind';
@@ -270,7 +270,8 @@ export default function BookScreen() {
   const setRoomCount = (name: string, n: number) => {
     const counts: Record<string, number> = {};
     for (const p of picked) counts[p.room.name] = p.count;
-    if (n > 0) counts[name] = Math.min(10, n);
+    // Never more of a room than the host has (roomUnits: 1 per listed room unless the room says how many).
+    if (n > 0) counts[name] = Math.min(roomUnits(roomsOf(item).find((r) => r.name === name)), n);
     else delete counts[name];
     const first = roomsOf(item).find((r) => (counts[r.name] ?? 0) > 0)?.name;
     updateForm({ room_counts: counts, room: first });
@@ -630,7 +631,7 @@ export default function BookScreen() {
                               disabled={count <= 1 && totalRooms <= 1}
                               onPress={() => setRoomCount(r.name, count - 1)} testID={`booking-room-${i}-minus`} />
                             <AgText variant="lead" accessibilityLiveRegion="polite" style={{ minWidth: 18, textAlign: 'center' }}>{count}</AgText>
-                            <IconButton small label={t('bkRoomsPlus')} icon="plus" disabled={count >= 10}
+                            <IconButton small label={t('bkRoomsPlus')} icon="plus" disabled={count >= roomUnits(r)}
                               onPress={() => setRoomCount(r.name, count + 1)} testID={`booking-room-${i}-plus`} />
                           </View>
                         ) : (

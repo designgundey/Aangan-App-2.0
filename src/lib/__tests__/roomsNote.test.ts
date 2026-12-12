@@ -6,7 +6,7 @@ const item = {
   price: 2000,
   extras: {
     rooms: [
-      { name: 'Double', price: 2400, occ: 2 },
+      { name: 'Double', price: 2400, occ: 2, count: 2 },
       { name: 'Family', price: 3600, occ: 4, extra_beds: 1, extra_bed_price: 500 },
     ],
   },
@@ -41,7 +41,7 @@ describe('several rooms', () => {
   it('reads the counts, else the one chosen room', () => {
     expect(pickedRooms(item, form({ room: 'Family' })).map((p) => [p.room.name, p.count])).toEqual([['Family', 1]]);
     expect(pickedRooms(item, form({ room: 'Double', room_counts: { Double: 1, Family: 2 } })).map((p) => [p.room.name, p.count]))
-      .toEqual([['Double', 1], ['Family', 2]]);
+      .toEqual([['Double', 1], ['Family', 1]]); // Family: the host has one
   });
 
   it('adds up each room for the nights', () => {
@@ -53,6 +53,11 @@ describe('several rooms', () => {
 
   it('keeps the one-room total as before', () => {
     expect(bookingTotal(item, form({ room: 'Double' }))).toBe(4800);
+  });
+
+  it('never takes more of a room than the host has', () => {
+    // Double: the host has 2. Family: no count, so 1.
+    expect(pickedRooms(item, form({ room: 'Double', room_counts: { Double: 5, Family: 3 } })).map((p) => p.count)).toEqual([2, 1]);
   });
 
   it('lets in as many people as the rooms sleep together', () => {

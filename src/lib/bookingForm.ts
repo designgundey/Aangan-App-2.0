@@ -5,7 +5,7 @@
  * worth sending (checked before the login wall, QA 2.4), and the POST /bookings body.
  */
 import type { StringKey } from '@/i18n';
-import { roomFit, roomNightly, roomOpen } from './roomFit';
+import { roomFit, roomNightly, roomOpen, roomUnits } from './roomFit';
 import { normalizeRoutes, routeForTrip } from './routeFares';
 
 /** What the booking screen holds (the website's BookingForm). */
@@ -210,9 +210,11 @@ export function pickedRooms(item: BookItem | null | undefined, form: Pick<Bookin
   const counts = form.room_counts ?? {};
   const named = Object.keys(counts).some((k) => (counts[k] ?? 0) > 0);
   return roomsOf(item).flatMap((room) => {
-    const count = named
+    const want = named
       ? Math.max(0, Math.floor(counts[room.name] ?? 0))
       : room.name.trim().toLowerCase() === String(form.room || '').trim().toLowerCase() ? 1 : 0;
+    // Never more of a room than the host has.
+    const count = Math.min(want, roomUnits(room));
     return count > 0 ? [{ room, count }] : [];
   });
 }
