@@ -130,7 +130,7 @@ function HouseScene({ ink, wall, accent }: { ink: string; wall: string; accent: 
 
 /**
  * The driver's name step: a hill taxi seen from the front, its driver waving out of the window, on a
- * road between the hills; the name goes on the number plate. From Waving-Taxi.svg (viewBox 720 x 240),
+ * road between the hills. From Waving-Taxi.svg (viewBox 720 x 240),
  * moved down 30 to sit in this art's 720 x 300. Ink lines, page-colour fills, the roof sign and the
  * wave marks in the accent.
  */
@@ -170,7 +170,7 @@ function TaxiScene({ ink, wall, accent }: { ink: string; wall: string; accent: s
       <Circle cx={428} cy={149} r={16} />
       <Path strokeWidth={5} d="M328 139v27m16-27v27m16-27v27m16-27v27m16-27v27" />
       <Rect x={234} y={177} width={252} height={27} rx={8} />
-      {/* The number plate: the name is written here. */}
+      {/* The number plate (left plain). */}
       <Rect x={270} y={175} width={180} height={35} rx={7} />
     </G>
   );
@@ -487,8 +487,8 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
       {road ? <DrivingCars ink={ink} wall={wall} accent={c.r} /> : null}
       {road ? <PoppingPins accent={c.r} wall={wall} /> : null}
       {/* The words on their own layer, so the placeholder can blink softly until a name is typed
-          (none on the driver's road: its milestone carries the pin instead). */}
-      {road ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
+          (none for a driver: the taxi's plate stays plain). */}
+      {scene === 'taxi' ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
         <Svg width="100%" height="100%" viewBox="0 0 720 300">
           <SvgText x={board.x} textAnchor={board.start ? 'start' : 'middle'} fontFamily="NotoSans_600SemiBold" fontWeight="600" fontSize={size} fill={ink}>
             {lines.map((l, i) => <TSpan key={i} x={board.x} y={firstY + i * lineH}>{l}</TSpan>)}
