@@ -31,9 +31,13 @@ describe('notificationTarget', () => {
     expect(notificationTarget({ kind: 'announcement', link: 'javascript:alert(1)' }, traveller)).toEqual({ type: 'route', path: '/notifications' });
   });
 
-  it('routes booking notices as before', () => {
-    expect(notificationTarget({ kind: 'booking_accepted', refId: 'b1' }, traveller)).toEqual({ type: 'route', path: '/request-sent/b1' });
-    expect(notificationTarget({ kind: 'booking_confirmed', refId: 'b2' }, traveller)).toEqual({ type: 'route', path: '/confirmed/b2' });
+  it('routes booking notices by side, as the website (traveller: my trips, read fresh)', () => {
+    // Not from the phone's copy: b1 is stored as pending, but a decline or expiry must not open "Request sent".
+    expect(notificationTarget({ kind: 'booking_declined', refId: 'b1' }, traveller)).toEqual({ type: 'route', path: '/trips' });
+    expect(notificationTarget({ kind: 'booking_confirmed', refId: 'b2' }, traveller)).toEqual({ type: 'route', path: '/trips' });
+    expect(notificationTarget({ kind: 'booking_no_show', refId: 'b2' }, traveller)).toEqual({ type: 'route', path: '/trips' });
+    // A host travelling (traveller side) sees their own trips, not their inbox.
+    expect(notificationTarget({ kind: 'booking_confirmed', refId: 'q1' }, { ...host, businessSide: false })).toEqual({ type: 'route', path: '/trips' });
     expect(notificationTarget({ kind: 'booking_request', refId: 'zz' }, host)).toEqual({ type: 'route', path: '/(provider)/bookings?b=zz' });
     expect(notificationTarget({ kind: 'booking_request', refId: 'zz' }, traveller)).toEqual({ type: 'route', path: '/trips' });
     expect(notificationTarget({ kind: 'other' }, traveller)).toBeNull();

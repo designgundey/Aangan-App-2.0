@@ -1,3 +1,4 @@
+import { returnTo } from '@/lib/returnTo';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
@@ -44,7 +45,7 @@ export default function PassScreen() {
   }, []);
 
   const leave = () => {
-    if (next) router.replace(next as never);
+    if (next) returnTo(router, next);
     else if (router.canGoBack()) router.back();
     else router.replace('/(tourist)/home');
   };
@@ -58,7 +59,7 @@ export default function PassScreen() {
   // Pass already active and sent here on the way to something else: carry straight on.
   const forward = owned && !!next && paid === null && (!usingApi || state.signedIn);
   useEffect(() => {
-    if (forward) router.replace(next as never);
+    if (forward && next) returnTo(router, next);
   }, [forward, next, router]);
 
   if (paid !== null && state.signedIn) {
@@ -73,7 +74,7 @@ export default function PassScreen() {
             note={t('b3PaidNote')}
           >
             <Button variant="primary" go label={next ? t('b3PaidContinue') : t('b3PaidCard')} testID="payment-done-next"
-              onPress={() => (next ? router.replace(next as never) : setPaid(null))} />
+              onPress={() => (next ? returnTo(router, next) : setPaid(null))} />
           </PaymentDoneCard>
         </Body>
       </Screen>

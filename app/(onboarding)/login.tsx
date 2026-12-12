@@ -1,3 +1,4 @@
+import { returnTo } from '@/lib/returnTo';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
@@ -20,7 +21,7 @@ export default function LoginScreen() {
   // A business's side has already been opened by the form.
   const done = (_user: unknown, picked: 'tourist' | 'provider') => {
     if (picked === 'provider') return;
-    if (next) router.replace(next as never);
+    if (next) returnTo(router, next);
     else if (router.canGoBack()) router.back();
     else router.replace('/(tourist)/home');
   };

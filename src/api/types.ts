@@ -111,6 +111,19 @@ export type BookingDTO = {
   completed?: boolean;
   /** The traveller has reviewed this place (GET /api/bookings/me). */
   reviewed?: boolean;
+  /* The server's detail fields (routes/bookings.ts detailFields) and figures, as the website reads them. */
+  room_name?: string | null;
+  pickup_place?: string | null;
+  drop_place?: string | null;
+  pickup_time?: string | null;
+  days?: number | null;
+  quoted_fare?: number | null;
+  cancel_reason?: string | null;
+  cancel_note?: string | null;
+  cancelled_by?: string | null;
+  declined?: boolean | null;
+  /** The fixed total for a homestay or a quoted ride fare; null when the host settles it. */
+  amount?: number | null;
 };
 
 /**

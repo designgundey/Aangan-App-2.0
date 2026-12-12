@@ -127,7 +127,7 @@ export default function HomeScreen() {
             <View style={{ gap: 12 }}>
               {stays.loading && !stays.items.length ? [0, 1].map((i) => <StayTileSkeleton key={i} />) : null}
               {stays.items.map((h, i) => (
-                <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaBookNow')} testID={`stay-tile-${h.id}`} />
+                <StayCard key={h.id} it={h} wide alt={i % 2 === 1} ctaLabel={t('ctaReserve')} testID={`stay-tile-${h.id}`} />
               ))}
             </View>
           </HomeSection>
@@ -143,7 +143,7 @@ export default function HomeScreen() {
           action={<SeeAllLink label={t('agFindRide')} go="/category/driver" icon="search" />}>
           <View style={{ gap: 12 }}>
             {drivers.items.map((d, i) => (
-              <StayCard key={d.id} it={d} wide selfie alt={i % 2 === 1} ctaLabel={t('ctaBookNow')} testID={`driver-tile-${d.id}`} />
+              <StayCard key={d.id} it={d} wide selfie alt={i % 2 === 1} ctaLabel={t('ctaReserve')} testID={`driver-tile-${d.id}`} />
             ))}
             {/* The fare guide sits here, as on the website (its own look moves over in Phase 3). */}
             <RouteFareCard />

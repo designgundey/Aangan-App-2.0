@@ -1391,7 +1391,7 @@ const en = {
   // ── request sent / confirmed ─────────────────────────────────────────────
   requestSentTitle: 'Request sent to',
   requestSentBody:
-    "We sent it to the host. We'll let you know the moment they accept. If they do not answer within 48 hours, the request closes and nothing is charged.",
+    "We sent it to the host. We'll let you know the moment they accept. If they do not answer within 24 hours, the request closes and nothing is charged.",
   stepSent: 'Request sent',
   stepHostConfirms: 'Host confirms',
   stepHostAccepted: 'Host accepted',
@@ -2115,7 +2115,9 @@ const en = {
   nightsRooms: '{nights} nights · {rooms} room(s)',
   forNights: 'for {count} nights',
   yourStay: 'YOUR STAY',
-  ctaBookNow: 'Reserve',
+  ctaBookNow: 'Book now',
+  /** Home's stay and driver cards (website Discover cta.book_now). */
+  ctaReserve: 'Reserve',
   ctaRequestToBook: 'Request to book',
 
   // ── checkout ─────────────────────────────────────────────────────────────
@@ -3073,7 +3075,7 @@ const en = {
   bkNextSteps: 'What happens next',
   bkStepSendPass: 'Send your request. Free with your pass.',
   bkStepSendFee: 'Send your request for {fee}, or free with the aangan pass.',
-  bkStepHostRefund: 'The host checks availability and accepts. If they say no or do not answer within 48 hours, the request closes and any fee comes back.',
+  bkStepHostRefund: 'The host checks availability and accepts. If they say no or do not answer within 24 hours, the request closes.',
   bkStepConfirmFree: 'When the host accepts, your booking is confirmed. Nothing more to do or pay.',
   bkStepContact: "You get the host's number to call or WhatsApp.",
   bkTrip: 'Trip',

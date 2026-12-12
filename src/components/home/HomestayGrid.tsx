@@ -83,12 +83,12 @@ export function HomestayGrid({ homestays }: { homestays: ListingDTO[] }) {
             <View style={styles.ctaRow}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('ctaBookNow')}
+                accessibilityLabel={t('ctaReserve')}
                 onPress={() => router.push(`/listing/${h.id}` as never)}
                 style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
               >
                 <Txt font="bodyBold" size={buttonSize.small.font} color={c.onR} numberOfLines={1}>
-                  {t('ctaBookNow')}
+                  {t('ctaReserve')}
                 </Txt>
               </Pressable>
               <Pressable

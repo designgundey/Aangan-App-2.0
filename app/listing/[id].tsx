@@ -75,7 +75,8 @@ export default function ListingDetail() {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   // A driver opened from Find a ride carries where from, where to and the day into booking.
-  const { id, from: rideFrom, to: rideTo, in: rideDay } = useLocalSearchParams<{ id: string; from?: string; to?: string; in?: string }>();
+  const { id, from: rideFrom, to: rideTo, in: rideDay, out: tripEnd, guests: tripGuests, adults: tripAdults } =
+    useLocalSearchParams<{ id: string; from?: string; to?: string; in?: string; out?: string; guests?: string; adults?: string }>();
   const router = useRouter();
   const { t } = useI18n();
   const { state, toggleSaved } = useStore();
@@ -187,7 +188,8 @@ export default function ListingDetail() {
 
   // "Tenzing - Local Taxi Driver": the headings want the person, not the role.
   const driverName = (item.title || '').split(/\s+[-–]\s+/)[0].trim();
-  const unit = type === 'driver' ? t('perDay') : ` ${t('detailOnwards')}`;
+  // Drivers and guides are priced by the day (website ListingDetail common.per_day).
+  const unit = type === 'driver' || type === 'guide' ? t('perDay') : ` ${t('detailOnwards')}`;
   // A cafe: a meal for two from its whole menu, not its cheapest dish (website lib/cafePrice.ts).
   const forTwo = cafeForTwo(item);
   const price = forTwo > 0 ? { amount: inr(forTwo), unit: ` ${t('agForTwo')}` } : item.price > 0 ? { amount: inr(item.price), unit } : undefined;
@@ -221,6 +223,9 @@ export default function ListingDetail() {
     if (type === 'driver' && rideFrom && rideFrom !== 'categories') q.set('from', String(rideFrom));
     if (type === 'driver' && rideTo) q.set('to', String(rideTo));
     if (rideDay) q.set('in', String(rideDay));
+    if (tripEnd) q.set('out', String(tripEnd));
+    const people = tripGuests || tripAdults;
+    if (people) q.set('guests', String(people));
     const qs = q.toString();
     router.push(`/book/${item.id}${qs ? `?${qs}` : ''}` as never);
   };

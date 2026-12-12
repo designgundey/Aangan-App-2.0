@@ -143,18 +143,14 @@ export function notificationTarget(
   // A trip plan: that plan, or the feed when it was cancelled.
   if (kind.startsWith('plan_')) return route(kind === 'plan_cancelled' || !n.refId ? '/feed' : `/plan/${encodeURIComponent(n.refId)}`);
 
-  // A guest's own bookings open their confirmation (which also shows a cancellation) or their
-  // request page; anything else about a booking is the host's inbox.
+  // A booking notice opens by side, as the website's noteTarget: the host's inbox on that booking
+  // (website /provider/dashboard?s=bookings&b=<id>), or the traveller's trips, which read the server
+  // fresh. Choosing a screen from the copy on the phone opened stale states (a decline still
+  // "Request sent", a no-show as "Trip locked in"), and deciding by role sent a host who was
+  // travelling to their inbox.
   if (!kind.startsWith('booking_')) return null;
-  if (!n.refId) return route(ctx.businessSide ? '/(provider)/bookings' : '/trips');
-  const own = ctx.bookings.find((b) => b.id === n.refId);
-  if (own) {
-    if (own.status === 'pending') return route(`/request-sent/${own.id}`);
-    if (own.status === 'confirmed' || own.status === 'cancelled') return route(`/confirmed/${own.id}`);
-    return route('/trips');
-  }
-  // The host's inbox opens on that booking (website: /provider/dashboard?s=bookings&b=<id>).
-  return route(ctx.isHost ? `/(provider)/bookings?b=${encodeURIComponent(n.refId)}` : '/trips');
+  if (ctx.businessSide) return route(`/(provider)/bookings${n.refId ? `?b=${encodeURIComponent(n.refId)}` : ''}`);
+  return route('/trips');
 }
 /** A notice about a booking (or a cancel request on one), as the website's isBookingNote. */
 export const isBookingNote = (kind?: string | null) => !!kind && (kind.startsWith('booking_') || kind.startsWith('cancel_request'));

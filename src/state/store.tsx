@@ -41,6 +41,14 @@ export type BookingStatus =
   | 'cancelled';
 export type BookingType = 'stay' | 'ride' | 'walk';
 
+/** A server listing type as the app's booking type: a driver's is a ride, a guide's a walk, else a stay. */
+export function bookingTypeOf(listingType: string | null | undefined, fallback?: BookingType): BookingType {
+  if (listingType === 'driver') return 'ride';
+  if (listingType === 'guide') return 'walk';
+  if (listingType === 'homestay') return 'stay';
+  return fallback ?? 'stay';
+}
+
 export type Booking = {
   id: string;
   /**
@@ -109,6 +117,16 @@ export type Booking = {
   reviewed?: boolean;
   /** The traveller asked the host to cancel this confirmed booking; the host has not answered yet. */
   cancelRequested?: boolean;
+  /** A ride: where and when (the server's pickup fields), and its days on a day-rate route. */
+  pickupPlace?: string | null;
+  dropPlace?: string | null;
+  pickupTime?: string | null;
+  days?: number | null;
+  /** How it ended: the host declined the request, or who cancelled it (`host`, `guest`, `system`), and why. */
+  declined?: boolean;
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
+  cancelNote?: string | null;
   /** Host inbox: the host-side details the website's booking card reads (server detailFields). */
   host?: HostBookingDetails;
 };
@@ -979,7 +997,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           notify({
             icon: '✅',
             iconTone: 'green',
-            title: `${b.providerFirstName} confirmed your ${b.type === 'stay' ? 'stay' : 'booking'}!`,
+            title: `${b.providerFirstName} confirmed your ${b.type === 'stay' ? 'stay' : b.type === 'ride' ? 'ride' : 'booking'}!`,
             body: `Code ${b.code} · contact unlocked`,
             accent: true,
           });
@@ -1083,8 +1101,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // Both of these used to be guessed as a stay, because only a booking made on this
         // device in this session carried its type. The server has always sent `listing_type`,
         // so a ride restored after a reinstall no longer comes back calling its driver a host.
-        type: (local?.type ?? (dto.listing_type === 'driver' ? 'ride' : 'stay')) as BookingType,
+        type: bookingTypeOf(dto.listing_type, local?.type),
         listingType: dto.listing_type ?? local?.listingType,
+        // The server is the record of whether this still waits on the host.
+        awaitingHost: dto.awaiting_host ?? local?.awaitingHost,
         subjectId: dto.listing_id,
         title: dto.listing_title,
         // A booking made on this phone keeps its own line ("12–14 Apr · 2 nights · 2 guests").
@@ -1098,7 +1118,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         providerFirstName: local?.providerFirstName ?? 'the host',
         // The provider's own price for the stay, for reference. It is not money that moved
         // through the platform — the ₹1 fee is the only thing that did.
+        // The server's own figure first (room price, quoted fare and days included); the local guess
+        // only for a booking it does not total (other rides, guides).
         amount:
+          (typeof dto.amount === 'number' ? dto.amount : null) ??
           local?.amount ??
           bookingAmount(
             dto.listing_type,
@@ -1121,6 +1144,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         completed: dto.completed ?? false,
         reviewed: dto.reviewed ?? false,
         cancelRequested: !!(dto as { cancel_request?: unknown }).cancel_request,
+        room: dto.room_name ?? local?.room,
+        pickupPlace: dto.pickup_place ?? local?.pickupPlace ?? null,
+        dropPlace: dto.drop_place ?? local?.dropPlace ?? null,
+        pickupTime: dto.pickup_time ?? local?.pickupTime ?? null,
+        days: dto.days ?? local?.days ?? null,
+        declined: dto.declined === true,
+        cancelledBy: dto.cancelled_by ?? null,
+        cancelReason: dto.cancel_reason ?? null,
+        cancelNote: dto.cancel_note ?? null,
       };
     });
 
@@ -1423,7 +1455,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         id: dto.id,
         // A driver's inbox holds rides. Typing them all as stays mislabelled them and would send
         // a host who opens one into the stay-only paths.
-        type: (dto.listing_type === 'driver' ? 'ride' : 'stay') as BookingType,
+        type: bookingTypeOf(dto.listing_type),
         listingType: dto.listing_type,
         subjectId: dto.listing_id,
         title: dto.listing_title,

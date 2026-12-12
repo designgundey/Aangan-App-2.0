@@ -198,7 +198,7 @@ export default function StayDetail() {
         sticky={
           ownerView || !available ? undefined : <StickyPriceCard
             price={price ?? { text: t('noPriceSet') }}
-            ctaLabel={asksHost ? t('ctaRequestToBook') : t('ctaBookNow')}
+            ctaLabel={t('ctaBookNow')}
             onPress={goBook}
             disabled={unpriced}
             warning={datesTaken ? t('datesTakenShort') : undefined}
