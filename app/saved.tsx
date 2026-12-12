@@ -6,28 +6,23 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { AgSheet, AgText, Box, Button, Chip, Chips, Grid, Icon, PageHead, SaveHeart, SpotCard, StayCard, TextField, useAg, useAgStyles, type Ag } from '@/ag';
 import { ApiError, isApiEnabled } from '@/api/client';
 import { getListing, listFavorites } from '@/api/endpoints';
+import { SAMPLE_LISTINGS } from '@/data/sampleListings';
 import { fetchMyPlans, type TripPlan } from '@/api/plans';
 import type { ListingDTO } from '@/api/types';
 import { Body, Screen, ScreenHeader } from '@/components';
-import { GridTile } from '@/components/category';
 import { PlanCard } from '@/components/plans/PlanCard';
 import { useI18n, type StringKey } from '@/i18n';
 import { WEB_BASE } from '@/lib/legal';
-import { distanceTo, kmLabel, placeFor } from '@/lib/nearPlaces';
 import { useStore } from '@/state/store';
-import { gutter, useLayout } from '@/theme';
 
 /** The order of the saved groups: places to see, stays, rides, guides, food, shops, events. */
 const TYPE_ORDER = ['spot', 'biodiversity', 'homestay', 'driver', 'guide', 'cafe', 'shop', 'event'];
 const STAY_TYPES = new Set(['homestay', 'driver', 'guide', 'cafe', 'shop']);
-const SPOT_TYPES = new Set(['spot', 'biodiversity']);
 const BOOKABLE = new Set(['homestay', 'driver', 'guide']);
 const TYPE_LABEL: Record<string, StringKey> = {
   spot: 'svTSpots', biodiversity: 'agNatureTitle', homestay: 'agTileStays', driver: 'agTileCars', guide: 'agTileGuides',
   cafe: 'agCafesTitle', shop: 'agTileShops', event: 'agFestivals',
 };
-/** Stay cards measure from town, as the category lists do. */
-const TOWN = placeFor('darjeeling');
 
 /**
  * Saved, as the website's (frontend/src/pages/Saved.tsx): the places you kept, grouped by kind two
@@ -40,8 +35,6 @@ export default function SavedScreen() {
   const { t } = useI18n();
   const { c } = useAg();
   const { state } = useStore();
-  const { width } = useLayout();
-  const tileW = Math.floor((width - gutter * 2 - 12) / 2);
   const shared = (useLocalSearchParams<{ plan?: string }>().plan || '').trim();
 
   const [items, setItems] = useState<ListingDTO[]>([]);
@@ -54,7 +47,13 @@ export default function SavedScreen() {
   const [tripTitle, setTripTitle] = useState(() => t('svDefaultTripName'));
 
   const load = useCallback(async () => {
-    if (!isApiEnabled()) { setLoading(false); return; }
+    // No server (local preview): the hearts kept on this device, shown from the sample listings.
+    if (!isApiEnabled()) {
+      const ids = shared ? shared.split(',').filter(Boolean) : null;
+      setItems(ids ? SAMPLE_LISTINGS.filter((it) => ids.includes(String(it.id))) : SAMPLE_LISTINGS);
+      setLoading(false);
+      return;
+    }
     if (shared) {
       const ids = shared.split(',').filter(Boolean);
       const got = await Promise.all(ids.map((id) => getListing(id).catch(() => null)));
@@ -81,7 +80,8 @@ export default function SavedScreen() {
   const list = shared ? items : items.filter((i) => state.savedIds.includes(i.id));
   const head = <PageHead eyebrow={shared ? t('svSharedLabel') : t('agYourFavourites')} title={shared ? t('svSharedTitle') : t('agTabSaved')} />;
 
-  if (!state.signedIn && !shared) {
+  // Signed out, nothing shared and nothing kept on this device: the invitation to sign in.
+  if (!state.signedIn && !shared && (isApiEnabled() || !state.savedIds.length)) {
     return (
       <Screen>
         <ScreenHeader />
@@ -164,21 +164,24 @@ export default function SavedScreen() {
                   {label(k)} <AgText variant="small">{group.length}</AgText>
                 </AgText>
               ) : null}
-              <Grid items={group} n={2} gap={12} render={(it: ListingDTO) => {
-                if (STAY_TYPES.has(String(it.type))) {
-                  const d = TOWN ? distanceTo(TOWN, it) : null;
-                  return <StayCard it={it} km={d ? kmLabel(d) : undefined} testID={`saved-card-${it.id}`}
-                    ctaLabel={BOOKABLE.has(String(it.type)) ? t('agReserve') : t('agView')} />;
-                }
-                return (
+              {STAY_TYPES.has(k) ? (
+                // Stays, rides, guides, food and shops: one full-width photo-first card each (photo,
+                // name, price, the heart and Reserve), as on Home; two to a row squeezed them.
+                <View style={{ gap: 12 }}>
+                  {group.map((it) => (
+                    <StayCard key={it.id} it={it} photoFirst testID={`saved-card-${it.id}`}
+                      ctaLabel={BOOKABLE.has(String(it.type)) ? t('agReserve') : t('agView')} />
+                  ))}
+                </View>
+              ) : (
+                // Places, nature and festivals: clean photo tiles two to a row, the heart in the corner.
+                <Grid items={group} n={2} gap={12} render={(it: ListingDTO) => (
                   <View>
-                    {SPOT_TYPES.has(String(it.type))
-                      ? <SpotCard it={it} testID={`saved-card-${it.id}`} />
-                      : <GridTile item={it} width={tileW} />}
+                    <SpotCard it={it} compact testID={`saved-card-${it.id}`} />
                     {!shared ? <View style={styles.heart}><SaveHeart id={it.id} onPhoto testID={`saved-heart-${it.id}`} /></View> : null}
                   </View>
-                );
-              }} />
+                )} />
+              )}
             </View>
           );
         }) : null}
