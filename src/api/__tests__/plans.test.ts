@@ -1,6 +1,6 @@
 import { dayDate, fitDays, planCosts, planDate, rupees, stopsOf } from '../plans';
 
-// The same arithmetic as the website's frontend/src/lib/plans.ts.
+// The same arithmetics as the website's frontend/src/lib/plans.ts.
 describe('trip plan arithmetic', () => {
   it('gives one day per night plus one, each starting where the last ended', () => {
     const days = fitDays([{ place: 'Darjeeling', text: 'Arrive' }], 2);
