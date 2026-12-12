@@ -262,6 +262,9 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
 
   /** What the step still needs, in the website's words ('' when it is complete). */
   const problemAt = (s: SetupStep): string => {
+    // Preview builds (no server: the web preview, the test APK) skip the checks so every screen can
+    // be walked through for design; a live build still needs each answer before Next.
+    if (!usingApi) return '';
     if (add && s === 'type' && !addRole) return t('hxPickOne');
     const problem = stepProblem(s, { role, agreed: add ? addAgreed : getSetupAgreed(), pin, name, phone, price, rooms, menu });
     return problem ? t(PROBLEM_KEY[problem], { max: NAME_MAX }) : '';

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 
@@ -50,9 +50,13 @@ export function MonthTimeline({ stops, selected, onSelect, countFor, countText }
   // The knob, the bubble and the filled ruler spring to the chosen stop (width animates, so not native).
   const x = useRef(new Animated.Value(centre(selected))).current;
   const scroller = useRef<ScrollViewInstance>(null);
+  // The bubble's width, to keep it from running off the strip at the first and last stops.
+  const [bw, setBw] = useState(140);
+  const half = Math.min(bw / 2, width / 2);
+  const bubbleX = x.interpolate({ inputRange: [0, half, width - half, width], outputRange: [0, 0, width - 2 * half, width - 2 * half] });
   useEffect(() => {
     Animated.spring(x, { toValue: centre(selected), useNativeDriver: false, speed: 16, bounciness: 8 }).start();
-    scroller.current?.scrollTo({ x: Math.max(0, centre(selected) - 150), animated: true });
+    scroller.current?.scrollTo({ x: Math.max(0, centre(selected) - 120), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the choice changes
   }, [selected]);
 
@@ -61,7 +65,7 @@ export function MonthTimeline({ stops, selected, onSelect, countFor, countText }
 
   return (
     <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} testID="fest-timeline"
-      contentContainerStyle={{ paddingHorizontal: 44 }}>
+      contentContainerStyle={{ paddingRight: 16 }}>
       <View style={{ width, height: LINE_Y + 50 }}>
         {/* The ruler: the line, filled in the accent up to the knob. */}
         <View style={[s.line, { width, backgroundColor: c.warmline }]} />
@@ -79,12 +83,14 @@ export function MonthTimeline({ stops, selected, onSelect, countFor, countText }
           </React.Fragment>
         ))}
 
-        {/* The knob, and the bubble over it. */}
+        {/* The bubble: centred over the knob, but kept inside the strip at either end. */}
+        <Animated.View pointerEvents="none" onLayout={(e) => setBw(e.nativeEvent.layout.width)}
+          style={[s.bubble, { backgroundColor: c.r, transform: [{ translateX: bubbleX }] }]}>
+          <AgText style={[s.bubbleB, { color: c.onR }]} numberOfLines={1}>{bubble}</AgText>
+          <AgText style={[s.bubbleS, { color: c.onR }]} numberOfLines={1}>{countText(countFor(stop))}</AgText>
+        </Animated.View>
+        {/* The knob. */}
         <Animated.View pointerEvents="none" style={[s.knobAt, { transform: [{ translateX: x }] }]}>
-          <View style={[s.bubble, { backgroundColor: c.r }]}>
-            <AgText style={[s.bubbleB, { color: c.onR }]} numberOfLines={1}>{bubble}</AgText>
-            <AgText style={[s.bubbleS, { color: c.onR }]} numberOfLines={1}>{countText(countFor(stop))}</AgText>
-          </View>
           <View style={[s.knob, { backgroundColor: c.r, borderColor: c.page }]}>
             <View style={[s.knobDot, { backgroundColor: c.onR }]} />
           </View>
@@ -111,7 +117,7 @@ const s = StyleSheet.create({
   line: { position: 'absolute', left: 0, top: LINE_Y - 1.5, height: 3, borderRadius: 2 },
   tick: { position: 'absolute', width: 2, borderRadius: 1 },
   knobAt: { position: 'absolute', left: 0, top: 0, width: 0, alignItems: 'center' },
-  bubble: { position: 'absolute', top: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 12, height: 28, borderRadius: 14, alignSelf: 'center', minWidth: 120, justifyContent: 'center' },
+  bubble: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 12, height: 28, borderRadius: 14 },
   bubbleB: { fontSize: 13, lineHeight: 28, fontFamily: 'NotoSans_600SemiBold' },
   bubbleS: { fontSize: 12, lineHeight: 28, opacity: 0.9 },
   knob: { position: 'absolute', top: LINE_Y - KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 3, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.25)' },

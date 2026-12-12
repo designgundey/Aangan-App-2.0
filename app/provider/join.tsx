@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { AgText } from '@/ag';
+import { isApiEnabled } from '@/api/client';
 import { Body, Screen } from '@/components';
 import type { ProviderRoleId } from '@/data/content';
 import { useI18n } from '@/i18n';
@@ -44,7 +45,8 @@ export default function ProviderJoin() {
   }, [link.ref]);
 
   const next = () => {
-    if (!agreed) {
+    // Preview builds (no server) skip the I Agree check, like the setup steps; live builds keep it.
+    if (!agreed && isApiEnabled()) {
       setErr(t('wzAgreeNeeded'));
       return;
     }
