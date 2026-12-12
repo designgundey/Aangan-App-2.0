@@ -2619,11 +2619,11 @@ const en = {
   plClearDate: "Clear",
   // Feed and weather (website locales/en.json feed.*, weather.*)
   fdTtTitle: "aangan title track",
-  fdTtSub: "Made in Darjeeling",
+  fdTtSub: "Made in Mirik, Darjeeling",
   fdTtPlay: "Play",
   fdTtPause: "Pause",
   fdTtShare: "Share the title track",
-  fdTtMsg: "Listen to the aangan title track. Made in Darjeeling.",
+  fdTtMsg: "Listen to the aangan title track. Made in Mirik, Darjeeling.",
   fdTtFailed: "Could not play the track.",
   fdFilter: "Filter",
   fdShowMe: "Show me",

@@ -56,14 +56,14 @@ export const ABOUT = {
   heroTitle: 'Made in Mirik, Darjeeling.',
   slogan: 'Travel locally.',
   heroBody:
-    'aangan connects travellers with the people who live where they travel: the homestay family, the driver who knows every curve, the guide with the old stories, the cafe and the corner shop. It was made in the Darjeeling hills, and it works the same way in any town or village that wants it.',
+    'aangan connects travellers with the people who live where they travel: the homestay family, the driver who knows every curve, the guide with the old stories, the cafe and the corner shop. It was made in Mirik, Darjeeling, and it works the same way in any town or village that wants it.',
   stats: [
     { v: '00%', l: 'commission on bookings' },
     { v: '₹499', l: 'per year per business' },
     { v: '4', l: 'languages' },
   ],
   statPlaces: 'places mapped so far',
-  madeIn: 'Made in Mirik, Darjeeling hills',
+  madeIn: 'Made in Mirik, Darjeeling',
   /** Home's footer (app only): where aangan is made, and that it works across India, in one line of body copy. */
   homeBody:
     'Made in Mirik, Darjeeling. aangan works anywhere across India: use it to explore and travel locally, wherever you go.',
@@ -95,7 +95,7 @@ export const ABOUT = {
   pillars: [
     {
       icon: 'mountain',
-      t: 'Made in Darjeeling, works anywhere',
+      t: 'Made in Mirik, Darjeeling. Works anywhere.',
       d: 'Built by a small team in Mirik with hill homestay families, drivers and guides. Any town where local people host, drive, cook or guide can use it the same way.',
     },
     {
@@ -120,7 +120,7 @@ export const ABOUT = {
   teamEyebrow: 'Who built this',
   teamHeading: 'The people behind aangan',
   teamLead:
-    'We the people of Studio 1947: designers, technologists, storytellers, researchers and strategists, working from Mirik in the Darjeeling hills. Tap a face to know them.',
+    'We the people of Studio 1947: designers, technologists, storytellers, researchers and strategists, working from Mirik, Darjeeling. Tap a face to know them.',
   groups: {
     dreamer: 'Dreamer of this project',
     cocreator: 'Co-creator',
@@ -319,7 +319,7 @@ export const CONTACT: LegalDoc = {
   title: 'Contact Us',
   updated: 'Last updated: August 2026',
   intro: [
-    '1Darjeeling is run by WBIN 1947 Studio LLP, a small team based in the Darjeeling hills. Whether you are a traveller with a question about a booking, a local business wanting to be listed, or someone with a complaint, this page tells you how to reach a person.',
+    '1Darjeeling is run by WBIN 1947 Studio LLP, a small team based in Mirik, Darjeeling. Whether you are a traveller with a question about a booking, a local business wanting to be listed, or someone with a complaint, this page tells you how to reach a person.',
     'We read everything that comes in and reply to most messages within 2 working days.',
   ],
   sections: [

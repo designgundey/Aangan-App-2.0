@@ -88,7 +88,7 @@ export default function AboutScreen() {
           </View>
         </Box>
 
-        {/* Three promises: one per row on phones, two by two on wider screens. */}
+        {/* Three promises: one per row on phones, all three in one row on wider screens. */}
         <View>
           <SecHead eyebrow={ABOUT.pillarsEyebrow} title={ABOUT.pillarsTitle} />
           <View style={styles.grid}>
@@ -203,7 +203,8 @@ const makeStyles = ({ c }: Ag) =>
     stepN: { fontFamily: 'NotoSans_600SemiBold', fontSize: 13, lineHeight: 16, color: c.onR },
     tlB: { fontFamily: 'NotoSans_600SemiBold', fontSize: 15, lineHeight: 20, color: c.inkStrong },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-    pillar: { width: '48.5%', gap: 6 },
+    // Wider screens: the three promises side by side in one row.
+    pillar: { width: '32%', gap: 6 },
     // Phones: full width, icon on the left, the words given the whole row.
     pillarRow: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingRight: 36 },
     pText: { flex: 1, minWidth: 0, gap: 4 },
