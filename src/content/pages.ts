@@ -143,8 +143,8 @@ export const ABOUT = {
   /** "aangan: {group}" on a team member's profile. */
   teamAangan: 'aangan: {group}',
   teamStudio: 'Studio 1947 · Mirik, Darjeeling',
-  tagB: 'Aangan mein aaiye.',
-  tag: 'Come into the courtyard.',
+  tagB: 'Know more about Studio 1947:',
+  tag: 'a data, design and technology studio from Mirik, Darjeeling.',
   knowStudio: 'Know Studio 1947',
   providersTitle: 'Host, drive, guide or run a shop anywhere?',
   providersBody:
