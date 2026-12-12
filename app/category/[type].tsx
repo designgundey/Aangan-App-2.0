@@ -444,8 +444,9 @@ function CategoryPage({ params }: { params: Params }) {
   }, [from, to, trip.checkIn, trip.checkOut, trip.guests]);
 
   const head = EYEBROW[type] ? { eyebrow: t(EYEBROW[type]), title: t(TITLE[type]) } : null;
-  const title = q && !head ? `“${q}”` : head ? head.title : t('d3Search');
-  const eyebrow = head ? head.eyebrow : t('d3Search');
+  // The search words sit in the search box just below, so the title never repeats them.
+  const title = head ? head.title : t('d3Search');
+  const eyebrow = head ? head.eyebrow : t('agExplore');
   const dateSummary = trip.checkIn && trip.checkOut
     ? formatRange(trip.checkIn, trip.checkOut)
     : trip.checkIn ? t('d3FromDate', { date: formatDay(trip.checkIn) })

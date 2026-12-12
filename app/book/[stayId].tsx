@@ -49,7 +49,7 @@ import {
   Option,
   Press,
   SelectField,
-  StepBar,
+  StepProgress,
   TextField,
   useAg,
   useAgStyles,
@@ -584,7 +584,8 @@ export default function BookScreen() {
       <ScreenHeader title={t('reviewTitle')} onBack={step > 1 ? () => setStep((s) => s - 1) : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Body bottomPad={32} max={readingMax} contentContainerStyle={{ gap: 16, paddingTop: 8 }} testID="detail-reserve">
-          {total > 1 ? <StepBar total={total} at={step - 1} label={t('bkStepOf', { n: step, total })} /> : null}
+          {/* The same progress row as Plan a trip and the business sign-up; back stays in the header. */}
+          {total > 1 ? <StepProgress total={total} at={step - 1} back={false} testID="book-progress" /> : null}
           <AgText variant="small">{stay.name}</AgText>
 
           {/* ---------- stay: dates, room, people, total ---------- */}

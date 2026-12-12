@@ -266,7 +266,7 @@ export default function FeedScreen() {
                 }} testID="feed-create-post" />
             ) : null}
             {/* Anyone plans a trip, on either side; posting it in the Feed needs a verified person. */}
-            <Button size="sm" go icon="t_trip" label={t('plPlanTrip')} style={styles.barBtn} onPress={() => router.push('/plan' as never)} testID="feed-plan-trip" />
+            <Button size="sm" variant="primary" go icon="t_trip" label={t('plPlanTrip')} style={styles.barBtn} onPress={() => router.push('/plan' as never)} testID="feed-plan-trip" />
           </View>
           {filterOpen ? (
             <View style={styles.pop} testID="feed-filter-sheet">

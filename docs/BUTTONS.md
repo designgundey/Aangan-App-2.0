@@ -35,7 +35,7 @@ Every button has a tap area of at least 44 × 44 (Apple's minimum). Anything dra
 | --- | --- | --- | --- |
 | `primary` | Filled | Accent fill, white label | One per screen: its main action |
 | `tonal` | Tinted | Accent tint, accent label | A strong second action |
-| `std` (default) | Gray | Soft neutral fill, dark label | Ordinary actions |
+| `std` (default) | Outline | Accent outline and label, no fill, so it never looks like a gray card or chip | Ordinary actions |
 | `text` | Plain | Accent label, no fill | The quietest: Cancel, Edit, See all |
 | `stop` | Destructive | Red tint, red label | Delete, cancel a booking, leave |
 | `inverse` | Filled, reversed | White fill, accent label | On a coloured background (the footer box) |

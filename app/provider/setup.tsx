@@ -545,7 +545,8 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
           <AgText variant="small">
             {t('wzOneList')}{' '}
             <AgText variant="small" testID="wz-free-band">
-              {addRole === 'shop' ? t('wzFreeShop') : t('wzFreeBand', { count: grace_bookings })}
+              {/* One sentence for every type: switching the type must not move the tiles. */}
+              {t('wzFreeAll', { count: grace_bookings })}
             </AgText>
           </AgText>
         }

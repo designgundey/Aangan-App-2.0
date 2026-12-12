@@ -77,7 +77,8 @@ export default function ProviderJoin() {
             <AgText variant="small">
               {t('wzOneList')}{' '}
               <AgText variant="small" testID="wz-free-band">
-                {role === 'shop' ? t('wzFreeShop') : t('wzFreeBand', { count: grace_bookings })}
+                {/* One sentence for every type: switching the type must not move the tiles. */}
+                {t('wzFreeAll', { count: grace_bookings })}
               </AgText>
             </AgText>
           }

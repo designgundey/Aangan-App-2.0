@@ -149,10 +149,10 @@ export function SecondaryButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      // iOS "gray" style, as the ag Button's std: a soft neutral fill, no outline.
-      style={[styles.btn2, { backgroundColor: ag.c.soft }, disabled && styles.disabled, style]}
+      // As the ag Button's std: an accent outline and label, distinct from cards and chips.
+      style={[styles.btn2, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: ag.c.rInk }, disabled && styles.disabled, style]}
     >
-      <Txt font="bodyMedium" size={size} color={color ?? ag.c.inkStrong} center style={{ fontFamily: 'NotoSans_600SemiBold' }}>
+      <Txt font="bodyMedium" size={size} color={color ?? ag.c.rInk} center style={{ fontFamily: 'NotoSans_600SemiBold' }}>
         {label}
       </Txt>
     </Touch>

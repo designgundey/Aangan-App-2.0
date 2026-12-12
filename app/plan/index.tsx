@@ -13,7 +13,7 @@ import {
   Icon,
   IconButton,
   Press,
-  StepBar,
+  StepProgress,
   TextArea,
   TextField,
   useAg,
@@ -387,7 +387,6 @@ export default function PlanTrip() {
     );
   }
 
-  const label = t('plStepOf', { n: i + 1, total: STEPS });
   const titles = [t('plNameTrip'), t('plRoute'), t('plPeople'), t('plCheck')];
 
   const costRow = (k: CostKey, lab: string) => {
@@ -423,10 +422,10 @@ export default function PlanTrip() {
 
   return (
     <Screen>
-      <ScreenHeader />
       <Body ref={scroll} contentContainerStyle={styles.page} testID={`plan-step-${i}`}>
-        <StepBar total={STEPS} at={i} label={label} />
-        <AgText variant="small">{label}</AgText>
+        {/* Back, n/total, the short bar and the time left, as the business sign-up shows it.
+            Back steps through the plan first, and leaves the planner from the first step. */}
+        <StepProgress total={STEPS} at={i} onBack={i > 0 ? () => go(i - 1) : undefined} testID="plan-progress" />
         <AgText variant="question" accessibilityRole="header">{titles[i]}</AgText>
 
         {i === 0 ? (

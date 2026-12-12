@@ -91,8 +91,9 @@ export default function SavedScreen() {
             <Icon name="heart" size={24} color={c.ink7} />
             <AgText variant="body" color={c.ink7} style={styles.center}>{t('svNone')}</AgText>
             <AgText variant="small" style={styles.center}>{t('svEmptyHint')}</AgText>
-            <Button go label={t('mtFind')} onPress={() => router.push('/' as never)} testID="saved-find-place" />
-            <Button variant="text" size="sm" label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/saved' as never)} testID="saved-login" />
+            {/* Log in is the main action here; finding a place is the second. */}
+            <Button variant="primary" go label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/saved' as never)} testID="saved-login" />
+            <Button label={t('mtFind')} onPress={() => router.push('/' as never)} testID="saved-find-place" />
           </Box>
         </Body>
       </Screen>
@@ -124,6 +125,13 @@ export default function SavedScreen() {
       <ScreenHeader />
       <Body bottomPad={28} contentContainerStyle={styles.page}>
         {head}
+        {/* Signed out with hearts kept on this device: log in to keep them on every device. */}
+        {!state.signedIn && !shared ? (
+          <Box style={styles.loginRow} testID="saved-login-strip">
+            <AgText variant="small" style={{ flex: 1 }}>{t('svLoginKeep')}</AgText>
+            <Button variant="primary" size="sm" label={t('agLogin')} onPress={() => router.push('/(onboarding)/login?next=/saved' as never)} testID="saved-login-strip-btn" />
+          </Box>
+        ) : null}
         {loading ? <ActivityIndicator color={c.r} style={{ marginTop: 24 }} /> : null}
 
         {!loading && error ? (
@@ -235,6 +243,7 @@ const makeStyles = (_: Ag) => StyleSheet.create({
   page: { gap: 16, paddingTop: 4 },
   center: { textAlign: 'center' },
   empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 12, gap: 10 },
+  loginRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   heart: { position: 'absolute', right: 8, top: 8, zIndex: 3 },
 });

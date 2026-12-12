@@ -148,7 +148,8 @@ export function Button({
   const look: Record<BtnVariant, { bg: string; fg: string; iconFg: string; border?: string }> = {
     primary: { bg: c.r, fg: c.onR, iconFg: c.onR },
     tonal: { bg: c.rTint, fg: c.rInk, iconFg: c.rInk },
-    std: { bg: c.soft, fg: c.inkStrong, iconFg: c.rInk },
+    // The default button: an accent outline and label, so it never reads as one more gray card or chip.
+    std: { bg: 'transparent', fg: c.rInk, iconFg: c.rInk, border: c.rInk },
     text: { bg: 'transparent', fg: c.rInk, iconFg: c.rInk },
     stop: { bg: c.failBg, fg: stopFg, iconFg: stopFg },
     inverse: { bg: '#FFFFFF', fg: c.r, iconFg: c.r },
