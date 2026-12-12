@@ -39,7 +39,8 @@ import {
   type WizRoom,
 } from '@/lib/setupForm';
 import { PickCancelled, pickImage } from '@/media/pick';
-import { AreasPicker, COVER_PLACES, MAX_AREAS, type Area } from '@/provider/AreasPicker';
+import { AreasPicker, MAX_AREAS, type Area } from '@/provider/AreasPicker';
+import { COVER_SHOWN, coverPlacesNear } from '@/provider/coverPlaces';
 import { hasPlaceToVerify, readMapsLink, type PhoneFix } from '@/provider/listingLocation';
 import { clearOnboardingAreas, getOnboardingAreas, setOnboardingAreas } from '@/provider/onboardingAreas';
 import { clearOnboardingLocationCheck, setOnboardingLocationCheck, takeOnboardingLocationError } from '@/provider/onboardingLocation';
@@ -161,6 +162,17 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   const place = usePlacePicker(saved?.location ?? (add ? '' : provider?.location ?? ''), saved?.pin ?? null);
   const location = place.location;
   const pin = place.pin;
+  // A driver's cover places: nearest the starting point first, twelve shown until "Show more"; the chosen
+  // ones (and any saved that are not on the list) always show.
+  const [moreCover, setMoreCover] = useState(false);
+  const [addingCover, setAddingCover] = useState(false);
+  const coverAll = coverPlacesNear(pin ? { lat: pin.latitude, lng: pin.longitude } : null);
+  const coverTop = moreCover ? coverAll : coverAll.slice(0, COVER_SHOWN);
+  const coverShown = [
+    ...coverTop,
+    ...areas.filter((a) => !coverTop.some((p) => p.name === a.name)),
+  ];
+  const coverRest = moreCover ? 0 : coverAll.length - COVER_SHOWN - areas.filter((a) => coverAll.slice(COVER_SHOWN).some((p) => p.name === a.name)).length;
 
   // An optional Google Maps link, which also moves the pin there, and the phone's own reading when
   // the host used their location, kept as read (with its accuracy) even if the pin moves after.
@@ -674,9 +686,9 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
         {role === 'driver' ? (
           <View style={{ gap: 8 }} testID="wz-cover">
             <AgText variant="label">{t('wzCoverTitle')}</AgText>
-            <AgText variant="small">{t('wzAreasHint')}</AgText>
+            <AgText variant="small">{t(pin ? 'wzAreasNear' : 'wzAreasHint')}</AgText>
             <View style={styles.chips}>
-              {[...COVER_PLACES, ...areas.filter((a) => !COVER_PLACES.some((p) => p.name === a.name))].map((p) => {
+              {coverShown.map((p) => {
                 const on = areas.some((a) => a.name === p.name);
                 return (
                   <WizChip key={p.name} icon={on ? 'check' : 'plus'} on={on} label={p.name}
@@ -684,7 +696,22 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
                     testID={`wz-cover-${p.name}`} />
                 );
               })}
+              {/* Anywhere else: opens a search for any town, village or station. */}
+              {addingCover ? null : (
+                <Press accessibilityRole="button" onPress={() => setAddingCover(true)} style={[styles.addPlace, { borderColor: c.r }]} testID="wz-cover-add">
+                  <Icon name="plus" size={16} color={c.r} />
+                  <AgText variant="buttonSmall" color={c.inkStrong}>{t('wzAreasAdd')}</AgText>
+                </Press>
+              )}
             </View>
+            {coverRest > 0 || moreCover ? (
+              <Press accessibilityRole="button" onPress={() => setMoreCover((m) => !m)} style={styles.moreLink} testID="wz-cover-more">
+                <AgText variant="buttonSmall" color={c.r}>{moreCover ? t('wzAreasLess') : t('wzAreasMore', { n: coverRest })}</AgText>
+              </Press>
+            ) : null}
+            {addingCover ? (
+              <AreasPicker areas={areas} onChange={setAreas} base={pin ? { lat: pin.latitude, lng: pin.longitude } : null} showChosen={false} testID="wz-cover-search" />
+            ) : null}
           </View>
         ) : null}
       </WizardFrame>
@@ -941,6 +968,8 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, paddingHorizontal: 12, borderRadius: 26, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 14, padding: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  moreLink: { alignSelf: 'flex-start', paddingVertical: 6 },
+  addPlace: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

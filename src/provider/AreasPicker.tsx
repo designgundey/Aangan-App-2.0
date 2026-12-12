@@ -42,12 +42,15 @@ export function AreasPicker({
   areas,
   onChange,
   base,
+  showChosen = true,
   testID = 'areas',
 }: {
   areas: Area[];
   onChange: (next: Area[]) => void;
   /** The driver's own pin, for the nearby suggestions. */
   base?: { lat: number; lng: number } | null;
+  /** Off where the chosen places already show as pills elsewhere (host setup's cover places). */
+  showChosen?: boolean;
   testID?: string;
 }) {
   const { t } = useI18n();
@@ -109,7 +112,7 @@ export function AreasPicker({
 
   return (
     <View style={{ gap: 10 }} testID={testID}>
-      {areas.length > 0 ? (
+      {showChosen && areas.length > 0 ? (
         <View style={styles.chips} testID={`${testID}-chosen`}>
           {areas.map((a) => (
             <Touch
@@ -203,26 +206,3 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   chipOn: { borderColor: c.r, backgroundColor: c.r },
 });
 
-/**
- * The places a hill driver most often covers, as pills on the place step: Darjeeling's towns, the
- * Kalimpong side, Sikkim, and the plains' station and airport. Each carries its own position (the
- * saved area does), so this list need not match lib/nearPlaces.
- */
-export const COVER_PLACES: Area[] = [
-  { name: 'Darjeeling', lat: 27.041, lng: 88.2663 },
-  { name: 'Kurseong', lat: 26.88, lng: 88.279 },
-  { name: 'Mirik', lat: 26.887, lng: 88.187 },
-  { name: 'Kalimpong', lat: 27.0594, lng: 88.4695 },
-  { name: 'Tinchuley', lat: 27.047, lng: 88.345 },
-  { name: 'Takdah', lat: 27.033, lng: 88.36 },
-  { name: 'Lamahatta', lat: 27.078, lng: 88.365 },
-  { name: 'Pedong', lat: 27.157, lng: 88.613 },
-  { name: 'Lava', lat: 27.087, lng: 88.661 },
-  { name: 'Sittong', lat: 26.88, lng: 88.36 },
-  { name: 'Gangtok (Sikkim)', lat: 27.3389, lng: 88.6065 },
-  { name: 'Pelling (Sikkim)', lat: 27.3, lng: 88.235 },
-  { name: 'Namchi (Sikkim)', lat: 27.165, lng: 88.364 },
-  { name: 'Siliguri', lat: 26.7271, lng: 88.3953 },
-  { name: 'NJP Station', lat: 26.6833, lng: 88.4429 },
-  { name: 'Bagdogra Airport', lat: 26.6812, lng: 88.3286 },
-];

@@ -181,70 +181,96 @@ function TaxiRoadScene({ wall, accent }: { ink: string; wall: string; accent: st
 }
 
 /*
- * The driver's place-step taxi: drawn mirrored so it faces right, near the milestone. It drifts a
- * little forward and back and its wheels turn, as if driving on; still when Reduce motion is on.
- * The car maps x to T - 0.55x (so 120..600 lands at 434..170) and y to 123 + 0.55y.
+ * The driver's place step: hill traffic, an SUV, a sedan and a tempo traveller, each facing right and
+ * driving left to right across the road in a loop, spaced apart. Still (each at its place) when
+ * Reduce motion is on. Each vehicle is drawn 232 wide, wheels on y 80 (radius 18), then scaled 0.62.
  */
-const CAR_T = 500;
-const CAR_WHEELS = [220, 500].map((x) => CAR_T - 0.55 * x);
-const WHEEL_Y = 123 + 0.55 * 246;
-const WHEEL_R = 0.55 * 28 + 1;
+type Vehicle = { body: string; glass: string; wheels: [number, number]; roof?: string };
+const VEHICLES: Vehicle[] = [
+  // SUV (Bolero): boxy, upright, a spare wheel on the back.
+  {
+    body: 'M8 80V40Q8 34 14 34H24L38 6Q40 2 46 2H172Q180 2 184 8L204 34Q222 36 228 46V80Z',
+    glass: 'M48 12H100V34H40ZM110 12H168L184 34H110Z',
+    wheels: [56, 184],
+    roof: 'M0 44h8v26h-8z',
+  },
+  // Sedan: low, a long bonnet in front, a boot behind.
+  {
+    body: 'M0 80V56Q0 48 8 46L50 40L80 14Q86 8 96 8H150Q160 8 166 14L196 40L222 44Q232 46 232 58V80Z',
+    glass: 'M92 18L68 40H122V18ZM132 18H152Q158 18 162 24L178 40H132Z',
+    wheels: [52, 186],
+    roof: 'M112 0h28v8h-28z',
+  },
+  // Tempo traveller: a long van with a row of windows.
+  {
+    body: 'M0 80V12Q0 4 8 4H190Q200 4 206 14L228 44Q232 50 232 58V80Z',
+    glass: 'M14 14h30v22h-30zM54 14h30v22h-30zM94 14h30v22h-30zM134 14h30v22h-30zM176 14h20l16 26h-36z',
+    wheels: [52, 188],
+  },
+];
+/** Where each vehicle starts in the loop (a share of the way across), so they come spaced apart. */
+const PHASES = [0, 0.36, 0.7];
+const FROM = -160;
+const TO = 740;
 
-/** One wheel: tyre, hub and spokes, so its turning shows. */
-function Wheel({ ink, wall }: { ink: string; wall: string }) {
+function VehicleArt({ v, ink, wall, accent }: { v: Vehicle; ink: string; wall: string; accent: string }) {
   return (
-    <Svg width="100%" height="100%" viewBox="-20 -20 40 40">
-      <Circle r={19} fill={ink} />
-      <Circle r={8} fill={wall} />
-      <Path d="M0-17V17M-17 0H17M-12-12L12 12M-12 12 12-12" stroke={wall} strokeWidth={2} />
-      <Circle r={3.5} fill={ink} />
-    </Svg>
+    <G fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={v.body} fill={wall} />
+      <Path d={v.glass} fill={wall} />
+      {v.roof ? <Path d={v.roof} fill={ink} /> : null}
+      {/* The headlamp in front (the accent). */}
+      <Circle cx={224} cy={62} r={6} fill={accent} stroke={accent} />
+      {v.wheels.map((x) => (
+        <G key={x}>
+          <Circle cx={x} cy={80} r={18} fill={ink} />
+          <Circle cx={x} cy={80} r={7} fill={wall} />
+        </G>
+      ))}
+    </G>
   );
 }
 
-function DrivingTaxi({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
+function DrivingCars({ ink, wall, accent }: { ink: string; wall: string; accent: string }) {
   const [w, setW] = React.useState(0);
-  const drift = useRef(new Animated.Value(0)).current;
-  const spin = useRef(new Animated.Value(0)).current;
+  const run = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const loops: Animated.CompositeAnimation[] = [];
+    let loop: Animated.CompositeAnimation | null = null;
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((still) => {
       if (!live || still) return;
-      const native = Platform.OS !== 'web';
-      const ease = Easing.inOut(Easing.quad);
-      loops.push(
-        Animated.loop(Animated.sequence([
-          Animated.timing(drift, { toValue: 1, duration: 1600, easing: ease, useNativeDriver: native }),
-          Animated.timing(drift, { toValue: 0, duration: 1600, easing: ease, useNativeDriver: native }),
-        ])),
-        Animated.loop(Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: native })),
-      );
-      loops.forEach((l) => l.start());
+      loop = Animated.loop(Animated.timing(run, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+      loop.start();
     });
     return () => {
       live = false;
-      loops.forEach((l) => l.stop());
+      loop?.stop();
     };
-  }, [drift, spin]);
+  }, [run]);
   const k = w / 720;
-  const x = drift.interpolate({ inputRange: [0, 1], outputRange: [0, 40 * k] });
-  const turn = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      <Svg width="100%" height="100%" viewBox="0 0 720 300">
-        <G transform={`translate(${CAR_T} 123) scale(-.55 .55)`} fill="none" stroke={ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round">
-          <Car ink={ink} wall={wall} accent={accent} flip wheels={false} />
-        </G>
-      </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {k > 0
-        ? CAR_WHEELS.map((cx) => (
-            <Animated.View key={cx} style={{ position: 'absolute', left: (cx - WHEEL_R) * k, top: (WHEEL_Y - WHEEL_R) * k, width: 2 * WHEEL_R * k, height: 2 * WHEEL_R * k, transform: [{ rotate: turn }] }}>
-              <Wheel ink={ink} wall={wall} />
-            </Animated.View>
-          ))
+        ? VEHICLES.map((v, i) => {
+            const p = PHASES[i];
+            const start = FROM + (TO - FROM) * p;
+            // Across to the right edge, then round again from off the left.
+            const x = run.interpolate({
+              inputRange: p > 0 ? [0, 1 - p, 1 - p + 0.0001, 1] : [0, 1],
+              outputRange: (p > 0 ? [start, TO, FROM, start] : [FROM, TO]).map((u) => u * k),
+            });
+            return (
+              <Animated.View key={i} style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]}>
+                <Svg width="100%" height="100%" viewBox="0 0 720 300">
+                  <G transform="translate(0 213) scale(.62)">
+                    <VehicleArt v={v} ink={ink} wall={wall} accent={accent} />
+                  </G>
+                </Svg>
+              </Animated.View>
+            );
+          })
         : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -367,7 +393,7 @@ export function NameArt({ name, placeholder, scene = 'house', pin }: { name: str
           <Drawing ink={ink} wall={wall} accent={c.r} />
         </G>
       </Svg>
-      {road ? <DrivingTaxi ink={ink} wall={wall} accent={c.r} /> : null}
+      {road ? <DrivingCars ink={ink} wall={wall} accent={c.r} /> : null}
       {/* The words on their own layer, so the placeholder can blink softly until a name is typed
           (none on the driver's road: its milestone carries the pin instead). */}
       {road ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: typed ? 1 : glow }]}>
