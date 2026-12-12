@@ -483,30 +483,41 @@ export function StayGallerySection({ images, kinds }: { images: string[]; kinds?
   );
 }
 
-/** The round portrait used by "Meet your host" and "Meet your driver". */
+/** The portrait used by "Meet your host" and "Meet your driver": 88, a rounded square. */
 function Avatar({ photo, initial, label }: { photo?: string; initial: string; label: string }) {
   const styles = useAgStyles(makeStyles);
   const { c } = useAg();
   return photo ? (
-    <Photo uri={photo} label={label} height={144} width={144} radius={72} style={styles.avatarRing} />
+    <Photo uri={photo} label={label} height={88} width={88} radius={22} style={styles.avatarRing} />
   ) : (
     <LinearGradient colors={[c.r, c.rPress]} style={[styles.avatar, styles.avatarRing]}>
-      <Txt font="displayBlack" size={56} color="#FFFFFF" /* on the accent gradient */>
+      <Txt font="displayBlack" size={36} color="#FFFFFF" /* on the accent gradient */>
         {initial}
       </Txt>
     </LinearGradient>
   );
 }
 
-function NameRow({ name, verified }: { name: string; verified: boolean }) {
-  const styles = useAgStyles(makeStyles);
+/**
+ * The person at the top of Meet your host / driver / guide / owner: the picture on the left; the
+ * name, the Aangan Verified badge and anything else (the place) stacked on its right.
+ */
+function PersonHead({ photo, initial, label, name, verified, children }: {
+  photo?: string; initial: string; label: string; name?: string; verified: boolean; children?: React.ReactNode;
+}) {
   const { c } = useAg();
   return (
-    <View style={[styles.row, { marginTop: 24, flexWrap: 'wrap', gap: 8 }]}>
-      <Txt font="displayBlack" size={24} color={c.inkStrong}>
-        {name}
-      </Txt>
-      {verified ? <VerifiedBadge testID="host-verified-badge" /> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <Avatar photo={photo} initial={initial} label={label} />
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        {name ? (
+          <Txt font="displayBlack" size={20} color={c.inkStrong} numberOfLines={2}>
+            {name}
+          </Txt>
+        ) : null}
+        {verified ? <VerifiedBadge testID="host-verified-badge" /> : null}
+        {children}
+      </View>
     </View>
   );
 }
@@ -520,14 +531,14 @@ export function HostSection({ host, photo, location, extras }: { host: Host; pho
     <DetailSection tone="bg">
       <SectionHead title={t('detailHostTitle')} />
       <View style={{}}>
-        <Avatar photo={photo} initial={host.initial} label={host.name} />
-        <NameRow name={host.name} verified={host.verified} />
-        <View style={[styles.row, { marginTop: 8 }]}>
-          <MapPin size={13} color={c.ink7} />
-          <Txt size={14} color={c.ink7}>
-            {location}
-          </Txt>
-        </View>
+        <PersonHead photo={photo} initial={host.initial} label={host.name} name={host.name} verified={host.verified}>
+          <View style={styles.row}>
+            <MapPin size={13} color={c.ink7} />
+            <Txt size={14} color={c.ink7} style={{ flexShrink: 1 }}>
+              {location}
+            </Txt>
+          </View>
+        </PersonHead>
         <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
           {host.bio}
         </Txt>
@@ -569,8 +580,7 @@ export function DriverSection({
     <DetailSection tone="bg">
       <SectionHead label={t('detailMeetDriver')} title={t('detailMeetDriver')} />
       <View style={{}}>
-        <Avatar photo={photo} initial={(name.trim()[0] ?? '?').toUpperCase()} label={name} />
-        <NameRow name={name} verified={verified} />
+        <PersonHead photo={photo} initial={(name.trim()[0] ?? '?').toUpperCase()} label={name} name={name} verified={verified} />
         {chips.length ? (
           <View style={[styles.tagRow, { marginTop: 12 }]}>
             {chips.map((chip) => (
@@ -1112,8 +1122,7 @@ export function GuideSection({ name, photo, verified, extras }: { name: string; 
     <DetailSection tone="bg">
       <SectionHead label={t('detailMeetGuide')} title={t('detailMeetGuide')} />
       <View style={{}} testID="detail-guide">
-        <Avatar photo={photo} initial={(name.trim()[0] ?? '?').toUpperCase()} label={name} />
-        <NameRow name={name} verified={verified} />
+        <PersonHead photo={photo} initial={(name.trim()[0] ?? '?').toUpperCase()} label={name} name={name} verified={verified} />
         {chips.length ? (
           <View style={[styles.tagRow, { marginTop: 12 }]}>
             {chips.map((chip) => (
@@ -1296,8 +1305,7 @@ export function OwnerSection({ title, verified, extras }: { title: string; verif
     <DetailSection tone="bg">
       <SectionHead label={t('detailOwnerLabel')} title={t('detailOwnerTitle')} />
       <View style={{}} testID="detail-owner">
-        <Avatar photo={avatar ? fixMediaUrl(avatar) : undefined} initial={((name || title).trim()[0] ?? '?').toUpperCase()} label={name || title} />
-        {name ? <NameRow name={name} verified={verified} /> : null}
+        <PersonHead photo={avatar ? fixMediaUrl(avatar) : undefined} initial={((name || title).trim()[0] ?? '?').toUpperCase()} label={name || title} name={name} verified={verified} />
         {bio ? (
           <Txt size={17} lineHeight={27} color={c.inkStrong} style={{ marginTop: 24 }}>
             {bio}
@@ -1657,8 +1665,8 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   },
   factCard: { padding: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.card },
   galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  avatar: { width: 144, height: 144, borderRadius: 72, alignItems: 'center', justifyContent: 'center' },
-  avatarRing: { borderWidth: 4, borderColor: c.surface, ...shadow.card },
+  avatar: { width: 88, height: 88, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatarRing: { borderWidth: 3, borderColor: c.surface, ...shadow.card },
   // What this place offers: three equal tiles a row (31.5% each, the gaps between).
   offerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   offerTile: { width: '31.6%', minHeight: 84, alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1 },
