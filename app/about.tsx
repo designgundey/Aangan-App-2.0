@@ -30,6 +30,8 @@ export default function AboutScreen() {
   const styles = useAgStyles(makeStyles);
   const [places, setPlaces] = useState<number | null>(null);
   const [pop, setPop] = useState<number | null>(null);
+  // The hero photo's height, from the card's measured width: the photo's own shape (900 by 792), at most 420 tall.
+  const [photoH, setPhotoH] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,19 +43,26 @@ export default function AboutScreen() {
 
   const member = pop != null ? ABOUT.team[pop] : null;
   // Phones: the promises one per row (icon beside the text) so their paragraphs are not squeezed into two narrow columns.
-  const narrow = useWindowDimensions().width < 600;
+  const winW = useWindowDimensions().width;
+  const narrow = winW < 600;
+  // Desktop: the hero photo sits beside the text (whole photo), not as a thin strip across a very wide card.
+  const wideHero = winW >= 900;
 
   return (
     <Screen>
       <ScreenHeader />
       <Body bottomPad={0} contentContainerStyle={{ gap: 16, paddingTop: 8 }} testID="about-page">
         {/* Hero: accent wash fading to the surface, the stats under it. */}
-        <View style={styles.hero}>
+        <View style={[styles.hero, wideHero && styles.heroWide]}>
           <LinearGradient colors={[mix(c.surface, c.r, 0.22), c.surface]} locations={[0, 0.7]}
             start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
-          {/* Mirik, where aangan is made (the 1947.io FAQ photo), edge to edge across the top of the card. */}
-          <Image source={HERO_PHOTO} style={styles.heroPhoto} resizeMode="cover"
-            accessibilityLabel={ABOUT.madeIn} testID="about-hero-photo" />
+          {/* Mirik, where aangan is made (the 1947.io photo): across the top on phones, the left side on desktop. */}
+          <View style={wideHero ? styles.heroPhotoSide : [styles.heroPhoto, { height: photoH || 300 }]}
+            onLayout={wideHero ? undefined : (e) => setPhotoH(Math.round((e.nativeEvent.layout.width * 792) / 900))}>
+            <Image source={HERO_PHOTO} style={styles.heroImg} resizeMode="cover"
+              accessibilityLabel={ABOUT.madeIn} testID="about-hero-photo" />
+          </View>
+          <View style={wideHero ? styles.heroTextSide : styles.heroText}>
           <AgText variant="eyebrow">{ABOUT.eyebrow}</AgText>
           <AgText variant="pageTitle" accessibilityRole="header" style={styles.h1}>{ABOUT.heroTitle}</AgText>
           <AgText style={styles.slogan}>{ABOUT.slogan}</AgText>
@@ -71,6 +80,7 @@ export default function AboutScreen() {
                 <AgText style={styles.statL}>{ABOUT.statPlaces}</AgText>
               </View>
             ) : null}
+          </View>
           </View>
         </View>
 
@@ -169,8 +179,14 @@ const makeStyles = ({ c }: Ag) =>
       gap: 10, paddingHorizontal: 18, paddingVertical: 22, borderRadius: 24, borderWidth: 1, overflow: 'hidden',
       borderColor: mix(c.warmline, c.r, 0.3),
     },
-    // Bleeds to the card's edges (the hero's padding is 18 by 22).
-    heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, aspectRatio: 900 / 792, maxHeight: 420, backgroundColor: c.creme2 },
+    // Desktop: photo on the left, text on the right, no padding round the card (the text column has its own).
+    heroWide: { flexDirection: 'row', padding: 0, paddingHorizontal: 0, paddingVertical: 0, gap: 0 },
+    heroPhotoSide: { width: '44%', minHeight: 380, backgroundColor: c.creme2 },
+    heroText: { gap: 10 },
+    heroTextSide: { flex: 1, minWidth: 0, gap: 10, paddingHorizontal: 28, paddingVertical: 28, justifyContent: 'center' },
+    // Edge to edge across the card (its padding is 18 by 22); the height is set from the measured width.
+    heroPhoto: { marginHorizontal: -18, marginTop: -22, marginBottom: 6, overflow: 'hidden', backgroundColor: c.creme2 },
+    heroImg: { width: '100%', height: '100%' },
     h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: c.inkStrong },
     slogan: { marginTop: -4, marginBottom: 2, fontFamily: 'NotoSans_600SemiBold', fontSize: 18, lineHeight: 24, color: c.r },
     // Wraps when a fourth (places mapped) joins on a narrow phone.

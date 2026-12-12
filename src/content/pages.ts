@@ -69,10 +69,10 @@ export const ABOUT = {
   missionTitle: 'Why we built this',
   whyHeadline: 'Places were being booked by people who never walked them.',
   missionBody: [
-    'Across India, visitors arrive in towns and villages and end up booking through agents who have never walked these ridges. The homestay owner, the driver who knows every switchback, the shop weaving shawls upstairs, the cafe that has served the same breakfast for generations: they are hard to find online, and harder to book.',
-    "We put them on one map. No middlemen deciding who gets seen, no commission quietly taken out of a family's earnings.",
+    'Travellers often book through agents who have never walked these hills, while local hosts stay hard to find.',
+    'aangan puts them on one map: no middlemen, no commission.',
   ],
-  whyChips: ['No middlemen', 'No hidden commission', 'Providers keep what they earn'],
+  whyChips: ['No middlemen', 'No commission', 'Hosts keep what they earn'],
   reachEyebrow: 'Where it works',
   reachTitle: 'Made here, used anywhere',
   reach: [
@@ -94,18 +94,18 @@ export const ABOUT = {
   pillars: [
     {
       icon: 'mountain',
-      t: 'Made in Mirik, Darjeeling. Works anywhere.',
-      d: 'Built by a small team in Mirik with hill homestay families, drivers and guides. Any town where local people host, drive, cook or guide can use it the same way.',
+      t: 'Made in Mirik, Darjeeling',
+      d: 'Built with hill hosts and drivers. Works in any town.',
     },
     {
       icon: 'home',
       t: 'Local first',
-      d: 'Every listing belongs to someone who lives where you travel. They write their own words, set their own price and keep what they earn.',
+      d: 'Every listing is run by someone who lives there.',
     },
     {
       icon: 'check',
       t: 'Honest pricing',
-      d: 'No commission on any booking, ever. Providers pay one small yearly charge; the price they set is the price you see.',
+      d: 'No commission. The price you see is the host’s own.',
     },
   ] as const,
   howEyebrow: 'How it works',
