@@ -115,7 +115,8 @@ export function DetailPage({ children, sticky }: { children: React.ReactNode; st
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingTop: 4, paddingBottom: bottom + (sticky ? 96 : 24) }}>
         {children}
       </ScrollView>
-      {sticky ? <View style={[styles.stickyWrap, { bottom }]}>{sticky}</View> : null}
+      {/* The bar sits on the screen's bottom edge; its colour runs behind the floating tab bar. */}
+      {sticky ? <View style={[styles.stickyWrap, { bottom: 0 }]}>{sticky}</View> : null}
     </>
   );
 }
@@ -978,13 +979,14 @@ export function StickyPriceCard({
   const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c, dark } = useAg();
+  const barBottom = useBarBottom();
   // Edge to edge, the page's main action. Light mode: a dark bar, white text, a white Book now.
   // Dark mode: a bright bar, dark text, the accent Book now, so it still stands out from the page.
   const fg = dark ? BAR_DARK : '#FFFFFF';
   const soft = dark ? 'rgba(30,28,25,0.7)' : 'rgba(255,255,255,0.72)';
   const chip = { bg: dark ? 'rgba(30,28,25,0.08)' : 'rgba(255,255,255,0.14)', fg };
   return (
-    <View style={[styles.sticky, { backgroundColor: dark ? BAR_BRIGHT : BAR_DARK }]} testID="book-bar">
+    <View style={[styles.sticky, { backgroundColor: dark ? BAR_BRIGHT : BAR_DARK, paddingBottom: barBottom + 28 }]} testID="book-bar">
       {price ? (
         <View style={{ flex: 1, minWidth: 0 }}>
           <AgText variant="hint" color={soft}>{t('detailFrom')}</AgText>
@@ -1016,7 +1018,7 @@ export function StickyPriceCard({
       ) : null}
       {/* White on the dark capsule; narrower when share and like are beside it, so the price keeps its room. */}
       <Button variant={dark ? 'primary' : 'inverse'} go size={onShare || onToggleSave ? 'sm' : undefined} label={ctaLabel} onPress={onPress} disabled={disabled}
-        style={onShare || onToggleSave ? null : { minWidth: 170 }} testID="book-bar-cta" />
+        style={[{ alignSelf: 'flex-end' }, onShare || onToggleSave ? null : { minWidth: 170 }]} testID="book-bar-cta" />
     </View>
   );
 }
@@ -1026,8 +1028,9 @@ export function StickyDirections({ onPress }: { onPress: () => void }) {
   const styles = useAgStyles(makeStyles);
   const { t } = useI18n();
   const { c } = useAg();
+  const barBottom = useBarBottom();
   return (
-    <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline }]}>
+    <View style={[styles.sticky, { backgroundColor: `${c.creme}F5`, borderTopColor: c.warmline, paddingBottom: barBottom + 28 }]}>
       <Button variant="primary" go block center icon="pin" label={t('getDirections')} onPress={onPress} style={{ flex: 1 }} />
     </View>
   );
@@ -1705,7 +1708,7 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
   stickyWrap: { position: 'absolute', left: 0, right: 0 },
   // Flat and edge to edge, taller (16 above and below), with a gap under it for the floating tab bar.
   // Like and Book now sit on the bottom line, level with the price's last line.
-  sticky: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 16 },
+  sticky: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 16, paddingTop: 16 },
   hero: { width: '100%', aspectRatio: 16 / 10, minHeight: 200, borderRadius: 20, overflow: 'hidden' },
   stripTile: { width: 150, aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden' },
   memberTag: { gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
@@ -1721,3 +1724,9 @@ const makeStyles = ({ c }: Ag) => StyleSheet.create({
     ...shadow.card,
   },
 });
+
+/** Room under the book bar's content: clears the floating tab bar (or the phone's home bar). */
+function useBarBottom(): number {
+  const insets = useSafeAreaInsets();
+  return Math.max(useNavClearance(), insets.bottom);
+}
