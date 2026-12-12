@@ -81,7 +81,8 @@ const EYEBROW: Record<string, StringKey> = {
 };
 /** The website's cardOf: stay cards two across, spot cards for places, rows for the rest and for search. */
 const STAY_TYPES = new Set(['homestay', 'driver', 'guide', 'cafe', 'shop']);
-const SPOT_TYPES = new Set(['spot', 'biodiversity']);
+// Photo tiles two across: places, nature and festivals.
+const SPOT_TYPES = new Set(['spot', 'biodiversity', 'event']);
 const BOOKABLE = new Set(['homestay', 'driver', 'guide']);
 const MATCH_RANK: Record<string, number> = { covers: 0, serves: 1, unlisted: 2, other: 3 };
 
@@ -286,7 +287,8 @@ function CategoryPage({ params }: { params: Params }) {
     [near, from, to, location]);
 
   // The kind chips on spots and nature, with how many of each (prototype layout.js).
-  const kinds = useMemo(() => (SPOT_TYPES.has(type) ? kindCounts(items) : []), [items, type]);
+  // Place-kind filters for places and nature (festivals have no kinds).
+  const kinds = useMemo(() => (SPOT_TYPES.has(type) && type !== 'event' ? kindCounts(items) : []), [items, type]);
 
   const results = useMemo<Row[]>(() => {
     let list: ListingDTO[] = term && sqEnabled && smart ? [...smart.items] : plainMatch(items, term);
@@ -455,7 +457,7 @@ function CategoryPage({ params }: { params: Params }) {
     : trip.checkIn ? t('d3FromDate', { date: formatDay(trip.checkIn) })
       : trip.checkOut ? t('d3UntilDate', { date: formatDay(trip.checkOut) }) : '';
 
-  // Across every kind (search) and festivals: one row per result, as the prototype lists them.
+  // Across every kind (search): one row per result, as the prototype lists them.
   const asRows = !type || !(STAY_TYPES.has(type) || SPOT_TYPES.has(type));
   const cardOf = (it: Row, i: number) => {
     if (asRows || !(STAY_TYPES.has(String(it.type)) || SPOT_TYPES.has(String(it.type)))) {
