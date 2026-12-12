@@ -1,7 +1,7 @@
 import type { ScrollViewInstance } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AgText, Box, Button, Chip, FieldError, Icon, Press, TextField, useAg } from '@/ag';
 import { ApiError } from '@/api/client';
@@ -47,6 +47,7 @@ import { clearOnboardingPhoto, hostedPhoto, isLocalPhoto } from '@/provider/onbo
 import { usePlacePicker } from '@/provider/form/PlaceField';
 import { HelpWhatsApp, useHostSignupInfo } from '@/provider/form/QuickFill';
 import { clearSetupDraft, getAnySetupDraft, getSetupAgreed, getSetupDraft, saveSetupDraft } from '@/provider/form/setupDraft';
+import { WhereArt } from '@/provider/form/WhereArt';
 import { PinMap } from '@/provider/form/PinMap';
 import { ConsentCheck, TypeTiles } from '@/provider/form/TypeTiles';
 import { NextButton, TYPE_ICON, WIZARD_TYPES, WizardFrame, WizChip } from '@/provider/form/Wizard';
@@ -126,6 +127,7 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
   const isDriver = role === 'driver';
   const isPerson = role === 'driver' || role === 'guide';
   const isFood = role === 'cafe' || role === 'shop';
+  const narrow = useWindowDimensions().width < 380;
   const steps = setupStepsFor(role);
   // Homestays, cafes and shops have a place to confirm at sign-up (sent as `location_check`).
   const hasPlace = hasPlaceToVerify(role);
@@ -567,10 +569,12 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
     );
   } else if (step === 'place') {
     body = (
-      <WizardFrame {...frame} title={t('wzWhere')} sub={t('wzWhereSub')} cta={cta} testID="wz-step-place">
+      <WizardFrame {...frame} title={t(role === 'homestay' ? 'wzWhereStay' : role === 'cafe' ? 'wzWhereCafe' : role === 'shop' ? 'wzWhereShop' : 'wzWhere')} cta={cta} testID="wz-step-place">
+        {/* A home on a hill at the end of a winding path, its pin blinking over the roof. */}
+        <WhereArt />
         {/* 1. Find it: search and My location side by side, matches right under the search. */}
         <View style={{ gap: 8 }}>
-          {/* The search and My location side by side; My location is a round icon button so the search keeps its width. */}
+          {/* Search your location on the left, the My location button (icon and words) on the right. */}
           <View style={styles.locRow}>
             <View style={[styles.search, { flex: 1, minWidth: 0 }, { borderColor: c.hairline, backgroundColor: c.surface }]}>
               <Icon name="search" size={18} color={c.r} />
@@ -587,8 +591,10 @@ function ProviderSetup({ add, kind }: { add: boolean; kind: ProviderRoleId | nul
             </View>
             <Press accessibilityRole="button" accessibilityLabel={t('wzMyLoc')} accessibilityState={{ disabled: place.locating, busy: place.locating }}
               onPress={() => void place.useMine()} disabled={place.locating}
-              style={[styles.myLoc, { borderColor: c.rInk }]} testID="location-here">
-              {place.locating ? <ActivityIndicator size="small" color={c.r} /> : <Icon name="locate" size={22} color={c.rInk} />}
+              style={[styles.myLoc, narrow && styles.myLocRound, { borderColor: c.rInk }]} testID="location-here">
+              {place.locating ? <ActivityIndicator size="small" color={c.r} /> : <Icon name="locate" size={18} color={c.rInk} />}
+              {/* Under 380 wide the words go, so the search keeps room for its text. */}
+              {narrow ? null : <AgText variant="buttonSmall" color={c.rInk} numberOfLines={1}>{t('wzMyLoc')}</AgText>}
             </Press>
           </View>
           {place.locating ? <AgText variant="small">{t('wzLocating')}</AgText> : null}
@@ -914,9 +920,10 @@ function ReviewPart({ title, onEdit, testID, children }: { title: string; onEdit
 const styles = StyleSheet.create({
   page: { paddingTop: 8 },
   locRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  myLoc: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1 },
-  searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 15, padding: 0 },
+  myLoc: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 52, paddingHorizontal: 13, borderRadius: 26, borderWidth: 1.5 },
+  myLocRound: { width: 52, paddingHorizontal: 0, justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 14, borderRadius: 26, borderWidth: 1 },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: 'NotoSans_400Regular', fontSize: 14, padding: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
