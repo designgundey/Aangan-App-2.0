@@ -67,6 +67,7 @@ export function AgHeader() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const onHeaderBack = useHeaderBackAction(pathname);
   if (!useAgHeaderShown()) return null;
 
   const unread = signedIn ? unreadAll : 0;
@@ -80,6 +81,12 @@ export function AgHeader() {
   return (
     <View style={[s.header, { paddingTop: insets.top, backgroundColor: c.page }]} testID="site-header">
       <View style={[s.headerRow, narrow && { paddingHorizontal: 12 }]}>
+        {/* Back, left of the logo, on every page but the tab roots (Home, Feed, My trip, Saved, Account). */}
+        {isRoot ? null : (
+          <View style={{ marginRight: 8 }}>
+            <IconButton small label={t('agBack')} icon="back" onPress={onHeaderBack} testID="header-back" />
+          </View>
+        )}
         <Press accessibilityRole="link" accessibilityLabel="aangan" onPress={() => router.navigate('/home' as never)}
           style={s.brand} testID="brand-link">
           <Wordmark height={narrow ? 22 : 26} color={c.inkStrong} />
@@ -240,9 +247,49 @@ export const AG_TABBAR_H = 60;
 /* ---------- back ---------- */
 
 /** The website's PageBack: a 36 round outlined button that goes one step back (Home with no history). */
+/*
+ * The header's back button (left of the logo) does what the page's own back would: each mounted
+ * PageBack registers its action with its path, and the header uses the newest one for this path.
+ */
+type BackEntry = { id: number; path: string; fn?: () => void };
+let backEntries: BackEntry[] = [];
+let backSeq = 0;
+const backListeners = new Set<() => void>();
+const backChanged = () => backListeners.forEach((l) => l());
+
+function goBackDefault() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/home' as never);
+}
+
+/** What the header's back does on this path: the page's own back when it has one. */
+function useHeaderBackAction(pathname: string): () => void {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    backListeners.add(l);
+    return () => { backListeners.delete(l); };
+  }, []);
+  const mine = [...backEntries].reverse().find((e) => e.path === pathname);
+  return () => (mine?.fn ? mine.fn() : goBackDefault());
+}
+
 export function PageBack({ onBack, testID = 'page-back' }: { onBack?: () => void; testID?: string }) {
   const { t } = useI18n();
   const { c } = useAg();
+  const headerShown = useAgHeaderShown();
+  const pathname = usePathname();
+  const fn = useRef(onBack);
+  fn.current = onBack;
+  // With the header on screen, its back button does this page's back; the page's own circle hides.
+  useEffect(() => {
+    if (!headerShown) return;
+    const id = ++backSeq;
+    backEntries = [...backEntries, { id, path: pathname, fn: () => (fn.current ? fn.current() : goBackDefault()) }];
+    backChanged();
+    return () => { backEntries = backEntries.filter((e) => e.id !== id); backChanged(); };
+  }, [headerShown, pathname]);
+  if (headerShown) return null;
   return (
     <Press
       accessibilityRole="button"

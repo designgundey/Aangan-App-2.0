@@ -187,9 +187,8 @@ export function DetailHero({
 
   return (
     <View style={{ paddingHorizontal: 16, gap: 12 }}>
-      <View style={{ paddingTop: 8 }}>
-        <PageBack onBack={() => (router.canGoBack() ? router.back() : router.replace(fallbackRoute as never))} />
-      </View>
+      {/* On a phone the header carries back (left of the logo), so the photos start right under it; a wide screen keeps this circle. */}
+      <PageBack onBack={() => (router.canGoBack() ? router.back() : router.replace(fallbackRoute as never))} />
       {/* The photos, one at a time: swipe left and right; dots and "2 / 5" say where you are. */}
       <View style={[styles.hero, { backgroundColor: c.creme2 }]} onLayout={(e) => setHeroW(e.nativeEvent.layout.width)} testID="detail-hero">
         {heroW > 0 && photos.length ? (
